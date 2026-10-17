@@ -53,7 +53,8 @@ class PityAnalyzerTest {
         assertThat(report.guaranteed()).isFalse();
         assertThat(report.excludedPulls()).isZero();
         assertThat(report.luck().fiveStarCount()).isEqualTo(3);
-        assertThat(report.luck().pulls()).isEqualTo(165);
+        assertThat(report.luck().completedPulls()).isEqualTo(165);
+        assertThat(report.luck().pulls()).isEqualTo(185);
         assertThat(report.luck().averagePity()).isEqualTo(55.0);
         // 확정 픽업은 50/50 판정이 아니므로 2전 1승
         assertThat(report.fiftyFifty().played()).isEqualTo(2);
@@ -70,10 +71,26 @@ class PityAnalyzerTest {
         assertThat(report.fiveStars()).extracting(FiveStarPull::counted).containsExactly(false, true, true);
         assertThat(report.excludedPulls()).isEqualTo(10);
         assertThat(report.luck().fiveStarCount()).isEqualTo(2);
-        assertThat(report.luck().pulls()).isEqualTo(155);
+        assertThat(report.luck().completedPulls()).isEqualTo(155);
+        // 진행 중인 20회도 포함하고, 시작점을 모르는 첫 구간(10회)은 뺀다
+        assertThat(report.luck().pulls()).isEqualTo(175);
         // 픽뚫은 시작 상태를 몰라도 확실하므로 1전 0승으로 센다
         assertThat(report.fiftyFifty().played()).isEqualTo(1);
         assertThat(report.fiftyFifty().won()).isZero();
+    }
+
+    @Test
+    void scoresLongDroughtEvenWithoutFiveStar() {
+        List<WarpRecord> records = new ArrayList<>();
+        for (int i = 1; i <= 80; i++) {
+            records.add(pull(i, "11", "20000", 3));
+        }
+
+        PoolReport report = analyzer.analyze(GachaPool.CHARACTER_EVENT, records, true);
+
+        assertThat(report.luck().fiveStarCount()).isZero();
+        assertThat(report.luck().averagePity()).isNull();
+        assertThat(report.luck().topPercent()).isGreaterThan(80.0);
     }
 
     @Test

@@ -57,7 +57,7 @@ export function PoolCard({ report }: { report: PoolReport }) {
         </div>
         <div>
           <dt>평균 5성</dt>
-          <dd>{luck ? `${luck.averagePity}회` : '–'}</dd>
+          <dd>{luck?.averagePity != null ? `${luck.averagePity}회` : '–'}</dd>
         </div>
         <div>
           <dt>현재 진행</dt>

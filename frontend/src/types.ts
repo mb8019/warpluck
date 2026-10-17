@@ -15,8 +15,12 @@ export interface FiveStarPull {
 
 export interface LuckScore {
   fiveStarCount: number
+  /** 5성들을 얻는 데 쓴 횟수 */
+  completedPulls: number
+  /** 계산에 쓴 전체 횟수 (진행 중인 횟수 포함) */
   pulls: number
-  averagePity: number
+  /** 5성이 없으면 null */
+  averagePity: number | null
   expectedAveragePity: number
   topPercent: number
 }

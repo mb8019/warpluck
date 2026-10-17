@@ -25,8 +25,14 @@ export function OverallCard({ report }: { report: AnalysisReport }) {
         <div className={`meter-fill ${tone}`} style={{ width: `${fill}%` }} />
       </div>
       <p className="muted">
-        5성 {overall.fiveStarCount}개를 평균 <b>{overall.averagePity}회</b>마다 얻었어요. 확률상 기대값은{' '}
-        {overall.expectedAveragePity}회예요.
+        {overall.averagePity === null ? (
+          <>아직 5성 없이 {overall.pulls}회째예요.</>
+        ) : (
+          <>
+            5성 {overall.fiveStarCount}개를 평균 <b>{overall.averagePity}회</b>마다 얻었어요.
+          </>
+        )}{' '}
+        확률상 기대값은 {overall.expectedAveragePity}회예요.
       </p>
     </section>
   )

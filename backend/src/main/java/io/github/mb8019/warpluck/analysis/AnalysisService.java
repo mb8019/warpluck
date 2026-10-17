@@ -11,7 +11,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 
 import io.github.mb8019.warpluck.luck.LuckCalculator;
-import io.github.mb8019.warpluck.luck.LuckCalculator.PoolOutcome;
+import io.github.mb8019.warpluck.luck.LuckCalculator.WeightedPercentile;
 import io.github.mb8019.warpluck.warp.GachaPool;
 import io.github.mb8019.warpluck.warp.WarpRecord;
 
@@ -50,31 +50,38 @@ public class AnalysisService {
         return new AnalysisReport(uid, fullHistory, List.copyOf(pools), overall, summarize(pools, overall));
     }
 
-    /** 배너마다 확률 구조가 달라서 평균을 단순 비교하지 않고, 배너별 분포를 합성한 분포에서 퍼센타일을 구한다. */
+    /** 배너마다 확률 구조가 달라서 횟수를 그냥 더하지 않고, 배너별 퍼센타일을 뽑은 횟수로 가중해 합친다. */
     private static LuckScore overallOf(List<PoolReport> pools) {
-        List<PoolOutcome> outcomes = new ArrayList<>();
+        List<WeightedPercentile> percentiles = new ArrayList<>();
         int count = 0;
+        int completedPulls = 0;
         int pulls = 0;
-        double expectedSum = 0.0;
+        double expectedFiveStars = 0.0;
         for (PoolReport report : pools) {
             LuckScore luck = report.luck();
             if (luck == null) {
                 continue;
             }
-            outcomes.add(new PoolOutcome(report.pool().model(), luck.fiveStarCount()));
+            // 표시용으로 반올림한 값(0.04 → 0.0)을 합치면 극단값이 왜곡되므로 정수 입력으로 다시 계산한다
+            double topPercent = LuckCalculator.pityTopPercent(
+                    report.pool().model(), luck.fiveStarCount(), luck.completedPulls(), luck.pulls());
+            percentiles.add(new WeightedPercentile(topPercent, Math.sqrt(luck.pulls())));
             count += luck.fiveStarCount();
+            completedPulls += luck.completedPulls();
             pulls += luck.pulls();
-            expectedSum += luck.expectedAveragePity() * luck.fiveStarCount();
+            expectedFiveStars += luck.pulls() / luck.expectedAveragePity();
         }
-        if (count == 0) {
+        if (percentiles.isEmpty()) {
             return null;
         }
         return new LuckScore(
                 count,
+                completedPulls,
                 pulls,
-                PityAnalyzer.round1((double) pulls / count),
-                PityAnalyzer.round1(expectedSum / count),
-                PityAnalyzer.round1(LuckCalculator.combinedTopPercent(outcomes, pulls)));
+                count == 0 ? null : PityAnalyzer.round1((double) completedPulls / count),
+                // 배너마다 기대 평균이 달라서, 전체 횟수를 기대되는 5성 개수로 나눈다
+                PityAnalyzer.round1(pulls / expectedFiveStars),
+                PityAnalyzer.round1(LuckCalculator.combinedTopPercent(percentiles)));
     }
 
     private static LuckSummary summarize(List<PoolReport> pools, LuckScore overall) {

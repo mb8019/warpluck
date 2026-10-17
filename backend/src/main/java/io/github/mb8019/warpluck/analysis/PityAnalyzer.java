@@ -79,7 +79,9 @@ public class PityAnalyzer {
             pity = 0;
         }
 
-        LuckScore luck = pool.scored() ? luckOf(model, fiveStars) : null;
+        // 마지막 5성 이후 구간은 시작점(천장 0)을 알 때만 계산에 넣을 수 있다
+        boolean startKnown = fullHistory || seenFiveStar;
+        LuckScore luck = pool.scored() && startKnown ? luckOf(model, fiveStars, pity) : null;
         FiftyFifty fiftyFifty = pool.hasFeatured() && played > 0
                 ? new FiftyFifty(played, won, model.featuredRate(),
                         round1(LuckCalculator.coinTopPercent(played, won, model.featuredRate())))
@@ -100,20 +102,22 @@ public class PityAnalyzer {
                 fiftyFifty);
     }
 
-    private static LuckScore luckOf(BannerModel model, List<FiveStarPull> fiveStars) {
+    private static LuckScore luckOf(BannerModel model, List<FiveStarPull> fiveStars, int currentPity) {
         List<FiveStarPull> counted = fiveStars.stream().filter(FiveStarPull::counted).toList();
-        if (counted.isEmpty()) {
+        int count = counted.size();
+        int completedPulls = counted.stream().mapToInt(FiveStarPull::pity).sum();
+        int pulls = completedPulls + currentPity;
+        if (pulls == 0) {
             return null;
         }
-        int count = counted.size();
-        int pulls = counted.stream().mapToInt(FiveStarPull::pity).sum();
         double expected = LuckCalculator.expectedValue(LuckCalculator.pityDistribution(model));
         return new LuckScore(
                 count,
+                completedPulls,
                 pulls,
-                round1((double) pulls / count),
+                count == 0 ? null : round1((double) completedPulls / count),
                 round1(expected),
-                round1(LuckCalculator.pityTopPercent(model, count, pulls)));
+                round1(LuckCalculator.pityTopPercent(model, count, completedPulls, pulls)));
     }
 
     static double round1(double value) {

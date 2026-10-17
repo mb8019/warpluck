@@ -1,6 +1,7 @@
 package io.github.mb8019.warpluck.luck;
 
 import static io.github.mb8019.warpluck.luck.LuckCalculator.*;
+import io.github.mb8019.warpluck.luck.LuckCalculator.WeightedPercentile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
@@ -26,54 +27,117 @@ class LuckCalculatorTest {
     }
 
     @Test
-    void singleFiveStarBeforeSoftPityMatchesClosedForm() {
-        // 소프트 천장 전에는 확률이 0.6%로 일정하므로 P(T < 30) = 1 - 0.994^29, P(T = 30) = 0.994^29 × 0.006
-        double less = 1 - Math.pow(0.994, 29);
-        double equal = Math.pow(0.994, 29) * 0.006;
-        assertThat(pityTopPercent(BannerModel.CHARACTER, 1, 30)).isCloseTo((less + equal / 2) * 100, within(1e-9));
+    void noFiveStarYetMatchesClosedForm() {
+        // 30회 동안 5성이 없을 확률은 0.994^30. 그보다 운이 좋은 사람은 그 밖의 전부, 같은 사람은 절반
+        double nothing = Math.pow(0.994, 30);
+        assertThat(pityTopPercent(BannerModel.CHARACTER, 0, 0, 30)).isCloseTo((1 - nothing / 2) * 100, within(1e-9));
     }
 
     @Test
-    void averageLuckLandsInTheMiddle() {
-        assertThat(pityTopPercent(BannerModel.CHARACTER, 10, 623)).isBetween(40.0, 60.0);
-        assertThat(pityTopPercent(BannerModel.CHARACTER, 5, 225)).isLessThan(10.0);
-        assertThat(pityTopPercent(BannerModel.CHARACTER, 10, 700)).isGreaterThan(80.0);
+    void fasterAndMoreFiveStarsAreLuckier() {
+        assertThat(pityTopPercent(BannerModel.CHARACTER, 5, 225, 225)).isLessThan(15.0);
+        assertThat(pityTopPercent(BannerModel.CHARACTER, 10, 623, 623)).isBetween(30.0, 70.0);
+        assertThat(pityTopPercent(BannerModel.CHARACTER, 10, 700, 700)).isGreaterThan(70.0);
+        // 같은 300회에서 5성 5개 > 4개, 같은 4개라면 더 빨리 얻은 쪽이 운이 좋다
+        assertThat(pityTopPercent(BannerModel.CHARACTER, 5, 290, 300))
+                .isLessThan(pityTopPercent(BannerModel.CHARACTER, 4, 200, 300));
+        assertThat(pityTopPercent(BannerModel.CHARACTER, 4, 200, 300))
+                .isLessThan(pityTopPercent(BannerModel.CHARACTER, 4, 280, 300));
     }
 
     @Test
     void exactPercentileMatchesMonteCarloSimulation() {
         BannerModel model = BannerModel.CHARACTER;
-        int fiveStars = 3;
-        int total = 150;
+        int pulls = 150;
+        int fiveStars = 2;
+        int completed = 120;
         Random random = new Random(42);
         int players = 200_000;
         double luckier = 0;
         for (int p = 0; p < players; p++) {
-            int sum = 0;
-            for (int i = 0; i < fiveStars; i++) {
-                int n = 1;
-                while (random.nextDouble() >= model.rate(n)) {
-                    n++;
+            int count = 0;
+            int lastFiveStar = 0;
+            int pity = 0;
+            for (int n = 1; n <= pulls; n++) {
+                pity++;
+                if (random.nextDouble() < model.rate(pity)) {
+                    count++;
+                    lastFiveStar = n;
+                    pity = 0;
                 }
-                sum += n;
             }
-            luckier += sum < total ? 1 : sum == total ? 0.5 : 0;
+            if (count > fiveStars || count == fiveStars && lastFiveStar < completed) {
+                luckier += 1;
+            } else if (count == fiveStars && lastFiveStar == completed) {
+                luckier += 0.5;
+            }
         }
-        assertThat(pityTopPercent(model, fiveStars, total)).isCloseTo(luckier / players * 100, within(0.3));
+        assertThat(pityTopPercent(model, fiveStars, completed, pulls)).isCloseTo(luckier / players * 100, within(0.3));
+    }
+
+    @Test
+    void percentilesOfSimulatedPlayersAreUniform() {
+        // 모델대로 뽑은 가상 유저라면 퍼센타일이 0~100에 고르게 퍼져야 한다 (편향 검사)
+        BannerModel model = BannerModel.LIGHT_CONE;
+        Random random = new Random(7);
+        int players = 1_500;
+        double[] percentiles = new double[players];
+        for (int p = 0; p < players; p++) {
+            int pulls = 50 + random.nextInt(551);
+            int count = 0;
+            int completed = 0;
+            int pity = 0;
+            for (int n = 1; n <= pulls; n++) {
+                pity++;
+                if (random.nextDouble() < model.rate(pity)) {
+                    count++;
+                    completed = n;
+                    pity = 0;
+                }
+            }
+            percentiles[p] = pityTopPercent(model, count, completed, pulls) / 100;
+        }
+        assertThat(Arrays.stream(percentiles).average().orElseThrow()).isCloseTo(0.5, within(0.025));
+        assertThat(ksDistanceFromUniform(percentiles)).isLessThan(0.05);
+    }
+
+    static double ksDistanceFromUniform(double[] values) {
+        double[] sorted = values.clone();
+        Arrays.sort(sorted);
+        double distance = 0;
+        for (int i = 0; i < sorted.length; i++) {
+            distance = Math.max(distance, Math.max((i + 1.0) / sorted.length - sorted[i], sorted[i] - (double) i / sorted.length));
+        }
+        return distance;
     }
 
     @Test
     void truncatingAboveTotalKeepsResultExact() {
         double[] pmf = pityDistribution(BannerModel.CHARACTER);
-        double full = topPercent(sumOf(pmf, 5, Integer.MAX_VALUE), 280);
-        double truncated = topPercent(sumOf(pmf, 5, 280), 280);
-        assertThat(truncated).isCloseTo(full, within(1e-9));
+        double[] full = sumOf(pmf, 5, Integer.MAX_VALUE);
+        double[] truncated = sumOf(pmf, 5, 280);
+        assertThat(truncated).hasSize(281);
+        for (int s = 0; s <= 280; s++) {
+            assertThat(truncated[s]).isCloseTo(full[s], within(1e-15));
+        }
     }
 
     @Test
-    void combinedPercentileWithOnePoolEqualsSinglePool() {
-        double combined = combinedTopPercent(List.of(new PoolOutcome(BannerModel.LIGHT_CONE, 4)), 200);
-        assertThat(combined).isCloseTo(pityTopPercent(BannerModel.LIGHT_CONE, 4, 200), within(1e-9));
+    void combinesPercentilesAsWeightedZScores() {
+        assertThat(combinedTopPercent(List.of(new WeightedPercentile(23.4, 10)))).isCloseTo(23.4, within(1e-4));
+        assertThat(combinedTopPercent(List.of(new WeightedPercentile(50, 3), new WeightedPercentile(50, 9)))).isCloseTo(50, within(1e-4));
+        // 두 배너 모두 상위 10%면 근거가 쌓여서 종합은 더 극단적이다
+        assertThat(combinedTopPercent(List.of(new WeightedPercentile(10, 1), new WeightedPercentile(10, 1)))).isLessThan(5.0);
+        // 데이터가 많은 배너 쪽으로 기운다
+        assertThat(combinedTopPercent(List.of(new WeightedPercentile(10, 10), new WeightedPercentile(90, 1)))).isLessThan(20.0);
+    }
+
+    @Test
+    void normalHelpersAreInverse() {
+        for (double x : new double[] {-3.5, -1.2, 0, 0.7, 2.9}) {
+            assertThat(normalQuantile(normalCdf(x))).isCloseTo(x, within(1e-5));
+        }
+        assertThat(normalCdf(1.959964)).isCloseTo(0.975, within(1e-6));
     }
 
     @Test
