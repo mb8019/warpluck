@@ -116,6 +116,17 @@ class PityAnalyzerTest {
     }
 
     @Test
+    void departureNeverReportsExcludedPulls() {
+        List<WarpRecord> records = List.of(pull(1, "2", "20000", 3), pull(2, "2", STANDARD_CHARACTER, 5));
+
+        PoolReport report = analyzer.analyze(GachaPool.DEPARTURE, records, false);
+
+        assertThat(report.excludedPulls()).isZero();
+        assertThat(report.fiveStars()).extracting(FiveStarPull::counted).containsExactly(true);
+        assertThat(report.hardPity()).isEqualTo(50);
+    }
+
+    @Test
     void pityWithoutAnyFiveStarIsALowerBoundWhenHistoryIsTruncated() {
         List<WarpRecord> records = List.of(pull(1, "11", "20000", 3), pull(2, "11", "20000", 3));
 

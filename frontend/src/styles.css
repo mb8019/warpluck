@@ -381,6 +381,13 @@ button.ghost {
 }
 
 .pull-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.pull-label {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -407,6 +414,8 @@ button.ghost {
 }
 
 .tag {
+  flex-shrink: 0;
+  white-space: nowrap;
   margin-left: 6px;
   padding: 0 6px;
   border-radius: 4px;

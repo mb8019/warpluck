@@ -69,7 +69,8 @@ public class PityAnalyzer {
                 }
             }
 
-            boolean counted = fullHistory || seenFiveStar;
+            // 운 계산 대상이 아닌 배너(초심자)는 뺄 구간도 없다
+            boolean counted = !pool.scored() || fullHistory || seenFiveStar;
             if (!counted) {
                 excludedPulls += pity;
             }

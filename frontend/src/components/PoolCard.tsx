@@ -22,7 +22,8 @@ function PullRow({ pull, hardPity }: { pull: FiveStarPull; hardPity: number }) {
   return (
     <li className={pull.counted ? 'pull' : 'pull excluded'}>
       <span className="pull-name" title={pull.time ?? undefined}>
-        {pull.name ?? '이름 없음'}
+        {/* 이름만 말줄임하고 판정 태그는 항상 보이게 */}
+        <span className="pull-label">{pull.name ?? '이름 없음'}</span>
         {outcome && <span className={`tag ${pull.outcome.toLowerCase()}`}>{outcome}</span>}
       </span>
       <span className="pull-bar" aria-hidden="true">

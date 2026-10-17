@@ -42,6 +42,22 @@ class WarpLuckControllerTest {
     }
 
     @Test
+    void fullHistoryIsOptional() throws Exception {
+        mockMvc.perform(post("/api/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://example.com/getGachaLog?authkey=x\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("호요버스 워프 기록 URL이 아니에요."));
+    }
+
+    @Test
+    void malformedBodyGetsKoreanMessage() throws Exception {
+        mockMvc.perform(post("/api/analyze").contentType(MediaType.APPLICATION_JSON).content("not json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("요청 값이 올바르지 않아요."));
+    }
+
+    @Test
     void commentFallsBackToTemplateWithoutApiKey() throws Exception {
         mockMvc.perform(post("/api/comment")
                         .contentType(MediaType.APPLICATION_JSON)
