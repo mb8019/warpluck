@@ -1,0 +1,16 @@
+# 빌드: 의존성 레이어를 소스보다 먼저 받아서 소스만 바뀌면 캐시를 재사용한다
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /app
+COPY gradlew settings.gradle build.gradle ./
+COPY gradle gradle
+RUN ./gradlew dependencies --no-daemon -q > /dev/null
+COPY src src
+RUN ./gradlew bootJar --no-daemon -q
+
+FROM eclipse-temurin:21-jre
+RUN useradd --system --uid 1001 app
+WORKDIR /app
+COPY --from=build /app/build/libs/app.jar app.jar
+USER app
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]

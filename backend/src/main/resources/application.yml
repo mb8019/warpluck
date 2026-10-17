@@ -1,0 +1,56 @@
+spring:
+  application:
+    name: warpluck
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+server:
+  # nginx 뒤에서 X-Forwarded-For로 실제 IP를 받는다 (백엔드 포트를 외부에 직접 열지 말 것)
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+warpluck:
+  # 이벤트 배너에서 이 5성이 나오면 픽뚫. 상시 풀이 바뀌면 갱신해야 한다.
+  standard-five-stars:
+    # 캐릭터: 히메코, 웰트, 브로냐, 제파드, 클라라, 언경, 백로
+    - "1003"
+    - "1004"
+    - "1101"
+    - "1104"
+    - "1107"
+    - "1209"
+    - "1211"
+    # 광추: Night on the Milky Way, Something Irreplaceable, But the Battle Isn't Over,
+    #       In the Name of the World, Moment of Victory, Sleep Like the Dead, Time Waits for No One
+    - "23000"
+    - "23002"
+    - "23003"
+    - "23004"
+    - "23005"
+    - "23012"
+    - "23013"
+  hoyo:
+    allowed-host-suffixes:
+      - hoyoverse.com
+      - mihoyo.com
+    page-delay: 300ms
+    timeout: 10s
+    max-pages-per-pool: 500
+    requests-per-minute: 5
+  ai:
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${WARPLUCK_AI_MODEL:claude-opus-5-5}
+    max-tokens: 4000
+    # Claude Haiku 계열은 서버 측 거절 폴백을 지원하지 않으니 false로 둔다
+    refusal-fallback: ${WARPLUCK_AI_REFUSAL_FALLBACK:true}
+    requests-per-minute: 10

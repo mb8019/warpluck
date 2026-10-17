@@ -22,3 +22,22 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Gradle (래퍼 jar는 커밋해야 한다)
+!backend/gradle/wrapper/gradle-wrapper.jar
+.gradle/
+build/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# 환경 변수
+.env
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store

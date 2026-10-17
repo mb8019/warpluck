@@ -1,0 +1,45 @@
+package io.github.mb8019.warpluck.analysis;
+
+import java.util.List;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+/**
+ * AI 코멘트의 입력. 서버가 계산한 숫자만 담고, AI는 이 값을 해설만 한다.
+ * 클라이언트가 그대로 돌려보내므로 범위를 검증하고, record라 그대로 캐시 키로 쓴다.
+ */
+public record LuckSummary(
+        @DecimalMin("0") @DecimalMax("100") Double overallTopPercent,
+        @NotNull @Size(max = 4) List<@Valid @NotNull PoolSummary> pools) {
+
+    public record PoolSummary(
+            @NotBlank @Size(max = 20) String banner,
+            @Min(0) @Max(100_000) int totalPulls,
+            @Min(0) @Max(10_000) int fiveStars,
+            @Min(0) @Max(90) int currentPity,
+            Boolean guaranteed,
+            @DecimalMin("1") @DecimalMax("90") Double averagePity,
+            @DecimalMin("0") @DecimalMax("100") Double topPercent,
+            @Valid FiftyFiftySummary fiftyFifty,
+            @Valid Highlight luckiest,
+            @Valid Highlight unluckiest) {
+    }
+
+    public record FiftyFiftySummary(
+            @Min(0) @Max(10_000) int played,
+            @Min(0) @Max(10_000) int won,
+            @DecimalMin("0") @DecimalMax("100") double topPercent) {
+    }
+
+    public record Highlight(
+            @NotBlank @Size(max = 40) String name,
+            @Min(1) @Max(90) int pity) {
+    }
+}
