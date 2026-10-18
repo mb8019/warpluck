@@ -55,7 +55,7 @@ public class HoyoGachaClient {
         for (int page = 1; page <= properties.maxPagesPerPool(); page++) {
             listener.onProgress(new FetchProgress(banner.label(), bannerIndex, game.banners().size(), page, out.size()));
             pause(properties.pageDelay());
-            List<HoyoResponse.Item> items = fetchPage(url.page(game.poolParam(), banner.queryValue(), page, PAGE_SIZE, endId));
+            List<HoyoResponse.Item> items = fetchPage(game, url.page(game.poolParam(), banner.queryValue(), page, PAGE_SIZE, endId));
             items.forEach(item -> out.add(item.toRecord(banner)));
             if (items.size() < PAGE_SIZE) {
                 break;
@@ -65,13 +65,13 @@ public class HoyoGachaClient {
         log.info("fetched {} {} records for {}", out.size() - before, game.slug(), banner.key());
     }
 
-    private List<HoyoResponse.Item> fetchPage(URI uri) {
+    private List<HoyoResponse.Item> fetchPage(Game game, URI uri) {
         for (int attempt = 1; ; attempt++) {
             HoyoResponse response;
             try {
                 response = restClient.get().uri(uri).retrieve().body(HoyoResponse.class);
             } catch (RestClientException e) {
-                log.warn("warp log request failed: {}", e.getClass().getSimpleName());
+                log.warn("gacha log request failed: {}", e.getClass().getSimpleName());
                 throw new UserFacingException(HttpStatus.BAD_GATEWAY, "호요버스 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.", e);
             }
             if (response == null) {
@@ -84,14 +84,15 @@ public class HoyoGachaClient {
                 pause(properties.pageDelay().multipliedBy(5L * attempt));
                 continue;
             }
-            throw errorOf(response);
+            throw errorOf(game, response);
         }
     }
 
-    private static UserFacingException errorOf(HoyoResponse response) {
+    private static UserFacingException errorOf(Game game, HoyoResponse response) {
         return switch (response.retcode()) {
             case -101 -> new UserFacingException(HttpStatus.BAD_REQUEST,
-                    "워프 기록 URL이 만료됐어요(약 24시간). 게임에서 워프 기록을 다시 열고 URL을 새로 뽑아 주세요.");
+                    "%s 기록 URL이 만료됐어요(약 24시간). 게임에서 %s 기록을 다시 열고 URL을 새로 뽑아 주세요."
+                            .formatted(game.pullTerm(), game.pullTerm()));
             case -100 -> new UserFacingException(HttpStatus.BAD_REQUEST,
                     "URL의 인증 정보가 올바르지 않아요. 복사 중에 잘리지 않았는지 확인해 주세요.");
             case TOO_FREQUENT -> new UserFacingException(HttpStatus.TOO_MANY_REQUESTS,

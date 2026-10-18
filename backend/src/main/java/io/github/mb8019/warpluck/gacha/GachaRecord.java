@@ -2,7 +2,7 @@ package io.github.mb8019.warpluck.gacha;
 
 import java.util.Comparator;
 
-/** 워프 1회 기록 */
+/** 뽑기 1회 기록 */
 public record GachaRecord(
         String id,
         String uid,

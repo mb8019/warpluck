@@ -37,7 +37,7 @@ public record WarpLuckProperties(
     }
 
     /**
-     * @param allowedHostSuffixes 워프 기록 URL로 허용할 호스트 (SSRF 방지용 화이트리스트)
+     * @param allowedHostSuffixes 뽑기 기록 URL로 허용할 호스트 (SSRF 방지용 화이트리스트)
      * @param pageDelay           페이지 요청 사이 대기 시간 (짧으면 retcode -110으로 차단됨)
      * @param maxPagesPerPool     배너 종류당 최대 페이지 수 (페이지당 20개)
      * @param requestsPerMinute   IP당 분당 기록 불러오기 횟수 (서버가 호요버스로 요청을 대신 보내므로 남용 방지)

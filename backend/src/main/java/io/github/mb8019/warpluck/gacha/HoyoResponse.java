@@ -7,7 +7,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.github.mb8019.warpluck.game.BannerType;
 
-/** 워프 기록 API 응답. 숫자도 문자열로 내려온다. */
+/** 뽑기 기록 API 응답. 숫자도 문자열로 내려온다. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 record HoyoResponse(int retcode, String message, Data data) {
 

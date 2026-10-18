@@ -17,7 +17,7 @@ import io.github.mb8019.warpluck.config.UserFacingException;
 import io.github.mb8019.warpluck.game.Game;
 
 /**
- * 유저가 붙여넣은 뽑기 기록 API URL (원신 기원 / 스타레일 워프 / 젠레스 신호 탐색).
+ * 유저가 붙여넣은 뽑기 기록 API URL (원신 기원 / 스타레일 워프 / 젠레스 변조).
  *
  * <p>API 주소와 파라미터는 서버(글로벌/중국)와 게임 버전마다 달라서 하드코딩하지 않는다.
  * 붙여넣은 URL을 그대로 쓰고 페이지 관련 파라미터만 바꾼다. 대신 호스트는 화이트리스트로 검사한다

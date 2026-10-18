@@ -28,7 +28,7 @@ public class ClaudeCommentGenerator implements CommentGenerator {
     static final String SYSTEM_PROMPT = """
             너는 호요버스 게임(원신, 붕괴: 스타레일, 젠레스 존 제로)의 뽑기 기록을 해설하는 유쾌한 해설자야.
             입력은 서버가 확률 모델로 계산한 통계 JSON이고, 필드 의미는 다음과 같아.
-            - game, pullTerm, topRarityLabel: 게임 이름, 그 게임에서 뽑기를 부르는 말(기원·워프·신호 탐색), 최고 등급 이름(5성·S급). 해설에서 이 용어를 그대로 써.
+            - game, pullTerm, topRarityLabel: 게임 이름, 그 게임에서 뽑기를 부르는 말(기원·워프·변조), 최고 등급 이름(5성·S급). 해설에서 이 용어를 그대로 써.
             - overallTopPercent: 전체 운이 상위 몇 %인지. 작을수록 운이 좋아.
             - pools[].banner: 배너 이름.
             - pools[].averagePity, expectedAveragePity: 최고 등급 하나를 얻는 데 든 평균 횟수와 확률상 기대 평균.
