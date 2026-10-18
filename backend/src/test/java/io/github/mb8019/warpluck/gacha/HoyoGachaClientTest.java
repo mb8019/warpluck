@@ -1,4 +1,4 @@
-package io.github.mb8019.warpluck.warp;
+package io.github.mb8019.warpluck.gacha;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -19,22 +19,23 @@ import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.TestFixtures;
 import io.github.mb8019.warpluck.config.UserFacingException;
+import io.github.mb8019.warpluck.game.Game;
 
-class HoyoWarpClientTest {
+class HoyoGachaClientTest {
 
     private static final String URL = "https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog"
             + "?authkey_ver=1&authkey=abc%2Bdef&game_biz=hkrpg_global&lang=ko-kr";
 
     private MockRestServiceServer server;
-    private HoyoWarpClient client;
-    private WarpUrl url;
+    private HoyoGachaClient client;
+    private GachaUrl url;
 
     @BeforeEach
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new HoyoWarpClient(builder.build(), TestFixtures.properties());
-        url = client.parseUrl(URL);
+        client = new HoyoGachaClient(builder.build(), TestFixtures.properties());
+        url = client.parseUrl(Game.STAR_RAIL, URL);
     }
 
     @Test
@@ -43,7 +44,7 @@ class HoyoWarpClientTest {
         server.expect(requestTo(containsString("end_id=81"))).andRespond(page(80, 20));
         server.expect(requestTo(containsString("end_id=61"))).andRespond(page(60, 3));
 
-        List<WarpRecord> records = client.fetchPool(url, GachaPool.CHARACTER_EVENT);
+        List<GachaRecord> records = fetch("CHARACTER_EVENT");
 
         assertThat(records).hasSize(43);
         assertThat(records.getFirst().id()).isEqualTo("100");
@@ -52,10 +53,33 @@ class HoyoWarpClientTest {
     }
 
     @Test
+    void tagsRecordsWithTheQueriedBanner() {
+        // 응답의 gacha_type(11)이 조회한 배너(정규 워프 1)의 값이 아니면 조회한 배너로 맞춘다
+        server.expect(requestTo(containsString("gacha_type=1&"))).andRespond(page(10, 2));
+
+        assertThat(fetch("STANDARD")).extracting(GachaRecord::gachaType).containsOnly("1");
+    }
+
+    @Test
+    void reportsProgressForEveryBanner() {
+        for (int i = 0; i < Game.STAR_RAIL.banners().size(); i++) {
+            server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100 - i * 10, 3));
+        }
+        List<FetchProgress> progress = new java.util.ArrayList<>();
+
+        List<GachaRecord> records = client.fetchAll(Game.STAR_RAIL, url, progress::add);
+
+        assertThat(records).hasSize(3 * Game.STAR_RAIL.banners().size());
+        assertThat(progress).extracting(FetchProgress::bannerIndex).containsExactly(1, 2, 3, 4);
+        assertThat(progress.getLast().totalRecords()).isEqualTo(9);
+        server.verify();
+    }
+
+    @Test
     void sendsOriginalAuthkeyUntouched() {
         server.expect(requestTo(containsString("authkey=abc%2Bdef"))).andRespond(page(10, 0));
 
-        client.fetchPool(url, GachaPool.STANDARD);
+        fetch("STANDARD");
 
         server.verify();
     }
@@ -65,18 +89,24 @@ class HoyoWarpClientTest {
         server.expect(requestTo(containsString("gacha_type=12"))).andRespond(json("{\"retcode\":-110,\"message\":\"visit too frequently\",\"data\":null}"));
         server.expect(requestTo(containsString("gacha_type=12"))).andRespond(page(5, 2));
 
-        assertThat(client.fetchPool(url, GachaPool.LIGHT_CONE_EVENT)).hasSize(2);
+        assertThat(fetch("LIGHT_CONE_EVENT")).hasSize(2);
     }
 
     @Test
     void explainsExpiredAuthkey() {
         server.expect(requestTo(containsString("gacha_type=11"))).andRespond(json("{\"retcode\":-101,\"message\":\"authkey timeout\",\"data\":null}"));
 
-        assertThatThrownBy(() -> client.fetchPool(url, GachaPool.CHARACTER_EVENT))
+        assertThatThrownBy(() -> fetch("CHARACTER_EVENT"))
                 .isInstanceOfSatisfying(UserFacingException.class, e -> {
                     assertThat(e.status()).isEqualTo(HttpStatus.BAD_REQUEST);
                     assertThat(e.getMessage()).contains("만료");
                 });
+    }
+
+    private List<GachaRecord> fetch(String bannerKey) {
+        List<GachaRecord> out = new java.util.ArrayList<>();
+        client.fetchBanner(Game.STAR_RAIL, url, TestFixtures.banner(Game.STAR_RAIL, bannerKey), 1, out, FetchProgress.Listener.NONE);
+        return out;
     }
 
     /** id가 firstId부터 1씩 줄어드는 최신순 페이지 (API는 최신 기록부터 준다) */

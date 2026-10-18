@@ -1,0 +1,189 @@
+package io.github.mb8019.warpluck.api;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import com.jayway.jsonpath.JsonPath;
+
+import io.github.mb8019.warpluck.TestFixtures;
+import io.github.mb8019.warpluck.gacha.GachaRecord;
+import io.github.mb8019.warpluck.gacha.GachaUrl;
+import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
+import io.github.mb8019.warpluck.game.Game;
+
+// API 키가 환경 변수에 있어도 테스트에서 실제 Claude를 부르지 않게 비운다
+@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false"})
+@AutoConfigureMockMvc
+class GameControllerTest {
+
+    private static final String URL = "https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?authkey=k";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    /** 호요버스 서버 대신 정해진 기록을 돌려준다 (URL 검사는 실제 코드 그대로) */
+    @MockitoBean
+    private HoyoGachaClient client;
+
+    private void serve(List<GachaRecord> records) {
+        // 다시 스텁할 때 기존 스텁이 실행되지 않도록 doAnswer/doReturn을 쓴다
+        doAnswer(invocation -> GachaUrl.parse(invocation.getArgument(1), invocation.getArgument(0),
+                List.of("hoyoverse.com", "mihoyo.com"))).when(client).parseUrl(any(), anyString());
+        doReturn(records).when(client).fetchAll(eq(Game.STAR_RAIL), any(), any());
+    }
+
+    private static List<GachaRecord> history(int pulls) {
+        List<GachaRecord> records = new ArrayList<>();
+        for (int i = 1; i <= pulls; i++) {
+            boolean fiveStar = i % 40 == 0;
+            records.add(TestFixtures.pull(i, "11", fiveStar ? TestFixtures.FEATURED_CHARACTER : "20000", fiveStar ? 5 : 3));
+        }
+        return records;
+    }
+
+    private String startAnalysis() throws Exception {
+        MvcResult started = mockMvc.perform(post("/api/games/starrail/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"" + URL + "\",\"fullHistory\":true}"))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        String id = JsonPath.read(started.getResponse().getContentAsString(), "$.id");
+        for (int i = 0; i < 100; i++) {
+            String body = mockMvc.perform(get("/api/jobs/" + id)).andReturn().getResponse().getContentAsString();
+            if (!"RUNNING".equals(JsonPath.read(body, "$.status"))) {
+                return id;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("job did not finish");
+    }
+
+    @Test
+    void savesByUidAndKeepsAddingNewRecords() throws Exception {
+        serve(history(120));
+        String first = startAnalysis();
+        mockMvc.perform(get("/api/jobs/" + first))
+                .andExpect(jsonPath("$.status").value("DONE"))
+                .andExpect(jsonPath("$.report.recordCount").value(120))
+                .andExpect(jsonPath("$.savable").value(true))
+                .andExpect(jsonPath("$.saved").value(nullValue()));
+        mockMvc.perform(get("/api/games/starrail/players/812345678"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail", containsString("UID로 저장")));
+
+        mockMvc.perform(post("/api/jobs/" + first + "/save"))
+                .andExpect(jsonPath("$.saved.storedRecords").value(120))
+                .andExpect(jsonPath("$.saved.addedRecords").value(120));
+        mockMvc.perform(get("/api/games/starrail/players/812345678"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recordCount").value(120))
+                .andExpect(jsonPath("$.report.overall.fiveStarCount").value(3));
+
+        // 저장된 계정은 다시 불러오면 새 기록만 추가되고, 저장된 전체 기록으로 분석한다
+        serve(history(160).subList(40, 160));
+        String second = startAnalysis();
+        mockMvc.perform(get("/api/jobs/" + second))
+                .andExpect(jsonPath("$.saved.addedRecords").value(40))
+                .andExpect(jsonPath("$.saved.storedRecords").value(160))
+                .andExpect(jsonPath("$.report.recordCount").value(160));
+
+        mockMvc.perform(delete("/api/jobs/" + second + "/saved"))
+                .andExpect(jsonPath("$.saved").value(nullValue()));
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void unknownJobGetsKoreanMessage() throws Exception {
+        mockMvc.perform(get("/api/jobs/nope"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail", containsString("30분")));
+    }
+
+    @Test
+    void listsAllGames() throws Exception {
+        mockMvc.perform(get("/api/games"))
+                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[0].slug").value("genshin"))
+                .andExpect(jsonPath("$[2].topRarityLabel").value("S급"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"genshin", "starrail", "zzz"})
+    void demoWorksForEveryGame(String game) throws Exception {
+        mockMvc.perform(get("/api/games/" + game + "/demo").param("seed", "42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.game").value(game))
+                .andExpect(jsonPath("$.overall.topPercent", notNullValue()));
+    }
+
+    @Test
+    void rejectsUnknownGameAndBadUid() throws Exception {
+        mockMvc.perform(get("/api/games/honkai3/demo"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("지원하지 않는 게임이에요."));
+        mockMvc.perform(get("/api/games/genshin/players/abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("UID는 숫자 6~12자리예요."));
+    }
+
+    @Test
+    void rejectsNonHoyoverseUrlWithKoreanMessage() throws Exception {
+        serve(List.of());
+        mockMvc.perform(post("/api/games/starrail/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://example.com/getGachaLog?authkey=x\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("호요버스 뽑기 기록 URL이 아니에요."));
+    }
+
+    @Test
+    void malformedBodyGetsKoreanMessage() throws Exception {
+        mockMvc.perform(post("/api/games/starrail/analyze").contentType(MediaType.APPLICATION_JSON).content("not json"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("요청 값이 올바르지 않아요."));
+    }
+
+    @Test
+    void commentFallsBackToTemplateWithoutApiKey() throws Exception {
+        mockMvc.perform(post("/api/comment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"game\":\"원신\",\"pullTerm\":\"기원\",\"topRarityLabel\":\"5성\",\"overallTopPercent\":12.3,\"pools\":[]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("template"))
+                .andExpect(jsonPath("$.text", containsString("상위 12.3%")));
+    }
+
+    @Test
+    void rejectsOutOfRangeSummary() throws Exception {
+        mockMvc.perform(post("/api/comment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"game\":\"원신\",\"pullTerm\":\"기원\",\"topRarityLabel\":\"5성\",\"overallTopPercent\":250,\"pools\":[]}"))
+                .andExpect(status().isBadRequest());
+    }
+}

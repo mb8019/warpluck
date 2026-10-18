@@ -1,32 +1,46 @@
 import { useState, type FormEvent } from 'react'
+import { josa } from '../format'
+import { GUIDES, scriptCommand } from '../games'
+import type { GameInfo } from '../types'
 
-type Mode = 'url' | 'file' | 'demo'
+type Mode = 'url' | 'uid' | 'file' | 'demo'
 
 interface Props {
-  loading: boolean
+  game: GameInfo
+  busy: boolean
   onUrl: (url: string, fullHistory: boolean) => void
+  onUid: (uid: string) => void
   onFile: (file: File, fullHistory: boolean) => void
   onDemo: () => void
 }
 
-const SCRIPT_COMMAND = 'powershell -ExecutionPolicy Bypass -File "$HOME\\Downloads\\get-warp-url.ps1"'
+const TABS: [Mode, string][] = [
+  ['url', 'URL로 불러오기'],
+  ['uid', 'UID로 보기'],
+  ['file', '파일 가져오기'],
+  ['demo', '샘플 체험'],
+]
 
-export function InputPanel({ loading, onUrl, onFile, onDemo }: Props) {
+export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo }: Props) {
+  const guide = GUIDES[game.slug]
   const [mode, setMode] = useState<Mode>('url')
   const [url, setUrl] = useState('')
+  const [uid, setUid] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [fullHistory, setFullHistory] = useState(false)
   const [copied, setCopied] = useState(false)
+  const command = scriptCommand(game.slug)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (mode === 'url' && url.trim()) onUrl(url, fullHistory)
+    if (mode === 'uid' && uid.trim()) onUid(uid.trim())
     if (mode === 'file' && file) onFile(file, fullHistory)
   }
 
   const copyCommand = async () => {
     try {
-      await navigator.clipboard.writeText(SCRIPT_COMMAND)
+      await navigator.clipboard.writeText(command)
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     } catch {
@@ -34,18 +48,23 @@ export function InputPanel({ loading, onUrl, onFile, onDemo }: Props) {
     }
   }
 
+  const fullHistoryBox = (
+    <label className="checkbox" htmlFor="full-history">
+      <input id="full-history" type="checkbox" checked={fullHistory} onChange={(event) => setFullHistory(event.target.checked)} />
+      <span>
+        첫 {game.pullTerm}부터 기록이 다 있어요
+        <span className="muted"> · 계정을 만든 지 {guide.retention} 이내라면 체크</span>
+      </span>
+    </label>
+  )
+
   return (
     <section className="card input-panel">
-      <div className="tabs" role="tablist">
-        {(
-          [
-            ['url', 'URL로 불러오기'],
-            ['file', '파일 가져오기'],
-            ['demo', '샘플로 체험'],
-          ] as const
-        ).map(([value, label]) => (
+      <div className="tabs" role="tablist" aria-label="불러오는 방법">
+        {TABS.map(([value, label]) => (
           <button
             key={value}
+            id={`tab-${value}`}
             type="button"
             role="tab"
             aria-selected={mode === value}
@@ -59,65 +78,98 @@ export function InputPanel({ loading, onUrl, onFile, onDemo }: Props) {
 
       {mode === 'demo' ? (
         <div className="tab-body">
-          <p className="muted">
-            게임이 없어도 괜찮아요. 확률 모델대로 만든 가상의 워프 기록으로 분석 결과를 미리 볼 수 있어요. 누를 때마다
-            다른 운이 나와요.
+          <p>
+            게임이 없어도 괜찮아요. 확률 모델대로 만든 가상의 {game.label} 기록으로 분석 결과를 미리 볼 수 있어요.
+            누를 때마다 다른 운이 나와요.
           </p>
-          <button type="button" className="primary" disabled={loading} onClick={onDemo}>
-            {loading ? '분석 중…' : '랜덤 샘플 기록 분석하기'}
+          <button type="button" className="primary" disabled={busy} onClick={onDemo}>
+            {busy ? '분석하는 중…' : '샘플 기록으로 분석하기'}
           </button>
         </div>
       ) : (
         <form className="tab-body" onSubmit={submit}>
-          {mode === 'url' ? (
+          {mode === 'url' && (
             <>
               <ol className="steps">
-                <li>PC에서 게임을 켜고 워프 화면의 <b>기록</b>을 한 번 열어 주세요.</li>
                 <li>
-                  <a href="/get-warp-url.ps1" download>
+                  PC에서 {josa(game.label, '을', '를')} 켜고 <b>{guide.historyPlace}</b>을 한 번 열어 주세요.
+                </li>
+                <li>
+                  <a href="/get-gacha-url.ps1" download>
                     URL 추출 스크립트
                   </a>
-                  를 받아서 PowerShell에서 실행하면 URL이 클립보드에 복사돼요.
+                  를 받아서 PowerShell에서 실행하면 기록 URL이 클립보드에 복사돼요.
                   <div className="command">
-                    <code>{SCRIPT_COMMAND}</code>
+                    <code>{command}</code>
                     <button type="button" className="ghost" onClick={copyCommand}>
-                      {copied ? '복사됨' : '복사'}
+                      {copied ? '복사됨' : '명령 복사'}
                     </button>
                   </div>
                 </li>
-                <li>아래에 붙여넣고 분석하기를 눌러 주세요.</li>
+                <li>아래 칸에 붙여넣고 분석하기를 눌러 주세요.</li>
               </ol>
+              <label className="field-label" htmlFor="gacha-url">
+                기록 URL
+              </label>
               <textarea
+                id="gacha-url"
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
-                placeholder="https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?authkey=…"
+                placeholder={guide.urlExample}
                 rows={3}
                 spellCheck={false}
-                aria-label="워프 기록 URL"
               />
               <p className="hint">
-                URL은 약 24시간 동안 워프 기록을 조회만 할 수 있는 링크예요. 서버에 저장하지 않고 분석에만 써요.
+                URL은 약 24시간 동안 {game.pullTerm} 기록을 조회만 할 수 있는 링크예요. 서버에 저장하지 않아요.
+              </p>
+              {fullHistoryBox}
+            </>
+          )}
+          {mode === 'uid' && (
+            <>
+              <p>
+                기록 URL로 한 번 불러온 뒤 <b>UID로 저장</b>한 계정은 UID만 입력해도 결과를 볼 수 있어요.
+              </p>
+              <label className="field-label" htmlFor="uid-input">
+                {game.label} UID
+              </label>
+              <input
+                id="uid-input"
+                className="text-input"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="예: 812345678"
+                value={uid}
+                onChange={(event) => setUid(event.target.value.replace(/\D/g, ''))}
+                maxLength={12}
+              />
+              <p className="hint">
+                호요버스는 UID만으로는 {game.pullTerm} 기록을 주지 않아서, 저장한 적이 없는 UID는 볼 수 없어요.
               </p>
             </>
-          ) : (
+          )}
+          {mode === 'file' && (
             <>
-              <p className="muted">다른 기록 사이트에서 내보낸 UIGF v4 또는 SRGF 형식의 JSON 파일을 올려 주세요.</p>
+              <p>다른 기록 사이트에서 내보낸 UIGF v4 파일을 올려 주세요. (원신 UIGF v3, 스타레일 SRGF도 돼요)</p>
+              <label className="field-label" htmlFor="file-input">
+                기록 파일 (.json)
+              </label>
               <input
+                id="file-input"
                 type="file"
                 accept="application/json,.json"
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                aria-label="기록 파일"
               />
+              <p className="hint">파일은 UID를 확인할 수 없어서 분석만 하고 저장하지 않아요.</p>
+              {fullHistoryBox}
             </>
           )}
-          <label className="checkbox">
-            <input type="checkbox" checked={fullHistory} onChange={(event) => setFullHistory(event.target.checked)} />
-            <span>
-              첫 워프부터 기록이 다 있어요 <span className="muted">(계정을 만든 지 6개월 이내라면 체크)</span>
-            </span>
-          </label>
-          <button type="submit" className="primary" disabled={loading || (mode === 'url' ? !url.trim() : !file)}>
-            {loading ? '기록 불러오는 중…' : '분석하기'}
+          <button
+            type="submit"
+            className="primary"
+            disabled={busy || (mode === 'url' ? !url.trim() : mode === 'uid' ? uid.length < 6 : !file)}
+          >
+            {busy ? '불러오는 중…' : mode === 'uid' ? 'UID로 보기' : '분석하기'}
           </button>
         </form>
       )}

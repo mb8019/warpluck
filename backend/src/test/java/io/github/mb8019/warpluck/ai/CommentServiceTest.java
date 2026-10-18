@@ -26,7 +26,7 @@ class CommentServiceTest {
     }
 
     private static LuckSummary summary(double top) {
-        return new LuckSummary(top, List.of());
+        return new LuckSummary("붕괴: 스타레일", "워프", "5성", top, List.of());
     }
 
     @Test
@@ -61,12 +61,15 @@ class CommentServiceTest {
 
     @Test
     void templateMentionsPercentileAndFiftyFifty() {
-        LuckSummary summary = new LuckSummary(7.1, List.of(new LuckSummary.PoolSummary(
-                "캐릭터 이벤트 워프", 300, 5, 12, true, 45.0, 7.1,
+        LuckSummary summary = new LuckSummary("붕괴: 스타레일", "워프", "5성", 7.1, List.of(new LuckSummary.PoolSummary(
+                "캐릭터 이벤트 워프", 300, 5, 12, true, 45.0, 62.3, 7.1,
                 new LuckSummary.FiftyFiftySummary(4, 3, 18.8), null, null)));
 
         String text = new TemplateCommentGenerator().text(summary);
 
-        assertThat(text).contains("상위 7.1%", "4번 중 3번", "픽업 확정");
+        assertThat(text).contains("상위 7.1%", "4번 중 3번", "캐릭터 이벤트 워프는 다음 5성이 픽업 확정");
+
+        LuckSummary zzz = new LuckSummary("젠레스 존 제로", "신호 탐색", "S급", 80.0, List.of());
+        assertThat(new TemplateCommentGenerator().text(zzz)).contains("다음 신호 탐색은");
     }
 }

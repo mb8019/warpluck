@@ -1,8 +1,26 @@
-// 백엔드 응답 타입 (io.github.mb8019.warpluck.analysis 패키지의 record와 같은 모양)
+// 백엔드 응답 타입 (io.github.mb8019.warpluck 의 record와 같은 모양)
 
-export type GachaPool = 'CHARACTER_EVENT' | 'LIGHT_CONE_EVENT' | 'STANDARD' | 'DEPARTURE'
+export type GameSlug = 'genshin' | 'starrail' | 'zzz'
 
 export type Outcome = 'WON' | 'LOST' | 'GUARANTEED' | 'UNKNOWN' | 'NONE'
+
+export interface BannerInfo {
+  key: string
+  label: string
+  hardPity: number
+  softPityStart: number
+  scored: boolean
+  hasFeatured: boolean
+  featuredRate: number
+}
+
+export interface GameInfo {
+  slug: GameSlug
+  label: string
+  pullTerm: string
+  topRarityLabel: string
+  banners: BannerInfo[]
+}
 
 export interface FiveStarPull {
   name: string | null
@@ -15,11 +33,11 @@ export interface FiveStarPull {
 
 export interface LuckScore {
   fiveStarCount: number
-  /** 5성들을 얻는 데 쓴 횟수 */
+  /** 최고 등급들을 얻는 데 쓴 횟수 */
   completedPulls: number
   /** 계산에 쓴 전체 횟수 (진행 중인 횟수 포함) */
   pulls: number
-  /** 5성이 없으면 null */
+  /** 최고 등급이 없으면 null */
   averagePity: number | null
   expectedAveragePity: number
   topPercent: number
@@ -33,7 +51,7 @@ export interface FiftyFifty {
 }
 
 export interface PoolReport {
-  pool: GachaPool
+  banner: string
   label: string
   totalPulls: number
   fourStarCount: number
@@ -51,14 +69,63 @@ export interface PoolReport {
 export type LuckSummary = Record<string, unknown>
 
 export interface AnalysisReport {
+  game: GameSlug
   uid: string | null
   fullHistory: boolean
+  recordCount: number
   pools: PoolReport[]
   overall: LuckScore | null
   summary: LuckSummary
+}
+
+export interface FetchProgress {
+  bannerLabel: string
+  bannerIndex: number
+  bannerCount: number
+  page: number
+  totalRecords: number
+}
+
+export interface SavedInfo {
+  updatedAt: string
+  storedRecords: number
+  addedRecords: number
+}
+
+export interface JobView {
+  id: string
+  game: GameSlug
+  status: 'RUNNING' | 'DONE' | 'FAILED'
+  progress: FetchProgress | null
+  report: AnalysisReport | null
+  error: { status: number; detail: string } | null
+  saved: SavedInfo | null
+  savable: boolean
+}
+
+export interface PlayerProfile {
+  nickname: string
+  level: number | null
+  levelLabel: string
+  signature: string | null
+}
+
+/** UID로 본 결과. 저장한 적이 없는 UID는 report가 없고 공개 프로필만 있을 수 있다 */
+export interface PlayerView {
+  profile: PlayerProfile | null
+  report: AnalysisReport | null
+  updatedAt: string | null
+  recordCount: number
 }
 
 export interface GeneratedComment {
   text: string
   source: 'claude' | 'template' | 'fallback'
 }
+
+/** 화면에 띄운 결과가 어디서 왔는지 (저장 버튼 등 표시가 달라진다) */
+export type ResultSource =
+  | { kind: 'url'; job: JobView }
+  | { kind: 'uid'; player: PlayerView; uid: string }
+  | { kind: 'file' }
+  | { kind: 'demo' }

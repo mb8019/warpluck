@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 class ClaudeCommentGeneratorTest {
 
-    private static final LuckSummary SUMMARY = new LuckSummary(12.3, List.of());
+    private static final LuckSummary SUMMARY = new LuckSummary("붕괴: 스타레일", "워프", "5성", 12.3, List.of());
 
     private final AnthropicClient client = mock(AnthropicClient.class, RETURNS_DEEP_STUBS);
     private final ClaudeCommentGenerator generator = new ClaudeCommentGenerator(

@@ -1,16 +1,40 @@
 package io.github.mb8019.warpluck.config;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+import io.github.mb8019.warpluck.game.ItemKind;
+
+/**
+ * @param standardPools 게임 slug별 상시 최고 등급 아이템. 이벤트 배너에서 이게 나오면 픽뚫이다.
+ */
 @ConfigurationProperties("warpluck")
 public record WarpLuckProperties(
-        Set<String> standardFiveStars,
+        Map<String, List<StandardItem>> standardPools,
         Hoyo hoyo,
-        Ai ai) {
+        Ai ai,
+        Enka enka) {
+
+    /**
+     * UID 공개 프로필(닉네임·레벨) 조회. 뽑기 기록은 주지 않는다.
+     *
+     * @param baseUrl 테스트에서 바꿀 수 있게 설정으로 둔다
+     */
+    public record Enka(boolean enabled, String baseUrl, Duration timeout) {
+    }
+
+    /**
+     * @param id        기록의 item_id (원신 기록 API는 item_id를 비워서 줘서 이름으로도 찾는다)
+     * @param names     한국어·영어 이름
+     * @param since     이 날짜부터 상시 (그 전에는 자기 픽업 배너가 있던 한정이라 나와도 픽뚫이 아님). 없으면 처음부터 상시
+     * @param ambiguous 픽뚫로도, 자기 복각 픽업으로도 나올 수 있는 아이템 (스타레일 「별빛 인연의 초대」 후보)
+     */
+    public record StandardItem(String id, ItemKind kind, List<String> names, LocalDate since, boolean ambiguous) {
+    }
 
     /**
      * @param allowedHostSuffixes 워프 기록 URL로 허용할 호스트 (SSRF 방지용 화이트리스트)

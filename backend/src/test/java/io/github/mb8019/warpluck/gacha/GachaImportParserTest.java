@@ -1,0 +1,116 @@
+package io.github.mb8019.warpluck.gacha;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.mb8019.warpluck.config.UserFacingException;
+import io.github.mb8019.warpluck.game.Game;
+import tools.jackson.databind.json.JsonMapper;
+
+class GachaImportParserTest {
+
+    private final GachaImportParser parser = new GachaImportParser(JsonMapper.builder().build());
+
+    @Test
+    void readsUigfV4HkrpgAccounts() {
+        String json = """
+                {"info":{"export_app":"test","version":"v4.0"},
+                 "hkrpg":[{"uid":"812345678","timezone":8,"lang":"ko-kr","list":[
+                   {"gacha_id":"2001","gacha_type":"11","item_id":"1302","count":"1","time":"2026-05-01 12:00:00",
+                    "name":"픽업","item_type":"캐릭터","rank_type":"5","id":"1700000000000000002"},
+                   {"gacha_id":"2001","gacha_type":"11","item_id":"20000","count":"1","time":"2026-05-01 12:00:00",
+                    "name":"광추","item_type":"광추","rank_type":"3","id":"1700000000000000001"}]}]}
+                """;
+
+        List<GachaRecord> records = parse(json);
+
+        assertThat(records).hasSize(2);
+        assertThat(records.getFirst().uid()).isEqualTo("812345678");
+        assertThat(records.getFirst().rank()).isEqualTo(5);
+        assertThat(records.getFirst().gachaType()).isEqualTo("11");
+    }
+
+    @Test
+    void readsSrgfWithNumericFields() {
+        String json = """
+                {"info":{"uid":"812345678","srgf_version":"v1.0"},
+                 "list":[{"gacha_id":2001,"gacha_type":12,"item_id":23001,"time":"2026-05-01 12:00:00",
+                          "name":"광추","item_type":"광추","rank_type":5,"id":"1700000000000000003"}]}
+                """;
+
+        List<GachaRecord> records = parse(json);
+
+        assertThat(records).singleElement().satisfies(record -> {
+            assertThat(record.gachaType()).isEqualTo("12");
+            assertThat(record.itemId()).isEqualTo("23001");
+            assertThat(record.rank()).isEqualTo(5);
+            assertThat(record.uid()).isEqualTo("812345678");
+        });
+    }
+
+    @Test
+    void readsGenshinFromUigfV4AndLegacyV3() {
+        String v4 = """
+                {"info":{"version":"v4.0"},
+                 "hk4e":[{"uid":"812345678","timezone":8,"lang":"ko-kr","list":[
+                   {"gacha_type":"400","uigf_gacha_type":"301","item_id":"","count":"1","time":"2026-05-01 12:00:00",
+                    "name":"다이루크","item_type":"캐릭터","rank_type":"5","id":"1700000000000000002"}]}],
+                 "hkrpg":[{"uid":"800000000","list":[{"gacha_type":"11","id":"1","rank_type":"5"}]}]}
+                """;
+        String v3 = """
+                {"info":{"uid":"812345678","lang":"ko-kr","uigf_version":"v3.0"},
+                 "list":[{"gacha_type":"301","uigf_gacha_type":"301","name":"각청","rank_type":"5","id":"1700000000000000003"}]}
+                """;
+
+        assertThat(parse(Game.GENSHIN, v4)).singleElement().satisfies(record -> {
+            assertThat(record.gachaType()).isEqualTo("400");
+            assertThat(record.uid()).isEqualTo("812345678");
+            assertThat(record.name()).isEqualTo("다이루크");
+        });
+        assertThat(parse(Game.GENSHIN, v3)).extracting(GachaRecord::uid).containsExactly("812345678");
+    }
+
+    @Test
+    void readsZenlessFromUigfV4AndGroupsDetailedBannerNumbers() {
+        String v4 = """
+                {"info":{"version":"v4.0"},
+                 "nap":[{"uid":"1300000001","list":[
+                   {"gacha_type":"2001","item_id":"1181","name":"그레이스","rank_type":"4","id":"1700000000000000004"}]}]}
+                """;
+
+        assertThat(parse(Game.ZZZ, v4)).singleElement().satisfies(record -> {
+            assertThat(record.gachaType()).isEqualTo("2");
+            assertThat(record.rank()).isEqualTo(4);
+        });
+    }
+
+    @Test
+    void rejectsFileOfAnotherGame() {
+        String srgf = """
+                {"info":{"uid":"812345678","srgf_version":"v1.0"},"list":[{"gacha_type":"11","id":"1","rank_type":"5"}]}
+                """;
+
+        assertThatThrownBy(() -> parse(Game.GENSHIN, srgf))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessage("붕괴: 스타레일 기록 파일이에요. 위에서 붕괴: 스타레일을 고른 뒤 다시 올려 주세요.");
+    }
+
+    @Test
+    void rejectsBrokenOrEmptyFiles() {
+        assertThatThrownBy(() -> parse("{not json")).isInstanceOf(UserFacingException.class);
+        assertThatThrownBy(() -> parse("{\"hk4e\":[]}")).isInstanceOf(UserFacingException.class);
+    }
+
+    private List<GachaRecord> parse(String json) {
+        return parse(Game.STAR_RAIL, json);
+    }
+
+    private List<GachaRecord> parse(Game game, String json) {
+        return parser.parse(game, json.getBytes(StandardCharsets.UTF_8));
+    }
+}

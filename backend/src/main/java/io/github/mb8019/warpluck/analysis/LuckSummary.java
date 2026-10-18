@@ -16,8 +16,11 @@ import jakarta.validation.constraints.Size;
  * 클라이언트가 그대로 돌려보내므로 범위를 검증하고, record라 그대로 캐시 키로 쓴다.
  */
 public record LuckSummary(
+        @NotBlank @Size(max = 20) String game,
+        @NotBlank @Size(max = 10) String pullTerm,
+        @NotBlank @Size(max = 10) String topRarityLabel,
         @DecimalMin("0") @DecimalMax("100") Double overallTopPercent,
-        @NotNull @Size(max = 4) List<@Valid @NotNull PoolSummary> pools) {
+        @NotNull @Size(max = 5) List<@Valid @NotNull PoolSummary> pools) {
 
     public record PoolSummary(
             @NotBlank @Size(max = 20) String banner,
@@ -26,6 +29,7 @@ public record LuckSummary(
             @Min(0) @Max(90) int currentPity,
             Boolean guaranteed,
             @DecimalMin("1") @DecimalMax("90") Double averagePity,
+            @DecimalMin("1") @DecimalMax("90") Double expectedAveragePity,
             @DecimalMin("0") @DecimalMax("100") Double topPercent,
             @Valid FiftyFiftySummary fiftyFifty,
             @Valid Highlight luckiest,

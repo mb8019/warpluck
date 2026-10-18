@@ -12,16 +12,16 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import io.github.mb8019.warpluck.TestFixtures;
-import io.github.mb8019.warpluck.warp.GachaPool;
-import io.github.mb8019.warpluck.warp.WarpRecord;
+import io.github.mb8019.warpluck.game.Game;
+import io.github.mb8019.warpluck.gacha.GachaRecord;
 
 class PityAnalyzerTest {
 
-    private final PityAnalyzer analyzer = new PityAnalyzer(TestFixtures.properties());
+    private final PityAnalyzer analyzer = new PityAnalyzer(TestFixtures.standardPool());
 
     /** 10회째 픽업(승리) → 80회째 상시(픽뚫) → 75회째 픽업(확정) → 20회 진행 중 */
-    private static List<WarpRecord> characterEventHistory() {
-        List<WarpRecord> records = new ArrayList<>();
+    private static List<GachaRecord> characterEventHistory() {
+        List<GachaRecord> records = new ArrayList<>();
         long n = 0;
         n = appendSegment(records, n, 10, FEATURED_CHARACTER);
         n = appendSegment(records, n, 80, STANDARD_CHARACTER);
@@ -32,7 +32,7 @@ class PityAnalyzerTest {
         return records;
     }
 
-    private static long appendSegment(List<WarpRecord> records, long n, int pity, String fiveStarId) {
+    private static long appendSegment(List<GachaRecord> records, long n, int pity, String fiveStarId) {
         for (int i = 1; i < pity; i++) {
             records.add(pull(++n, "11", i % 10 == 0 ? "1001" : "20000", i % 10 == 0 ? 4 : 3));
         }
@@ -42,7 +42,7 @@ class PityAnalyzerTest {
 
     @Test
     void fullHistoryCountsEverySegment() {
-        PoolReport report = analyzer.analyze(GachaPool.CHARACTER_EVENT, characterEventHistory(), true);
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), characterEventHistory(), true);
 
         assertThat(report.totalPulls()).isEqualTo(185);
         assertThat(report.fiveStars()).extracting(FiveStarPull::pity).containsExactly(10, 80, 75);
@@ -64,7 +64,7 @@ class PityAnalyzerTest {
 
     @Test
     void truncatedHistoryExcludesFirstSegmentAndUnknownOutcome() {
-        PoolReport report = analyzer.analyze(GachaPool.CHARACTER_EVENT, characterEventHistory(), false);
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), characterEventHistory(), false);
 
         assertThat(report.fiveStars()).extracting(FiveStarPull::outcome)
                 .containsExactly(Outcome.UNKNOWN, Outcome.LOST, Outcome.GUARANTEED);
@@ -81,12 +81,12 @@ class PityAnalyzerTest {
 
     @Test
     void scoresLongDroughtEvenWithoutFiveStar() {
-        List<WarpRecord> records = new ArrayList<>();
+        List<GachaRecord> records = new ArrayList<>();
         for (int i = 1; i <= 80; i++) {
             records.add(pull(i, "11", "20000", 3));
         }
 
-        PoolReport report = analyzer.analyze(GachaPool.CHARACTER_EVENT, records, true);
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, true);
 
         assertThat(report.luck().fiveStarCount()).isZero();
         assertThat(report.luck().averagePity()).isNull();
@@ -94,30 +94,82 @@ class PityAnalyzerTest {
     }
 
     @Test
+    void invitationCandidateIsUnknownUnlessGuaranteed() {
+        PityAnalyzer real = new PityAnalyzer(new io.github.mb8019.warpluck.game.StandardPool(new io.github.mb8019.warpluck.config.WarpLuckProperties(
+                java.util.Map.of("starrail", List.of(
+                        new io.github.mb8019.warpluck.config.WarpLuckProperties.StandardItem("1003", io.github.mb8019.warpluck.game.ItemKind.CHARACTER, List.of("히메코"), null, false),
+                        new io.github.mb8019.warpluck.config.WarpLuckProperties.StandardItem("1205", io.github.mb8019.warpluck.game.ItemKind.CHARACTER, List.of("블레이드"), java.time.LocalDate.of(2025, 4, 9), true))),
+                TestFixtures.properties().hoyo(), TestFixtures.properties().ai(), TestFixtures.properties().enka())));
+        List<GachaRecord> records = new ArrayList<>();
+        long n = 0;
+        n = appendSegment(records, n, 30, FEATURED_CHARACTER);  // 승리
+        n = appendSegment(records, n, 30, "1205");               // 초대 후보: 픽뚫인지 복각인지 모름
+        n = appendSegment(records, n, 30, FEATURED_CHARACTER);  // 확정 여부를 모르니 판정 불가
+        n = appendSegment(records, n, 30, STANDARD_CHARACTER);  // 상시: 확실한 픽뚫
+        appendSegment(records, n, 30, "1205");                  // 픽뚫 다음이라 확정 픽업
+
+        PoolReport report = real.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, true);
+
+        assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(
+                Outcome.WON, Outcome.UNKNOWN, Outcome.UNKNOWN, Outcome.LOST, Outcome.GUARANTEED);
+        assertThat(report.fiftyFifty().played()).isEqualTo(2);
+        assertThat(report.fiftyFifty().won()).isEqualTo(1);
+    }
+
+    @Test
+    void zenlessCountsRankFourAsTop() {
+        List<GachaRecord> records = List.of(
+                pull(1, "2", "20000", 2), pull(2, "2", "1001", 3), pull(3, "2", "1181", 4));
+
+        PoolReport report = analyzer.analyze(Game.ZZZ, TestFixtures.banner(Game.ZZZ, "AGENT_EVENT"), records, true);
+
+        assertThat(report.fiveStars()).extracting(FiveStarPull::pity).containsExactly(3);
+        assertThat(report.fourStarCount()).isEqualTo(1);
+        assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.LOST);
+    }
+
+    @Test
+    void genshinDetectsLossByNameAndKeepsBannerTwoInSamePity() {
+        List<GachaRecord> records = new ArrayList<>();
+        for (int i = 1; i < 40; i++) {
+            records.add(pull(i, i % 2 == 0 ? "301" : "400", "", 3));
+        }
+        records.add(new GachaRecord(Long.toString(1_700_000_000_000_000_040L), "812345678", "400", "0", "", "다이루크",
+                "캐릭터", 5, "2026-05-01 12:00:00"));
+
+        PoolReport report = analyzer.analyze(Game.GENSHIN, TestFixtures.banner(Game.GENSHIN, "CHARACTER_EVENT"),
+                records, true);
+
+        assertThat(report.fiveStars()).extracting(FiveStarPull::pity).containsExactly(40);
+        assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.LOST);
+        assertThat(report.guaranteed()).isTrue();
+    }
+
+    @Test
     void sortsByIdRegardlessOfInputOrder() {
-        List<WarpRecord> shuffled = new ArrayList<>(characterEventHistory());
+        List<GachaRecord> shuffled = new ArrayList<>(characterEventHistory());
         Collections.shuffle(shuffled, new java.util.Random(7));
 
-        PoolReport report = analyzer.analyze(GachaPool.CHARACTER_EVENT, shuffled, true);
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), shuffled, true);
 
         assertThat(report.fiveStars()).extracting(FiveStarPull::pity).containsExactly(10, 80, 75);
     }
 
     @Test
     void lossLeavesNextFiveStarGuaranteed() {
-        List<WarpRecord> records = new ArrayList<>();
+        List<GachaRecord> records = new ArrayList<>();
         appendSegment(records, 0, 70, STANDARD_CHARACTER);
 
-        PoolReport report = analyzer.analyze(GachaPool.CHARACTER_EVENT, records, false);
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, false);
 
         assertThat(report.guaranteed()).isTrue();
     }
 
     @Test
     void standardPoolHasNoFeaturedJudgement() {
-        List<WarpRecord> records = List.of(pull(1, "1", STANDARD_CHARACTER, 5), pull(2, "1", "20000", 3));
+        List<GachaRecord> records = List.of(pull(1, "1", STANDARD_CHARACTER, 5), pull(2, "1", "20000", 3));
 
-        PoolReport report = analyzer.analyze(GachaPool.STANDARD, records, true);
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "STANDARD"), records, true);
 
         assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.NONE);
         assertThat(report.guaranteed()).isNull();
@@ -127,16 +179,16 @@ class PityAnalyzerTest {
 
     @Test
     void departureIsNotScored() {
-        List<WarpRecord> records = List.of(pull(1, "2", STANDARD_CHARACTER, 5));
+        List<GachaRecord> records = List.of(pull(1, "2", STANDARD_CHARACTER, 5));
 
-        assertThat(analyzer.analyze(GachaPool.DEPARTURE, records, true).luck()).isNull();
+        assertThat(analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "DEPARTURE"), records, true).luck()).isNull();
     }
 
     @Test
     void departureNeverReportsExcludedPulls() {
-        List<WarpRecord> records = List.of(pull(1, "2", "20000", 3), pull(2, "2", STANDARD_CHARACTER, 5));
+        List<GachaRecord> records = List.of(pull(1, "2", "20000", 3), pull(2, "2", STANDARD_CHARACTER, 5));
 
-        PoolReport report = analyzer.analyze(GachaPool.DEPARTURE, records, false);
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "DEPARTURE"), records, false);
 
         assertThat(report.excludedPulls()).isZero();
         assertThat(report.fiveStars()).extracting(FiveStarPull::counted).containsExactly(true);
@@ -145,9 +197,9 @@ class PityAnalyzerTest {
 
     @Test
     void pityWithoutAnyFiveStarIsALowerBoundWhenHistoryIsTruncated() {
-        List<WarpRecord> records = List.of(pull(1, "11", "20000", 3), pull(2, "11", "20000", 3));
+        List<GachaRecord> records = List.of(pull(1, "11", "20000", 3), pull(2, "11", "20000", 3));
 
-        PoolReport report = analyzer.analyze(GachaPool.CHARACTER_EVENT, records, false);
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, false);
 
         assertThat(report.currentPity()).isEqualTo(2);
         assertThat(report.currentPityExact()).isFalse();

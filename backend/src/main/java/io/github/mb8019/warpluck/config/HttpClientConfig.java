@@ -2,6 +2,7 @@ package io.github.mb8019.warpluck.config;
 
 import java.net.ProxySelector;
 import java.net.http.HttpClient;
+import java.time.Duration;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,16 +15,30 @@ public class HttpClientConfig {
     /** 리다이렉트를 따라가지 않아야 화이트리스트 밖 주소로 끌려가지 않는다 */
     @Bean
     RestClient hoyoRestClient(WarpLuckProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.hoyo().timeout()))
+                .defaultHeader("User-Agent", "warpluck")
+                .build();
+    }
+
+    /** Enka는 요청마다 알아볼 수 있는 User-Agent를 보내 달라고 한다 */
+    @Bean
+    RestClient enkaRestClient(WarpLuckProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.enka().timeout()))
+                .baseUrl(properties.enka().baseUrl())
+                .defaultHeader("User-Agent", "warpluck/0.2 (gacha luck analyzer; github.com/mb8019/devops)")
+                .build();
+    }
+
+    private static JdkClientHttpRequestFactory requestFactory(Duration timeout) {
         HttpClient httpClient = HttpClient.newBuilder()
-                .connectTimeout(properties.hoyo().timeout())
+                .connectTimeout(timeout)
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .proxy(ProxySelector.getDefault())
                 .build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
-        requestFactory.setReadTimeout(properties.hoyo().timeout());
-        return RestClient.builder()
-                .requestFactory(requestFactory)
-                .defaultHeader("User-Agent", "warpluck")
-                .build();
+        requestFactory.setReadTimeout(timeout);
+        return requestFactory;
     }
 }

@@ -1,11 +1,9 @@
-package io.github.mb8019.warpluck.warp;
+package io.github.mb8019.warpluck.gacha;
 
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,50 +14,55 @@ import org.springframework.web.client.RestClientException;
 
 import io.github.mb8019.warpluck.config.UserFacingException;
 import io.github.mb8019.warpluck.config.WarpLuckProperties;
+import io.github.mb8019.warpluck.game.BannerType;
+import io.github.mb8019.warpluck.game.Game;
 
-/** 붙여넣은 URL로 호요버스 워프 기록 API를 페이지 끝까지 읽는다. authkey가 담긴 URL은 로그에 남기지 않는다. */
+/** 붙여넣은 URL로 호요버스 뽑기 기록 API를 페이지 끝까지 읽는다. authkey가 담긴 URL은 로그에 남기지 않는다. */
 @Component
-public class HoyoWarpClient {
+public class HoyoGachaClient {
 
     static final int PAGE_SIZE = 20;
     private static final int TOO_FREQUENT = -110;
     private static final int MAX_ATTEMPTS = 3;
-    private static final Logger log = LoggerFactory.getLogger(HoyoWarpClient.class);
+    private static final Logger log = LoggerFactory.getLogger(HoyoGachaClient.class);
 
     private final RestClient restClient;
     private final WarpLuckProperties.Hoyo properties;
 
-    public HoyoWarpClient(RestClient hoyoRestClient, WarpLuckProperties properties) {
+    public HoyoGachaClient(RestClient hoyoRestClient, WarpLuckProperties properties) {
         this.restClient = hoyoRestClient;
         this.properties = properties.hoyo();
     }
 
-    public WarpUrl parseUrl(String raw) {
-        return WarpUrl.parse(raw, properties.allowedHostSuffixes());
+    public GachaUrl parseUrl(Game game, String raw) {
+        return GachaUrl.parse(raw, game, properties.allowedHostSuffixes());
     }
 
-    public Map<GachaPool, List<WarpRecord>> fetchAll(WarpUrl url) {
-        Map<GachaPool, List<WarpRecord>> byPool = new EnumMap<>(GachaPool.class);
-        for (GachaPool pool : GachaPool.values()) {
-            byPool.put(pool, fetchPool(url, pool));
+    /** 게임의 모든 배너를 차례로 읽는다 (동시에 읽으면 retcode -110으로 차단되기 쉽다) */
+    public List<GachaRecord> fetchAll(Game game, GachaUrl url, FetchProgress.Listener listener) {
+        List<GachaRecord> records = new ArrayList<>();
+        List<BannerType> banners = game.banners();
+        for (int i = 0; i < banners.size(); i++) {
+            fetchBanner(game, url, banners.get(i), i + 1, records, listener);
         }
-        return byPool;
+        return records;
     }
 
-    List<WarpRecord> fetchPool(WarpUrl url, GachaPool pool) {
-        List<WarpRecord> records = new ArrayList<>();
+    void fetchBanner(Game game, GachaUrl url, BannerType banner, int bannerIndex, List<GachaRecord> out,
+            FetchProgress.Listener listener) {
+        int before = out.size();
         String endId = "0";
         for (int page = 1; page <= properties.maxPagesPerPool(); page++) {
+            listener.onProgress(new FetchProgress(banner.label(), bannerIndex, game.banners().size(), page, out.size()));
             pause(properties.pageDelay());
-            List<HoyoResponse.Item> items = fetchPage(url.page(pool.gachaType(), page, PAGE_SIZE, endId));
-            items.forEach(item -> records.add(item.toRecord()));
+            List<HoyoResponse.Item> items = fetchPage(url.page(game.poolParam(), banner.queryValue(), page, PAGE_SIZE, endId));
+            items.forEach(item -> out.add(item.toRecord(banner)));
             if (items.size() < PAGE_SIZE) {
                 break;
             }
             endId = items.getLast().id();
         }
-        log.info("fetched {} records for {}", records.size(), pool);
-        return records;
+        log.info("fetched {} {} records for {}", out.size() - before, game.slug(), banner.key());
     }
 
     private List<HoyoResponse.Item> fetchPage(URI uri) {

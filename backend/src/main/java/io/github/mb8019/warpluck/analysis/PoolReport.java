@@ -2,9 +2,10 @@ package io.github.mb8019.warpluck.analysis;
 
 import java.util.List;
 
-import io.github.mb8019.warpluck.warp.GachaPool;
-
 /**
+ * @param banner           배너 묶음 키 (예: CHARACTER_EVENT)
+ * @param fourStarCount    그 아래 등급(4성 / A급) 개수
+ * @param fiveStars        최고 등급(5성 / S급) 기록
  * @param currentPity      마지막 5성 이후 진행 중인 횟수
  * @param currentPityExact false면 기록 시작 전 횟수를 몰라서 실제로는 더 많을 수 있음
  * @param guaranteed       다음 5성이 픽업 확정인지 (null = 모름 또는 픽업 없는 배너)
@@ -13,7 +14,7 @@ import io.github.mb8019.warpluck.warp.GachaPool;
  * @param fiftyFifty       픽업 판정이 한 번도 없으면 null
  */
 public record PoolReport(
-        GachaPool pool,
+        String banner,
         String label,
         int totalPulls,
         int fourStarCount,

@@ -27,6 +27,26 @@ class LuckCalculatorTest {
     }
 
     @Test
+    void everyGameModelReproducesItsOfficialConsolidatedRate() {
+        // 공지된 종합 확률: 캐릭터형 1.6%, 원신 무기 1.85%, 스타레일 광추 1.87%, 젠레스 W-엔진·Bangboo 2.0%
+        java.util.Map<String, Double> official = java.util.Map.of(
+                "genshin/CHARACTER_EVENT", 0.016, "genshin/WEAPON_EVENT", 0.0185, "genshin/STANDARD", 0.016,
+                "starrail/CHARACTER_EVENT", 0.016, "starrail/LIGHT_CONE_EVENT", 0.0187, "starrail/STANDARD", 0.016,
+                "zzz/AGENT_EVENT", 0.016, "zzz/W_ENGINE_EVENT", 0.02, "zzz/STANDARD", 0.016, "zzz/BANGBOO", 0.02);
+        for (io.github.mb8019.warpluck.game.Game game : io.github.mb8019.warpluck.game.Game.values()) {
+            for (io.github.mb8019.warpluck.game.BannerType banner : game.banners()) {
+                Double rate = official.get(game.slug() + "/" + banner.key());
+                if (rate == null) {
+                    continue;
+                }
+                assertThat(1 / expectedValue(pityDistribution(banner.model())))
+                        .as(game.slug() + "/" + banner.key())
+                        .isCloseTo(rate, within(0.0005));
+            }
+        }
+    }
+
+    @Test
     void noFiveStarYetMatchesClosedForm() {
         // 30회 동안 5성이 없을 확률은 0.994^30. 그보다 운이 좋은 사람은 그 밖의 전부, 같은 사람은 절반
         double nothing = Math.pow(0.994, 30);

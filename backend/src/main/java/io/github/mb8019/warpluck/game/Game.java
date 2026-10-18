@@ -1,0 +1,165 @@
+package io.github.mb8019.warpluck.game;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import io.github.mb8019.warpluck.luck.BannerModel;
+
+/**
+ * 지원하는 게임과 게임별 배너 구성.
+ *
+ * <p>확률 모델의 기본 확률·천장·픽업 확률은 게임 공지 기준이고, 소프트 천장 구간은 커뮤니티 추정치다.
+ * 각 모델의 평균 획득 횟수가 공지된 종합 확률과 맞는지는 테스트로 확인한다.
+ */
+public enum Game {
+
+    GENSHIN("genshin", "원신", "기원", "5성", "hk4e", "gacha_type", 5,
+            "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog",
+            "https://public-operation-hk4e.mihoyo.com/gacha_info/api/getGachaLog", List.of(
+            new BannerType("CHARACTER_EVENT", "캐릭터 이벤트 기원", "301", Set.of("301", "400"), Models.GENSHIN_CHARACTER, ItemKind.CHARACTER, true, true),
+            new BannerType("WEAPON_EVENT", "무기 이벤트 기원", "302", Set.of("302"), Models.GENSHIN_WEAPON, ItemKind.EQUIPMENT, true, true),
+            new BannerType("STANDARD", "상시 기원", "200", Set.of("200"), Models.GENSHIN_STANDARD, ItemKind.CHARACTER, false, true),
+            new BannerType("CHRONICLED", "묶음 기원", "500", Set.of("500"), Models.GENSHIN_STANDARD, ItemKind.CHARACTER, false, true),
+            new BannerType("BEGINNER", "초보자 기원", "100", Set.of("100"), Models.GENSHIN_BEGINNER, ItemKind.CHARACTER, false, false))),
+
+    STAR_RAIL("starrail", "붕괴: 스타레일", "워프", "5성", "hkrpg", "gacha_type", 5,
+            "https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog",
+            "https://public-operation-hkrpg.mihoyo.com/common/gacha_record/api/getGachaLog", List.of(
+            new BannerType("CHARACTER_EVENT", "캐릭터 이벤트 워프", "11", Set.of("11"), Models.HSR_CHARACTER, ItemKind.CHARACTER, true, true),
+            new BannerType("LIGHT_CONE_EVENT", "광추 이벤트 워프", "12", Set.of("12"), Models.HSR_LIGHT_CONE, ItemKind.EQUIPMENT, true, true),
+            new BannerType("STANDARD", "상시 워프", "1", Set.of("1"), Models.HSR_CHARACTER, ItemKind.CHARACTER, false, true),
+            new BannerType("DEPARTURE", "초심자 워프", "2", Set.of("2"), Models.HSR_DEPARTURE, ItemKind.CHARACTER, false, false))),
+
+    ZZZ("zzz", "젠레스 존 제로", "변조", "S급", "nap", "real_gacha_type", 4,
+            "https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog",
+            "https://public-operation-nap.mihoyo.com/common/gacha_record/api/getGachaLog", List.of(
+            new BannerType("AGENT_EVENT", "독점 채널", "2", Set.of("2"), Models.ZZZ_AGENT, ItemKind.CHARACTER, true, true),
+            new BannerType("W_ENGINE_EVENT", "W-엔진 채널", "3", Set.of("3"), Models.ZZZ_W_ENGINE, ItemKind.EQUIPMENT, true, true),
+            new BannerType("STANDARD", "일반 채널", "1", Set.of("1"), Models.ZZZ_AGENT, ItemKind.CHARACTER, false, true),
+            new BannerType("BANGBOO", "Bangboo 채널", "5", Set.of("5"), Models.ZZZ_BANGBOO, ItemKind.BANGBOO, false, true)));
+
+    private final String slug;
+    private final String label;
+    private final String pullTerm;
+    private final String topRarityLabel;
+    private final String hostKeyword;
+    private final String poolParam;
+    private final int topRank;
+    private final String globalApi;
+    private final String chinaApi;
+    private final List<BannerType> banners;
+
+    Game(String slug, String label, String pullTerm, String topRarityLabel, String hostKeyword, String poolParam,
+            int topRank, String globalApi, String chinaApi, List<BannerType> banners) {
+        this.slug = slug;
+        this.label = label;
+        this.pullTerm = pullTerm;
+        this.topRarityLabel = topRarityLabel;
+        this.hostKeyword = hostKeyword;
+        this.poolParam = poolParam;
+        this.topRank = topRank;
+        this.globalApi = globalApi;
+        this.chinaApi = chinaApi;
+        this.banners = banners;
+    }
+
+    public static Optional<Game> fromSlug(String slug) {
+        return Arrays.stream(values()).filter(game -> game.slug.equals(slug)).findFirst();
+    }
+
+    /** API 호스트 이름으로 게임을 알아낸다 (예: public-operation-hk4e-sg → 원신). 모르는 호스트면 빈 값 */
+    public static Optional<Game> fromHost(String host) {
+        return Arrays.stream(values()).filter(game -> host.contains(game.hostKeyword)).findFirst();
+    }
+
+    /** URL의 game_biz 값(hk4e_global, hkrpg_cn, nap_global …)으로 게임을 알아낸다 */
+    public static Optional<Game> fromGameBiz(String gameBiz) {
+        return Arrays.stream(values()).filter(game -> gameBiz.startsWith(game.hostKeyword + "_")).findFirst();
+    }
+
+    /** 기록 API 주소. 중국 서버(mihoyo.com)와 글로벌 서버(hoyoverse.com)가 다르다 */
+    public String apiEndpoint(boolean china) {
+        return china ? chinaApi : globalApi;
+    }
+
+    /** 게임 내 웹페이지 주소 경로에 들어가는 게임 키워드 (예: /hkrpg/event/…) */
+    public String keyword() {
+        return hostKeyword;
+    }
+
+    /** 기록의 gacha_type이 속한 배너 (지원하지 않는 배너면 빈 값) */
+    public Optional<BannerType> bannerOf(String gachaType) {
+        return banners.stream().filter(banner -> banner.recordTypes().contains(gachaType)).findFirst();
+    }
+
+    /**
+     * 기록의 gacha_type을 배너 묶음 값으로 맞춘다. 세부 배너 번호(예: 2001)를 주는 경우 앞자리로 묶는다.
+     * 모르는 값은 그대로 두며, 분석할 때 무시된다.
+     */
+    public String normalizeGachaType(String gachaType) {
+        if (bannerOf(gachaType).isPresent()) {
+            return gachaType;
+        }
+        if (gachaType.length() == 4 && bannerOf(gachaType.substring(0, 1)).isPresent()) {
+            return gachaType.substring(0, 1);
+        }
+        return gachaType;
+    }
+
+    /** 최고 등급인지 (젠레스 존 제로는 rank_type 4가 S급) */
+    public boolean isTop(int rank) {
+        return rank == topRank;
+    }
+
+    /** 그 아래 등급인지 (4성 / A급) */
+    public boolean isSecond(int rank) {
+        return rank == topRank - 1;
+    }
+
+    public String slug() {
+        return slug;
+    }
+
+    public String label() {
+        return label;
+    }
+
+    public String pullTerm() {
+        return pullTerm;
+    }
+
+    public String topRarityLabel() {
+        return topRarityLabel;
+    }
+
+    public String poolParam() {
+        return poolParam;
+    }
+
+    /** 최고 등급의 rank_type 값 (원신·스타레일 5, 젠레스 4) */
+    public int topRank() {
+        return topRank;
+    }
+
+    public List<BannerType> banners() {
+        return banners;
+    }
+
+    /** enum 생성자에서 static 필드를 참조할 수 없어서 따로 둔다 */
+    private static final class Models {
+        // 5.0부터 「별빛 포착」으로 픽업이 아닐 때 픽업이 나올 확률이 55% (공식 종합 확률)
+        static final BannerModel GENSHIN_CHARACTER = new BannerModel(0.006, 74, 0.06, 90, 0.55);
+        static final BannerModel GENSHIN_STANDARD = new BannerModel(0.006, 74, 0.06, 90, 1.0);
+        static final BannerModel GENSHIN_WEAPON = new BannerModel(0.007, 63, 0.07, 80, 0.75);
+        static final BannerModel GENSHIN_BEGINNER = new BannerModel(0.006, 74, 0.06, 90, 1.0);
+        static final BannerModel HSR_CHARACTER = BannerModel.CHARACTER;
+        static final BannerModel HSR_LIGHT_CONE = BannerModel.LIGHT_CONE;
+        static final BannerModel HSR_DEPARTURE = BannerModel.DEPARTURE;
+        static final BannerModel ZZZ_AGENT = new BannerModel(0.006, 74, 0.06, 90, 0.5);
+        // W-엔진·Bangboo: 기본 1%, 종합 2.0%가 되도록 소프트 천장을 65회부터 +6%로 둔다 (평균 49.9회)
+        static final BannerModel ZZZ_W_ENGINE = new BannerModel(0.01, 65, 0.06, 80, 0.75);
+        static final BannerModel ZZZ_BANGBOO = new BannerModel(0.01, 65, 0.06, 80, 1.0);
+    }
+}

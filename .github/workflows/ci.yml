@@ -46,3 +46,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker compose build
+        env:
+          # compose 파일 검증용 값 (빌드에는 쓰이지 않음)
+          POSTGRES_PASSWORD: ci

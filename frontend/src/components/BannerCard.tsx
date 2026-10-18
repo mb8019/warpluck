@@ -1,0 +1,160 @@
+import { useState } from 'react'
+import { grade, percent, toneOfPity } from '../format'
+import type { BannerInfo, FiveStarPull, GameInfo, Outcome, PoolReport } from '../types'
+
+const OUTCOME_LABEL: Record<Outcome, string | null> = {
+  WON: '픽업 승리',
+  LOST: '픽뚫',
+  GUARANTEED: '확정 픽업',
+  UNKNOWN: '판정 불가',
+  NONE: null,
+}
+
+const VISIBLE_PULLS = 8
+
+interface Props {
+  game: GameInfo
+  info: BannerInfo | undefined
+  report: PoolReport
+}
+
+function PityBar({ pity, hardPity, softPityStart }: { pity: number; hardPity: number; softPityStart: number }) {
+  return (
+    <span className="pity-bar" aria-hidden="true">
+      <span className={`pity-fill ${toneOfPity(pity, softPityStart)}`} style={{ width: `${(pity / hardPity) * 100}%` }} />
+      {softPityStart < hardPity && <span className="soft-tick" style={{ left: `${(softPityStart / hardPity) * 100}%` }} />}
+    </span>
+  )
+}
+
+function PullRow({ pull, hardPity, softPityStart }: { pull: FiveStarPull; hardPity: number; softPityStart: number }) {
+  const outcome = OUTCOME_LABEL[pull.outcome]
+  return (
+    <li className={pull.counted ? 'pull' : 'pull excluded'}>
+      <span className="pull-name">
+        <span className="pull-label" title={pull.name ?? undefined}>
+          {pull.name ?? '이름 없음'}
+        </span>
+        {outcome && <span className={`tag ${pull.outcome.toLowerCase()}`}>{outcome}</span>}
+      </span>
+      <PityBar pity={pull.pity} hardPity={hardPity} softPityStart={softPityStart} />
+      <span className="pull-pity">
+        {pull.pity}
+        <span className="unit">회</span>
+      </span>
+      {pull.time && <span className="pull-time">{pull.time.slice(0, 10)}</span>}
+    </li>
+  )
+}
+
+export function BannerCard({ game, info, report }: Props) {
+  const [expanded, setExpanded] = useState(false)
+  const { luck, fiftyFifty } = report
+  const softPityStart = info?.softPityStart ?? Math.round(report.hardPity * 0.82)
+  // 초심자 워프처럼 확률이 오르지 않고 천장만 있는 배너
+  const hasSoftPity = softPityStart < report.hardPity
+  // 최신 기록이 위로 오게
+  const pulls = [...report.fiveStars].reverse()
+  const shown = expanded ? pulls : pulls.slice(0, VISIBLE_PULLS)
+  const tone = luck ? grade(luck.topPercent).tone : null
+  const verdict = (() => {
+    if (!luck) return null
+    if (luck.averagePity === null) return `아직 ${game.topRarityLabel} 없이 ${luck.pulls}회째예요.`
+    const diff = luck.expectedAveragePity - luck.averagePity
+    return `${game.topRarityLabel} 평균 ${luck.averagePity}회 · 기대 ${luck.expectedAveragePity}회보다 ${Math.abs(diff).toFixed(1)}회 ${diff >= 0 ? '빨랐어요' : '늦었어요'}`
+  })()
+
+  return (
+    <section className="card banner" id={`banner-${report.banner}`} aria-labelledby={`banner-title-${report.banner}`}>
+      <header className="banner-head">
+        <div>
+          <h3 id={`banner-title-${report.banner}`}>{report.label}</h3>
+          {verdict && <p className="banner-verdict">{verdict}</p>}
+          {!luck && info && !info.scored && <p className="banner-verdict muted">확정 보상이 있는 배너라 운 계산에서 뺐어요.</p>}
+        </div>
+        {luck && tone && <span className={`badge large ${tone}`}>{percent(luck.topPercent)}</span>}
+      </header>
+
+      <dl className="stats">
+        <div>
+          <dt>총 {game.pullTerm}</dt>
+          <dd>{report.totalPulls.toLocaleString()}회</dd>
+        </div>
+        <div>
+          <dt>{game.topRarityLabel}</dt>
+          <dd>{report.fiveStars.length}개</dd>
+        </div>
+        {fiftyFifty && (
+          <div>
+            <dt>{fiftyFifty.winRate === 0.5 ? '50/50' : `${Math.round(fiftyFifty.winRate * 100)}/${Math.round((1 - fiftyFifty.winRate) * 100)}`}</dt>
+            <dd>
+              {fiftyFifty.played}전 {fiftyFifty.won}승<span className="sub">{percent(fiftyFifty.topPercent)}</span>
+            </dd>
+          </div>
+        )}
+        {report.guaranteed !== null && (
+          <div>
+            <dt>다음 {game.topRarityLabel}</dt>
+            <dd className={report.guaranteed ? 'good' : undefined}>
+              {report.guaranteed ? '픽업 확정' : `픽업 ${Math.round((info?.featuredRate ?? 0.5) * 100)}%`}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      <div className="current-pity">
+        <div className="current-pity-text">
+          <span>지금 진행 중</span>
+          <b>
+            {report.currentPity}
+            {report.currentPityExact ? '' : '+'}회
+          </b>
+          <span className="muted">
+            / 천장 {report.hardPity}회{hasSoftPity && ` · 소프트 천장 ${softPityStart}회부터`}
+          </span>
+        </div>
+        <PityBar pity={Math.min(report.currentPity, report.hardPity)} hardPity={report.hardPity} softPityStart={softPityStart} />
+      </div>
+
+      {pulls.length > 0 && (
+        <>
+          <div className="legend" aria-label="막대 색 설명">
+            <span>
+              <i className="swatch great" />
+              빨리
+            </span>
+            <span>
+              <i className="swatch fair" />
+              보통
+            </span>
+            <span>
+              <i className="swatch bad" />
+              {hasSoftPity ? '소프트 천장 이후' : '천장 근처'}
+            </span>
+            {hasSoftPity && (
+              <span>
+                <i className="swatch tick" />
+                소프트 천장
+              </span>
+            )}
+          </div>
+          <ul className="pulls">
+            {shown.map((pull, index) => (
+              <PullRow key={`${pull.itemId}-${pull.time}-${index}`} pull={pull} hardPity={report.hardPity} softPityStart={softPityStart} />
+            ))}
+          </ul>
+          {pulls.length > VISIBLE_PULLS && (
+            <button type="button" className="ghost more" onClick={() => setExpanded(!expanded)}>
+              {expanded ? '접기' : `전체 ${pulls.length}개 보기`}
+            </button>
+          )}
+        </>
+      )}
+      {report.excludedPulls > 0 && (
+        <p className="hint">
+          흐리게 표시한 첫 {game.topRarityLabel}({report.excludedPulls}회)은 기록 시작 전 진행 횟수를 몰라서 운 계산에서 뺐어요.
+        </p>
+      )}
+    </section>
+  )
+}
