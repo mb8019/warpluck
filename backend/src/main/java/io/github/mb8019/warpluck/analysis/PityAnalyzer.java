@@ -2,6 +2,7 @@ package io.github.mb8019.warpluck.analysis;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.stereotype.Component;
 
@@ -22,11 +23,17 @@ public class PityAnalyzer {
         this.standardPool = standardPool;
     }
 
-    /**
-     * @param fullHistory false면 게임이 6개월 기록만 주기 때문에 첫 5성 전 구간의 시작 천장 횟수를 모른다고 보고,
-     *                    그 구간을 운 계산에서 빼고 첫 픽업 판정도 UNKNOWN으로 둔다.
-     */
     public PoolReport analyze(Game game, BannerType pool, List<GachaRecord> records, boolean fullHistory) {
+        return analyze(game, pool, records, fullHistory, Set.of());
+    }
+
+    /**
+     * @param fullHistory false면 게임이 보관 기간(6개월~1년)치 기록만 주기 때문에 첫 최고 등급 전 구간의 시작 천장 횟수를
+     *                    모른다고 보고, 그 구간을 운 계산에서 빼고 첫 픽업 판정도 UNKNOWN으로 둔다.
+     * @param gapIds      바로 앞의 기록이 빠졌을 수 있는 기록 id. 그 앞뒤로 이어지는 구간은 기록 시작과 똑같이
+     *                    천장 횟수와 확정 여부를 모른다고 본다.
+     */
+    public PoolReport analyze(Game game, BannerType pool, List<GachaRecord> records, boolean fullHistory, Set<String> gapIds) {
         List<GachaRecord> sorted = records.stream().sorted(GachaRecord.CHRONOLOGICAL).toList();
         BannerModel model = pool.model();
 
@@ -34,12 +41,23 @@ public class PityAnalyzer {
         int pity = 0;
         int fourStars = 0;
         int excludedPulls = 0;
-        boolean seenFiveStar = false;
+        int gaps = 0;
+        // 지금 진행 중인 구간의 시작(직전 최고 등급 직후)을 아는지
+        boolean segmentKnown = fullHistory;
         Boolean guaranteed = pool.hasFeatured() && fullHistory ? Boolean.FALSE : null;
         int played = 0;
         int won = 0;
 
         for (GachaRecord record : sorted) {
+            if (gapIds.contains(record.id()) && !sorted.getFirst().id().equals(record.id())) {
+                // 사이에 사라진 기록이 있을 수 있다: 이 구간의 길이도, 그 사이에 픽뚫했는지도 모른다
+                segmentKnown = false;
+                guaranteed = null;
+                gaps++;
+            } else if (gapIds.contains(record.id())) {
+                // 이 배너의 저장된 첫 기록 앞이 끊긴 것: 기록 시작과 같다
+                gaps++;
+            }
             pity++;
             if (game.isSecond(record.rank())) {
                 fourStars++;
@@ -52,9 +70,13 @@ public class PityAnalyzer {
             if (pool.hasFeatured()) {
                 StandardPool.Match match = standardPool.match(game, record);
                 if (match == StandardPool.Match.STANDARD) {
-                    // 픽뚫은 상태를 몰라도 확실하다: 확정 상태에서는 상시가 나올 수 없으므로
+                    // 픽뚫은 상태를 몰라도 확실하다: 확정 상태에서는 상시가 나올 수 없으므로.
+                    // 다만 50/50 집계에는 직전 상태가 "확정 아님"으로 알려진 판정만 넣는다. 모르는 상태에서 진 것만 세면
+                    // (이긴 경우는 확정 픽업과 구분이 안 돼서 못 세므로) 패배 쪽으로 치우친다.
                     outcome = Outcome.LOST;
-                    played++;
+                    if (Boolean.FALSE.equals(guaranteed)) {
+                        played++;
+                    }
                     guaranteed = Boolean.TRUE;
                 } else if (match == StandardPool.Match.AMBIGUOUS && !Boolean.TRUE.equals(guaranteed)) {
                     // 픽뚫(초대 후보)인지 자기 복각 픽업인지 기록만으로는 알 수 없다. 이후 확정 여부도 모르게 된다
@@ -75,18 +97,25 @@ public class PityAnalyzer {
             }
 
             // 운 계산 대상이 아닌 배너(초심자)는 뺄 구간도 없다
-            boolean counted = !pool.scored() || fullHistory || seenFiveStar;
+            boolean counted = !pool.scored() || segmentKnown;
             if (!counted) {
                 excludedPulls += pity;
             }
             fiveStars.add(new FiveStarPull(record.name(), record.itemId(), record.time(), pity, outcome, counted));
-            seenFiveStar = true;
+            segmentKnown = true;
             pity = 0;
         }
 
-        // 마지막 5성 이후 구간은 시작점(천장 0)을 알 때만 계산에 넣을 수 있다
-        boolean startKnown = fullHistory || seenFiveStar;
-        LuckScore luck = pool.scored() && startKnown ? luckOf(model, fiveStars, pity) : null;
+        // 마지막 최고 등급 이후 구간은 시작점(천장 0)을 알 때만 계산에 넣을 수 있다
+        LuckScore luck = null;
+        if (pool.scored()) {
+            if (segmentKnown) {
+                luck = luckOf(model, fiveStars, pity);
+            } else if (fiveStars.stream().anyMatch(FiveStarPull::counted)) {
+                // 끊긴 구간 뒤로 아직 최고 등급이 없으면, 끊기기 전까지 완료된 구간만으로 계산한다
+                luck = luckOf(model, fiveStars, 0);
+            }
+        }
         FiftyFifty fiftyFifty = pool.hasFeatured() && played > 0
                 ? new FiftyFifty(played, won, model.featuredRate(),
                         displayPercent(LuckCalculator.coinTopPercent(played, won, model.featuredRate())))
@@ -100,9 +129,10 @@ public class PityAnalyzer {
                 List.copyOf(fiveStars),
                 model.hardPity(),
                 pity,
-                fullHistory || seenFiveStar,
+                segmentKnown,
                 pool.hasFeatured() ? guaranteed : null,
                 excludedPulls,
+                gaps,
                 luck,
                 fiftyFifty);
     }
@@ -116,13 +146,15 @@ public class PityAnalyzer {
             return null;
         }
         double expected = LuckCalculator.expectedValue(LuckCalculator.pityDistribution(model));
+        double topPercent = LuckCalculator.pityTopPercent(model, count, completedPulls, pulls);
         return new LuckScore(
                 count,
                 completedPulls,
                 pulls,
                 count == 0 ? null : round1((double) completedPulls / count),
                 round1(expected),
-                displayPercent(LuckCalculator.pityTopPercent(model, count, completedPulls, pulls)));
+                displayPercent(topPercent),
+                topPercent);
     }
 
     static double round1(double value) {

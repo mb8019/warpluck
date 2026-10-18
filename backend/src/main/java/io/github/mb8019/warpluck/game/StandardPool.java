@@ -40,9 +40,19 @@ public class StandardPool {
             return Match.NONE;
         }
         StandardItem item = found.get();
-        if (item.since() != null && pulledBefore(record, item.since())) {
-            // 상시(또는 초대 후보)에 들어오기 전에는 자기 픽업 배너에서만 나오던 한정이었다
-            return Match.NONE;
+        if (item.since() != null) {
+            if (pulledBefore(record, item.since().minusDays(1))) {
+                // 상시(또는 초대 후보)에 들어오기 전에는 자기 픽업 배너에서만 나오던 한정이었다
+                return Match.NONE;
+            }
+            if (pulledBefore(record, item.since())) {
+                // 기록 시각은 서버 지역 시간이라, 업데이트 당일 기록이 미국 서버(UTC-5)에서는 전날로 찍힌다
+                return Match.AMBIGUOUS;
+            }
+        }
+        if (item.ambiguousBefore() != null && pulledBefore(record, item.ambiguousBefore())) {
+            // 그 무렵에는 이 상시 아이템이 픽업으로 걸린 배너도 있어서, 픽뚫인지 픽업인지 기록만으로는 알 수 없다
+            return Match.AMBIGUOUS;
         }
         return item.ambiguous() ? Match.AMBIGUOUS : Match.STANDARD;
     }

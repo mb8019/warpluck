@@ -26,8 +26,6 @@ export const fetchGames = () => request<GameInfo[]>('/api/games')
 export const startAnalysis = (game: GameSlug, url: string, fullHistory: boolean) =>
   request<JobView>(`/api/games/${game}/analyze`, json({ url, fullHistory }))
 
-export const fetchJob = (id: string) => request<JobView>(`/api/jobs/${encodeURIComponent(id)}`)
-
 export const saveJob = (id: string) => request<JobView>(`/api/jobs/${encodeURIComponent(id)}/save`, { method: 'POST' })
 
 export const deleteSaved = (id: string) =>
@@ -47,12 +45,48 @@ export const fetchDemo = (game: GameSlug) =>
 
 export const fetchComment = (summary: LuckSummary) => request<GeneratedComment>('/api/comment', json(summary))
 
-/** 작업이 끝날 때까지 진행 상황을 받아 온다 */
-export async function waitForJob(id: string, onProgress: (job: JobView) => void, intervalMs = 700): Promise<JobView> {
+/** 서버가 잠깐 응답하지 못한 경우 (연결 끊김, 5xx) */
+class TransientError extends Error {}
+
+/**
+ * 작업이 끝날 때까지 진행 상황을 받아 온다. 기록이 많으면 수십 초 걸리므로, 한두 번 연결이 끊겨도 작업을 버리지 않고
+ * 잠깐 쉬었다가 다시 묻는다. keepGoing이 false가 되면 (다른 게임으로 바꿨을 때 등) 묻기를 그만둔다.
+ */
+export async function waitForJob(
+  id: string,
+  onProgress: (job: JobView) => void,
+  keepGoing: () => boolean = () => true,
+  intervalMs = 700,
+): Promise<JobView> {
+  let failures = 0
   for (;;) {
-    const job = await fetchJob(id)
+    let job: JobView
+    try {
+      job = await pollJob(id)
+      failures = 0
+    } catch (e) {
+      if (!(e instanceof TransientError) || ++failures > 4) throw e
+      await new Promise((resolve) => setTimeout(resolve, intervalMs * 2 ** failures))
+      if (!keepGoing()) throw new Error('취소됐어요.')
+      continue
+    }
     onProgress(job)
-    if (job.status !== 'RUNNING') return job
+    if (job.status !== 'RUNNING' || !keepGoing()) return job
     await new Promise((resolve) => setTimeout(resolve, intervalMs))
   }
+}
+
+async function pollJob(id: string): Promise<JobView> {
+  let response: Response
+  try {
+    response = await fetch(`/api/jobs/${encodeURIComponent(id)}`)
+  } catch {
+    throw new TransientError('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
+  }
+  if (!response.ok) {
+    const problem = await response.json().catch(() => null)
+    const message = problem?.detail ?? `요청에 실패했어요 (${response.status})`
+    throw response.status >= 500 ? new TransientError(message) : new Error(message)
+  }
+  return response.json() as Promise<JobView>
 }

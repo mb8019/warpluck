@@ -53,7 +53,10 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo }: Props) 
       <input id="full-history" type="checkbox" checked={fullHistory} onChange={(event) => setFullHistory(event.target.checked)} />
       <span>
         첫 {game.pullTerm}부터 기록이 다 있어요
-        <span className="muted"> · 계정을 만든 지 {guide.retention} 이내라면 체크</span>
+        <span className="muted">
+          {' '}
+          · 계정을 만든 지 {guide.retention} 이내라면 체크 (UID로 저장한 계정은 한 번 체크해 저장하면 계속 유지돼요)
+        </span>
       </span>
     </label>
   )
@@ -69,7 +72,11 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo }: Props) 
             role="tab"
             aria-selected={mode === value}
             className={mode === value ? 'tab active' : 'tab'}
-            onClick={() => setMode(value)}
+            onClick={() => {
+              setMode(value)
+              // 파일 칸은 탭을 바꾸면 비워진 채로 다시 그려지므로, 보이지 않는 파일이 올라가지 않게 같이 비운다
+              if (value !== 'file') setFile(null)
+            }}
           >
             {label}
           </button>

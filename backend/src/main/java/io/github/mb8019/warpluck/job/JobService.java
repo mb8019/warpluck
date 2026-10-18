@@ -5,9 +5,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 
 import jakarta.annotation.PreDestroy;
 
@@ -26,6 +28,8 @@ import io.github.mb8019.warpluck.gacha.GachaUrl;
 import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.store.GachaRecordStore;
+import io.github.mb8019.warpluck.store.SaveResult;
+import io.github.mb8019.warpluck.store.StoredHistory;
 import io.github.mb8019.warpluck.store.StoredPlayer;
 
 /**
@@ -36,15 +40,21 @@ import io.github.mb8019.warpluck.store.StoredPlayer;
 public class JobService {
 
     private static final Logger log = LoggerFactory.getLogger(JobService.class);
+    static final int MAX_CACHED_RECORDS = 300_000;
+    static final int MAX_RUNNING_JOBS = 32;
 
     private final HoyoGachaClient client;
     private final AnalysisService analysisService;
     private final GachaRecordStore store;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    /** 기록 수 기준으로 무게를 재서, 큰 계정이 많이 몰려도 메모리를 일정 이상 쓰지 않는다 */
     private final Cache<String, AnalysisJob> jobs = Caffeine.newBuilder()
             .expireAfterWrite(Duration.ofMinutes(30))
-            .maximumSize(10_000)
+            .maximumWeight(MAX_CACHED_RECORDS)
+            .weigher((String id, AnalysisJob job) -> 1 + job.records.size())
             .build();
+    /** 동시에 호요버스에서 기록을 받는 작업 수 */
+    private final Semaphore running = new Semaphore(MAX_RUNNING_JOBS);
 
     public JobService(HoyoGachaClient client, AnalysisService analysisService, GachaRecordStore store) {
         this.client = client;
@@ -53,9 +63,17 @@ public class JobService {
     }
 
     public JobView start(Game game, GachaUrl url, boolean fullHistory) {
+        if (!running.tryAcquire()) {
+            throw new UserFacingException(HttpStatus.SERVICE_UNAVAILABLE, "지금 기록을 불러오는 사람이 많아요. 잠시 후 다시 시도해 주세요.");
+        }
         AnalysisJob job = new AnalysisJob(UUID.randomUUID().toString(), game, fullHistory);
         jobs.put(job.id, job);
-        executor.submit(() -> run(job, url));
+        try {
+            executor.submit(() -> run(job, url));
+        } catch (RuntimeException e) {
+            running.release();
+            throw e;
+        }
         return job.view();
     }
 
@@ -63,26 +81,38 @@ public class JobService {
         try {
             List<GachaRecord> records = client.fetchAll(job.game, url, progress -> job.progress = progress);
             String uid = records.stream().map(GachaRecord::uid).filter(Objects::nonNull).findFirst().orElse(null);
+            List<GachaRecord> analyzed = records;
+            Set<String> gapIds = Set.of();
+            boolean fullHistory = job.fullHistory;
             if (uid != null) {
-                Optional<StoredPlayer> player = store.findPlayer(job.game, uid);
-                if (player.isPresent()) {
-                    // 이미 저장한 계정이면 새 기록을 추가하고, 6개월보다 오래된 기록까지 합쳐서 분석한다
-                    int added = store.save(job.game, uid, records, job.fullHistory);
-                    records = store.loadRecords(job.game, uid);
-                    job.saved = new JobView.Saved(Instant.now(), records.size(), added);
+                // 이미 저장한 계정이면 새 기록을 추가하고, 보관 기간보다 오래된 기록까지 합쳐서 분석한다
+                Optional<SaveResult> merged = store.mergeIfSaved(job.game, uid, records, job.fullHistory);
+                if (merged.isPresent()) {
+                    StoredHistory history = store.load(job.game, uid);
+                    analyzed = history.records();
+                    gapIds = history.gapIds();
+                    fullHistory = merged.get().fullHistory();
+                    job.saved = new JobView.Saved(Instant.now(), analyzed.size(), merged.get().addedRecords());
                 }
             }
+            // 저장할 때는 이번에 받은 기록만 있으면 된다 (저장된 기록 전체를 30분 동안 들고 있지 않는다)
             job.records = records;
             job.uid = uid;
-            job.report = analysisService.analyze(job.game, records, job.fullHistory);
+            job.report = analysisService.analyze(job.game, analyzed, fullHistory, gapIds);
             job.status = JobStatus.DONE;
         } catch (UserFacingException e) {
             job.error = new JobView.JobError(e.status().value(), e.getMessage());
             job.status = JobStatus.FAILED;
         } catch (RuntimeException e) {
-            log.error("analysis job failed", e);
+            // 메시지에는 요청 URL(authkey)이 들어 있을 수 있어서 예외 종류와 위치만 남긴다
+            log.error("analysis job failed: {} at {}", e.getClass().getName(),
+                    e.getStackTrace().length > 0 ? e.getStackTrace()[0] : "unknown");
             job.error = new JobView.JobError(500, "분석 중에 문제가 생겼어요. 잠시 후 다시 시도해 주세요.");
             job.status = JobStatus.FAILED;
+        } finally {
+            running.release();
+            // 기록 수에 맞춰 캐시 무게를 다시 잰다
+            jobs.put(job.id, job);
         }
     }
 
@@ -93,9 +123,9 @@ public class JobService {
     /** 받아온 기록을 UID로 저장한다. 이후에는 UID만 입력해도 결과를 볼 수 있다 */
     public JobView save(String id) {
         AnalysisJob job = findDone(id);
-        int added = store.save(job.game, job.uid, job.records, job.fullHistory);
+        SaveResult result = store.save(job.game, job.uid, job.records, job.fullHistory);
         int stored = store.findPlayer(job.game, job.uid).map(StoredPlayer::recordCount).orElse(0);
-        job.saved = new JobView.Saved(Instant.now(), stored, added);
+        job.saved = new JobView.Saved(Instant.now(), stored, result.addedRecords());
         return job.view();
     }
 

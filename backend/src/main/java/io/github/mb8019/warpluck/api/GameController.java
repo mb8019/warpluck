@@ -37,6 +37,7 @@ import io.github.mb8019.warpluck.job.JobView;
 import io.github.mb8019.warpluck.profile.EnkaClient;
 import io.github.mb8019.warpluck.profile.PlayerProfile;
 import io.github.mb8019.warpluck.store.GachaRecordStore;
+import io.github.mb8019.warpluck.store.StoredHistory;
 import io.github.mb8019.warpluck.store.StoredPlayer;
 
 @RestController
@@ -45,6 +46,8 @@ public class GameController {
 
     private static final Pattern UID = Pattern.compile("\\d{6,12}");
     private static final int UID_LOOKUPS_PER_MINUTE = 30;
+    /** 파일 분석은 서버에서만 계산하므로 큰 파일을 연달아 보내 서버를 느리게 만들지 못하게 한다 */
+    private static final int IMPORTS_PER_MINUTE = 10;
 
     private final HoyoGachaClient client;
     private final GachaImportParser importParser;
@@ -55,6 +58,7 @@ public class GameController {
     private final EnkaClient enka;
     private final FixedWindowRateLimiter analyzeLimiter;
     private final FixedWindowRateLimiter uidLimiter = new FixedWindowRateLimiter(UID_LOOKUPS_PER_MINUTE);
+    private final FixedWindowRateLimiter importLimiter = new FixedWindowRateLimiter(IMPORTS_PER_MINUTE);
 
     public GameController(
             HoyoGachaClient client,
@@ -101,8 +105,12 @@ public class GameController {
     public AnalysisReport importFile(
             @PathVariable("game") String slug,
             @RequestPart("file") MultipartFile file,
-            @RequestParam(defaultValue = "false") boolean fullHistory) {
+            @RequestParam(defaultValue = "false") boolean fullHistory,
+            HttpServletRequest servletRequest) {
         Game game = game(slug);
+        if (!importLimiter.tryAcquire(servletRequest.getRemoteAddr())) {
+            throw new UserFacingException(HttpStatus.TOO_MANY_REQUESTS, "파일 분석 요청이 너무 많아요. 1분 뒤에 다시 시도해 주세요.");
+        }
         byte[] json;
         try {
             json = file.getBytes();
@@ -144,7 +152,8 @@ public class GameController {
             }
             return new PlayerView(profile, null, null, 0);
         }
-        AnalysisReport report = analysisService.analyze(game, store.loadRecords(game, trimmed), player.get().fullHistory());
+        StoredHistory history = store.load(game, trimmed);
+        AnalysisReport report = analysisService.analyze(game, history.records(), player.get().fullHistory(), history.gapIds());
         return new PlayerView(profile, report, player.get().updatedAt(), player.get().recordCount());
     }
 

@@ -94,14 +94,19 @@ export default function App() {
 
   const selectGame = (next: GameSlug) => {
     if (next === slug) return
+    // 진행 중이던 요청의 결과는 버린다 (주소의 #게임 이 바뀌면 불러오는 중에도 여기로 온다)
     generation.current++
     setSlug(next)
+    setBusy(false)
+    setFetching(false)
+    setProgress(null)
     setReport(null)
     setSource(null)
     setLookup(null)
     setError(null)
     setComment(null)
     setCommentError(null)
+    setCommentLoading(false)
   }
 
   selectGameRef.current = selectGame
@@ -147,20 +152,28 @@ export default function App() {
 
   const analyzeUrl = (url: string, fullHistory: boolean) =>
     run(async (token) => {
+      const current = () => generation.current === token
       const started = await startAnalysis(slug, url, fullHistory)
+      if (!current()) return null
       setFetching(true)
       setProgress(started.progress)
-      const job = await waitForJob(started.id, (current) => {
-        if (generation.current === token) setProgress(current.progress)
-      })
+      const job = await waitForJob(
+        started.id,
+        (latest) => {
+          if (current()) setProgress(latest.progress)
+        },
+        current,
+      )
+      if (!current()) return null
       setFetching(false)
       if (job.status === 'FAILED' || !job.report) throw new Error(job.error?.detail ?? '분석에 실패했어요.')
       return [job.report, { kind: 'url', job }]
     })
 
   const viewUid = (uid: string) =>
-    run(async () => {
+    run(async (token) => {
       const player = await lookupUid(slug, uid)
+      if (generation.current !== token) return null
       setLookup({ uid, player })
       return player.report ? [player.report, { kind: 'uid', player, uid }] : null
     })

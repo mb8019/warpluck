@@ -106,6 +106,63 @@ class GachaImportParserTest {
         assertThatThrownBy(() -> parse("{\"hk4e\":[]}")).isInstanceOf(UserFacingException.class);
     }
 
+    @Test
+    void rejectsFileWithSeveralAccounts() {
+        String json = """
+                {"info":{"version":"v4.0"},"hkrpg":[
+                  {"uid":"800000001","list":[{"gacha_type":"11","id":"1","rank_type":"5","item_id":"1302"}]},
+                  {"uid":"800000002","list":[{"gacha_type":"11","id":"2","rank_type":"3","item_id":"20000"}]}]}
+                """;
+
+        assertThatThrownBy(() -> parse(json))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("계정이 2개")
+                .hasMessageContaining("800000001, 800000002");
+    }
+
+    @Test
+    void rejectsRecordsWithoutUsableRank() {
+        for (String rank : List.of("", "\"rank_type\":\"\",", "\"rank_type\":\"x\",", "\"rank_type\":null,")) {
+            String json = """
+                    {"info":{"uid":"812345678","srgf_version":"v1.0"},
+                     "list":[{%s"gacha_type":"11","id":"1700000000000000001","item_id":"1302"}]}
+                    """.formatted(rank);
+
+            assertThatThrownBy(() -> parse(json)).as(rank)
+                    .isInstanceOf(UserFacingException.class)
+                    .hasMessageContaining("rank_type");
+        }
+    }
+
+    @Test
+    void rejectsTooManyRecords() {
+        StringBuilder list = new StringBuilder();
+        for (int i = 0; i <= GachaImportParser.MAX_RECORDS; i++) {
+            list.append(i == 0 ? "" : ",").append("{\"gacha_type\":\"11\",\"id\":\"").append(1_000_000 + i).append("\",\"rank_type\":\"3\"}");
+        }
+        String json = "{\"info\":{\"uid\":\"812345678\",\"srgf_version\":\"v1.0\"},\"list\":[" + list + "]}";
+
+        assertThatThrownBy(() -> parse(json))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("너무 많아요");
+    }
+
+    @Test
+    void rejectsGenshinNamesInOtherLanguagesWhenItemIdIsMissing() {
+        String template = """
+                {"info":{"uid":"812345678","uigf_version":"v3.0","lang":"%s"},
+                 "list":[{"gacha_type":"301","id":"1","rank_type":"5","item_id":"%s","name":"迪卢克"}]}
+                """;
+
+        assertThatThrownBy(() -> parse(Game.GENSHIN, template.formatted("zh-cn", "")))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("zh-cn");
+        // id가 있거나 한국어·영어 이름이면 판정할 수 있다
+        assertThat(parse(Game.GENSHIN, template.formatted("zh-cn", "10000016"))).hasSize(1);
+        assertThat(parse(Game.GENSHIN, template.formatted("en-us", ""))).hasSize(1);
+        assertThat(parse(Game.GENSHIN, template.formatted("ko-kr", ""))).hasSize(1);
+    }
+
     private List<GachaRecord> parse(String json) {
         return parse(Game.STAR_RAIL, json);
     }

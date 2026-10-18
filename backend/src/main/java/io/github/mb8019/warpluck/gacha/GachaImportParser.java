@@ -1,7 +1,10 @@
 package io.github.mb8019.warpluck.gacha;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -24,6 +27,12 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class GachaImportParser {
 
+    /**
+     * 기록이 아주 많은 계정도 게임당 1만 개 안팎이라, 이보다 많으면 잘못된 파일이거나 서버를 느리게 하려는 요청으로 본다.
+     * (운 계산은 기록 수의 제곱에 비례해서 커진다)
+     */
+    static final int MAX_RECORDS = 20_000;
+
     private final ObjectMapper objectMapper;
 
     public GachaImportParser(ObjectMapper objectMapper) {
@@ -41,17 +50,33 @@ public class GachaImportParser {
         JsonNode accounts = root.path(uigfKey(game));
         if (accounts.isArray()) {
             for (JsonNode account : accounts) {
-                readList(game, account.path("list"), account.path("uid").asString(null), records);
+                readList(game, account.path("list"), account.path("uid").asString(null), account.path("lang").asString(null), records);
             }
         } else if (root.path("list").isArray()) {
-            checkLegacyGame(game, root.path("info"));
-            readList(game, root.path("list"), root.path("info").path("uid").asString(null), records);
+            JsonNode info = root.path("info");
+            checkLegacyGame(game, info);
+            readList(game, root.path("list"), info.path("uid").asString(null), info.path("lang").asString(null), records);
         }
         if (records.isEmpty()) {
             throw invalid("%s 기록을 찾지 못했어요. UIGF v4%s 형식인지, 고른 게임이 맞는지 확인해 주세요."
                     .formatted(game.label(), legacyFormatHint(game)));
         }
+        checkSingleAccount(game, records);
         return records;
+    }
+
+    /** 계정마다 천장이 따로라서, 여러 계정을 한 줄로 이어 분석하면 결과가 틀린다 */
+    private static void checkSingleAccount(Game game, List<GachaRecord> records) {
+        Set<String> uids = new LinkedHashSet<>();
+        for (GachaRecord record : records) {
+            if (record.uid() != null && !record.uid().isBlank()) {
+                uids.add(record.uid().strip());
+            }
+        }
+        if (uids.size() > 1) {
+            throw invalid("파일에 %s 계정이 %d개 들어 있어요 (UID %s). 한 계정만 내보낸 파일을 올려 주세요."
+                    .formatted(game.label(), uids.size(), String.join(", ", uids.stream().limit(5).map(GachaImportParser::shorten).toList())));
+        }
     }
 
     private static String uigfKey(Game game) {
@@ -78,15 +103,23 @@ public class GachaImportParser {
         }
     }
 
-    private static void readList(Game game, JsonNode list, String accountUid, List<GachaRecord> out) {
+    private static void readList(Game game, JsonNode list, String accountUid, String accountLang, List<GachaRecord> out) {
         if (!list.isArray()) {
             return;
         }
         for (JsonNode item : list) {
+            if (out.size() >= MAX_RECORDS) {
+                throw invalid("기록이 너무 많아요. 한 파일에 %,d개까지 분석할 수 있어요.".formatted(MAX_RECORDS));
+            }
             String id = text(item, "id");
             String gachaType = text(item, "gacha_type");
             if (id == null || gachaType == null) {
                 throw invalid("id 또는 gacha_type이 없는 기록이 있어요.");
+            }
+            String itemId = text(item, "item_id");
+            String lang = text(item, "lang");
+            if (game == Game.GENSHIN && (itemId == null || itemId.isBlank())) {
+                checkGenshinNameLanguage(lang != null ? lang : accountLang);
             }
             String uid = text(item, "uid");
             out.add(new GachaRecord(
@@ -94,12 +127,42 @@ public class GachaImportParser {
                     uid != null ? uid : accountUid,
                     game.normalizeGachaType(gachaType),
                     text(item, "gacha_id"),
-                    text(item, "item_id"),
+                    itemId,
                     text(item, "name"),
                     text(item, "item_type"),
-                    HoyoResponse.parseRank(String.valueOf(text(item, "rank_type"))),
+                    rankOf(item, id),
                     text(item, "time")));
         }
+    }
+
+    /** 등급이 없으면 최고 등급을 하나도 못 찾아서 "운이 최악"으로 잘못 나오므로 받지 않는다 */
+    private static int rankOf(JsonNode item, String id) {
+        String rank = text(item, "rank_type");
+        int parsed = rank == null ? 0 : HoyoResponse.parseRank(rank);
+        if (parsed <= 0) {
+            throw invalid("등급(rank_type)이 없거나 잘못된 기록이 있어요 (id %s). 등급 정보까지 내보낸 파일을 올려 주세요.".formatted(shorten(id)));
+        }
+        return parsed;
+    }
+
+    /**
+     * 원신 기록에 item_id가 없으면 이름으로 상시 5성을 찾는데, 이름은 한국어·영어만 알고 있다.
+     * 다른 언어 이름이면 픽뚫을 픽업 승리로 잘못 세게 되므로 받지 않는다.
+     */
+    private static void checkGenshinNameLanguage(String lang) {
+        if (lang == null || lang.isBlank()) {
+            return;
+        }
+        String normalized = lang.strip().toLowerCase(Locale.ROOT);
+        if (!normalized.startsWith("ko") && !normalized.startsWith("en")) {
+            throw invalid("아이템 id가 없고 이름이 한국어·영어가 아닌(%s) 원신 기록이라 픽뚫을 판정할 수 없어요. 한국어나 영어로 내보낸 파일을 올려 주세요."
+                    .formatted(shorten(lang.strip())));
+        }
+    }
+
+    /** 파일 내용을 안내 문장에 넣을 때 너무 길지 않게 자른다 */
+    private static String shorten(String value) {
+        return value.length() <= 24 ? value : value.substring(0, 24) + "…";
     }
 
     /** 내보내기 도구마다 숫자를 문자열 또는 숫자로 쓰므로 둘 다 받는다 */

@@ -15,8 +15,10 @@ spring:
     password: ""
 
 server:
-  # nginx 뒤에서 X-Forwarded-For로 실제 IP를 받는다 (백엔드 포트를 외부에 직접 열지 말 것)
-  forward-headers-strategy: framework
+  # nginx 뒤에서 X-Forwarded-For로 실제 IP를 받는다 (백엔드 포트를 외부에 직접 열지 말 것).
+  # native(Tomcat RemoteIpValve)는 내부망 프록시가 보낸 X-Forwarded-For만 믿고, 클라이언트가 직접 보낸
+  # Forwarded 헤더는 쓰지 않는다. framework 방식은 Forwarded를 먼저 읽어서 IP를 위조할 수 있었다.
+  forward-headers-strategy: native
 
 management:
   endpoints:
@@ -40,17 +42,18 @@ warpluck:
       - { id: "10000069", kind: character, names: [타이나리, Tighnari], since: 2022-09-28 }
       - { id: "10000079", kind: character, names: [데히야, Dehya], since: 2023-04-12 }
       - { id: "10000109", kind: character, names: [유메미즈키 미즈키, Yumemizuki Mizuki], since: 2025-03-26 }
-      - { id: "11501", kind: equipment, names: [매의 검, Aquila Favonia] }
-      - { id: "11502", kind: equipment, names: [천공의 검, Skyward Blade] }
-      - { id: "12501", kind: equipment, names: [천공의 긍지, Skyward Pride] }
-      - { id: "12502", kind: equipment, names: [늑대의 말로, "Wolf's Gravestone"] }
-      - { id: "13502", kind: equipment, names: [천공의 마루, Skyward Spine] }
-      - { id: "13505", kind: equipment, names: [화박연, Primordial Jade Winged-Spear] }
-      - { id: "14501", kind: equipment, names: [천공의 두루마리, Skyward Atlas] }
-      - { id: "14502", kind: equipment, names: [사풍 원서, Lost Prayer to the Sacred Winds] }
-      - { id: "15501", kind: equipment, names: [천공의 날개, Skyward Harp] }
-      # 3.6 2부(2023-05-02 ~ 05-23)에 픽업 무기였다
-      - { id: "15502", kind: equipment, names: [아모스의 활, "Amos' Bow"], since: 2023-05-24 }
+      # 상시 5성 무기는 초기(1.0)부터 3.6(2023-05)까지 무기 배너에 픽업으로 걸리기도 했다(예: 1.0 매의 검·아모스의 활,
+      # 3.6 2부 아모스의 활). 그 전 기록은 픽뚫인지 픽업인지 날짜만으로 확실히 가를 수 없어 판정하지 않는다.
+      - { id: "11501", kind: equipment, names: [매의 검, Aquila Favonia], ambiguousBefore: 2023-05-24 }
+      - { id: "11502", kind: equipment, names: [천공의 검, Skyward Blade], ambiguousBefore: 2023-05-24 }
+      - { id: "12501", kind: equipment, names: [천공의 긍지, Skyward Pride], ambiguousBefore: 2023-05-24 }
+      - { id: "12502", kind: equipment, names: [늑대의 말로, "Wolf's Gravestone"], ambiguousBefore: 2023-05-24 }
+      - { id: "13502", kind: equipment, names: [천공의 마루, Skyward Spine], ambiguousBefore: 2023-05-24 }
+      - { id: "13505", kind: equipment, names: [화박연, Primordial Jade Winged-Spear], ambiguousBefore: 2023-05-24 }
+      - { id: "14501", kind: equipment, names: [천공의 두루마리, Skyward Atlas], ambiguousBefore: 2023-05-24 }
+      - { id: "14502", kind: equipment, names: [사풍 원서, Lost Prayer to the Sacred Winds], ambiguousBefore: 2023-05-24 }
+      - { id: "15501", kind: equipment, names: [천공의 날개, Skyward Harp], ambiguousBefore: 2023-05-24 }
+      - { id: "15502", kind: equipment, names: [아모스의 활, "Amos' Bow"], ambiguousBefore: 2023-05-24 }
     starrail:
       - { id: "1003", kind: character, names: [히메코, Himeko] }
       - { id: "1004", kind: character, names: [웰트, Welt] }

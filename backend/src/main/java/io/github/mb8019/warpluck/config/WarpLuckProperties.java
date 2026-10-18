@@ -32,8 +32,10 @@ public record WarpLuckProperties(
      * @param names     한국어·영어 이름
      * @param since     이 날짜부터 상시 (그 전에는 자기 픽업 배너가 있던 한정이라 나와도 픽뚫이 아님). 없으면 처음부터 상시
      * @param ambiguous 픽뚫로도, 자기 복각 픽업으로도 나올 수 있는 아이템 (스타레일 「별빛 인연의 초대」 후보)
+     * @param ambiguousBefore 이 날짜 전에는 상시이면서 가끔 픽업 대상이기도 했던 아이템. 그 전 기록은 판정하지 않는다
+     *                        (원신 초기 무기 배너는 상시 5성 무기를 픽업으로 걸기도 했다)
      */
-    public record StandardItem(String id, ItemKind kind, List<String> names, LocalDate since, boolean ambiguous) {
+    public record StandardItem(String id, ItemKind kind, List<String> names, LocalDate since, boolean ambiguous, LocalDate ambiguousBefore) {
     }
 
     /**

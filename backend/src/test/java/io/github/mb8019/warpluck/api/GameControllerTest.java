@@ -139,7 +139,10 @@ class GameControllerTest {
         mockMvc.perform(get("/api/games/" + game + "/demo").param("seed", "42"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.game").value(game))
-                .andExpect(jsonPath("$.overall.topPercent", notNullValue()));
+                .andExpect(jsonPath("$.overall.topPercent", notNullValue()))
+                // 반올림 전 값은 서버 안에서만 쓴다
+                .andExpect(jsonPath("$.overall.rawTopPercent").doesNotExist())
+                .andExpect(jsonPath("$.pools[0].luck.rawTopPercent").doesNotExist());
     }
 
     @Test

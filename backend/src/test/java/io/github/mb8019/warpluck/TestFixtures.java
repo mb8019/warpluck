@@ -24,15 +24,15 @@ public final class TestFixtures {
         return new WarpLuckProperties(
                 Map.of(
                         "starrail", List.of(
-                                new StandardItem(STANDARD_CHARACTER, ItemKind.CHARACTER, List.of("히메코", "Himeko"), null, false),
-                                new StandardItem("1004", ItemKind.CHARACTER, List.of("웰트", "Welt"), null, false),
-                                new StandardItem("23000", ItemKind.EQUIPMENT, List.of("은하수를 가르는 밤", "Night on the Milky Way"), null, false),
-                                new StandardItem("23002", ItemKind.EQUIPMENT, List.of("대체 불가한 것", "Something Irreplaceable"), null, false)),
+                                new StandardItem(STANDARD_CHARACTER, ItemKind.CHARACTER, List.of("히메코", "Himeko"), null, false, null),
+                                new StandardItem("1004", ItemKind.CHARACTER, List.of("웰트", "Welt"), null, false, null),
+                                new StandardItem("23000", ItemKind.EQUIPMENT, List.of("은하수를 가르는 밤", "Night on the Milky Way"), null, false, null),
+                                new StandardItem("23002", ItemKind.EQUIPMENT, List.of("대체 불가한 것", "Something Irreplaceable"), null, false, null)),
                         "genshin", List.of(
-                                new StandardItem("10000016", ItemKind.CHARACTER, List.of("다이루크", "Diluc"), null, false),
-                                new StandardItem("15502", ItemKind.EQUIPMENT, List.of("아모스의 활", "Amos' Bow"), null, false)),
+                                new StandardItem("10000016", ItemKind.CHARACTER, List.of("다이루크", "Diluc"), null, false, null),
+                                new StandardItem("15502", ItemKind.EQUIPMENT, List.of("아모스의 활", "Amos' Bow"), null, false, null)),
                         "zzz", List.of(
-                                new StandardItem("1181", ItemKind.CHARACTER, List.of("그레이스", "Grace"), null, false))),
+                                new StandardItem("1181", ItemKind.CHARACTER, List.of("그레이스", "Grace"), null, false, null))),
                 new WarpLuckProperties.Hoyo(List.of("hoyoverse.com", "mihoyo.com"), Duration.ZERO, Duration.ofSeconds(5), 50, 5),
                 new WarpLuckProperties.Ai("", "claude-opus-5-5", 4000, true, 2),
                 new WarpLuckProperties.Enka(false, "http://localhost", Duration.ofSeconds(1)));

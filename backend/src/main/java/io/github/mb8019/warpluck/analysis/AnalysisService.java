@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 
@@ -25,6 +26,11 @@ public class AnalysisService {
 
     /** 배너 묶음별로 나눠 분석한다. 아직 지원하지 않는 배너(콜라보 등)의 기록은 무시한다. */
     public AnalysisReport analyze(Game game, Collection<GachaRecord> records, boolean fullHistory) {
+        return analyze(game, records, fullHistory, Set.of());
+    }
+
+    /** @param gapIds 바로 앞의 기록이 빠졌을 수 있는 기록 id (저장된 기록과 새 기록 사이가 끊긴 곳) */
+    public AnalysisReport analyze(Game game, Collection<GachaRecord> records, boolean fullHistory, Set<String> gapIds) {
         List<PoolReport> pools = new ArrayList<>();
         int analyzed = 0;
         for (BannerType banner : game.banners()) {
@@ -32,7 +38,7 @@ public class AnalysisService {
                     .filter(record -> banner.recordTypes().contains(record.gachaType()))
                     .toList();
             analyzed += bannerRecords.size();
-            pools.add(analyzer.analyze(game, banner, bannerRecords, fullHistory));
+            pools.add(analyzer.analyze(game, banner, bannerRecords, fullHistory, gapIds));
         }
         LuckScore overall = overallOf(game, pools);
         String uid = records.stream()
@@ -57,11 +63,8 @@ public class AnalysisService {
             if (luck == null) {
                 continue;
             }
-            // 표시용으로 반올림한 값(0.04 → 0.0)을 합치면 극단값이 왜곡되므로 정수 입력으로 다시 계산한다
-            BannerType banner = game.banners().stream().filter(b -> b.key().equals(report.banner())).findFirst().orElseThrow();
-            double topPercent = LuckCalculator.pityTopPercent(
-                    banner.model(), luck.fiveStarCount(), luck.completedPulls(), luck.pulls());
-            percentiles.add(new WeightedPercentile(topPercent, Math.sqrt(luck.pulls())));
+            // 표시용으로 반올림한 값(0.04 → 0.0)을 합치면 극단값이 왜곡되므로 반올림 전 값으로 합친다
+            percentiles.add(new WeightedPercentile(luck.rawTopPercent(), Math.sqrt(luck.pulls())));
             count += luck.fiveStarCount();
             completedPulls += luck.completedPulls();
             pulls += luck.pulls();
@@ -70,6 +73,7 @@ public class AnalysisService {
         if (percentiles.isEmpty()) {
             return null;
         }
+        double topPercent = LuckCalculator.combinedTopPercent(percentiles);
         return new LuckScore(
                 count,
                 completedPulls,
@@ -77,7 +81,8 @@ public class AnalysisService {
                 count == 0 ? null : PityAnalyzer.round1((double) completedPulls / count),
                 // 배너마다 기대 평균이 달라서, 전체 횟수를 기대되는 5성 개수로 나눈다
                 PityAnalyzer.round1(pulls / expectedFiveStars),
-                PityAnalyzer.displayPercent(LuckCalculator.combinedTopPercent(percentiles)));
+                PityAnalyzer.displayPercent(topPercent),
+                topPercent);
     }
 
     private static LuckSummary summarize(Game game, List<PoolReport> pools, LuckScore overall) {

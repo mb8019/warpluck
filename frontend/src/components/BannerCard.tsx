@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { grade, percent, toneOfPity } from '../format'
+import { grade, josa, percent, toneOfPity } from '../format'
 import type { BannerInfo, FiveStarPull, GameInfo, Outcome, PoolReport } from '../types'
 
 const OUTCOME_LABEL: Record<Outcome, string | null> = {
@@ -55,11 +55,25 @@ export function BannerCard({ game, info, report }: Props) {
   const hasSoftPity = softPityStart < report.hardPity
   // 최신 기록이 위로 오게
   const pulls = [...report.fiveStars].reverse()
-  const shown = expanded ? pulls : pulls.slice(0, VISIBLE_PULLS)
+  // 접어 둘 때도 운 계산에서 뺀(흐린) 기록은 보여준다: 아래 안내 문구가 그 기록을 가리킨다
+  const shown = expanded
+    ? pulls
+    : pulls.filter((pull, index) => index < VISIBLE_PULLS || !pull.counted)
   const tone = luck ? grade(luck.topPercent).tone : null
+  const featuredRate = info?.featuredRate ?? fiftyFifty?.winRate ?? 0.5
+  const fiftyFiftyLabel =
+    featuredRate === 0.5 ? '50/50' : `${Math.round(featuredRate * 100)}/${Math.round((1 - featuredRate) * 100)}`
+  // 픽뚫·판정 불가 중 50/50 집계에 들어가지 않은 것 (직전 상태를 모르면 이겼는지 확정이었는지 구분이 안 돼서 뺀다)
+  const judged = report.fiveStars.filter((pull) => pull.outcome === 'LOST' || pull.outcome === 'WON').length
+  const uncountedJudgements = Math.max(0, judged - (fiftyFifty?.played ?? 0))
   const verdict = (() => {
     if (!luck) return null
-    if (luck.averagePity === null) return `아직 ${game.topRarityLabel} 없이 ${luck.pulls}회째예요.`
+    if (luck.averagePity === null) {
+      // 앞 구간(운 계산에서 뺀 구간)에 최고 등급이 있었을 수 있다
+      return report.fiveStars.length > 0
+        ? `마지막 ${game.topRarityLabel} 이후 ${luck.pulls}회째예요.`
+        : `아직 ${game.topRarityLabel} 없이 ${luck.pulls}회째예요.`
+    }
     const diff = luck.expectedAveragePity - luck.averagePity
     return `${game.topRarityLabel} 평균 ${luck.averagePity}회 · 기대 ${luck.expectedAveragePity}회보다 ${Math.abs(diff).toFixed(1)}회 ${diff >= 0 ? '빨랐어요' : '늦었어요'}`
   })()
@@ -86,7 +100,7 @@ export function BannerCard({ game, info, report }: Props) {
         </div>
         {fiftyFifty && (
           <div>
-            <dt>{fiftyFifty.winRate === 0.5 ? '50/50' : `${Math.round(fiftyFifty.winRate * 100)}/${Math.round((1 - fiftyFifty.winRate) * 100)}`}</dt>
+            <dt>{fiftyFiftyLabel}</dt>
             <dd>
               {fiftyFifty.played}전 {fiftyFifty.won}승<span className="sub">{percent(fiftyFifty.topPercent)}</span>
             </dd>
@@ -96,7 +110,7 @@ export function BannerCard({ game, info, report }: Props) {
           <div>
             <dt>다음 {game.topRarityLabel}</dt>
             <dd className={report.guaranteed ? 'good' : undefined}>
-              {report.guaranteed ? '픽업 확정' : `픽업 ${Math.round((info?.featuredRate ?? 0.5) * 100)}%`}
+              {report.guaranteed ? '픽업 확정' : `픽업 ${Math.round(featuredRate * 100)}%`}
             </dd>
           </div>
         )}
@@ -143,16 +157,29 @@ export function BannerCard({ game, info, report }: Props) {
               <PullRow key={`${pull.itemId}-${pull.time}-${index}`} pull={pull} hardPity={report.hardPity} softPityStart={softPityStart} />
             ))}
           </ul>
-          {pulls.length > VISIBLE_PULLS && (
+          {(expanded || shown.length < pulls.length) && (
             <button type="button" className="ghost more" onClick={() => setExpanded(!expanded)}>
               {expanded ? '접기' : `전체 ${pulls.length}개 보기`}
             </button>
           )}
         </>
       )}
+      {report.gaps > 0 && (
+        <p className="hint">
+          저장해 둔 기록과 새로 불러온 기록 사이에 게임 서버 보관 기간이 지나 빠진 {josa(game.pullTerm, '이', '가')} 있을 수 있어요. 그
+          구간에 걸친 {josa(game.topRarityLabel, '과', '와')} 픽업 판정은 계산에서 뺐어요.
+        </p>
+      )}
       {report.excludedPulls > 0 && (
         <p className="hint">
-          흐리게 표시한 첫 {game.topRarityLabel}({report.excludedPulls}회)은 기록 시작 전 진행 횟수를 몰라서 운 계산에서 뺐어요.
+          흐리게 표시한 {game.topRarityLabel}({report.excludedPulls}회)은 {report.gaps > 0 ? '시작' : '기록 시작'} 전 진행 횟수를
+          몰라서 운 계산에서 뺐어요.
+        </p>
+      )}
+      {uncountedJudgements > 0 && (
+        <p className="hint">
+          직전에 픽업 확정이었는지 모르는 {uncountedJudgements === 1 ? '판정' : `판정 ${uncountedJudgements}번`}은{' '}
+          {fiftyFiftyLabel} 집계에서 뺐어요.
         </p>
       )}
     </section>

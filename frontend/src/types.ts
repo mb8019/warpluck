@@ -61,6 +61,8 @@ export interface PoolReport {
   currentPityExact: boolean
   guaranteed: boolean | null
   excludedPulls: number
+  /** 저장된 기록과 새 기록 사이가 끊겨 기록이 빠졌을 수 있는 곳의 수 */
+  gaps: number
   luck: LuckScore | null
   fiftyFifty: FiftyFifty | null
 }

@@ -74,7 +74,7 @@ class PityAnalyzerTest {
         assertThat(report.luck().completedPulls()).isEqualTo(155);
         // 진행 중인 20회도 포함하고, 시작점을 모르는 첫 구간(10회)은 뺀다
         assertThat(report.luck().pulls()).isEqualTo(175);
-        // 픽뚫은 시작 상태를 몰라도 확실하므로 1전 0승으로 센다
+        // 첫 5성 다음부터는 확정 여부를 아므로 그 뒤의 픽뚫은 1전 0승으로 센다
         assertThat(report.fiftyFifty().played()).isEqualTo(1);
         assertThat(report.fiftyFifty().won()).isZero();
     }
@@ -97,8 +97,8 @@ class PityAnalyzerTest {
     void invitationCandidateIsUnknownUnlessGuaranteed() {
         PityAnalyzer real = new PityAnalyzer(new io.github.mb8019.warpluck.game.StandardPool(new io.github.mb8019.warpluck.config.WarpLuckProperties(
                 java.util.Map.of("starrail", List.of(
-                        new io.github.mb8019.warpluck.config.WarpLuckProperties.StandardItem("1003", io.github.mb8019.warpluck.game.ItemKind.CHARACTER, List.of("히메코"), null, false),
-                        new io.github.mb8019.warpluck.config.WarpLuckProperties.StandardItem("1205", io.github.mb8019.warpluck.game.ItemKind.CHARACTER, List.of("블레이드"), java.time.LocalDate.of(2025, 4, 9), true))),
+                        new io.github.mb8019.warpluck.config.WarpLuckProperties.StandardItem("1003", io.github.mb8019.warpluck.game.ItemKind.CHARACTER, List.of("히메코"), null, false, null),
+                        new io.github.mb8019.warpluck.config.WarpLuckProperties.StandardItem("1205", io.github.mb8019.warpluck.game.ItemKind.CHARACTER, List.of("블레이드"), java.time.LocalDate.of(2025, 4, 9), true, null))),
                 TestFixtures.properties().hoyo(), TestFixtures.properties().ai(), TestFixtures.properties().enka())));
         List<GachaRecord> records = new ArrayList<>();
         long n = 0;
@@ -205,5 +205,71 @@ class PityAnalyzerTest {
         assertThat(report.currentPityExact()).isFalse();
         assertThat(report.luck()).isNull();
         assertThat(report.guaranteed()).isNull();
+    }
+
+    @Test
+    void lossBeforeTheStateIsKnownIsNotCountedAsFiftyFifty() {
+        List<GachaRecord> records = new ArrayList<>();
+        long n = 0;
+        n = appendSegment(records, n, 30, STANDARD_CHARACTER);  // 시작 상태를 모름: 픽뚫은 확실하지만 50/50 집계에서 뺀다
+        appendSegment(records, n, 40, FEATURED_CHARACTER);      // 픽뚫 다음이라 확정
+
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, false);
+
+        assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.LOST, Outcome.GUARANTEED);
+        // 모르는 상태에서 진 것만 세고 이긴 것(확정과 구분 불가)은 못 세면 패배 쪽으로 치우친다
+        assertThat(report.fiftyFifty()).isNull();
+    }
+
+    @Test
+    void gapMakesTheSegmentAcrossItUnknown() {
+        List<GachaRecord> records = new ArrayList<>();
+        long n = appendSegment(records, 0, 10, FEATURED_CHARACTER);  // 승리
+        for (int i = 0; i < 15; i++) {
+            records.add(pull(++n, "11", "20000", 3));
+        }
+        String gapId = pull(n + 1, "11", "20000", 3).id();            // 이 앞에서 기록이 끊겼다
+        n = appendSegment(records, n, 30, STANDARD_CHARACTER);       // 끊긴 구간에 걸친 픽뚫: 길이도 50/50 상태도 모름
+        n = appendSegment(records, n, 40, FEATURED_CHARACTER);       // 픽뚫 다음이라 확정
+        for (int i = 0; i < 7; i++) {
+            records.add(pull(++n, "11", "20000", 3));
+        }
+
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, true,
+                java.util.Set.of(gapId));
+
+        assertThat(report.gaps()).isEqualTo(1);
+        assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.WON, Outcome.LOST, Outcome.GUARANTEED);
+        assertThat(report.fiveStars()).extracting(FiveStarPull::counted).containsExactly(true, false, true);
+        assertThat(report.excludedPulls()).isEqualTo(45);
+        assertThat(report.luck().fiveStarCount()).isEqualTo(2);
+        assertThat(report.luck().completedPulls()).isEqualTo(50);
+        assertThat(report.luck().pulls()).isEqualTo(57);
+        assertThat(report.currentPityExact()).isTrue();
+        assertThat(report.fiftyFifty().played()).isEqualTo(1);
+        assertThat(report.fiftyFifty().won()).isEqualTo(1);
+    }
+
+    @Test
+    void gapWithoutLaterFiveStarLeavesCurrentPityUnknown() {
+        List<GachaRecord> records = new ArrayList<>();
+        long n = appendSegment(records, 0, 20, FEATURED_CHARACTER);
+        for (int i = 0; i < 10; i++) {
+            records.add(pull(++n, "11", "20000", 3));
+        }
+        String gapId = pull(n + 1, "11", "20000", 3).id();
+        for (int i = 0; i < 30; i++) {
+            records.add(pull(++n, "11", "20000", 3));
+        }
+
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, true,
+                java.util.Set.of(gapId));
+
+        assertThat(report.currentPity()).isEqualTo(40);
+        assertThat(report.currentPityExact()).isFalse();
+        assertThat(report.guaranteed()).isNull();
+        // 끊긴 뒤로는 길이를 모르니 끊기기 전에 끝난 구간만 센다
+        assertThat(report.luck().fiveStarCount()).isEqualTo(1);
+        assertThat(report.luck().pulls()).isEqualTo(20);
     }
 }
