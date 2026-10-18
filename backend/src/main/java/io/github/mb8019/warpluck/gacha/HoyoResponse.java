@@ -48,11 +48,17 @@ record HoyoResponse(int retcode, String message, Data data) {
         }
     }
 
+    /** 숫자 등급. 내보내기 도구에 따라 "5.0"처럼 쓰기도 해서 정수인 소수도 받는다. 숫자가 아니면 0 */
     static int parseRank(String rankType) {
         try {
             return Integer.parseInt(rankType.strip());
         } catch (RuntimeException e) {
-            return 0;
+            try {
+                double value = Double.parseDouble(rankType.strip());
+                return value == Math.rint(value) && value >= 0 && value <= 9 ? (int) value : 0;
+            } catch (RuntimeException ignored) {
+                return 0;
+            }
         }
     }
 }

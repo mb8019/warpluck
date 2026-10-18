@@ -91,10 +91,14 @@ class GachaUrlTest {
             // 빈 authkey, 기본 포트가 아닌 포트, 범위를 벗어난 포트
             "https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?authkey=&game_biz=hkrpg_global",
             "https://public-operation-hkrpg-sg.hoyoverse.com:8443/common/gacha_record/api/getGachaLog?authkey=x",
-            "https://public-operation-hkrpg-sg.hoyoverse.com:70000/common/gacha_record/api/getGachaLog?authkey=x"
+            "https://public-operation-hkrpg-sg.hoyoverse.com:70000/common/gacha_record/api/getGachaLog?authkey=x",
+            "https://localhost:99999/common/gacha_record/api/getGachaLog?authkey=x&game_biz=hkrpg_global",
+            "https://localhost:0/common/gacha_record/api/getGachaLog?authkey=x&game_biz=hkrpg_global"
     })
     void rejectsUrlsWeShouldNotCall(String raw) {
-        assertThatThrownBy(() -> GachaUrl.parse(raw, Game.STAR_RAIL, ALLOWED)).isInstanceOf(UserFacingException.class);
+        List<String> allowed = new java.util.ArrayList<>(ALLOWED);
+        allowed.add("localhost");
+        assertThatThrownBy(() -> GachaUrl.parse(raw, Game.STAR_RAIL, allowed)).isInstanceOf(UserFacingException.class);
     }
 
     @Test

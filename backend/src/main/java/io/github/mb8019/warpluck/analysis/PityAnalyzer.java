@@ -66,8 +66,9 @@ public class PityAnalyzer {
                 continue;
             }
 
-            if (pity > model.hardPity()) {
+            if (pool.scored() && pity > model.hardPity()) {
                 // 천장보다 긴 구간은 있을 수 없다: 사이 기록이 빠진 것이므로 끊긴 곳처럼 길이도, 그 사이 픽뚫 여부도 모른다
+                // (운 계산을 하지 않는 초심자 배너는 따질 필요가 없다)
                 segmentKnown = false;
                 guaranteed = null;
                 gaps++;

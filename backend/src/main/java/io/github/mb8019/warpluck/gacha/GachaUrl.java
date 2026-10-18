@@ -80,7 +80,8 @@ public final class GachaUrl {
         }
         // 기록 API는 기본 포트(443)만 쓴다. 다른 포트는 허용한 호스트의 내부 서비스를 두드리는 데 쓰일 수 있다
         // (localhost는 테스트용 가짜 서버에만 쓰는 설정이라 예외로 둔다)
-        if (uri.getPort() != -1 && uri.getPort() != 443 && !host.equals("localhost")) {
+        boolean validPort = uri.getPort() == -1 || uri.getPort() >= 1 && uri.getPort() <= 65_535;
+        if (!validPort || uri.getPort() != -1 && uri.getPort() != 443 && !host.equals("localhost")) {
             throw invalid("URL 형식이 올바르지 않아요.");
         }
         String query = uri.getRawQuery();

@@ -122,7 +122,7 @@ class GachaImportParserTest {
 
     @Test
     void rejectsRecordsWithoutUsableRank() {
-        for (String rank : List.of("", "\"rank_type\":\"\",", "\"rank_type\":\"x\",", "\"rank_type\":null,")) {
+        for (String rank : List.of("", "\"rank_type\":\"\",", "\"rank_type\":\"x\",", "\"rank_type\":null,", "\"rank_type\":\"5.5\",")) {
             String json = """
                     {"info":{"uid":"812345678","srgf_version":"v1.0"},
                      "list":[{%s"gacha_type":"11","id":"1700000000000000001","item_id":"1302"}]}
@@ -132,6 +132,17 @@ class GachaImportParserTest {
                     .isInstanceOf(UserFacingException.class)
                     .hasMessageContaining("rank_type");
         }
+    }
+
+    @Test
+    void acceptsRanksWrittenAsWholeDecimals() {
+        String json = """
+                {"info":{"uid":"812345678","srgf_version":"v1.0"},
+                 "list":[{"gacha_type":"11","id":"1","rank_type":" 5 "},{"gacha_type":"11","id":"2","rank_type":"5.0"},
+                         {"gacha_type":"11","id":"3","rank_type":4.0}]}
+                """;
+
+        assertThat(parse(json)).extracting(GachaRecord::rank).containsExactly(5, 5, 4);
     }
 
     @Test

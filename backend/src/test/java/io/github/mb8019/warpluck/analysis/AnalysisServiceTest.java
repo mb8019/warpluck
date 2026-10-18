@@ -98,4 +98,21 @@ class AnalysisServiceTest {
         assertThat(AnalysisService.maskUid("812345678")).isEqualTo("81****678");
         assertThat(AnalysisService.maskUid("1234")).isEqualTo("****");
     }
+
+    @Test
+    void highlightNamesFitTheCommentLimitEvenWithEmoji() {
+        String emojis = "🎉".repeat(30);
+        List<GachaRecord> records = new ArrayList<>();
+        for (int i = 1; i < 40; i++) {
+            records.add(TestFixtures.pull(i, "11", "20000", 3));
+        }
+        records.add(new GachaRecord(Long.toString(1_700_000_000_000_000_000L + 40), "812345678", "11", "2001", "1302", emojis, "캐릭터", 5,
+                "2026-05-01 12:00:00"));
+
+        AnalysisReport report = service.analyze(Game.STAR_RAIL, records, true);
+
+        String name = report.summary().pools().getFirst().luckiest().name();
+        assertThat(name.length()).isLessThanOrEqualTo(40);
+        assertThat(Character.isHighSurrogate(name.charAt(name.length() - 1))).isFalse();
+    }
 }

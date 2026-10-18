@@ -83,10 +83,17 @@ export default function App() {
 
   // 주소의 #게임 이 바뀌면 (링크, 뒤로 가기) 그 게임으로 바꾼다
   const selectGameRef = useRef<(next: GameSlug) => void>(() => {})
+  const slugRef = useRef(slug)
+  slugRef.current = slug
   useEffect(() => {
     const onHashChange = () => {
       const next = window.location.hash.slice(1)
-      if (isGameSlug(next)) selectGameRef.current(next)
+      if (isGameSlug(next)) {
+        selectGameRef.current(next)
+      } else {
+        // 모르는 값(#nope 등)은 지금 게임으로 바꿔 둔다: 뒤로 가기가 엉뚱한 주소에 멈추지 않게
+        history.replaceState(null, '', `#${slugRef.current}`)
+      }
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)

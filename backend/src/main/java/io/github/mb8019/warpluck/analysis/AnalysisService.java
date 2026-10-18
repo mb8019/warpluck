@@ -130,9 +130,17 @@ public class AnalysisService {
         if (name == null || name.isBlank()) {
             return "이름 없음";
         }
-        // 글자(코드 포인트) 단위로 잘라야 이모지 같은 문자가 반으로 쪼개지지 않는다
-        int length = name.codePointCount(0, name.length());
-        return length <= 40 ? name : name.substring(0, name.offsetByCodePoints(0, 40));
+        // 글자(코드 포인트) 단위로 잘라야 이모지 같은 문자가 반으로 쪼개지지 않는다.
+        // AI 코멘트 입력 검증(@Size)은 UTF-16 길이로 세므로 그 길이도 40을 넘지 않게 한다
+        int end = 0;
+        while (end < name.length()) {
+            int next = name.offsetByCodePoints(end, 1);
+            if (next > 40) {
+                break;
+            }
+            end = next;
+        }
+        return name.substring(0, end);
     }
 
     static String maskUid(String uid) {
