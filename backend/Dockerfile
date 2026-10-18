@@ -3,6 +3,8 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
+# Windows에서 받은 소스는 줄바꿈이 CRLF일 수 있어서 LF로 바꾸고 실행 권한을 준다
+RUN sed -i 's/\r$//' gradlew && chmod +x gradlew
 RUN ./gradlew dependencies --no-daemon -q > /dev/null
 COPY src src
 RUN ./gradlew bootJar --no-daemon -q
