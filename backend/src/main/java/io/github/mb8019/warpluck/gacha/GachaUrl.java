@@ -4,7 +4,9 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -25,7 +27,9 @@ import io.github.mb8019.warpluck.game.Game;
  */
 public final class GachaUrl {
 
-    private static final Pattern URL_IN_TEXT = Pattern.compile("https://[^\\s\"'<>]+");
+    /** URL에 쓸 수 있는 문자(RFC 3986)만 이어 붙인다. 한글·전각 공백·백틱 같은 글자가 붙어 있어도 URL에 섞이지 않는다 */
+    private static final Pattern URL_IN_TEXT =
+            Pattern.compile("https://[A-Za-z0-9\\-._~:/?#\\[\\]@!$&()*+,;=%]+", Pattern.CASE_INSENSITIVE);
     /** 페이지마다 바꾸는 파라미터. 배너 선택 파라미터 이름은 게임마다 달라서 둘 다 지운다 */
     private static final Set<String> PAGING_PARAMS = Set.of("gacha_type", "real_gacha_type", "page", "size", "end_id", "lang");
 
@@ -39,26 +43,51 @@ public final class GachaUrl {
         if (raw == null || raw.isBlank()) {
             throw invalid("기록 URL을 붙여넣어 주세요.");
         }
-        // 스크립트 출력을 통째로 붙여넣어도 URL 부분만 쓴다
+        // 스크립트 출력이나 다른 주소와 함께 붙여넣어도 URL 부분만 골라 쓴다
+        List<String> candidates = new ArrayList<>();
         Matcher matcher = URL_IN_TEXT.matcher(raw.strip());
-        if (!matcher.find()) {
+        while (matcher.find()) {
+            candidates.add(trimTrailingPunctuation(matcher.group()));
+        }
+        if (candidates.isEmpty()) {
             throw invalid("https:// 로 시작하는 URL을 찾지 못했어요.");
         }
+        // 호요버스 주소, 그중에서도 기록 API 주소를 먼저 시도하고, 다 안 되면 가장 그럴듯한 주소의 오류를 알려 준다
+        candidates.sort(Comparator.comparingInt((String candidate) -> priority(candidate, allowedHostSuffixes)));
+        UserFacingException first = null;
+        for (String candidate : candidates) {
+            try {
+                return parseOne(candidate, game, allowedHostSuffixes);
+            } catch (UserFacingException e) {
+                if (first == null) {
+                    first = e;
+                }
+            }
+        }
+        throw first;
+    }
+
+    private static GachaUrl parseOne(String text, Game game, List<String> allowedHostSuffixes) {
         URI uri;
         try {
-            uri = new URI(matcher.group());
+            uri = new URI(text);
         } catch (URISyntaxException e) {
             throw invalid("URL 형식이 올바르지 않아요.");
         }
-        String host = uri.getHost();
+        String host = hostOf(uri);
         if (host == null || allowedHostSuffixes.stream().noneMatch(suffix -> matchesHost(host, suffix))) {
             throw invalid("호요버스 뽑기 기록 URL이 아니에요.");
         }
+        // 기록 API는 기본 포트(443)만 쓴다. 다른 포트는 허용한 호스트의 내부 서비스를 두드리는 데 쓰일 수 있다
+        // (localhost는 테스트용 가짜 서버에만 쓰는 설정이라 예외로 둔다)
+        if (uri.getPort() != -1 && uri.getPort() != 443 && !host.equals("localhost")) {
+            throw invalid("URL 형식이 올바르지 않아요.");
+        }
         String query = uri.getRawQuery();
-        if (query == null || !(query.startsWith("authkey=") || query.contains("&authkey="))) {
+        if (query == null || !hasAuthkey(query)) {
             throw invalid("URL에 authkey가 없어요. 복사 중에 잘리지 않았는지 확인해 주세요.");
         }
-        Game urlGame = gameOf(uri).orElse(game);
+        Game urlGame = gameOf(uri, host).orElse(game);
         if (urlGame != game) {
             throw invalid("%s 기록 URL이에요. 위에서 %s 고른 뒤 다시 불러와 주세요.".formatted(urlGame.label(), Josa.object(urlGame.label())));
         }
@@ -67,27 +96,78 @@ public final class GachaUrl {
             if (!host.endsWith("hoyoverse.com") && !host.endsWith("mihoyo.com")) {
                 throw invalid("뽑기 기록 API URL이 아니에요. 안내된 스크립트로 URL을 다시 뽑아 주세요.");
             }
-            uri = URI.create(game.apiEndpoint(host.endsWith("mihoyo.com")) + "?" + query);
+            return new GachaUrl(URI.create(game.apiEndpoint(isChina(query, host)) + "?" + query));
         }
-        return new GachaUrl(uri);
+        // 대소문자를 맞추고 사용자 정보(user@)는 버린 주소로 요청한다. 경로와 쿼리는 받은 그대로(인코딩 포함) 쓴다
+        String port = uri.getPort() == -1 ? "" : ":" + uri.getPort();
+        return new GachaUrl(URI.create("https://" + host + port + uri.getRawPath() + "?" + query));
+    }
+
+    private static int priority(String candidate, List<String> allowedHostSuffixes) {
+        try {
+            String host = hostOf(new URI(candidate));
+            boolean allowed = host != null && allowedHostSuffixes.stream().anyMatch(suffix -> matchesHost(host, suffix));
+            if (!allowed) {
+                return 2;
+            }
+            return candidate.contains("getGachaLog") ? 0 : 1;
+        } catch (URISyntaxException e) {
+            return 3;
+        }
+    }
+
+    private static String hostOf(URI uri) {
+        return uri.getHost() == null ? null : uri.getHost().toLowerCase(Locale.ROOT);
+    }
+
+    /** 문장 끝에 붙은 마침표·쉼표나 괄호로 감싼 URL의 닫는 괄호는 URL이 아니다 */
+    private static String trimTrailingPunctuation(String url) {
+        String trimmed = url;
+        while (!trimmed.isEmpty()) {
+            char last = trimmed.charAt(trimmed.length() - 1);
+            boolean unmatchedParen = last == ')' && trimmed.chars().filter(c -> c == '(').count() < trimmed.chars().filter(c -> c == ')').count();
+            if (last == '.' || last == ',' || unmatchedParen) {
+                trimmed = trimmed.substring(0, trimmed.length() - 1);
+            } else {
+                break;
+            }
+        }
+        return trimmed;
+    }
+
+    /** authkey 값이 비어 있으면 호요버스가 인증 오류를 줄 뿐이라 미리 막는다 */
+    private static boolean hasAuthkey(String rawQuery) {
+        return Arrays.stream(rawQuery.split("&")).anyMatch(param -> param.startsWith("authkey=") && param.length() > "authkey=".length());
+    }
+
+    private static Optional<String> gameBiz(String rawQuery) {
+        return Arrays.stream(rawQuery.split("&"))
+                .filter(param -> param.startsWith("game_biz="))
+                .map(param -> param.substring("game_biz=".length()).toLowerCase(Locale.ROOT))
+                .findFirst();
+    }
+
+    /** 중국 서버 여부는 game_biz(…_cn)로 판단하고, 없으면 호스트(mihoyo.com)로 판단한다 */
+    private static boolean isChina(String rawQuery, String host) {
+        return gameBiz(rawQuery).map(biz -> biz.endsWith("_cn")).orElse(host.endsWith("mihoyo.com"));
     }
 
     /** game_biz 파라미터, 호스트, 경로 순서로 어느 게임의 URL인지 알아낸다 */
-    private static Optional<Game> gameOf(URI uri) {
-        for (String param : uri.getRawQuery().split("&")) {
-            if (param.startsWith("game_biz=")) {
-                Optional<Game> game = Game.fromGameBiz(param.substring("game_biz=".length()));
-                if (game.isPresent()) {
-                    return game;
-                }
-            }
+    private static Optional<Game> gameOf(URI uri, String host) {
+        Optional<Game> byBiz = gameBiz(uri.getRawQuery()).flatMap(Game::fromGameBiz);
+        if (byBiz.isPresent()) {
+            return byBiz;
         }
-        Optional<Game> byHost = Game.fromHost(uri.getHost());
+        Optional<Game> byHost = Game.fromHost(host);
         if (byHost.isPresent()) {
             return byHost;
         }
-        String path = uri.getPath() == null ? "" : uri.getPath();
-        return Arrays.stream(Game.values()).filter(game -> path.contains("/" + game.keyword() + "/")).findFirst();
+        String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
+        // 원신 글로벌 웹페이지는 /hk4e/ 대신 /genshin/ 경로를 쓴다
+        if (path.contains("/genshin/")) {
+            return Optional.of(Game.GENSHIN);
+        }
+        return Arrays.stream(Game.values()).filter(candidate -> path.contains("/" + candidate.keyword() + "/")).findFirst();
     }
 
     private static boolean matchesHost(String host, String suffix) {

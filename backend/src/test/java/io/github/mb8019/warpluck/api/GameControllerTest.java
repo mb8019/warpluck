@@ -1,5 +1,6 @@
 package io.github.mb8019.warpluck.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -28,10 +30,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.multipart.MultipartException;
 
 import com.jayway.jsonpath.JsonPath;
 
 import io.github.mb8019.warpluck.TestFixtures;
+import io.github.mb8019.warpluck.gacha.FetchResult;
 import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.gacha.GachaUrl;
 import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
@@ -55,7 +59,7 @@ class GameControllerTest {
         // 다시 스텁할 때 기존 스텁이 실행되지 않도록 doAnswer/doReturn을 쓴다
         doAnswer(invocation -> GachaUrl.parse(invocation.getArgument(1), invocation.getArgument(0),
                 List.of("hoyoverse.com", "mihoyo.com"))).when(client).parseUrl(any(), anyString());
-        doReturn(records).when(client).fetchAll(eq(Game.STAR_RAIL), any(), any());
+        doReturn(new FetchResult(records, false)).when(client).fetchAll(eq(Game.STAR_RAIL), any(), any());
     }
 
     private static List<GachaRecord> history(int pulls) {
@@ -187,6 +191,57 @@ class GameControllerTest {
         mockMvc.perform(post("/api/comment")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"game\":\"원신\",\"pullTerm\":\"기원\",\"topRarityLabel\":\"5성\",\"overallTopPercent\":250,\"pools\":[]}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void refusesFetchMixingAccountsAndDoesNotOfferSavingForOddUids() throws Exception {
+        List<GachaRecord> mixed = new ArrayList<>(history(40));
+        mixed.add(new GachaRecord("1800000000000000001", "899999999", "11", "2001", "20000", "아이템", "광추", 3, "2026-05-02 12:00:00"));
+        serve(mixed);
+        String id = startAnalysis();
+        mockMvc.perform(get("/api/jobs/" + id))
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.error.detail", containsString("여러 계정")));
+
+        List<GachaRecord> oddUid = history(40).stream()
+                .map(r -> new GachaRecord(r.id(), "abc", r.gachaType(), r.gachaId(), r.itemId(), r.name(), r.itemType(), r.rank(), r.time()))
+                .toList();
+        serve(oddUid);
+        String second = startAnalysis();
+        mockMvc.perform(get("/api/jobs/" + second))
+                .andExpect(jsonPath("$.status").value("DONE"))
+                .andExpect(jsonPath("$.savable").value(false));
+        mockMvc.perform(post("/api/jobs/" + second + "/save")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void frameworkErrorsAreKoreanProblemDetails() throws Exception {
+        mockMvc.perform(delete("/api/games"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().exists("Allow"))
+                .andExpect(jsonPath("$.detail").value("지원하지 않는 요청 방식이에요."));
+        mockMvc.perform(get("/api/games/starrail/demo").param("seed", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("요청 값이 올바르지 않아요."));
+        // 경계 문자열이 없는 multipart는 실제 서버(Tomcat)에서만 MultipartException이 나서 처리기를 직접 부른다
+        assertThat(new ApiExceptionHandler().handleMultipart(new MultipartException("no boundary")).getDetail())
+                .isEqualTo("파일을 읽지 못했어요.");
+        mockMvc.perform(post("/api/games/starrail/analyze").contentType(MediaType.TEXT_PLAIN).content("x"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.detail").value("요청 형식이 올바르지 않아요."));
+    }
+
+    @Test
+    void commentAcceptsLongPitiesButRejectsImpossibleFiftyFifty() throws Exception {
+        String pool = "{\"banner\":\"캐릭터 이벤트 워프\",\"totalPulls\":200,\"fiveStars\":1,\"currentPity\":10,"
+                + "\"averagePity\":95,\"expectedAveragePity\":62.3,\"topPercent\":99.9,"
+                + "\"fiftyFifty\":{\"played\":%d,\"won\":%d,\"topPercent\":50},"
+                + "\"unluckiest\":{\"name\":\"히메코\",\"pity\":95}}";
+        String body = "{\"game\":\"붕괴: 스타레일\",\"pullTerm\":\"워프\",\"topRarityLabel\":\"5성\",\"overallTopPercent\":99.9,\"pools\":[%s]}";
+        mockMvc.perform(post("/api/comment").contentType(MediaType.APPLICATION_JSON).content(body.formatted(pool.formatted(1, 0))))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/comment").contentType(MediaType.APPLICATION_JSON).content(body.formatted(pool.formatted(1, 5))))
                 .andExpect(status().isBadRequest());
     }
 }

@@ -272,4 +272,21 @@ class PityAnalyzerTest {
         assertThat(report.luck().fiveStarCount()).isEqualTo(1);
         assertThat(report.luck().pulls()).isEqualTo(20);
     }
+
+    @Test
+    void segmentLongerThanHardPityIsTreatedAsMissingRecords() {
+        List<GachaRecord> records = new ArrayList<>();
+        long n = appendSegment(records, 0, 20, FEATURED_CHARACTER);   // 승리
+        n = appendSegment(records, n, 95, STANDARD_CHARACTER);        // 천장(90)보다 길다: 사이 기록이 빠졌다
+        appendSegment(records, n, 30, FEATURED_CHARACTER);
+
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, true);
+
+        assertThat(report.gaps()).isEqualTo(1);
+        assertThat(report.fiveStars()).extracting(FiveStarPull::counted).containsExactly(true, false, true);
+        assertThat(report.excludedPulls()).isEqualTo(95);
+        // 빠진 구간의 픽뚫은 확실하지만, 그 전 상태를 몰라서 50/50 집계에는 넣지 않는다
+        assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.WON, Outcome.LOST, Outcome.GUARANTEED);
+        assertThat(report.fiftyFifty().played()).isEqualTo(1);
+    }
 }

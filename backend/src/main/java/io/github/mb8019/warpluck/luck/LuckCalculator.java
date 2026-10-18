@@ -1,6 +1,11 @@
 package io.github.mb8019.warpluck.luck;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 
 /**
  * 확률 모델로 "전체 유저 분포"를 정확히 계산해서 운 퍼센타일을 구한다.
@@ -58,8 +63,21 @@ public final class LuckCalculator {
         double[] sum = {1.0};
         for (int i = 0; i < count; i++) {
             sum = convolve(sum, pmf, maxValue);
+            if (isZero(sum)) {
+                // maxValue 안에 count개가 들어갈 확률이 double로 표현할 수 없을 만큼 작아졌다: 더 더해도 0이다
+                return sum;
+            }
         }
         return sum;
+    }
+
+    private static boolean isZero(double[] values) {
+        for (double value : values) {
+            if (value != 0.0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** 두 분포의 합의 분포 (maxValue 초과 구간은 버림) */
@@ -88,6 +106,11 @@ public final class LuckCalculator {
      * 같은 개수를 s회에 얻을 확률은 "k개 합이 s일 확률 × 남은 (n - s)회 동안 5성이 안 나올 확률"이다.
      */
     public static double pityTopPercent(BannerModel model, int count, int completedPulls, int totalPulls) {
+        return pityRank(model, count, completedPulls, totalPulls).topPercent();
+    }
+
+    /** {@link #pityTopPercent}의 재료: 나보다 운이 좋을 확률과 나와 같은 결과일 확률 */
+    public static Rank pityRank(BannerModel model, int count, int completedPulls, int totalPulls) {
         if (completedPulls > totalPulls) {
             throw new IllegalArgumentException("completedPulls > totalPulls");
         }
@@ -107,43 +130,183 @@ public final class LuckCalculator {
         double equal = completedPulls < sumK.length
                 ? sumK[completedPulls] * survivalAt(survival, totalPulls - completedPulls)
                 : 0.0;
-        return clampPercent((more + less + 0.5 * equal) * 100.0);
+        return new Rank(more + less, equal);
     }
 
     /**
-     * 배너별 퍼센타일을 표준점수로 바꿔 가중 평균한다 (Stouffer 방식). 각 배너의 퍼센타일이 고르게 퍼져 있으면
-     * 합친 값도 고르게 퍼진다. 배너마다 확률 구조가 달라서 횟수를 그냥 더해 비교하지 않는다.
+     * 배너 하나의 결과를 종합용 점수로 바꾼다.
+     *
+     * <p>뽑은 횟수가 적으면 가능한 결과가 몇 가지뿐이라(예: 30회에 5성 0개가 대부분) 퍼센타일을 그대로 정규분포
+     * 점수로 바꿔 더하면 종합 퍼센타일이 고르게 퍼지지 않는다. 그래서 그 배너에서 나올 수 있는 모든 결과의 점수와
+     * 확률을 함께 넘겨서, 합칠 때 합친 점수의 정확한 분포에서 퍼센타일을 구한다.
      */
-    public static double combinedTopPercent(List<WeightedPercentile> percentiles) {
-        double z = 0.0;
-        double weightSquares = 0.0;
-        for (WeightedPercentile p : percentiles) {
-            z += p.weight() * normalQuantile(Math.min(Math.max(p.topPercent() / 100.0, 1e-9), 1 - 1e-9));
-            weightSquares += p.weight() * p.weight();
+    public static Score bannerScore(BannerModel model, Rank rank, int totalPulls) {
+        if (totalPulls > EXACT_DISTRIBUTION_LIMIT) {
+            // 횟수가 많으면 결과가 촘촘해서 표준정규분포로 봐도 된다 (계산량과 메모리도 묶는다)
+            return new Score(normalQuantile(clampProbability(rank.topPercent() / 100.0)), null);
         }
-        if (weightSquares == 0.0) {
-            throw new IllegalArgumentException("no percentiles to combine");
+        return new Score(expectedNormalScore(rank.luckier(), rank.tie()), scoreDistribution(model, totalPulls));
+    }
+
+    /** 결과를 모두 나열해 점수 분포를 구하는 최대 횟수 */
+    static final int EXACT_DISTRIBUTION_LIMIT = 600;
+    private static final Cache<DistributionKey, ScoreDistribution> DISTRIBUTIONS = Caffeine.newBuilder()
+            .maximumWeight(3_000_000)
+            .weigher((DistributionKey key, ScoreDistribution distribution) -> distribution.z().length)
+            .build();
+
+    private record DistributionKey(BannerModel model, int totalPulls) {
+    }
+
+    /**
+     * totalPulls회 뽑은 유저들의 점수 분포: 가능한 모든 결과(최고 등급 개수, 그걸 얻는 데 쓴 횟수)를
+     * 운 좋은 순서로 나열하고, 각 결과의 점수(동점 구간 안 표준정규 점수의 기대값)와 확률을 구한다.
+     */
+    static ScoreDistribution scoreDistribution(BannerModel model, int totalPulls) {
+        return DISTRIBUTIONS.get(new DistributionKey(model, totalPulls), key -> computeScoreDistribution(model, totalPulls));
+    }
+
+    private static ScoreDistribution computeScoreDistribution(BannerModel model, int n) {
+        double[] pmf = pityDistribution(model);
+        double[] survival = survival(pmf);
+        // sums.get(k)[s] = 최고 등급 k개를 정확히 s회에 얻을 확률 (s <= n)
+        List<double[]> sums = new ArrayList<>();
+        double[] sum = {1.0};
+        while (true) {
+            sums.add(sum);
+            double reachable = 0.0;
+            for (double p : sum) {
+                reachable += p;
+            }
+            if (reachable < 1e-15 || sums.size() > n) {
+                break;
+            }
+            sum = convolve(sum, pmf, n);
         }
-        return clampPercent(normalCdf(z / Math.sqrt(weightSquares)) * 100.0);
+        List<Double> scores = new ArrayList<>();
+        List<Double> probabilities = new ArrayList<>();
+        double luckier = 0.0;
+        for (int k = sums.size() - 1; k >= 0; k--) {
+            double[] sumK = sums.get(k);
+            for (int s = 0; s < sumK.length; s++) {
+                double tie = sumK[s] * survivalAt(survival, n - s);
+                if (tie <= 0.0) {
+                    continue;
+                }
+                scores.add(expectedNormalScore(luckier, tie));
+                probabilities.add(tie);
+                luckier += tie;
+            }
+        }
+        return new ScoreDistribution(
+                scores.stream().mapToDouble(Double::doubleValue).toArray(),
+                probabilities.stream().mapToDouble(Double::doubleValue).toArray());
+    }
+
+    /** 표준정규분포에서 퍼센타일이 [luckier, luckier + tie] 구간에 들어갈 때의 점수 기대값 */
+    static double expectedNormalScore(double luckier, double tie) {
+        double lo = clampProbability(luckier);
+        double hi = clampProbability(luckier + tie);
+        if (hi - lo < 1e-12) {
+            return normalQuantile(clampProbability(luckier + tie / 2));
+        }
+        return (normalDensity(normalQuantile(lo)) - normalDensity(normalQuantile(hi))) / (hi - lo);
+    }
+
+    private static double clampProbability(double p) {
+        return Math.min(Math.max(p, 1e-15), 1 - 1e-15);
+    }
+
+    private static double normalDensity(double x) {
+        return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+    }
+
+    /** 합친 점수의 분포를 나누는 칸 수 (칸이 촘촘할수록 정확하고 느리다) */
+    private static final int COMBINE_BINS = 4096;
+
+    /**
+     * 배너별 점수를 뽑은 횟수의 제곱근으로 가중해 더한 점수가, 같은 횟수를 뽑은 무작위 유저 사이에서 상위 몇 %인지.
+     * 배너마다 점수 분포를 칸에 나눠 담아 합성곱해서, 합친 점수의 분포를 정확히(칸 크기 오차 안에서) 구한다.
+     * 배너마다 확률 구조가 달라서 횟수를 그냥 더해 비교하지 않는다.
+     */
+    public static double combinedTopPercent(List<WeightedScore> scores) {
+        if (scores.isEmpty()) {
+            throw new IllegalArgumentException("no scores to combine");
+        }
+        double span = 0.0;
+        for (WeightedScore score : scores) {
+            span += score.weight() * (maxScore(score.score()) - minScore(score.score()));
+        }
+        double width = Math.max(span / COMBINE_BINS, 1e-9);
+        double[] combined = {1.0};
+        long combinedMin = 0;
+        long observed = 0;
+        for (WeightedScore score : scores) {
+            double weight = score.weight();
+            long min = (long) Math.floor(weight * minScore(score.score()) / width);
+            long max = (long) Math.ceil(weight * maxScore(score.score()) / width);
+            double[] histogram = new double[(int) (max - min + 1)];
+            ScoreDistribution distribution = score.score().distribution();
+            if (distribution != null) {
+                for (int a = 0; a < distribution.z().length; a++) {
+                    histogram[(int) (Math.round(weight * distribution.z()[a] / width) - min)] += distribution.p()[a];
+                }
+            } else {
+                for (long bin = min; bin <= max; bin++) {
+                    histogram[(int) (bin - min)] = normalCdf((bin + 0.5) * width / weight) - normalCdf((bin - 0.5) * width / weight);
+                }
+            }
+            combined = convolve(combined, histogram, Integer.MAX_VALUE);
+            combinedMin += min;
+            observed += Math.round(weight * score.score().z() / width);
+        }
+        double total = 0.0;
+        double luckier = 0.0;
+        double tie = 0.0;
+        for (int i = 0; i < combined.length; i++) {
+            total += combined[i];
+            if (combinedMin + i < observed) {
+                luckier += combined[i];
+            } else if (combinedMin + i == observed) {
+                tie += combined[i];
+            }
+        }
+        // 점수가 작을수록 운이 좋다: 나보다 작은 점수 + 같은 점수의 절반
+        return clampPercent((luckier + 0.5 * tie) / total * 100.0);
+    }
+
+    private static double minScore(Score score) {
+        return score.distribution() == null ? -8.0 : Arrays.stream(score.distribution().z()).min().orElse(0.0);
+    }
+
+    private static double maxScore(Score score) {
+        return score.distribution() == null ? 8.0 : Arrays.stream(score.distribution().z()).max().orElse(0.0);
     }
 
     /** 50/50(또는 75/25)을 played번 해서 wins번 이겼을 때 상위 몇 % (많이 이길수록 운이 좋다) */
     public static double coinTopPercent(int played, int wins, double winRate) {
-        // 이항분포를 DP로 계산: 큰 n에서도 언더플로 없이 안정적이다
-        double[] dist = {1.0};
-        for (int i = 0; i < played; i++) {
-            double[] next = new double[dist.length + 1];
-            for (int w = 0; w < dist.length; w++) {
-                next[w] += dist[w] * (1.0 - winRate);
-                next[w + 1] += dist[w] * winRate;
-            }
-            dist = next;
+        if (winRate >= 1.0 || winRate <= 0.0) {
+            // 결과가 하나로 정해져 있다: 그 결과면 동점(50%), 아니면 끝
+            int certain = winRate >= 1.0 ? played : 0;
+            return wins == certain ? 50.0 : wins < certain ? 100.0 : 0.0;
         }
+        // 이항분포 확률을 로그로 이어서 계산한다: 판정 수에 비례하는 시간에, 큰 n에서도 언더플로 없이
+        double logWin = Math.log(winRate);
+        double logLose = Math.log1p(-winRate);
+        double logPmf = played * logLose;
         double more = 0.0;
-        for (int w = wins + 1; w < dist.length; w++) {
-            more += dist[w];
+        double equal = 0.0;
+        for (int w = 0; w <= played; w++) {
+            if (w > 0) {
+                logPmf += Math.log((double) (played - w + 1) / w) + logWin - logLose;
+            }
+            if (w == wins) {
+                equal = Math.exp(logPmf);
+            } else if (w > wins) {
+                more += Math.exp(logPmf);
+            }
         }
-        return clampPercent((more + 0.5 * dist[wins]) * 100.0);
+        return clampPercent((more + 0.5 * equal) * 100.0);
     }
 
     /** survival[m] = 5성 없이 m회를 넘길 확률 P(T > m) */
@@ -201,7 +364,30 @@ public final class LuckCalculator {
         return Math.max(0.0, Math.min(100.0, value));
     }
 
+    /**
+     * @param luckier 나보다 운이 좋을 확률
+     * @param tie     나와 같은 결과일 확률
+     */
+    public record Rank(double luckier, double tie) {
+
+        /** 상위 몇 % (동점은 절반) */
+        public double topPercent() {
+            return clampPercent((luckier + 0.5 * tie) * 100.0);
+        }
+    }
+
+    /**
+     * @param z            종합용 점수 (작을수록 운이 좋음)
+     * @param distribution 이 배너에서 나올 수 있는 점수와 확률. null이면 표준정규분포로 본다 (뽑은 횟수가 많을 때)
+     */
+    public record Score(double z, ScoreDistribution distribution) {
+    }
+
+    /** 운 좋은 순서로 나열한 결과별 점수와 확률 */
+    public record ScoreDistribution(double[] z, double[] p) {
+    }
+
     /** @param weight 데이터가 많은 배너일수록 크게 (뽑은 횟수의 제곱근) */
-    public record WeightedPercentile(double topPercent, double weight) {
+    public record WeightedScore(Score score, double weight) {
     }
 }

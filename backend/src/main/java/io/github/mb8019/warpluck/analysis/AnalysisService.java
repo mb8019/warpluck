@@ -13,7 +13,7 @@ import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.game.BannerType;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.luck.LuckCalculator;
-import io.github.mb8019.warpluck.luck.LuckCalculator.WeightedPercentile;
+import io.github.mb8019.warpluck.luck.LuckCalculator.WeightedScore;
 
 @Service
 public class AnalysisService {
@@ -40,7 +40,7 @@ public class AnalysisService {
             analyzed += bannerRecords.size();
             pools.add(analyzer.analyze(game, banner, bannerRecords, fullHistory, gapIds));
         }
-        LuckScore overall = overallOf(game, pools);
+        LuckScore overall = overallOf(pools);
         String uid = records.stream()
                 .map(GachaRecord::uid)
                 .filter(Objects::nonNull)
@@ -51,9 +51,13 @@ public class AnalysisService {
                 summarize(game, pools, overall));
     }
 
-    /** 배너마다 확률 구조가 달라서 횟수를 그냥 더하지 않고, 배너별 퍼센타일을 뽑은 횟수로 가중해 합친다. */
-    private static LuckScore overallOf(Game game, List<PoolReport> pools) {
-        List<WeightedPercentile> percentiles = new ArrayList<>();
+    /**
+     * 배너마다 확률 구조가 달라서 횟수를 그냥 더하지 않고, 배너별 점수를 뽑은 횟수로 가중해 합친다.
+     * 운 계산에 들어간 배너가 하나뿐이면 그 배너의 퍼센타일을 그대로 쓴다 (배너 카드와 종합이 같은 값이 되게).
+     */
+    private static LuckScore overallOf(List<PoolReport> pools) {
+        List<WeightedScore> scores = new ArrayList<>();
+        LuckScore only = null;
         int count = 0;
         int completedPulls = 0;
         int pulls = 0;
@@ -63,17 +67,18 @@ public class AnalysisService {
             if (luck == null) {
                 continue;
             }
-            // 표시용으로 반올림한 값(0.04 → 0.0)을 합치면 극단값이 왜곡되므로 반올림 전 값으로 합친다
-            percentiles.add(new WeightedPercentile(luck.rawTopPercent(), Math.sqrt(luck.pulls())));
+            only = luck;
+            // 표시용으로 반올림한 값(0.04 → 0.0)이 아니라 배너별로 계산해 둔 점수를 합친다
+            scores.add(new WeightedScore(luck.score(), Math.sqrt(luck.pulls())));
             count += luck.fiveStarCount();
             completedPulls += luck.completedPulls();
             pulls += luck.pulls();
             expectedFiveStars += luck.pulls() / luck.expectedAveragePity();
         }
-        if (percentiles.isEmpty()) {
+        if (scores.isEmpty()) {
             return null;
         }
-        double topPercent = LuckCalculator.combinedTopPercent(percentiles);
+        double topPercent = scores.size() == 1 ? only.rawTopPercent() : LuckCalculator.combinedTopPercent(scores);
         return new LuckScore(
                 count,
                 completedPulls,
@@ -82,7 +87,8 @@ public class AnalysisService {
                 // 배너마다 기대 평균이 달라서, 전체 횟수를 기대되는 5성 개수로 나눈다
                 PityAnalyzer.round1(pulls / expectedFiveStars),
                 PityAnalyzer.displayPercent(topPercent),
-                topPercent);
+                topPercent,
+                scores.size() == 1 ? only.score() : null);
     }
 
     private static LuckSummary summarize(Game game, List<PoolReport> pools, LuckScore overall) {
@@ -124,7 +130,9 @@ public class AnalysisService {
         if (name == null || name.isBlank()) {
             return "이름 없음";
         }
-        return name.length() <= 40 ? name : name.substring(0, 40);
+        // 글자(코드 포인트) 단위로 잘라야 이모지 같은 문자가 반으로 쪼개지지 않는다
+        int length = name.codePointCount(0, name.length());
+        return length <= 40 ? name : name.substring(0, name.offsetByCodePoints(0, 40));
     }
 
     static String maskUid(String uid) {

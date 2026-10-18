@@ -163,6 +163,38 @@ class GachaImportParserTest {
         assertThat(parse(Game.GENSHIN, template.formatted("ko-kr", ""))).hasSize(1);
     }
 
+    @Test
+    void rejectsObjectOrArrayValuesWithKoreanMessage() {
+        String json = """
+                {"info":{"uid":"812345678","srgf_version":"v1.0"},
+                 "list":[{"gacha_type":"11","id":"1","rank_type":"5","name":{"ko":"히메코"}}]}
+                """;
+
+        assertThatThrownBy(() -> parse(json))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("name");
+    }
+
+    @Test
+    void keepsTheFirstOfDuplicateRecords() {
+        String record = "{\"gacha_type\":\"11\",\"id\":\"1700000000000000001\",\"rank_type\":\"5\",\"item_id\":\"1302\"}";
+        String json = "{\"info\":{\"uid\":\"812345678\",\"srgf_version\":\"v1.0\"},\"list\":[" + record + "," + record + "]}";
+
+        assertThat(parse(json)).hasSize(1);
+    }
+
+    @Test
+    void rejectsFilesWithoutAnyAnalyzableBanner() {
+        String json = """
+                {"info":{"uid":"812345678","srgf_version":"v1.0"},
+                 "list":[{"gacha_type":"21","id":"1","rank_type":"5"},{"gacha_type":"99","id":"2","rank_type":"3"}]}
+                """;
+
+        assertThatThrownBy(() -> parse(json))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("기록을 찾지 못했어요");
+    }
+
     private List<GachaRecord> parse(String json) {
         return parse(Game.STAR_RAIL, json);
     }

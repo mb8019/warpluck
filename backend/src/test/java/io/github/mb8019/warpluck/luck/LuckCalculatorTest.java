@@ -1,7 +1,8 @@
 package io.github.mb8019.warpluck.luck;
 
 import static io.github.mb8019.warpluck.luck.LuckCalculator.*;
-import io.github.mb8019.warpluck.luck.LuckCalculator.WeightedPercentile;
+import io.github.mb8019.warpluck.luck.LuckCalculator.Score;
+import io.github.mb8019.warpluck.luck.LuckCalculator.WeightedScore;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
@@ -143,13 +144,37 @@ class LuckCalculatorTest {
     }
 
     @Test
-    void combinesPercentilesAsWeightedZScores() {
-        assertThat(combinedTopPercent(List.of(new WeightedPercentile(23.4, 10)))).isCloseTo(23.4, within(1e-4));
-        assertThat(combinedTopPercent(List.of(new WeightedPercentile(50, 3), new WeightedPercentile(50, 9)))).isCloseTo(50, within(1e-4));
+    void combinesScoresAsWeightedZScores() {
+        Score median = new Score(0.0, null);
+        Score top10 = new Score(LuckCalculator.normalQuantile(0.1), null);
+        assertThat(combinedTopPercent(List.of(new WeightedScore(new Score(LuckCalculator.normalQuantile(0.234), null), 10))))
+                .isCloseTo(23.4, within(0.2));
+        assertThat(combinedTopPercent(List.of(new WeightedScore(median, 3), new WeightedScore(median, 9)))).isCloseTo(50, within(0.2));
         // 두 배너 모두 상위 10%면 근거가 쌓여서 종합은 더 극단적이다
-        assertThat(combinedTopPercent(List.of(new WeightedPercentile(10, 1), new WeightedPercentile(10, 1)))).isLessThan(5.0);
+        assertThat(combinedTopPercent(List.of(new WeightedScore(top10, 1), new WeightedScore(top10, 1)))).isLessThan(5.0);
         // 데이터가 많은 배너 쪽으로 기운다
-        assertThat(combinedTopPercent(List.of(new WeightedPercentile(10, 10), new WeightedPercentile(90, 1)))).isLessThan(20.0);
+        assertThat(combinedTopPercent(List.of(new WeightedScore(top10, 10),
+                new WeightedScore(new Score(LuckCalculator.normalQuantile(0.9), null), 1)))).isLessThan(20.0);
+    }
+
+    @Test
+    void combinesDiscreteScoresByTheirExactDistribution() {
+        // 결과가 두 가지뿐인 배너 두 개: 합친 점수는 -2, 0, 2가 1/4, 1/2, 1/4
+        LuckCalculator.ScoreDistribution coin = new LuckCalculator.ScoreDistribution(new double[] {-1, 1}, new double[] {0.5, 0.5});
+        assertThat(combinedTopPercent(List.of(new WeightedScore(new Score(-1, coin), 1), new WeightedScore(new Score(-1, coin), 1))))
+                .isCloseTo(12.5, within(1e-6));
+        assertThat(combinedTopPercent(List.of(new WeightedScore(new Score(-1, coin), 1), new WeightedScore(new Score(1, coin), 1))))
+                .isCloseTo(50.0, within(1e-6));
+    }
+
+    @Test
+    void scoreDistributionMatchesTheObservedScore() {
+        // 결과를 나열한 분포 안에 실제 결과의 점수가 그대로 들어 있어야 합칠 때 같은 칸에 들어간다
+        LuckCalculator.Rank rank = LuckCalculator.pityRank(BannerModel.CHARACTER, 1, 40, 70);
+        Score score = LuckCalculator.bannerScore(BannerModel.CHARACTER, rank, 70);
+        assertThat(java.util.Arrays.stream(score.distribution().z()).map(z -> Math.abs(z - score.z())).min().orElseThrow())
+                .isLessThan(1e-9);
+        assertThat(java.util.Arrays.stream(score.distribution().p()).sum()).isCloseTo(1.0, within(1e-9));
     }
 
     @Test
@@ -174,5 +199,45 @@ class LuckCalculatorTest {
         assertThat(coinTopPercent(4, 2, 0.5)).isCloseTo(50.0, within(1e-9));
         // 광추 75/25에서는 4전 4승도 그렇게 드물지 않다
         assertThat(coinTopPercent(4, 4, 0.75)).isCloseTo(0.75 * 0.75 * 0.75 * 0.75 / 2 * 100, within(1e-9));
+    }
+
+    @Test
+    void coinPercentileMatchesBinomialDpAndIsFastForLargeCounts() {
+        for (double rate : new double[] {0.5, 0.55, 0.75}) {
+            for (int played : new int[] {1, 7, 40}) {
+                for (int wins = 0; wins <= played; wins++) {
+                    assertThat(coinTopPercent(played, wins, rate)).isCloseTo(binomialDp(played, wins, rate), within(1e-9));
+                }
+            }
+        }
+        assertThat(coinTopPercent(3, 3, 1.0)).isEqualTo(50.0);
+        assertThat(coinTopPercent(3, 2, 1.0)).isEqualTo(100.0);
+        long start = System.nanoTime();
+        assertThat(coinTopPercent(20_000, 10_000, 0.5)).isCloseTo(50.0, within(0.5));
+        assertThat((System.nanoTime() - start) / 1e9).isLessThan(0.5);
+    }
+
+    @Test
+    void impossibleCountsFinishQuickly() {
+        long start = System.nanoTime();
+        assertThat(pityTopPercent(BannerModel.CHARACTER, 20_000, 20_000, 20_000)).isLessThan(1e-6);
+        assertThat((System.nanoTime() - start) / 1e9).isLessThan(5.0);
+    }
+
+    private static double binomialDp(int played, int wins, double rate) {
+        double[] dist = {1.0};
+        for (int i = 0; i < played; i++) {
+            double[] next = new double[dist.length + 1];
+            for (int w = 0; w < dist.length; w++) {
+                next[w] += dist[w] * (1.0 - rate);
+                next[w + 1] += dist[w] * rate;
+            }
+            dist = next;
+        }
+        double more = 0.0;
+        for (int w = wins + 1; w < dist.length; w++) {
+            more += dist[w];
+        }
+        return (more + 0.5 * dist[wins]) * 100.0;
     }
 }

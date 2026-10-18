@@ -1,15 +1,21 @@
 package io.github.mb8019.warpluck.gacha;
 
 import java.util.List;
+import java.util.regex.Pattern;
+
+import org.springframework.http.HttpStatus;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import io.github.mb8019.warpluck.config.UserFacingException;
 import io.github.mb8019.warpluck.game.BannerType;
 
 /** 뽑기 기록 API 응답. 숫자도 문자열로 내려온다. */
 @JsonIgnoreProperties(ignoreUnknown = true)
 record HoyoResponse(int retcode, String message, Data data) {
+
+    private static final Pattern VALID_ID = Pattern.compile("\\d{1,32}");
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Data(List<Item> list) {
@@ -32,8 +38,13 @@ record HoyoResponse(int retcode, String message, Data data) {
          * (예: 세부 배너 번호) 조회한 배너 값으로 맞춘다. 원신 400처럼 배너에 속한 값은 그대로 둔다.
          */
         GachaRecord toRecord(BannerType banner) {
-            String type = banner.recordTypes().contains(gachaType) ? gachaType : banner.queryValue();
-            return new GachaRecord(id, uid, type, gachaId, itemId, name, itemType, parseRank(rankType), time);
+            int rank = rankType == null ? 0 : parseRank(rankType);
+            // id는 저장할 때 키이자 정렬 기준이라, 숫자가 아니거나 등급이 이상하면 받은 기록 전체를 믿지 않는다
+            if (id == null || !VALID_ID.matcher(id).matches() || rank < 1 || rank > 9) {
+                throw new UserFacingException(HttpStatus.BAD_GATEWAY, "호요버스 서버 응답 형식이 올바르지 않아요.");
+            }
+            String type = gachaType != null && banner.recordTypes().contains(gachaType) ? gachaType : banner.queryValue();
+            return new GachaRecord(id, uid, type, gachaId, itemId, name, itemType, rank, time);
         }
     }
 

@@ -80,6 +80,39 @@ class GachaRecordStoreTest {
         assertThat(store.findPlayer(Game.GENSHIN, uid)).isEmpty();
     }
 
+    @Test
+    void fullHistoryCanBeAddedWhenTheFetchStartsAtTheFirstStoredRecord() {
+        String uid = "810000006";
+        store.save(Game.STAR_RAIL, uid, range(uid, "11", 1, 30), false);
+        // 같은 첫 기록부터 다시 받았고 "첫 뽑기부터 있음"을 골랐다: 더 오래된 저장 기록이 없으니 받아들인다
+        assertThat(store.save(Game.STAR_RAIL, uid, range(uid, "11", 1, 40), true).fullHistory()).isTrue();
+    }
+
+    @Test
+    void savingWhileTheSameUidIsDeletedNeverFails() throws Exception {
+        String uid = "810000007";
+        List<GachaRecord> records = range(uid, "11", 1, 50);
+        List<Callable<Object>> tasks = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            tasks.add(i % 2 == 0 ? () -> store.save(Game.STAR_RAIL, uid, records, false) : () -> store.delete(Game.STAR_RAIL, uid));
+        }
+        try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
+            for (Future<Object> result : executor.invokeAll(tasks)) {
+                result.get();
+            }
+        }
+        store.save(Game.STAR_RAIL, uid, records, false);
+        assertThat(store.findPlayer(Game.STAR_RAIL, uid).orElseThrow().recordCount()).isEqualTo(50);
+    }
+
+    @Test
+    void updatedAtIsStoredAsAnInstant() {
+        String uid = "810000008";
+        java.time.Instant before = java.time.Instant.now().minusSeconds(1);
+        store.save(Game.ZZZ, uid, range(uid, "2", 1, 5), false);
+        assertThat(store.findPlayer(Game.ZZZ, uid).orElseThrow().updatedAt()).isBetween(before, java.time.Instant.now().plusSeconds(1));
+    }
+
     private static List<GachaRecord> range(String uid, String gachaType, int from, int to) {
         List<GachaRecord> records = new ArrayList<>();
         for (int n = from; n <= to; n++) {

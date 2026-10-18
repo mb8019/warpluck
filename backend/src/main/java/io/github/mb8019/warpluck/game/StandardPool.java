@@ -2,8 +2,12 @@ package io.github.mb8019.warpluck.game;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -25,16 +29,27 @@ public class StandardPool {
         AMBIGUOUS
     }
 
+    /** 이름 비교용으로 미리 정리해 둔 이름 (기록마다 정리하면 큰 파일에서 느리다) */
+    private record Entry(StandardItem item, Set<String> names) {
+    }
+
     private final Map<String, List<StandardItem>> itemsByGame;
+    private final Map<String, List<Entry>> entriesByGame;
 
     public StandardPool(WarpLuckProperties properties) {
         this.itemsByGame = Map.copyOf(properties.standardPools());
+        this.entriesByGame = itemsByGame.entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                entry -> entry.getValue().stream()
+                        .map(item -> new Entry(item, item.names().stream().map(StandardPool::normalize).collect(Collectors.toUnmodifiableSet())))
+                        .toList()));
     }
 
     /** item_id 또는 이름(한국어·영어)으로 찾는다. 원신 API처럼 item_id가 비어 있어도 이름으로 찾는다 */
     public Match match(Game game, GachaRecord record) {
-        Optional<StandardItem> found = itemsByGame.getOrDefault(game.slug(), List.of()).stream()
-                .filter(item -> sameId(item, record) || sameName(item, record))
+        String name = record.name() == null ? null : normalize(record.name());
+        Optional<StandardItem> found = entriesByGame.getOrDefault(game.slug(), List.of()).stream()
+                .filter(entry -> sameId(entry.item(), record) || name != null && entry.names().contains(name))
+                .map(Entry::item)
                 .findFirst();
         if (found.isEmpty()) {
             return Match.NONE;
@@ -67,10 +82,6 @@ public class StandardPool {
         return item.id() != null && record.itemId() != null && !record.itemId().isBlank() && item.id().equals(record.itemId());
     }
 
-    private static boolean sameName(StandardItem item, GachaRecord record) {
-        return record.name() != null && item.names().stream().anyMatch(name -> normalize(name).equals(normalize(record.name())));
-    }
-
     /** 기록 시각은 "yyyy-MM-dd HH:mm:ss"라 앞 10자리로 날짜를 비교한다. 시각이 없으면 최근 기록으로 본다 */
     private static boolean pulledBefore(GachaRecord record, LocalDate date) {
         if (record.time() == null || record.time().length() < 10) {
@@ -79,7 +90,9 @@ public class StandardPool {
         return record.time().substring(0, 10).compareTo(date.toString()) < 0;
     }
 
+    private static final Pattern SPACES = Pattern.compile("\\s+");
+
     private static String normalize(String name) {
-        return name.strip().replaceAll("\\s+", " ").toLowerCase();
+        return SPACES.matcher(name.strip()).replaceAll(" ").toLowerCase(Locale.ROOT);
     }
 }

@@ -3,6 +3,7 @@ package io.github.mb8019.warpluck.analysis;
 import java.util.List;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -28,7 +29,8 @@ public record LuckSummary(
             @Min(0) @Max(10_000) int fiveStars,
             @Min(0) @Max(90) int currentPity,
             Boolean guaranteed,
-            @DecimalMin("1") @DecimalMax("90") Double averagePity,
+            // 기록이 빠진 계정은 천장보다 긴 구간이 나올 수 있어서, 서버가 만든 값이 막히지 않게 넉넉히 둔다
+            @DecimalMin("1") @DecimalMax("1000") Double averagePity,
             @DecimalMin("1") @DecimalMax("90") Double expectedAveragePity,
             @DecimalMin("0") @DecimalMax("100") Double topPercent,
             @Valid FiftyFiftySummary fiftyFifty,
@@ -40,10 +42,16 @@ public record LuckSummary(
             @Min(0) @Max(10_000) int played,
             @Min(0) @Max(10_000) int won,
             @DecimalMin("0") @DecimalMax("100") double topPercent) {
+
+        /** 이긴 횟수가 판정 횟수보다 많으면 해설이 말이 안 된다 */
+        @AssertTrue
+        boolean isConsistent() {
+            return won <= played;
+        }
     }
 
     public record Highlight(
             @NotBlank @Size(max = 40) String name,
-            @Min(1) @Max(90) int pity) {
+            @Min(1) @Max(1000) int pity) {
     }
 }

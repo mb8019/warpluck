@@ -87,9 +87,63 @@ class GachaUrlTest {
             "https://evil.example.com/common/gacha_record/api/getGachaLog?authkey=x",
             "https://hoyoverse.com.evil.example.com/getGachaLog?authkey=x",
             "https://evilhoyoverse.com/getGachaLog?authkey=x",
-            "https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?authkey_ver=1"
+            "https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?authkey_ver=1",
+            // 빈 authkey, 기본 포트가 아닌 포트, 범위를 벗어난 포트
+            "https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?authkey=&game_biz=hkrpg_global",
+            "https://public-operation-hkrpg-sg.hoyoverse.com:8443/common/gacha_record/api/getGachaLog?authkey=x",
+            "https://public-operation-hkrpg-sg.hoyoverse.com:70000/common/gacha_record/api/getGachaLog?authkey=x"
     })
     void rejectsUrlsWeShouldNotCall(String raw) {
         assertThatThrownBy(() -> GachaUrl.parse(raw, Game.STAR_RAIL, ALLOWED)).isInstanceOf(UserFacingException.class);
+    }
+
+    @Test
+    void acceptsUpperCaseSchemeAndHost() {
+        String upper = VALID.replace("https://public-operation-hkrpg-sg.hoyoverse.com", "HTTPS://Public-Operation-HKRPG-SG.HoYoverse.com");
+
+        String page = GachaUrl.parse(upper, Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 1, 20, "0").toString();
+
+        assertThat(page).startsWith("https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?");
+        assertThat(page).contains("authkey=abc%2Bdef%2F%3D");
+    }
+
+    @Test
+    void picksTheHoyoverseUrlAmongSeveralAndStopsAtNonUrlCharacters() {
+        // 다른 주소가 먼저 나오고, 기록 URL 뒤에 전각 공백·백틱·한글이 바로 붙어 있어도 기록 URL만 쓴다
+        String pasted = "참고: https://github.com/mb8019/devops 그리고 `" + VALID + "`\u3000끝";
+
+        String page = GachaUrl.parse(pasted, Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 1, 20, "0").toString();
+
+        assertThat(page).contains("end_id=0").doesNotContain("`", "끝", "\u3000");
+        assertThat(page).startsWith("https://public-operation-hkrpg-sg.hoyoverse.com/");
+    }
+
+    @Test
+    void dropsTrailingPunctuationAroundTheUrl() {
+        String page = GachaUrl.parse("(" + VALID + ").", Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 1, 20, "0").toString();
+
+        assertThat(page).contains("game_biz=hkrpg_global").doesNotContain(")");
+    }
+
+    @Test
+    void choosesServerRegionFromGameBizAndKnowsGenshinWebPath() {
+        // 글로벌 계정(game_biz …_global)이면 mihoyo.com 웹페이지 주소여도 글로벌 API로 묻는다
+        String legacyGlobal = "https://webstatic-sea.mihoyo.com/hk4e/event/e20190909gacha-v3/index.html?authkey=k&game_biz=hk4e_global#/log";
+        assertThat(GachaUrl.parse(legacyGlobal, Game.GENSHIN, ALLOWED).page("gacha_type", "301", 1, 20, "0").getHost())
+                .isEqualTo(java.net.URI.create(Game.GENSHIN.apiEndpoint(false)).getHost());
+
+        // 원신 글로벌 웹페이지는 /genshin/ 경로를 쓴다: game_biz가 없어도 원신 URL로 알아본다
+        String genshinPath = "https://gs.hoyoverse.com/genshin/event/e20190909gacha-v3/index.html?authkey=k#/log";
+        assertThatThrownBy(() -> GachaUrl.parse(genshinPath, Game.STAR_RAIL, ALLOWED))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("원신 기록 URL이에요");
+    }
+
+    @Test
+    void allowsOtherPortsOnlyForLocalTestServers() {
+        String local = "https://localhost:8443/common/gacha_record/api/getGachaLog?authkey=k&game_biz=hkrpg_global";
+
+        assertThat(GachaUrl.parse(local, Game.STAR_RAIL, List.of("localhost")).page("gacha_type", "11", 1, 20, "0").getPort())
+                .isEqualTo(8443);
     }
 }

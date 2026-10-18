@@ -66,6 +66,13 @@ public class PityAnalyzer {
                 continue;
             }
 
+            if (pity > model.hardPity()) {
+                // 천장보다 긴 구간은 있을 수 없다: 사이 기록이 빠진 것이므로 끊긴 곳처럼 길이도, 그 사이 픽뚫 여부도 모른다
+                segmentKnown = false;
+                guaranteed = null;
+                gaps++;
+            }
+
             Outcome outcome = Outcome.NONE;
             if (pool.hasFeatured()) {
                 StandardPool.Match match = standardPool.match(game, record);
@@ -146,15 +153,16 @@ public class PityAnalyzer {
             return null;
         }
         double expected = LuckCalculator.expectedValue(LuckCalculator.pityDistribution(model));
-        double topPercent = LuckCalculator.pityTopPercent(model, count, completedPulls, pulls);
+        LuckCalculator.Rank rank = LuckCalculator.pityRank(model, count, completedPulls, pulls);
         return new LuckScore(
                 count,
                 completedPulls,
                 pulls,
                 count == 0 ? null : round1((double) completedPulls / count),
                 round1(expected),
-                displayPercent(topPercent),
-                topPercent);
+                displayPercent(rank.topPercent()),
+                rank.topPercent(),
+                LuckCalculator.bannerScore(model, rank, pulls));
     }
 
     static double round1(double value) {

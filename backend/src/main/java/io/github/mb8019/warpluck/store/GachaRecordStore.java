@@ -1,7 +1,7 @@
 package io.github.mb8019.warpluck.store;
 
-import java.sql.Timestamp;
-import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -11,11 +11,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.github.mb8019.warpluck.config.UserFacingException;
 import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.game.BannerType;
 import io.github.mb8019.warpluck.game.Game;
@@ -35,10 +37,20 @@ public class GachaRecordStore {
     /** 이 UID의 기록을 저장한다 (처음이면 계정을 만들고, 있으면 새 기록만 추가한다) */
     @Transactional
     public SaveResult save(Game game, String uid, Collection<GachaRecord> records, boolean fullHistory) {
-        jdbc.sql("insert into player (game, uid, full_history, updated_at) values (:game, :uid, :full, :now) on conflict do nothing")
-                .param("game", game.slug()).param("uid", uid).param("full", fullHistory).param("now", Timestamp.from(Instant.now()))
-                .update();
-        return merge(game, uid, records, fullHistory).orElseThrow();
+        // 같은 UID를 동시에 지우는 요청이 끼어들면, 계정 행을 만든 직후 지워져 잠글 행이 없을 수 있다.
+        // 다음 문장은 지운 결과를 보므로 다시 만들고 잠그면 된다
+        for (int attempt = 1; ; attempt++) {
+            jdbc.sql("insert into player (game, uid, full_history, updated_at) values (:game, :uid, :full, :now) on conflict do nothing")
+                    .param("game", game.slug()).param("uid", uid).param("full", fullHistory).param("now", now())
+                    .update();
+            Optional<SaveResult> result = merge(game, uid, records, fullHistory);
+            if (result.isPresent()) {
+                return result.get();
+            }
+            if (attempt == 10) {
+                throw new UserFacingException(HttpStatus.CONFLICT, "같은 계정을 동시에 저장·삭제하고 있어요. 잠시 후 다시 시도해 주세요.");
+            }
+        }
     }
 
     /** 이미 저장한 계정일 때만 새 기록을 추가한다. 저장하지 않았거나 그 사이 지웠으면 아무것도 하지 않는다 */
@@ -80,7 +92,7 @@ public class GachaRecordStore {
 
         boolean full = storedFull.get() || fullHistory && (known.isEmpty() || startsBeforeStored(known.keySet(), own));
         jdbc.sql("update player set full_history = :full, updated_at = :now where game = :game and uid = :uid")
-                .param("full", full).param("now", Timestamp.from(Instant.now())).param("game", game.slug()).param("uid", uid)
+                .param("full", full).param("now", now()).param("game", game.slug()).param("uid", uid)
                 .update();
         jdbcTemplate.batchUpdate("""
                 insert into gacha_record (game, uid, id, gacha_type, gacha_id, item_id, name, item_type, rank_type, pulled_at, gap_before)
@@ -121,10 +133,10 @@ public class GachaRecordStore {
         return gaps;
     }
 
-    /** 새로 받은 기록 중 가장 오래된 것이 저장된 어떤 기록보다도 오래됐는지 */
+    /** 새로 받은 기록 중 가장 오래된 것보다 더 오래된 기록이 저장돼 있지 않은지 (같은 기록이 이미 저장된 경우는 괜찮다) */
     private static boolean startsBeforeStored(Set<String> storedIds, List<GachaRecord> own) {
         return own.stream().min(GachaRecord.CHRONOLOGICAL)
-                .map(oldest -> storedIds.stream().allMatch(id -> CHRONOLOGICAL_ID.compare(oldest.id(), id) < 0))
+                .map(oldest -> storedIds.stream().allMatch(id -> CHRONOLOGICAL_ID.compare(oldest.id(), id) <= 0))
                 .orElse(false);
     }
 
@@ -141,7 +153,7 @@ public class GachaRecordStore {
                 from player p where p.game = :game and p.uid = :uid""")
                 .param("game", game.slug()).param("uid", uid)
                 .query((rs, row) -> new StoredPlayer(game, uid, rs.getBoolean("full_history"),
-                        rs.getTimestamp("updated_at").toInstant(), rs.getInt("record_count")))
+                        rs.getObject("updated_at", OffsetDateTime.class).toInstant(), rs.getInt("record_count")))
                 .optional();
     }
 
@@ -163,10 +175,15 @@ public class GachaRecordStore {
         return new StoredHistory(records, Set.copyOf(gapIds));
     }
 
+    /** 계정 행부터 지운다 (저장과 같은 잠금 순서라 동시에 저장해도 교착되지 않는다). 기록은 외래 키로 함께 지워진다 */
     @Transactional
     public boolean delete(Game game, String uid) {
-        jdbc.sql("delete from gacha_record where game = :game and uid = :uid").param("game", game.slug()).param("uid", uid).update();
         return jdbc.sql("delete from player where game = :game and uid = :uid").param("game", game.slug()).param("uid", uid).update() > 0;
+    }
+
+    /** 시간대를 붙여 저장한다 (서버 시간대가 바뀌어도 같은 순간으로 읽힌다) */
+    private static OffsetDateTime now() {
+        return OffsetDateTime.now(ZoneOffset.UTC);
     }
 
     private static String truncate(String value, int max) {

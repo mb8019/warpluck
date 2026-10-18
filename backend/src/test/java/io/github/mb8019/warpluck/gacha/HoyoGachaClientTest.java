@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.TestFixtures;
 import io.github.mb8019.warpluck.config.UserFacingException;
+import io.github.mb8019.warpluck.config.WarpLuckProperties;
 import io.github.mb8019.warpluck.game.Game;
 
 class HoyoGachaClientTest {
@@ -67,7 +68,7 @@ class HoyoGachaClientTest {
         }
         List<FetchProgress> progress = new java.util.ArrayList<>();
 
-        List<GachaRecord> records = client.fetchAll(Game.STAR_RAIL, url, progress::add);
+        List<GachaRecord> records = client.fetchAll(Game.STAR_RAIL, url, progress::add).records();
 
         assertThat(records).hasSize(3 * Game.STAR_RAIL.banners().size());
         assertThat(progress).extracting(FetchProgress::bannerIndex).containsExactly(1, 2, 3, 4);
@@ -101,6 +102,69 @@ class HoyoGachaClientTest {
                     assertThat(e.status()).isEqualTo(HttpStatus.BAD_REQUEST);
                     assertThat(e.getMessage()).contains("만료");
                 });
+    }
+
+    @Test
+    void stopsWhenPagingDoesNotAdvance() {
+        // end_id를 무시하고 같은 페이지를 계속 주는 서버: 끝없이 요청하지 않고 중복 없이 멈춘다
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
+        server.expect(requestTo(containsString("end_id=81"))).andRespond(page(100, 20));
+
+        List<GachaRecord> records = fetch("CHARACTER_EVENT");
+
+        assertThat(records).hasSize(20);
+        assertThat(records).extracting(GachaRecord::id).doesNotHaveDuplicates();
+        server.verify();
+    }
+
+    @Test
+    void dropsDuplicateIdsAcrossPages() {
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
+        server.expect(requestTo(containsString("end_id=81"))).andRespond(page(82, 5));
+
+        assertThat(fetch("CHARACTER_EVENT")).hasSize(23).extracting(GachaRecord::id).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void toleratesMissingGachaTypeButRejectsMalformedRecords() {
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(json("""
+                {"retcode":0,"data":{"list":[{"uid":"812345678","id":"5","rank_type":"3","item_id":"20000"}]}}"""));
+        assertThat(fetch("CHARACTER_EVENT")).singleElement().extracting(GachaRecord::gachaType).isEqualTo("11");
+
+        server.reset();
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(json("""
+                {"retcode":0,"data":{"list":[{"uid":"812345678","id":"12ab","gacha_type":"11","rank_type":"3"}]}}"""));
+        assertThatThrownBy(() -> fetch("CHARACTER_EVENT"))
+                .isInstanceOfSatisfying(UserFacingException.class, e -> assertThat(e.status()).isEqualTo(HttpStatus.BAD_GATEWAY));
+    }
+
+    @Test
+    void hidesUpstreamMessageOfUnknownRetcode() {
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(json("{\"retcode\":-999,\"message\":null,\"data\":null}"));
+
+        assertThatThrownBy(() -> fetch("CHARACTER_EVENT"))
+                .isInstanceOfSatisfying(UserFacingException.class, e -> assertThat(e.getMessage())
+                        .isEqualTo("호요버스 서버 오류 (retcode -999). 잠시 후 다시 시도해 주세요."));
+    }
+
+    @Test
+    void reportsTruncationAtMaxPages() {
+        WarpLuckProperties base = TestFixtures.properties();
+        WarpLuckProperties twoPages = new WarpLuckProperties(base.standardPools(),
+                new WarpLuckProperties.Hoyo(base.hoyo().allowedHostSuffixes(), java.time.Duration.ZERO, base.hoyo().timeout(), 2, 5),
+                base.ai(), base.enka());
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer limited = MockRestServiceServer.bindTo(builder).build();
+        HoyoGachaClient small = new HoyoGachaClient(builder.build(), twoPages);
+        limited.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
+        limited.expect(requestTo(containsString("end_id=81"))).andRespond(page(80, 20));
+
+        List<GachaRecord> out = new java.util.ArrayList<>();
+        boolean truncated = small.fetchBanner(Game.STAR_RAIL, small.parseUrl(Game.STAR_RAIL, URL),
+                TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), 1, out, FetchProgress.Listener.NONE);
+
+        assertThat(truncated).isTrue();
+        assertThat(out).hasSize(40);
     }
 
     private List<GachaRecord> fetch(String bannerKey) {

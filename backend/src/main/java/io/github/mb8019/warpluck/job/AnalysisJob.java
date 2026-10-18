@@ -1,10 +1,7 @@
 package io.github.mb8019.warpluck.job;
 
-import java.util.List;
-
 import io.github.mb8019.warpluck.analysis.AnalysisReport;
 import io.github.mb8019.warpluck.gacha.FetchProgress;
-import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.game.Game;
 
 /**
@@ -21,10 +18,10 @@ final class AnalysisJob {
     volatile FetchProgress progress;
     volatile AnalysisReport report;
     volatile JobView.JobError error;
-    /** 분석에 쓴 기록 (저장할 때 다시 받지 않도록 잠시 들고 있는다) */
-    volatile List<GachaRecord> records = List.of();
     volatile String uid;
     volatile JobView.Saved saved;
+    /** 배너당 최대 페이지 수에 걸려 오래된 기록을 다 받지 못했는지 (그러면 "첫 뽑기부터 있음"으로 저장하지 않는다) */
+    volatile boolean truncated;
 
     AnalysisJob(String id, Game game, boolean fullHistory) {
         this.id = id;
@@ -32,7 +29,9 @@ final class AnalysisJob {
         this.fullHistory = fullHistory;
     }
 
-    JobView view() {
-        return new JobView(id, game.slug(), status, progress, report, error, saved, status == JobStatus.DONE && uid != null);
+    /** @param recordsHeld 저장에 쓸 기록을 아직 들고 있는지 */
+    JobView view(boolean recordsHeld) {
+        return new JobView(id, game.slug(), status, progress, report, error, saved,
+                status == JobStatus.DONE && uid != null && recordsHeld);
     }
 }

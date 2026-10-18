@@ -12,7 +12,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import io.github.mb8019.warpluck.TestFixtures;
 import io.github.mb8019.warpluck.luck.BannerModel;
 import io.github.mb8019.warpluck.luck.LuckCalculator;
-import io.github.mb8019.warpluck.luck.LuckCalculator.WeightedPercentile;
+import io.github.mb8019.warpluck.luck.LuckCalculator.WeightedScore;
 import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.gacha.GachaSimulator;
 import io.github.mb8019.warpluck.game.BannerType;
@@ -67,16 +67,17 @@ class AnalysisServiceTest {
             standard.add(TestFixtures.pull(100 + i, "1", "20000", 3));
         }
         standard.add(TestFixtures.pull(162, "1", "1003", 5));
-        double characterRaw = LuckCalculator.pityTopPercent(BannerModel.CHARACTER, 2, 4, 4);
-        double standardRaw = LuckCalculator.pityTopPercent(BannerModel.CHARACTER, 1, 62, 62);
-        assertThat(characterRaw).isLessThan(0.05);
+        LuckCalculator.Rank characterRank = LuckCalculator.pityRank(BannerModel.CHARACTER, 2, 4, 4);
+        LuckCalculator.Rank standardRank = LuckCalculator.pityRank(BannerModel.CHARACTER, 1, 62, 62);
+        assertThat(characterRank.topPercent()).isLessThan(0.05);
 
         List<GachaRecord> records = new ArrayList<>(character);
         records.addAll(standard);
         AnalysisReport report = service.analyze(Game.STAR_RAIL, records, true);
 
         double expected = LuckCalculator.combinedTopPercent(List.of(
-                new WeightedPercentile(characterRaw, Math.sqrt(4)), new WeightedPercentile(standardRaw, Math.sqrt(62))));
+                new WeightedScore(LuckCalculator.bannerScore(BannerModel.CHARACTER, characterRank, 4), Math.sqrt(4)),
+                new WeightedScore(LuckCalculator.bannerScore(BannerModel.CHARACTER, standardRank, 62), Math.sqrt(62))));
         assertThat(report.overall().topPercent()).isEqualTo(Math.round(expected * 10) / 10.0);
     }
 

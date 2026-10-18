@@ -1,9 +1,11 @@
 package io.github.mb8019.warpluck.gacha;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.http.HttpStatus;
@@ -57,12 +59,19 @@ public class GachaImportParser {
             checkLegacyGame(game, info);
             readList(game, root.path("list"), info.path("uid").asString(null), info.path("lang").asString(null), records);
         }
-        if (records.isEmpty()) {
+        // 같은 기록이 두 번 들어 있으면(내보내기 도구가 겹쳐 쓴 경우 등) 천장 횟수가 틀어지므로 처음 것만 쓴다
+        Map<String, GachaRecord> unique = new LinkedHashMap<>();
+        for (GachaRecord record : records) {
+            unique.putIfAbsent(record.id(), record);
+        }
+        // 분석할 수 있는 배너의 기록이 하나도 없으면 다른 게임 파일이거나 형식이 다른 것이다
+        if (unique.values().stream().noneMatch(record -> game.bannerOf(record.gachaType()).isPresent())) {
             throw invalid("%s 기록을 찾지 못했어요. UIGF v4%s 형식인지, 고른 게임이 맞는지 확인해 주세요."
                     .formatted(game.label(), legacyFormatHint(game)));
         }
-        checkSingleAccount(game, records);
-        return records;
+        List<GachaRecord> result = List.copyOf(unique.values());
+        checkSingleAccount(game, result);
+        return result;
     }
 
     /** 계정마다 천장이 따로라서, 여러 계정을 한 줄로 이어 분석하면 결과가 틀린다 */
@@ -165,11 +174,14 @@ public class GachaImportParser {
         return value.length() <= 24 ? value : value.substring(0, 24) + "…";
     }
 
-    /** 내보내기 도구마다 숫자를 문자열 또는 숫자로 쓰므로 둘 다 받는다 */
+    /** 내보내기 도구마다 숫자를 문자열 또는 숫자로 쓰므로 둘 다 받는다. 객체나 배열이면 잘못된 파일이다 */
     private static String text(JsonNode item, String field) {
         JsonNode node = item.get(field);
         if (node == null || node.isNull()) {
             return null;
+        }
+        if (!node.isValueNode()) {
+            throw invalid("기록의 %s 값이 올바르지 않아요.".formatted(field));
         }
         return node.asString();
     }

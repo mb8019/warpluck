@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.regex.Pattern;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -44,7 +43,6 @@ import io.github.mb8019.warpluck.store.StoredPlayer;
 @RequestMapping("/api/games")
 public class GameController {
 
-    private static final Pattern UID = Pattern.compile("\\d{6,12}");
     private static final int UID_LOOKUPS_PER_MINUTE = 30;
     /** 파일 분석은 서버에서만 계산하므로 큰 파일을 연달아 보내 서버를 느리게 만들지 못하게 한다 */
     private static final int IMPORTS_PER_MINUTE = 10;
@@ -136,7 +134,7 @@ public class GameController {
     public PlayerView player(@PathVariable("game") String slug, @PathVariable String uid, HttpServletRequest servletRequest) {
         Game game = game(slug);
         String trimmed = uid.strip();
-        if (!UID.matcher(trimmed).matches()) {
+        if (!JobService.UID.matcher(trimmed).matches()) {
             throw new UserFacingException(HttpStatus.BAD_REQUEST, "UID는 숫자 6~12자리예요.");
         }
         if (!uidLimiter.tryAcquire(servletRequest.getRemoteAddr())) {
