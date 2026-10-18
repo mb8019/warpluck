@@ -224,6 +224,25 @@ class LuckCalculatorTest {
         assertThat((System.nanoTime() - start) / 1e9).isLessThan(5.0);
     }
 
+    @Test
+    void fftConvolutionMatchesDirectConvolution() {
+        double[] a = new double[3000];
+        double[] b = new double[2500];
+        java.util.Random random = new java.util.Random(7);
+        for (int i = 0; i < a.length; i++) {
+            a[i] = random.nextDouble() < 0.3 ? random.nextDouble() : 0.0;
+        }
+        for (int i = 0; i < b.length; i++) {
+            b[i] = random.nextDouble();
+        }
+        double[] direct = LuckCalculator.convolve(a, b, Integer.MAX_VALUE);
+        double[] fft = LuckCalculator.convolveFft(a, b);
+        assertThat(fft).hasSize(direct.length);
+        for (int i = 0; i < direct.length; i++) {
+            assertThat(fft[i]).isCloseTo(direct[i], within(1e-9 * (1 + Math.abs(direct[i]))));
+        }
+    }
+
     private static double binomialDp(int played, int wins, double rate) {
         double[] dist = {1.0};
         for (int i = 0; i < played; i++) {

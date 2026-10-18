@@ -28,7 +28,8 @@ function PityBar({ pity, hardPity, softPityStart }: { pity: number; hardPity: nu
 }
 
 function PullRow({ pull, hardPity, softPityStart }: { pull: FiveStarPull; hardPity: number; softPityStart: number }) {
-  const outcome = OUTCOME_LABEL[pull.outcome]
+  // 계산에서 뺀 기록은 거의 항상 판정도 할 수 없어서 '계산 제외' 하나만 붙인다 (태그가 이름을 가리지 않게)
+  const outcome = !pull.counted && pull.outcome === 'UNKNOWN' ? null : OUTCOME_LABEL[pull.outcome]
   return (
     <li className={pull.counted ? 'pull' : 'pull excluded'}>
       <span className="pull-name">
@@ -36,6 +37,7 @@ function PullRow({ pull, hardPity, softPityStart }: { pull: FiveStarPull; hardPi
           {pull.name ?? '이름 없음'}
         </span>
         {outcome && <span className={`tag ${pull.outcome.toLowerCase()}`}>{outcome}</span>}
+        {!pull.counted && <span className="tag excluded-tag">계산 제외</span>}
       </span>
       <PityBar pity={pull.pity} hardPity={hardPity} softPityStart={softPityStart} />
       <span className="pull-pity">
@@ -102,7 +104,7 @@ export function BannerCard({ game, info, report }: Props) {
           <div>
             <dt>{fiftyFiftyLabel}</dt>
             <dd>
-              {fiftyFifty.played}전 {fiftyFifty.won}승<span className="sub">{percent(fiftyFifty.topPercent)}</span>
+              {fiftyFifty.played}전 {fiftyFifty.won}승<span className="sub">승률 {percent(fiftyFifty.topPercent)}</span>
             </dd>
           </div>
         )}
@@ -118,13 +120,15 @@ export function BannerCard({ game, info, report }: Props) {
 
       <div className="current-pity">
         <div className="current-pity-text">
-          <span>지금 진행 중</span>
-          <b>
-            {report.currentPity}
-            {report.currentPityExact ? '' : '+'}회
-          </b>
-          <span className="muted">
-            / 천장 {report.hardPity}회{hasSoftPity && ` · 소프트 천장 ${softPityStart}회부터`}
+          <span className="current-pity-now">
+            지금 진행 중{' '}
+            <b>
+              {report.currentPity}
+              {report.currentPityExact ? '' : '+'}회
+            </b>
+          </span>
+          <span className="current-pity-limits">
+            천장 {report.hardPity}회{hasSoftPity && ` · 소프트 천장 ${softPityStart}회부터`}
           </span>
         </div>
         <PityBar pity={Math.min(report.currentPity, report.hardPity)} hardPity={report.hardPity} softPityStart={softPityStart} />
@@ -141,9 +145,9 @@ export function BannerCard({ game, info, report }: Props) {
               <i className="swatch fair" />
               보통
             </span>
-            <span>
+            <span title={hasSoftPity ? '소프트 천장 이후' : '천장 근처'}>
               <i className="swatch bad" />
-              {hasSoftPity ? '소프트 천장 이후' : '천장 근처'}
+              늦음
             </span>
             {hasSoftPity && (
               <span>
@@ -172,8 +176,8 @@ export function BannerCard({ game, info, report }: Props) {
       )}
       {report.excludedPulls > 0 && (
         <p className="hint">
-          흐리게 표시한 {game.topRarityLabel}({report.excludedPulls}회)은 {report.gaps > 0 ? '시작' : '기록 시작'} 전 진행 횟수를
-          몰라서 운 계산에서 뺐어요.
+          ‘계산 제외’로 표시한 {game.topRarityLabel}({report.excludedPulls}회)은 {report.gaps > 0 ? '시작' : '기록 시작'} 전 진행
+          횟수를 몰라서 운 계산에서 뺐어요.
         </p>
       )}
       {uncountedJudgements > 0 && (

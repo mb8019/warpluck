@@ -59,7 +59,7 @@ export function SummaryCard({ game, report }: Props) {
           <dt>평균 {game.topRarityLabel} 간격</dt>
           <dd>
             {overall.averagePity === null ? '–' : `${overall.averagePity}회`}
-            <span className="muted"> / 기대 {overall.expectedAveragePity}회</span>
+            <span className="sub">기대 {overall.expectedAveragePity}회</span>
           </dd>
         </div>
         {diff !== null && (

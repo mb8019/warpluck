@@ -53,10 +53,8 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo }: Props) 
       <input id="full-history" type="checkbox" checked={fullHistory} onChange={(event) => setFullHistory(event.target.checked)} />
       <span>
         첫 {game.pullTerm}부터 기록이 다 있어요
-        <span className="muted">
-          {' '}
-          · 계정을 만든 지 {guide.retention} 이내라면 체크 (UID로 저장한 계정은 한 번 체크해 저장하면 계속 유지돼요)
-        </span>
+        <span className="muted"> · 계정을 만든 지 {guide.retention} 이내라면 체크</span>
+        <span className="checkbox-note">UID로 저장한 계정은 한 번 체크해 저장하면 다음부터 체크하지 않아도 유지돼요.</span>
       </span>
     </label>
   )

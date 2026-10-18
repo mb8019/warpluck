@@ -221,8 +221,11 @@ public final class LuckCalculator {
         return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
     }
 
-    /** 합친 점수의 분포를 나누는 칸 수 (칸이 촘촘할수록 정확하고 느리다) */
-    private static final int COMBINE_BINS = 4096;
+    /**
+     * 합친 점수의 분포를 나누는 칸 수. 배너마다 점수를 칸에 맞춰 반올림하므로 배너가 여럿이면 오차가 쌓인다.
+     * 3만여 칸이면 퍼센트로 0.1%p 안쪽이고, 합성곱은 FFT로 해서 빠르다.
+     */
+    private static final int COMBINE_BINS = 32_768;
 
     /**
      * 배너별 점수를 뽑은 횟수의 제곱근으로 가중해 더한 점수가, 같은 횟수를 뽑은 무작위 유저 사이에서 상위 몇 %인지.
@@ -256,7 +259,9 @@ public final class LuckCalculator {
                     histogram[(int) (bin - min)] = normalCdf((bin + 0.5) * width / weight) - normalCdf((bin - 0.5) * width / weight);
                 }
             }
-            combined = convolve(combined, histogram, Integer.MAX_VALUE);
+            combined = (long) combined.length * histogram.length > 1_000_000
+                    ? convolveFft(combined, histogram)
+                    : convolve(combined, histogram, Integer.MAX_VALUE);
             combinedMin += min;
             observed += Math.round(weight * score.score().z() / width);
         }
@@ -275,6 +280,77 @@ public final class LuckCalculator {
         return clampPercent((luckier + 0.5 * tie) / total * 100.0);
     }
 
+    /** 긴 두 분포의 합성곱을 FFT로 구한다 (직접 곱하면 길이의 제곱만큼 걸린다). 반올림 오차로 생긴 아주 작은 음수는 0으로 */
+    static double[] convolveFft(double[] a, double[] b) {
+        int length = a.length + b.length - 1;
+        int size = Integer.highestOneBit(length) == length ? length : Integer.highestOneBit(length) << 1;
+        double[] aRe = Arrays.copyOf(a, size);
+        double[] aIm = new double[size];
+        double[] bRe = Arrays.copyOf(b, size);
+        double[] bIm = new double[size];
+        fft(aRe, aIm, false);
+        fft(bRe, bIm, false);
+        for (int i = 0; i < size; i++) {
+            double re = aRe[i] * bRe[i] - aIm[i] * bIm[i];
+            aIm[i] = aRe[i] * bIm[i] + aIm[i] * bRe[i];
+            aRe[i] = re;
+        }
+        fft(aRe, aIm, true);
+        double[] out = new double[length];
+        for (int i = 0; i < length; i++) {
+            out[i] = Math.max(0.0, aRe[i]);
+        }
+        return out;
+    }
+
+    /** 제자리 반복 FFT (길이는 2의 거듭제곱). inverse면 역변환하고 길이로 나눈다 */
+    private static void fft(double[] re, double[] im, boolean inverse) {
+        int n = re.length;
+        for (int i = 1, j = 0; i < n; i++) {
+            int bit = n >> 1;
+            for (; (j & bit) != 0; bit >>= 1) {
+                j ^= bit;
+            }
+            j ^= bit;
+            if (i < j) {
+                double t = re[i];
+                re[i] = re[j];
+                re[j] = t;
+                t = im[i];
+                im[i] = im[j];
+                im[j] = t;
+            }
+        }
+        for (int len = 2; len <= n; len <<= 1) {
+            double angle = 2 * Math.PI / len * (inverse ? 1 : -1);
+            double stepRe = Math.cos(angle);
+            double stepIm = Math.sin(angle);
+            for (int start = 0; start < n; start += len) {
+                double wRe = 1.0;
+                double wIm = 0.0;
+                for (int k = 0; k < len / 2; k++) {
+                    int even = start + k;
+                    int odd = even + len / 2;
+                    double oddRe = re[odd] * wRe - im[odd] * wIm;
+                    double oddIm = re[odd] * wIm + im[odd] * wRe;
+                    re[odd] = re[even] - oddRe;
+                    im[odd] = im[even] - oddIm;
+                    re[even] += oddRe;
+                    im[even] += oddIm;
+                    double nextRe = wRe * stepRe - wIm * stepIm;
+                    wIm = wRe * stepIm + wIm * stepRe;
+                    wRe = nextRe;
+                }
+            }
+        }
+        if (inverse) {
+            for (int i = 0; i < n; i++) {
+                re[i] /= n;
+                im[i] /= n;
+            }
+        }
+    }
+
     private static double minScore(Score score) {
         return score.distribution() == null ? -8.0 : Arrays.stream(score.distribution().z()).min().orElse(0.0);
     }
@@ -290,20 +366,27 @@ public final class LuckCalculator {
             int certain = winRate >= 1.0 ? played : 0;
             return wins == certain ? 50.0 : wins < certain ? 100.0 : 0.0;
         }
-        // 이항분포 확률을 로그로 이어서 계산한다: 판정 수에 비례하는 시간에, 큰 n에서도 언더플로 없이
-        double logWin = Math.log(winRate);
+        // 이항분포 확률을 앞 항에서 차례로 구한다 (판정 수에 비례하는 시간).
+        // 평소에는 그대로 곱해서 18.75% 같은 값이 정확히 나오게 하고, 판정이 아주 많아 (1-p)^n이 언더플로하면 로그로 계산한다
         double logLose = Math.log1p(-winRate);
+        boolean linear = played * logLose > -700;
+        double ratio = winRate / (1.0 - winRate);
+        double logRatio = Math.log(winRate) - logLose;
+        double pmf = linear ? Math.pow(1.0 - winRate, played) : 0.0;
         double logPmf = played * logLose;
         double more = 0.0;
         double equal = 0.0;
         for (int w = 0; w <= played; w++) {
             if (w > 0) {
-                logPmf += Math.log((double) (played - w + 1) / w) + logWin - logLose;
+                double step = (double) (played - w + 1) / w;
+                pmf *= step * ratio;
+                logPmf += Math.log(step) + logRatio;
             }
+            double p = linear ? pmf : Math.exp(logPmf);
             if (w == wins) {
-                equal = Math.exp(logPmf);
+                equal = p;
             } else if (w > wins) {
-                more += Math.exp(logPmf);
+                more += p;
             }
         }
         return clampPercent((more + 0.5 * equal) * 100.0);

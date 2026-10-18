@@ -7,7 +7,7 @@
   --border: #2d3660;
   --text: #f0f2fb;
   --muted: #b6bedc;
-  --faint: #8d96b9;
+  --faint: #a3acce;
   --accent: #c4a8ff;
   --accent-strong: #a983ff;
   --on-accent: #170f2e;
@@ -51,7 +51,7 @@
     --border: #d3d8ea;
     --text: #12162a;
     --muted: #444c6c;
-    --faint: #626a8b;
+    --faint: #565e7e;
     --great: #9a6a00;
     --good: #0b7a4f;
     --fair: #2a59bd;
@@ -138,7 +138,8 @@ h3 {
 .hint {
   margin: 0;
   font-size: 0.9rem;
-  color: var(--faint);
+  line-height: 1.55;
+  color: var(--muted);
 }
 
 .card {
@@ -286,9 +287,12 @@ h3 {
 .command code {
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  white-space: nowrap;
   font-size: 0.85rem;
+  line-height: 1.5;
+  /* 좁은 화면에서도 명령 전체가 보이게 줄을 바꾼다 (복사 버튼 밑에 가려지지 않게) */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .field-label {
@@ -330,6 +334,13 @@ a:focus-visible {
   display: flex;
   gap: 10px;
   align-items: flex-start;
+}
+
+.checkbox-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.875rem;
+  color: var(--faint);
 }
 
 .checkbox input {
@@ -501,7 +512,8 @@ button.danger {
   display: flex;
   justify-content: space-between;
   margin-top: 6px;
-  font-size: 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -523,7 +535,7 @@ button.danger {
 
 .summary-stats dt,
 .stats dt {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 
@@ -536,15 +548,11 @@ button.danger {
 }
 
 .stats dd .sub,
-.summary-stats dd .muted {
+.summary-stats dd .sub {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
   color: var(--muted);
-}
-
-.summary-stats dd .muted {
-  display: inline;
 }
 
 .badge {
@@ -741,12 +749,18 @@ button.danger {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 2px 12px;
 }
 
 .current-pity-text b {
   font-size: 1.25rem;
   font-variant-numeric: tabular-nums;
+}
+
+.current-pity-limits {
+  font-size: 0.9rem;
+  color: var(--muted);
 }
 
 .pity-bar {
@@ -777,8 +791,8 @@ button.danger {
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  font-size: 0.85rem;
+  gap: 6px 14px;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 
@@ -786,6 +800,7 @@ button.danger {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .swatch {
@@ -821,8 +836,15 @@ button.danger {
   column-gap: 12px;
 }
 
-.pull.excluded {
-  opacity: 0.45;
+/* 운 계산에서 뺀 기록: 글자는 읽을 수 있게 두고 막대만 흐리게, '계산 제외' 태그로 알린다 */
+.pull.excluded .pull-label,
+.pull.excluded .pull-pity {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.pull.excluded .pity-fill {
+  opacity: 0.4;
 }
 
 .pull-name {
@@ -855,38 +877,55 @@ button.danger {
 
 .pull-pity .unit {
   margin-left: 1px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--muted);
 }
 
 .pull-time {
   grid-area: time;
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   color: var(--faint);
+  font-variant-numeric: tabular-nums;
 }
 
 .tag {
   flex-shrink: 0;
   white-space: nowrap;
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 700;
+  line-height: 1.4;
   background: var(--surface-2);
   color: var(--muted);
+  border: 1px solid transparent;
 }
 
+/* 판정 태그는 글자색과 같은 계열의 옅은 배경을 깔아 한눈에 구분되게 한다 */
 .tag.won {
   color: var(--good);
+  background: color-mix(in srgb, var(--good) 16%, transparent);
 }
 
 .tag.lost {
   color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 16%, transparent);
 }
 
 .tag.guaranteed {
   color: var(--fair);
+  background: color-mix(in srgb, var(--fair) 16%, transparent);
+}
+
+.tag.unknown {
+  color: var(--muted);
+}
+
+.tag.excluded-tag {
+  color: var(--muted);
+  background: transparent;
+  border-color: var(--border);
 }
 
 button.more {
@@ -894,7 +933,7 @@ button.more {
 }
 
 .footer {
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   color: var(--faint);
 }
 
@@ -924,6 +963,34 @@ button.more {
 @media (prefers-reduced-motion: reduce) {
   .meter-fill {
     transition: none;
+  }
+}
+
+.name-short {
+  display: none;
+}
+
+/* 아주 좁은 휴대폰: 게임 이름이 세 줄로 쪼개지지 않게 줄임 이름을 쓴다 */
+@media (max-width: 380px) {
+  .name-full {
+    display: none;
+  }
+
+  .name-short {
+    display: inline;
+    white-space: nowrap;
+  }
+
+  .game-switcher .game-tab {
+    padding: 10px 8px;
+  }
+
+  .game-name {
+    font-size: 0.95rem;
+  }
+
+  .tab {
+    font-size: 0.9rem;
   }
 }
 
