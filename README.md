@@ -14,6 +14,7 @@
 - 아이콘은 `frontend/public/icons/{게임}/{item_id}.webp`(128px)에 저장돼 있어요. 원신 API는 item_id를 비워 주므로 `index.json`의 이름표(한국어·영어, 띄어쓰기·대소문자 무시)로 찾아요.
 - 아이콘은 [genshin-optimizer](https://github.com/frzyc/genshin-optimizer)의 자료를 `tools/icons/build_icons.py`로 줄여서 만들어요. 새 캐릭터가 나오면 스크립트의 `SOURCE_COMMIT`을 최신으로 바꾸고 `python3 tools/icons/build_icons.py`를 다시 실행하면 돼요 (git, Pillow 필요). 이미지의 저작권은 HoYoverse에 있어요.
 - 아이콘이 없는 아이템(젠레스 뱅부, 아직 반영 안 된 신규 캐릭터)은 이름 첫 글자로 보여줘요.
+- 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)(OFL-1.1)를 `frontend/src/assets/fonts/pretendard`에 넣어 함께 배포해요. 화면에 쓰인 글자가 든 조각(woff2)만 내려받아요. PowerShell 명령처럼 고정폭이 필요한 곳은 Cascadia Mono·Consolas를 써요 (한국어 Windows 기본 고정폭 글꼴은 `\`를 `₩`로 보여줘요).
 
 ## 기록을 불러오는 방법
 

@@ -20,7 +20,11 @@
   --rarity-second: #c3a0ff;
   --radius: 16px;
   color-scheme: dark;
-  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  /* 본문은 함께 배포하는 Pretendard(src/assets/fonts), 없으면 OS 기본 한글 글꼴 */
+  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo',
+    'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  /* 고정폭: 한국어 Windows의 기본 monospace(굴림체)는 \ 를 ₩ 로 그려서 PowerShell 명령이 틀려 보인다 */
+  --mono: 'Cascadia Mono', Consolas, 'SF Mono', SFMono-Regular, Menlo, 'D2Coding', monospace;
   font-size: 16px;
   line-height: 1.6;
   color: var(--text);
@@ -87,9 +91,16 @@
   box-sizing: border-box;
 }
 
+html {
+  background: var(--bg);
+}
+
+/* 글자색을 html에서 물려받기만 하면, 브라우저의 다크 모드 기능·확장 프로그램이 html 글자색을 바꿨을 때
+   어두운 배경에 검은 글자가 된다. 그래서 body와 페이지에도 직접 지정한다 */
 body {
   margin: 0;
   min-height: 100vh;
+  color: var(--text);
   background: radial-gradient(1100px 520px at 50% -180px, var(--bg-glow), transparent), var(--bg);
   /* 한글이 음절 중간에서 줄바꿈되지 않게 */
   word-break: keep-all;
@@ -97,6 +108,7 @@ body {
 }
 
 .page {
+  color: var(--text);
   max-width: 1040px;
   margin: 0 auto;
   padding-block: 40px 72px;
@@ -111,6 +123,13 @@ h1,
 h2,
 h3 {
   text-wrap: balance;
+  letter-spacing: -0.01em;
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--mono);
 }
 
 .hero h1 {
@@ -312,7 +331,7 @@ textarea,
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
-  font: 0.9rem ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 0.9rem var(--mono);
 }
 
 textarea {
