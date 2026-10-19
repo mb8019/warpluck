@@ -44,6 +44,8 @@ public class PityAnalyzer {
         // 그 아래 등급(4성)의 횟수: 마지막 4성 이후 몇 번째인지. 최고 등급이 나와도 이어서 센다 (게임의 4성 보장과 같다)
         int secondPity = 0;
         boolean secondKnown = fullHistory;
+        // 지금 구간(직전 최고 등급 다음부터)에서 처음 기록한 history 위치
+        int segmentStart = 0;
         int excludedPulls = 0;
         int gaps = 0;
         // 지금 진행 중인 구간의 시작(직전 최고 등급 직후)을 아는지
@@ -83,6 +85,10 @@ public class PityAnalyzer {
                 secondKnown = false;
                 guaranteed = null;
                 gaps++;
+                // 빠진 기록이 구간 어디에 있었는지 모르므로, 이 구간 안의 4성 횟수도 정확하지 않다
+                for (int i = segmentStart; i < history.size(); i++) {
+                    history.set(i, history.get(i).withPityExact(false));
+                }
             }
 
             Outcome outcome = Outcome.NONE;
@@ -123,6 +129,7 @@ public class PityAnalyzer {
             fiveStars.add(new FiveStarPull(record.name(), record.itemId(), record.time(), pity, outcome, counted));
             history.add(new HistoryPull(record.name(), record.itemId(), record.itemType(), record.rank(), record.time(),
                     pity, segmentKnown, pool.hasFeatured() ? outcome : null));
+            segmentStart = history.size();
             segmentKnown = true;
             pity = 0;
         }

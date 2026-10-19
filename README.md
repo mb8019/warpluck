@@ -11,7 +11,7 @@
 ## 워프 기록과 아이콘
 
 - 분석 결과의 배너마다 `history`에 최고 등급과 그 아래 등급 기록(이름, item_id, 종류, 시간, 횟수, 판정)이 시간순으로 들어 있어요. 가장 낮은 등급(3성 / B급)은 양이 많아서 개수만 세요.
-- 횟수는 같은 등급 이상이 마지막으로 나온 뒤 몇 번째인지예요. 4성은 5성이 나와도 이어서 세요 (게임의 4성 보장과 같아요). 기록 시작 전이나 끊긴 곳 앞의 횟수를 모르면 `+`를 붙여요.
+- 횟수는 5성은 직전 5성 이후, 4성은 직전 4성 이후 몇 번째인지예요. 4성은 5성이 나와도 이어서 세요 (게임의 4성 보장과 같아요). 기록 시작 전 횟수를 모르거나 사이에 빠진 기록이 있으면(끊긴 곳, 천장보다 긴 구간) 정확하지 않다는 뜻으로 `+`를 붙여요.
 - 아이콘은 `frontend/public/icons/{게임}/{item_id}.webp`(128px)에 저장돼 있어요. 원신 API는 item_id를 비워 주므로 `index.json`의 이름표(한국어·영어, 띄어쓰기·대소문자 무시)로 찾아요.
 - 아이콘은 [genshin-optimizer](https://github.com/frzyc/genshin-optimizer)의 자료를 `tools/icons/build_icons.py`로 줄여서 만들어요. 새 캐릭터가 나오면 스크립트의 `SOURCE_COMMIT`을 최신으로 바꾸고 `python3 tools/icons/build_icons.py`를 다시 실행하면 돼요 (git, Pillow 필요). 이미지의 저작권은 HoYoverse에 있어요.
 - 아이콘이 없는 아이템(젠레스 뱅부, 아직 반영 안 된 신규 캐릭터)은 이름 첫 글자로 보여줘요.
@@ -192,6 +192,8 @@ Docker Desktop을 설치해 두고, PowerShell에 아래 한 줄을 붙여넣으
 - 처음 실행하면 바탕화면에 **워프럭**(최신 버전으로 받아서 실행)과 **워프럭 끄기** 바로가기가 생겨요. 다음부터는 그걸 더블클릭하면 돼요.
 - 파일은 `%LOCALAPPDATA%\WarpLuck`에 받아요. DB 비밀번호(`.env`)는 처음 한 번 만들고 계속 써서, 저장한 UID 기록이 이어져요.
 - Docker Desktop이 꺼져 있으면 켜고, 예전에 다른 폴더에서 직접 실행한 워프럭이 8000번을 쓰고 있으면 꺼요 (다른 프로그램이면 건드리지 않아요).
+- 설정 파일은 `%LOCALAPPDATA%\WarpLuck\.env`예요. AI 해설을 쓰려면 여기에 `ANTHROPIC_API_KEY=...`를 더하세요. 예전에 아래의 Docker Compose 방법으로 직접 실행하면서 다른 `POSTGRES_PASSWORD`를 정했다면, 같은 기록 DB를 쓰므로 그 값으로 바꿔야 해요 (다르면 스크립트가 알려 줘요).
+- 인터넷이 안 되면 지난번에 받은 버전으로 켜요. `-Stop`(워프럭 끄기)은 Docker가 꺼져 있으면 바로 끝나요.
 - 스크립트: `tools/windows/warpluck.ps1`
 
 ### Docker Compose
@@ -202,7 +204,7 @@ docker compose up --build
 # http://localhost:8000
 ```
 
-- PostgreSQL(`db`)에 UID 저장 기록이 남아요. 데이터는 볼륨 `db-data`에 있어요. 스키마는 백엔드가 시작할 때 Flyway가 만들어요.
+- PostgreSQL(`db`)에 UID 저장 기록이 남아요. 데이터는 볼륨 `warpluck_db-data`에 있어요 (`docker-compose.yml`의 `name: warpluck`으로 폴더 이름과 상관없이 같은 볼륨을 써요. 이 설정 전에 다른 폴더 이름으로 실행했다면 그때 기록은 `<폴더 이름>_db-data` 볼륨에 남아 있어요). 스키마는 백엔드가 시작할 때 Flyway가 만들어요.
 - 백엔드와 DB 포트는 밖으로 열지 않아요. nginx가 `X-Forwarded-For`를 실제 접속 IP로 덮어쓰고 `Forwarded` 같은 다른 전달 헤더는 지워서, 헤더를 위조해 요청 제한을 우회할 수 없어요.
 
 ### 테스트

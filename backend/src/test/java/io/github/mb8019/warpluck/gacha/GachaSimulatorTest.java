@@ -15,6 +15,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import io.github.mb8019.warpluck.analysis.AnalysisService;
+import io.github.mb8019.warpluck.analysis.HistoryPull;
 import io.github.mb8019.warpluck.gacha.GachaSimulator.SampleItem;
 import io.github.mb8019.warpluck.game.BannerType;
 import io.github.mb8019.warpluck.game.Game;
@@ -32,6 +34,9 @@ class GachaSimulatorTest {
 
     @Autowired
     private GachaSimulator simulator;
+
+    @Autowired
+    private AnalysisService analysisService;
 
     private static Stream<SampleItem> samples(Game game) {
         return Stream.concat(
@@ -79,5 +84,56 @@ class GachaSimulatorTest {
         Set<String> known = new HashSet<>();
         ids.forEach(id -> known.add(id.asString()));
         assertThat(samples(game).map(SampleItem::id)).allMatch(known::contains);
+    }
+
+    /**
+     * 게임처럼 4성 보장(10회)은 5성이 나와도 이어진다: 4성 사이 간격은 "10 + 그 사이에 나온 5성 수"를 넘지 않는다.
+     * (5성이 보장 차례를 가져가면 4성은 그다음으로 밀린다)
+     */
+    @ParameterizedTest
+    @EnumSource(Game.class)
+    void sampleSecondRankGuaranteeCarriesOverTopRankPulls(Game game) {
+        for (long seed = 1; seed <= 20; seed++) {
+            List<GachaRecord> records = simulator.simulate(game, seed);
+            for (String banner : records.stream().map(GachaRecord::gachaType).distinct().toList()) {
+                int sinceSecond = 0;
+                int topBetween = 0;
+                for (GachaRecord record : records.stream().filter(r -> r.gachaType().equals(banner)).sorted(GachaRecord.CHRONOLOGICAL).toList()) {
+                    sinceSecond++;
+                    if (game.isTop(record.rank())) {
+                        topBetween++;
+                    } else if (game.isSecond(record.rank())) {
+                        assertThat(sinceSecond).as("seed %d banner %s", seed, banner).isLessThanOrEqualTo(10 + topBetween);
+                        sinceSecond = 0;
+                        topBetween = 0;
+                    }
+                }
+            }
+        }
+    }
+
+    /** 기록 화면의 4성 횟수가 샘플 기록에서 바로 센 값과 같다 (분석과 샘플이 같은 규칙) */
+    @ParameterizedTest
+    @EnumSource(Game.class)
+    void historySecondRankPityMatchesTheSampleRecords(Game game) {
+        List<GachaRecord> records = simulator.simulate(game, 3L);
+        List<Integer> fromReport = analysisService.analyze(game, records, true).pools().stream()
+                .flatMap(pool -> pool.history().stream())
+                .filter(pull -> game.isSecond(pull.rank()))
+                .map(HistoryPull::pity)
+                .sorted()
+                .toList();
+        List<Integer> fromRecords = new java.util.ArrayList<>();
+        for (String banner : records.stream().map(GachaRecord::gachaType).distinct().toList()) {
+            int since = 0;
+            for (GachaRecord record : records.stream().filter(r -> r.gachaType().equals(banner)).sorted(GachaRecord.CHRONOLOGICAL).toList()) {
+                since++;
+                if (game.isSecond(record.rank())) {
+                    fromRecords.add(since);
+                    since = 0;
+                }
+            }
+        }
+        assertThat(fromReport).isEqualTo(fromRecords.stream().sorted().toList());
     }
 }

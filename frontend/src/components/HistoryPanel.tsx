@@ -167,8 +167,10 @@ export function HistoryPanel({ game, pools, icons }: Props) {
       )}
 
       <p className="hint">
-        횟수는 같은 등급 이상이 마지막으로 나온 뒤 몇 번째 {game.pullTerm}였는지예요. ‘+’는 기록 시작 전 횟수를 몰라서 실제로는 더
-        많을 수 있다는 뜻이에요. 시간은 게임 서버 시간이에요.
+        횟수는 {josa(game.topRarityLabel, '은', '는')} 직전 {game.topRarityLabel} 이후, {josa(guide.secondRarity, '은', '는')} 직전{' '}
+        {guide.secondRarity} 이후 몇 번째 {game.pullTerm}였는지예요 ({guide.secondRarity} 횟수에는 사이에 나온{' '}
+        {game.topRarityLabel}도 들어가요). ‘+’는 기록 시작 전 횟수를 모르거나 사이에 빠진 기록이 있어서 정확한 횟수가
+        아니라는 뜻이에요. 시간은 게임 서버 시간이에요.
       </p>
     </section>
   )

@@ -135,7 +135,7 @@ public class GachaSimulator {
                     guaranteed = banner.hasFeatured();
                 }
                 pity = 0;
-                secondPity = 0;
+                // 4성 보장 횟수는 5성이 나와도 이어진다 (게임과 같고, 기록 화면의 4성 횟수도 이렇게 센다)
             } else if (secondPity >= SECOND_RANK_PITY || random.nextDouble() < SECOND_RANK_RATE) {
                 rank = topRank - 1;
                 if (secondItems.isEmpty()) {

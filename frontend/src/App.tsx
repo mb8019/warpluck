@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import {
   deleteSaved,
   fetchComment,
@@ -157,8 +157,16 @@ export default function App() {
 
   selectGameRef.current = selectGame
 
-  /** 로고: 지금 게임의 운 분석 첫 화면으로 */
-  const goHome = () => {
+  /**
+   * 로고: 지금 게임의 운 분석 첫 화면으로. 주소는 직접 새 항목으로 쌓는다: 링크 이동에 맡기면 화면을 먼저 바꾸는 사이
+   * 주소가 replaceState로 바뀌어서, 링크 이동이 같은 주소로 끝나 뒤로 가기가 가챠 기록으로 돌아가지 못한다
+   */
+  const goHome = (event: MouseEvent<HTMLAnchorElement>) => {
+    // 새 탭·새 창으로 열기는 브라우저에 맡긴다
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    const hash = pageHash(slug, 'luck')
+    if (window.location.hash !== hash) history.pushState(null, '', hash)
     clearResults()
     setPage('luck')
     window.scrollTo({ top: 0 })
@@ -238,15 +246,17 @@ export default function App() {
 
   const updateSaved = async (action: (id: string) => Promise<JobView>) => {
     if (source?.kind !== 'url') return
+    // 저장 응답이 오기 전에 로고·게임 전환·새 분석으로 결과가 바뀌었으면 그 응답은 버린다
+    const token = generation.current
     setBusy(true)
     setError(null)
     try {
       const job = await action(source.job.id)
-      setSource({ kind: 'url', job })
+      if (generation.current === token) setSource({ kind: 'url', job })
     } catch (e) {
-      setError((e as Error).message)
+      if (generation.current === token) setError((e as Error).message)
     } finally {
-      setBusy(false)
+      if (generation.current === token) setBusy(false)
     }
   }
 

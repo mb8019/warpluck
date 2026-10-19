@@ -45,6 +45,8 @@ public class JobService {
     private static final Logger log = LoggerFactory.getLogger(JobService.class);
     static final int MAX_CACHED_RECORDS = 300_000;
     static final int MAX_RUNNING_JOBS = 32;
+    /** 작업 캐시 무게 상한: 작업 하나는 10 + 결과에 든 기록 목록(history) 건수 (기록 목록 한 건은 약 200바이트) */
+    static final long MAX_CACHED_JOB_WEIGHT = 300_000;
     private static final Duration KEEP = Duration.ofMinutes(30);
     /** 저장할 수 있는 UID (GameController의 UID 조회와 같은 규칙) */
     public static final Pattern UID = Pattern.compile("\\d{6,12}");
@@ -53,10 +55,14 @@ public class JobService {
     private final AnalysisService analysisService;
     private final GachaRecordStore store;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-    /** 작업 상태와 결과 (가벼움) */
+    /**
+     * 작업 상태와 결과. 결과에 기록 목록이 들어서 계정마다 크기가 수백 배 달라지므로 개수가 아니라 무게로 제한한다.
+     * 무게는 넣을 때 정해지므로, 결과가 나오면 다시 넣어서 무게를 고친다
+     */
     private final Cache<String, AnalysisJob> jobs = Caffeine.newBuilder()
             .expireAfterWrite(KEEP)
-            .maximumSize(10_000)
+            .maximumWeight(MAX_CACHED_JOB_WEIGHT)
+            .weigher((String id, AnalysisJob job) -> job.weight())
             .build();
     /** 저장용 기록 (무거움): 큰 계정이 많이 몰리면 먼저 끝난 작업의 기록부터 버린다 */
     private final RecordHolder records = new RecordHolder(MAX_CACHED_RECORDS, KEEP, Clock.systemUTC());
@@ -113,6 +119,8 @@ public class JobService {
             // 결과와 저장 정보는 함께 보여야 한다 (진행 중인데 저장됐다고 보이지 않게)
             job.saved = saved;
             job.status = JobStatus.DONE;
+            // 결과가 붙어 무거워졌으니 무게를 다시 잰다 (그사이 만료·밀려났으면 되살리지 않는다)
+            jobs.asMap().replace(job.id, job);
         } catch (UserFacingException e) {
             job.error = new JobView.JobError(e.status().value(), e.getMessage());
             job.status = JobStatus.FAILED;
