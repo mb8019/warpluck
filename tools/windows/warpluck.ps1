@@ -4,6 +4,9 @@
 #   처음:  PowerShell에 README의 한 줄 명령을 붙여넣기
 #   다음부터: 바탕화면의 "워프럭" 더블클릭
 #
+# 저장소가 비공개라서 GitHub 토큰(classic, repo 권한)으로 받는다. 처음 넣은 토큰은 이 Windows 계정으로만
+# 풀 수 있게 암호화(DPAPI)해서 저장해 두고, 만료되거나 맞지 않으면 다시 물어본다.
+#
 # Windows PowerShell 5.1이 한글을 읽도록 이 파일은 UTF-8(BOM 있음)으로 저장한다.
 param(
     # 켜져 있는 워프럭을 끈다 (저장한 UID 기록은 남는다)
@@ -18,11 +21,19 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $Project = 'warpluck'
-$ZipUrl = if ($env:WARPLUCK_ZIP_URL) { $env:WARPLUCK_ZIP_URL } else { 'https://github.com/mb8019/devops/archive/refs/heads/main.zip' }
+# 비공개 저장소의 압축 파일은 GitHub API로만 받을 수 있다 (공개 저장소면 토큰 없이도 받을 수 있다)
+$ZipUrl = if ($env:WARPLUCK_ZIP_URL) { $env:WARPLUCK_ZIP_URL } else { 'https://api.github.com/repos/mb8019/devops/zipball/main' }
+# 초대받은 친구 계정에서도 되도록 classic 토큰을 쓴다 (fine-grained 토큰은 남의 개인 저장소에 못 쓴다)
+$TokenPage = 'https://github.com/settings/tokens/new?scopes=repo&description=WarpLuck'
 $Site = 'http://localhost:8000'
 $Root = if ($env:WARPLUCK_HOME) { $env:WARPLUCK_HOME } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'WarpLuck' } else { Join-Path $HOME '.warpluck' }
 $App = Join-Path $Root 'app'
+$TokenFile = Join-Path $Root 'github-token'
 $OnWindows = $env:OS -eq 'Windows_NT'
+$CanAsk = -not $env:WARPLUCK_NO_PROMPT
+# 한 줄 명령이 넘겨준 토큰. docker 같은 하위 프로그램에는 넘기지 않는다
+$GivenToken = $env:WARPLUCK_TOKEN
+Remove-Item -Path Env:WARPLUCK_TOKEN -ErrorAction SilentlyContinue
 
 function Say([string]$Text, [string]$Color = 'White') {
     Write-Host $Text -ForegroundColor $Color
@@ -45,6 +56,64 @@ function Fail([string]$Text) {
 function DockerReady {
     docker info *> $null
     return $LASTEXITCODE -eq 0
+}
+
+# SecureString → 글자. Windows PowerShell 5.1과 PowerShell 7에서 똑같이 된다
+function Plain([Security.SecureString]$Secure) {
+    return [Net.NetworkCredential]::new('', $Secure).Password
+}
+
+function SavedToken {
+    if (-not (Test-Path $TokenFile)) { return $null }
+    try {
+        $secure = Get-Content -Path $TokenFile -TotalCount 1 -ErrorAction Stop | ConvertTo-SecureString -ErrorAction Stop
+        return Plain $secure
+    } catch {
+        # 다른 Windows 계정에서 저장했거나 파일이 깨졌다: 다시 물어본다
+        return $null
+    }
+}
+
+function SaveToken([string]$Token) {
+    try {
+        ConvertTo-SecureString -String $Token -AsPlainText -Force | ConvertFrom-SecureString | Set-Content -Path $TokenFile -Encoding Ascii -ErrorAction Stop
+    } catch {
+        Say "토큰을 저장하지 못해서 다음에 다시 물어볼게요. ($($_.Exception.Message))" 'Yellow'
+    }
+}
+
+# 토큰 만드는 페이지를 열고 붙여넣은 토큰을 받는다. 화면에는 *로만 보인다. 그냥 엔터면 빈 값
+function AskToken([string]$Why) {
+    Write-Host ''
+    Say $Why 'Yellow'
+    Say '  1. 열린 GitHub 페이지 맨 아래의 초록색 "Generate token"을 누르세요.'
+    Say '     (Expiration에서 기간을 길게 고르면 덜 물어봐요. 페이지가 안 열렸으면 아래 주소를 브라우저에 넣으세요)'
+    Say "     $TokenPage"
+    Say '  2. ghp_로 시작하는 토큰을 복사해서 여기에 붙여넣고(마우스 오른쪽 클릭) 엔터를 누르세요.'
+    Say '     토큰은 이 PC에만 암호화해서 저장해요. 그냥 엔터를 누르면 건너뛰어요.'
+    if ($OnWindows -and -not $script:tokenPageOpened) {
+        Start-Process $TokenPage
+        $script:tokenPageOpened = $true
+    }
+    $secure = Read-Host 'GitHub 토큰' -AsSecureString
+    if (-not $secure) { return '' }
+    return (Plain $secure).Trim()
+}
+
+# 받으면 0, 못 받으면 HTTP 상태 코드 (응답조차 없으면 -1). 실패 이유는 $script:downloadError에 남긴다
+function TryDownload([string]$Token) {
+    $headers = @{}
+    if ($Token) { $headers['Authorization'] = "token $Token" }
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $ZipUrl -Headers $headers -OutFile $zip -ErrorAction Stop
+        return 0
+    } catch {
+        # 실패한 응답이 파일로 남았으면 지운다 (받은 파일로 착각하지 않게)
+        Remove-Item -Path $zip -Force -ErrorAction SilentlyContinue
+        $script:downloadError = $_.Exception.Message
+        if ($_.Exception.Response) { return [int]$_.Exception.Response.StatusCode }
+        return -1
+    }
 }
 
 # 1. Docker 확인 (꺼져 있으면 켜 본다)
@@ -88,17 +157,34 @@ $temp = Join-Path $Root ('download-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp -Force | Out-Null
 $zip = Join-Path $temp 'main.zip'
 $source = $null
-try {
-    Invoke-WebRequest -UseBasicParsing -Uri $ZipUrl -OutFile $zip -ErrorAction Stop
-} catch {
-    # 실패한 응답이 파일로 남았으면 지운다 (받은 파일로 착각하지 않게)
-    Remove-Item -Path $zip -Force -ErrorAction SilentlyContinue
+# 토큰은 한 줄 명령이 넘겨준 것 → 지난번에 저장한 것 순서로 쓰고, 없으면 토큰 없이 받아 본다
+$token = $GivenToken
+$newToken = [bool]$token
+if (-not $token) { $token = SavedToken }
+$status = TryDownload $token
+# 401·403·404: 토큰이 없거나, 만료됐거나, 저장소에 초대받지 않은 계정이다
+for ($tries = 0; $status -in 401, 403, 404 -and $CanAsk -and $tries -lt 3; $tries++) {
+    $why = if ($token) {
+        'GitHub 토큰이 맞지 않아요. 만료됐거나, 저장소 초대를 받지(수락하지) 않은 계정일 수 있어요. 새 토큰을 넣어 주세요.'
+    } else {
+        '워프럭 저장소는 비공개라서 처음 한 번 GitHub 토큰이 필요해요.'
+    }
+    $token = AskToken $why
+    if (-not $token) { break }
+    $newToken = $true
+    $status = TryDownload $token
+}
+if ($status -eq 0 -and $newToken) {
+    SaveToken $token
+}
+if ($status -ne 0) {
+    $reason = if ($status -in 401, 403, 404) { 'GitHub 토큰이 없거나 맞지 않아요. 다시 실행해서 토큰을 넣어 주세요' } else { "인터넷 연결을 확인해 주세요. $script:downloadError" }
     if (-not $haveApp) {
         Remove-Item -Path $temp -Recurse -Force -ErrorAction SilentlyContinue
-        Fail "최신 버전을 받지 못했어요. 인터넷 연결을 확인해 주세요. ($($_.Exception.Message))"
+        Fail "최신 버전을 받지 못했어요. ($reason)"
     }
     # 이미 받아 둔 버전이 있으면 인터넷이 안 돼도 그걸로 켠다
-    Say "최신 버전을 받지 못해서 지난번 버전으로 켤게요. ($($_.Exception.Message))" 'Yellow'
+    Say "최신 버전을 받지 못해서 지난번 버전으로 켤게요. ($reason)" 'Yellow'
 }
 if (Test-Path $zip) {
     # Windows 10 이상에 있는 tar가 Expand-Archive보다 훨씬 빠르다

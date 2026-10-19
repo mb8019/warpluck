@@ -183,18 +183,33 @@ npm run dev
 
 ### Windows에서 한 번에 실행 (추천)
 
-Docker Desktop을 설치해 두고, PowerShell에 아래 한 줄을 붙여넣으면 최신 버전(main)을 받아서 실행하고 브라우저를 열어요.
+저장소가 비공개라서 처음 한 번 GitHub 토큰이 필요해요. Docker Desktop을 설치해 두고 PowerShell에 아래 한 줄을 붙여넣으세요.
 
 ```powershell
-[Net.ServicePointManager]::SecurityProtocol='Tls12'; iwr -useb https://raw.githubusercontent.com/mb8019/devops/main/tools/windows/warpluck.ps1 -OutFile $env:TEMP\warpluck.ps1; powershell -ExecutionPolicy Bypass -File $env:TEMP\warpluck.ps1
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; start 'https://github.com/settings/tokens/new?scopes=repo&description=WarpLuck'; $env:WARPLUCK_TOKEN=[Net.NetworkCredential]::new('',(Read-Host 'GitHub token' -AsSecureString)).Password.Trim(); iwr -useb -Headers @{Authorization="token $env:WARPLUCK_TOKEN"} https://raw.githubusercontent.com/mb8019/devops/main/tools/windows/warpluck.ps1 -OutFile $env:TEMP\warpluck.ps1; if($?){powershell -ExecutionPolicy Bypass -File $env:TEMP\warpluck.ps1}else{Write-Host 'Wrong token, or this GitHub account has no access to the repo yet (accept the invite). Paste the line again.' -f Yellow}
 ```
 
+1. 토큰 만드는 GitHub 페이지가 열려요. 맨 아래 초록색 **Generate token**을 누르세요. Expiration을 길게 고르면 덜 물어봐요.
+2. `ghp_`로 시작하는 토큰을 복사해서 PowerShell에 붙여넣고(마우스 오른쪽 클릭, 화면에는 `*`로 보여요) 엔터를 누르세요.
+3. 최신 버전(main)을 받아서 실행하고 브라우저를 열어요.
+
 - 처음 실행하면 바탕화면에 **워프럭**(최신 버전으로 받아서 실행)과 **워프럭 끄기** 바로가기가 생겨요. 다음부터는 그걸 더블클릭하면 돼요.
+- 토큰은 classic 토큰(`repo` 권한)을 써요. fine-grained 토큰은 초대받은 친구 계정에서 남의 개인 저장소를 받을 수 없어요.
+- 토큰은 `%LOCALAPPDATA%\WarpLuck\github-token`에 이 Windows 계정만 풀 수 있게 암호화(DPAPI)해서 저장하고, 바로가기가 이걸로 최신 버전을 받아요. 만료되거나 맞지 않으면 새 토큰을 물어봐요. 필요 없어지면 https://github.com/settings/tokens 에서 지우세요.
+- 한 줄 명령이 노란 `Wrong token...`으로 끝나면 토큰이 틀렸거나, 그 계정이 아직 저장소에 초대받지(수락하지) 않은 거예요.
 - 파일은 `%LOCALAPPDATA%\WarpLuck`에 받아요. DB 비밀번호(`.env`)는 처음 한 번 만들고 계속 써서, 저장한 UID 기록이 이어져요.
 - Docker Desktop이 꺼져 있으면 켜고, 예전에 다른 폴더에서 직접 실행한 워프럭이 8000번을 쓰고 있으면 꺼요 (다른 프로그램이면 건드리지 않아요).
 - 설정 파일은 `%LOCALAPPDATA%\WarpLuck\.env`예요. AI 해설을 쓰려면 여기에 `ANTHROPIC_API_KEY=...`를 더하세요. 예전에 아래의 Docker Compose 방법으로 직접 실행하면서 다른 `POSTGRES_PASSWORD`를 정했다면, 같은 기록 DB를 쓰므로 그 값으로 바꿔야 해요 (다르면 스크립트가 알려 줘요).
-- 인터넷이 안 되면 지난번에 받은 버전으로 켜요. `-Stop`(워프럭 끄기)은 Docker가 꺼져 있으면 바로 끝나요.
+- 인터넷이 안 되거나 토큰 질문을 건너뛰면 지난번에 받은 버전으로 켜요. `-Stop`(워프럭 끄기)은 Docker가 꺼져 있으면 바로 끝나요.
 - 스크립트: `tools/windows/warpluck.ps1`
+
+### 친구와 같이 쓰기
+
+1. 저장소 주인이 GitHub 저장소의 **Settings → Collaborators → Add people**에서 친구의 GitHub 아이디를 초대해요.
+2. 친구가 메일(또는 https://github.com/notifications)로 온 초대를 수락해요.
+3. 친구도 자기 계정으로 위 한 줄을 실행해요. 토큰은 각자 자기 계정으로 만들어요.
+
+워프럭은 각자 PC에서 따로 돌고, 저장한 UID 기록도 각자 PC에만 남아요.
 
 ### Docker Compose
 
@@ -214,7 +229,7 @@ cd backend && ./gradlew test
 cd frontend && npm run build   # 타입 체크 포함
 ```
 
-GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌드, Docker 이미지 빌드를 돌려요.
+GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌드, Docker 이미지 빌드를 돌려요. 비공개 저장소라서 무료 계정은 Actions를 한 달에 2,000분까지 쓸 수 있어요.
 
 ## API
 
