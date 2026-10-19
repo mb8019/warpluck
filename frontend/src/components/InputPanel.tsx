@@ -12,6 +12,8 @@ interface Props {
   onUid: (uid: string) => void
   onFile: (file: File, fullHistory: boolean) => void
   onDemo: () => void
+  /** URL·파일 탭의 실행 버튼 이름 (운 분석: 분석하기, 가챠 기록: 기록 불러오기) */
+  submitLabel: string
 }
 
 const TABS: [Mode, string][] = [
@@ -21,7 +23,7 @@ const TABS: [Mode, string][] = [
   ['demo', '샘플 체험'],
 ]
 
-export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo }: Props) {
+export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLabel }: Props) {
   const guide = GUIDES[game.slug]
   const [mode, setMode] = useState<Mode>('url')
   const [url, setUrl] = useState('')
@@ -111,7 +113,9 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo }: Props) 
                     </button>
                   </div>
                 </li>
-                <li>아래 칸에 붙여넣고 분석하기를 눌러 주세요.</li>
+                <li>
+                  아래 칸에 붙여넣고 {submitLabel}를 눌러 주세요.
+                </li>
               </ol>
               <label className="field-label" htmlFor="gacha-url">
                 기록 URL
@@ -174,7 +178,7 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo }: Props) 
             className="primary"
             disabled={busy || (mode === 'url' ? !url.trim() : mode === 'uid' ? uid.length < 6 : !file)}
           >
-            {busy ? '불러오는 중…' : mode === 'uid' ? 'UID로 보기' : '분석하기'}
+            {busy ? '불러오는 중…' : mode === 'uid' ? 'UID로 보기' : submitLabel}
           </button>
         </form>
       )}

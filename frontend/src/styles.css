@@ -48,44 +48,44 @@
   --on-accent: #171b04;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f3f4f9;
-    --bg-glow: #e3e0fb;
-    --surface: #ffffff;
-    --surface-2: #eef0f7;
-    --border: #d3d8ea;
-    --text: #12162a;
-    --muted: #444c6c;
-    --faint: #565e7e;
-    --great: #9a6a00;
-    --good: #0b7a4f;
-    --fair: #2a59bd;
-    --poor: #ad520c;
-    --bad: #c42b40;
-    --rarity-top: #8f5a00;
-    --rarity-second: #6a3fc8;
-    color-scheme: light;
-  }
-
-  :root[data-game='genshin'] {
-    --accent: #8a5b00;
-    --accent-strong: #a56d00;
-    --on-accent: #ffffff;
-  }
-
-  :root[data-game='starrail'] {
-    --accent: #5f33c6;
-    --accent-strong: #5226b8;
-    --on-accent: #ffffff;
-  }
-
-  :root[data-game='zzz'] {
-    --accent: #566600;
-    --accent-strong: #485600;
-    --on-accent: #ffffff;
-  }
+/* 밝은 화면: html[data-theme]은 index.html·theme.ts가 OS 설정이나 오른쪽 위 버튼으로 정한다 */
+:root[data-theme='light'] {
+  --bg: #f3f4f9;
+  --bg-glow: #e3e0fb;
+  --surface: #ffffff;
+  --surface-2: #eef0f7;
+  --border: #d3d8ea;
+  --text: #12162a;
+  --muted: #444c6c;
+  --faint: #565e7e;
+  --great: #9a6a00;
+  --good: #0b7a4f;
+  --fair: #2a59bd;
+  --poor: #ad520c;
+  --bad: #c42b40;
+  --rarity-top: #8f5a00;
+  --rarity-second: #6a3fc8;
+  color-scheme: light;
 }
+
+:root[data-theme='light'][data-game='genshin'] {
+  --accent: #8a5b00;
+  --accent-strong: #a56d00;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='light'][data-game='starrail'] {
+  --accent: #5f33c6;
+  --accent-strong: #5226b8;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='light'][data-game='zzz'] {
+  --accent: #566600;
+  --accent-strong: #485600;
+  --on-accent: #ffffff;
+}
+
 
 * {
   box-sizing: border-box;
@@ -111,7 +111,7 @@ body {
   color: var(--text);
   max-width: 1040px;
   margin: 0 auto;
-  padding-block: 40px 72px;
+  padding-block: 28px 72px;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   display: flex;
@@ -188,6 +188,191 @@ pre {
   margin: 0;
   color: var(--bad);
   font-weight: 600;
+}
+
+/* 화면 틀: 왼쪽 사이드바 + 오른쪽(위쪽 바와 본문). 좁은 화면에서는 사이드바 대신 위쪽 바에 메뉴를 둔다 */
+.shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px 14px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.brand:hover {
+  background: var(--surface-2);
+}
+
+.brand-mark {
+  color: var(--accent);
+  font-size: 1.05em;
+}
+
+.side-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-item:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.nav-item[aria-current='page'] {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--text);
+}
+
+.nav-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav-item[aria-current='page'] .nav-icon,
+.crumb .nav-icon {
+  color: var(--accent);
+}
+
+.sidebar-foot {
+  margin: auto 0 0;
+  padding: 14px 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+  color: var(--faint);
+}
+
+/* 블록으로 둔다: 가운데 정렬(margin auto)한 .page가 flex 항목이면 내용 폭에 맞춰져서 좁은 화면에서 넘친다 */
+.main-col {
+  min-width: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 20px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+}
+
+.crumb {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+/* 넓은 화면에서는 로고와 메뉴가 사이드바에 있다 */
+.topbar-brand,
+.top-nav {
+  display: none;
+}
+
+.icon-button {
+  flex-shrink: 0;
+  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--surface-2);
+}
+
+.icon-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hero {
+  padding: clamp(28px, 6vw, 52px) clamp(18px, 4vw, 40px);
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+
+.hero .lead {
+  margin-inline: auto;
+}
+
+/* 운 분석 ↔ 가챠 기록 바로가기 */
+.cross-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.cross-link:hover {
+  background: var(--surface-2);
 }
 
 /* 게임 선택 */
@@ -476,6 +661,8 @@ button.danger {
 
 /* 결과 */
 .results {
+  /* 메뉴로 넘어왔을 때 위쪽 바에 가리지 않게 */
+  scroll-margin-top: 72px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -738,6 +925,8 @@ button.danger {
 }
 
 .banner {
+  /* 배너 바로가기로 내려갔을 때 위쪽 바에 제목이 가리지 않게 */
+  scroll-margin-top: 72px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1091,34 +1280,6 @@ button.more {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
 }
 
-/* 결과 보기 방식 (운 분석 / 기록) */
-.view-switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-}
-
-.view-switch button {
-  min-width: 0;
-  border: 0;
-  border-radius: 10px;
-  padding: 11px 8px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.view-switch button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
 /* 기록 목록 */
 .history {
   display: flex;
@@ -1327,5 +1488,51 @@ button.more {
 
   .top-gallery ol {
     grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  }
+}
+
+/* 사이드바를 접는 폭: 로고·메뉴·화면 버튼을 위쪽 바 한 줄에 둔다 */
+@media (max-width: 860px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar,
+  .crumb {
+    display: none;
+  }
+
+  .topbar {
+    gap: 8px;
+    padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
+  }
+
+  .topbar-brand {
+    display: inline-flex;
+    padding: 4px 6px;
+    font-size: 1.15rem;
+  }
+
+  .top-nav {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  .top-nav .nav-item {
+    gap: 6px;
+    padding: 7px 10px;
+    font-size: 0.92rem;
+  }
+
+  .icon-button {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .top-nav .nav-icon,
+  .topbar-brand .brand-mark {
+    display: none;
   }
 }
