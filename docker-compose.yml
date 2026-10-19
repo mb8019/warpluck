@@ -1,3 +1,6 @@
+# 어느 폴더에서 실행해도 같은 이름을 써서, 저장한 UID 기록(볼륨 warpluck_db-data)을 이어서 쓴다
+name: warpluck
+
 services:
   db:
     image: postgres:17-alpine

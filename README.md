@@ -181,6 +181,19 @@ npm install
 npm run dev
 ```
 
+### Windows에서 한 번에 실행 (추천)
+
+Docker Desktop을 설치해 두고, PowerShell에 아래 한 줄을 붙여넣으면 최신 버전(main)을 받아서 실행하고 브라우저를 열어요.
+
+```powershell
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; iwr -useb https://raw.githubusercontent.com/mb8019/devops/main/tools/windows/warpluck.ps1 -OutFile $env:TEMP\warpluck.ps1; powershell -ExecutionPolicy Bypass -File $env:TEMP\warpluck.ps1
+```
+
+- 처음 실행하면 바탕화면에 **워프럭**(최신 버전으로 받아서 실행)과 **워프럭 끄기** 바로가기가 생겨요. 다음부터는 그걸 더블클릭하면 돼요.
+- 파일은 `%LOCALAPPDATA%\WarpLuck`에 받아요. DB 비밀번호(`.env`)는 처음 한 번 만들고 계속 써서, 저장한 UID 기록이 이어져요.
+- Docker Desktop이 꺼져 있으면 켜고, 예전에 다른 폴더에서 직접 실행한 워프럭이 8000번을 쓰고 있으면 꺼요 (다른 프로그램이면 건드리지 않아요).
+- 스크립트: `tools/windows/warpluck.ps1`
+
 ### Docker Compose
 
 ```bash
