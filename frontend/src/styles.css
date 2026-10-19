@@ -16,6 +16,8 @@
   --fair: #8db7ff;
   --poor: #f7ad70;
   --bad: #ff8794;
+  --rarity-top: #f5c562;
+  --rarity-second: #c3a0ff;
   --radius: 16px;
   color-scheme: dark;
   font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
@@ -57,6 +59,8 @@
     --fair: #2a59bd;
     --poor: #ad520c;
     --bad: #c42b40;
+    --rarity-top: #8f5a00;
+    --rarity-second: #6a3fc8;
     color-scheme: light;
   }
 
@@ -1020,5 +1024,289 @@ button.more {
 
   .banner-head {
     flex-direction: column;
+  }
+}
+
+/* 캐릭터·아이템 아이콘: 게임 안처럼 등급 색 배경 위에 그림을 얹는다 */
+.item-icon {
+  --icon-size: 44px;
+  position: relative;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  border-radius: 10px;
+  overflow: hidden;
+  color: #fff;
+  font-weight: 800;
+  font-size: calc(var(--icon-size) * 0.42);
+  line-height: 1;
+}
+
+.item-icon.top {
+  background: linear-gradient(160deg, #8c5a2c, #d79a45);
+}
+
+.item-icon.second {
+  background: linear-gradient(160deg, #4e4386, #9370c6);
+}
+
+.item-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.item-icon.small {
+  --icon-size: 28px;
+  border-radius: 7px;
+}
+
+.item-icon.large {
+  --icon-size: 64px;
+  border-radius: 14px;
+}
+
+.item-icon.placeholder {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+}
+
+/* 결과 보기 방식 (운 분석 / 기록) */
+.view-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.view-switch button {
+  min-width: 0;
+  border: 0;
+  border-radius: 10px;
+  padding: 11px 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.view-switch button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 기록 목록 */
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.history-head p {
+  margin: 4px 0 0;
+  font-size: 0.92rem;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.chip-count {
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.history-counts div {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.history-counts dt {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.history-counts dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.rarity-top {
+  color: var(--rarity-top);
+  font-weight: 700;
+}
+
+.rarity-second {
+  color: var(--rarity-second);
+  font-weight: 700;
+}
+
+.history-counts dt.rarity-top,
+.history-counts dt.rarity-second {
+  font-weight: 700;
+}
+
+.top-gallery h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.top-gallery ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 12px 8px;
+}
+
+.top-gallery li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.gallery-pity {
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.history-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.history-row.top {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rarity-top) 12%, transparent), transparent 70%);
+}
+
+.history-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.history-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.history-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: 0.82rem;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-pity {
+  text-align: right;
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.history-pity .unit {
+  margin-left: 1px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.history .empty {
+  margin: 0;
+}
+
+.footer a {
+  color: inherit;
+}
+
+@media (max-width: 560px) {
+  .history-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-row {
+    gap: 10px;
+  }
+
+  .top-gallery ol {
+    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
   }
 }

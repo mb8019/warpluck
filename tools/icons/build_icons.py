@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""워프 기록에 쓰는 캐릭터·무기 아이콘을 만든다.
+
+genshin-optimizer 저장소(MIT, 게임 이미지 저작권은 HoYoverse)에서 원신·붕괴: 스타레일·젠레스 존 제로의
+아이콘과 item_id·이름 매핑을 받아서, 작은 webp와 게임별 index.json으로 바꿔 frontend/public/icons/ 아래에 둔다.
+
+    python3 tools/icons/build_icons.py            # 저장소를 임시 폴더에 받아서 만든다
+    python3 tools/icons/build_icons.py --source DIR  # 이미 받아 둔 저장소를 쓴다
+
+필요한 것: git, Pillow(webp 지원). 새 캐릭터가 나오면 SOURCE_COMMIT을 최신 커밋으로 바꾸고 다시 실행하면 된다.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+import unicodedata
+from pathlib import Path
+
+from PIL import Image
+
+SOURCE_REPO = "https://github.com/frzyc/genshin-optimizer"
+SOURCE_COMMIT = "cbee3af79d465735736cfbfbeaa6a9f89bea46dd"
+SIZE = 128
+QUALITY = 82
+OUT = Path(__file__).resolve().parents[2] / "frontend" / "public" / "icons"
+
+SPARSE = [
+    "/libs/gi/dm/src/dm/character/AvatarExcelConfigData_idmap_gen.json",
+    "/libs/gi/dm/src/dm/weapon/WeaponExcelConfigData_idmap_gen.json",
+    "/libs/sr/dm/src/dm/character/AvatarConfig_idmap_gen.json",
+    "/libs/sr/dm/src/dm/lightCone/EquipmentConfig_idmap_gen.json",
+    "/libs/zzz/dm/src/dm/character/characterIdMap.json",
+    "/libs/zzz/dm/src/dm/wengine/wengineIdMap.json",
+    "/libs/*/dm-localization/assets/locales/ko/charNames_gen.json",
+    "/libs/*/dm-localization/assets/locales/en/charNames_gen.json",
+    "/libs/gi/dm-localization/assets/locales/*/weaponNames_gen.json",
+    "/libs/sr/dm-localization/assets/locales/*/lightConeNames_gen.json",
+    "/libs/zzz/dm-localization/assets/locales/en/wengineNames_gen.json",
+    "/libs/gi/assets/src/gen/chars/*/UI_AvatarIcon_*.png",
+    "!/libs/gi/assets/src/gen/chars/*/UI_AvatarIcon_Side_*.png",
+    "/libs/gi/assets/src/gen/weapons/*/UI_EquipIcon_*.png",
+    "!/libs/gi/assets/src/gen/weapons/*/UI_EquipIcon_*_Awaken.png",
+    "/libs/sr/assets/src/gen/chars/*/icon.png",
+    "/libs/sr/assets/src/gen/lightCones/*/icon.png",
+    "/libs/zzz/assets/src/gen/chars/*/circle.png",
+    "/libs/zzz/assets/src/gen/wengines/*/icon.png",
+]
+
+# 매핑 파일과 이름·이미지 폴더의 키가 다른 것
+KEY_ALIASES = {"starrail": {"TopazNumby": "TopazAndNumby"}}
+
+
+def normalize(name: str) -> str:
+    """대소문자·띄어쓰기·문장부호를 무시하고 비교한다. 프론트엔드 icons.ts의 normalizeName과 같아야 한다."""
+    text = unicodedata.normalize("NFKC", name).lower()
+    return "".join(ch for ch in text if unicodedata.category(ch)[0] in "LN")
+
+
+def checkout(target: Path) -> None:
+    subprocess.run(["git", "clone", "--filter=blob:none", "--no-checkout", SOURCE_REPO, str(target)], check=True)
+    subprocess.run(["git", "-C", str(target), "sparse-checkout", "set", "--no-cone", *SPARSE], check=True)
+    subprocess.run(["git", "-C", str(target), "checkout", SOURCE_COMMIT], check=True)
+
+
+def load(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def image_of(folder: Path, pattern: str, exclude: str | None = None) -> Path | None:
+    if not folder.is_dir():
+        return None
+    found = sorted(p for p in folder.glob(pattern) if not (exclude and exclude in p.name))
+    return found[0] if found else None
+
+
+def collect(source: Path) -> dict[str, list[dict]]:
+    libs = source / "libs"
+
+    def names(game: str, file: str, lang: str) -> dict:
+        return load(libs / game / "dm-localization" / "assets" / "locales" / lang / file)
+
+    games = {
+        "genshin": [
+            ("gi/dm/src/dm/character/AvatarExcelConfigData_idmap_gen.json", "gi", "charNames_gen.json",
+             lambda key: image_of(libs / "gi/assets/src/gen/chars" / key, "UI_AvatarIcon_*.png", "_Side_")),
+            ("gi/dm/src/dm/weapon/WeaponExcelConfigData_idmap_gen.json", "gi", "weaponNames_gen.json",
+             lambda key: image_of(libs / "gi/assets/src/gen/weapons" / key, "UI_EquipIcon_*.png", "_Awaken")),
+        ],
+        "starrail": [
+            ("sr/dm/src/dm/character/AvatarConfig_idmap_gen.json", "sr", "charNames_gen.json",
+             lambda key: image_of(libs / "sr/assets/src/gen/chars" / key, "icon.png")),
+            ("sr/dm/src/dm/lightCone/EquipmentConfig_idmap_gen.json", "sr", "lightConeNames_gen.json",
+             lambda key: image_of(libs / "sr/assets/src/gen/lightCones" / key, "icon.png")),
+        ],
+        "zzz": [
+            ("zzz/dm/src/dm/character/characterIdMap.json", "zzz", "charNames_gen.json",
+             lambda key: image_of(libs / "zzz/assets/src/gen/chars" / key, "circle.png")),
+            ("zzz/dm/src/dm/wengine/wengineIdMap.json", "zzz", "wengineNames_gen.json",
+             lambda key: image_of(libs / "zzz/assets/src/gen/wengines" / key, "icon.png")),
+        ],
+    }
+
+    result: dict[str, list[dict]] = {}
+    for game, groups in games.items():
+        items = []
+        for idmap, lib, names_file, image in groups:
+            ko = names(lib, names_file, "ko")
+            en = names(lib, names_file, "en")
+            for item_id, raw_key in load(libs / idmap).items():
+                key = KEY_ALIASES.get(game, {}).get(raw_key, raw_key)
+                # 이름이 없는 키는 시험용·체험용 캐릭터라 뽑기에서 나오지 않는다
+                if not key or (key not in ko and key not in en):
+                    continue
+                path = image(key)
+                if path is None:
+                    continue
+                items.append({
+                    "id": item_id,
+                    "names": [n for n in (ko.get(key), en.get(key)) if n],
+                    "image": path,
+                })
+        result[game] = items
+    return result
+
+
+def square(path: Path) -> Image.Image:
+    with Image.open(path) as opened:
+        image = opened.convert("RGBA")
+    # 투명한 여백을 잘라 낸 뒤 정사각형 가운데에 둔다 (무기 아이콘은 여백이 커서 작게 보인다)
+    box = image.getchannel("A").getbbox()
+    if box:
+        image = image.crop(box)
+    side = max(image.size)
+    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    canvas.paste(image, ((side - image.width) // 2, (side - image.height) // 2))
+    return canvas.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+
+
+def write(game: str, items: list[dict]) -> None:
+    folder = OUT / game
+    folder.mkdir(parents=True, exist_ok=True)
+    for old in folder.glob("*.webp"):
+        old.unlink()
+
+    ids: list[str] = []
+    names: dict[str, str] = {}
+    shared = 0
+    # 이름이 같은 아이템(체험용 캐릭터, 퀘스트용 복제 무기, 개척 퀘스트판 캐릭터 등)은 id가 가장 작은 원래 아이템으로 찾는다.
+    # 기록에 item_id가 있으면 그걸로 먼저 찾으므로 이름은 원신 API처럼 item_id가 빈 기록에만 쓰인다
+    for item in sorted(items, key=lambda i: int(i["id"])):
+        square(item["image"]).save(folder / f"{item['id']}.webp", "WEBP", quality=QUALITY, method=6)
+        ids.append(item["id"])
+        for name in item["names"]:
+            key = normalize(name)
+            if not key:
+                continue
+            if key in names and names[key] != item["id"]:
+                shared += 1
+            names.setdefault(key, item["id"])
+
+    index = {"source": f"{SOURCE_REPO}/tree/{SOURCE_COMMIT}", "ids": ids, "names": dict(sorted(names.items()))}
+    (folder / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    print(f"{game}: {len(ids)} icons, {len(names)} names ({shared} shared names kept for the smallest id)", file=sys.stderr)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", type=Path, help="이미 받아 둔 genshin-optimizer 저장소")
+    args = parser.parse_args()
+    if args.source:
+        build(args.source)
+        return
+    with tempfile.TemporaryDirectory() as temp:
+        target = Path(temp) / "genshin-optimizer"
+        checkout(target)
+        build(target)
+
+
+def build(source: Path) -> None:
+    for game, items in collect(source).items():
+        write(game, items)
+
+
+if __name__ == "__main__":
+    main()

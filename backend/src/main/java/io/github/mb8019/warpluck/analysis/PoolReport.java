@@ -11,6 +11,7 @@ import java.util.List;
  * @param guaranteed       다음 5성이 픽업 확정인지 (null = 모름 또는 픽업 없는 배너)
  * @param excludedPulls    시작 천장 횟수를 몰라서 운 계산에서 뺀 구간(기록 첫 구간, 끊긴 곳에 걸친 구간)의 횟수
  * @param gaps             저장된 기록과 새 기록 사이가 끊겨서 기록이 빠졌을 수 있는 곳의 수
+ * @param history          최고 등급과 그 아래 등급 기록 (시간순). 가장 낮은 등급은 개수만 totalPulls에서 셈한다
  * @param luck             완료된 5성이 없거나 운 계산 대상이 아니면 null
  * @param fiftyFifty       픽업 판정이 한 번도 없으면 null
  */
@@ -26,6 +27,7 @@ public record PoolReport(
         Boolean guaranteed,
         int excludedPulls,
         int gaps,
+        List<HistoryPull> history,
         LuckScore luck,
         FiftyFifty fiftyFifty) {
 }

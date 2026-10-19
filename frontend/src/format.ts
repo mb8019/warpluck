@@ -1,4 +1,14 @@
+import type { Outcome } from './types'
+
 export type Tone = 'great' | 'good' | 'fair' | 'poor' | 'bad'
+
+export const OUTCOME_LABEL: Record<Outcome, string | null> = {
+  WON: '픽업 승리',
+  LOST: '픽뚫',
+  GUARANTEED: '확정 픽업',
+  UNKNOWN: '판정 불가',
+  NONE: null,
+}
 
 export const percent = (value: number) => `상위 ${value.toFixed(1)}%`
 

@@ -38,8 +38,12 @@ public class PityAnalyzer {
         BannerModel model = pool.model();
 
         List<FiveStarPull> fiveStars = new ArrayList<>();
+        List<HistoryPull> history = new ArrayList<>();
         int pity = 0;
         int fourStars = 0;
+        // 그 아래 등급(4성)의 횟수: 마지막 4성 이후 몇 번째인지. 최고 등급이 나와도 이어서 센다 (게임의 4성 보장과 같다)
+        int secondPity = 0;
+        boolean secondKnown = fullHistory;
         int excludedPulls = 0;
         int gaps = 0;
         // 지금 진행 중인 구간의 시작(직전 최고 등급 직후)을 아는지
@@ -52,6 +56,7 @@ public class PityAnalyzer {
             if (gapIds.contains(record.id()) && !sorted.getFirst().id().equals(record.id())) {
                 // 사이에 사라진 기록이 있을 수 있다: 이 구간의 길이도, 그 사이에 픽뚫했는지도 모른다
                 segmentKnown = false;
+                secondKnown = false;
                 guaranteed = null;
                 gaps++;
             } else if (gapIds.contains(record.id())) {
@@ -59,8 +64,13 @@ public class PityAnalyzer {
                 gaps++;
             }
             pity++;
+            secondPity++;
             if (game.isSecond(record.rank())) {
                 fourStars++;
+                history.add(new HistoryPull(record.name(), record.itemId(), record.itemType(), record.rank(), record.time(),
+                        secondPity, secondKnown, null));
+                secondPity = 0;
+                secondKnown = true;
             }
             if (!game.isTop(record.rank())) {
                 continue;
@@ -70,6 +80,7 @@ public class PityAnalyzer {
                 // 천장보다 긴 구간은 있을 수 없다: 사이 기록이 빠진 것이므로 끊긴 곳처럼 길이도, 그 사이 픽뚫 여부도 모른다
                 // (운 계산을 하지 않는 초심자 배너는 따질 필요가 없다)
                 segmentKnown = false;
+                secondKnown = false;
                 guaranteed = null;
                 gaps++;
             }
@@ -110,6 +121,8 @@ public class PityAnalyzer {
                 excludedPulls += pity;
             }
             fiveStars.add(new FiveStarPull(record.name(), record.itemId(), record.time(), pity, outcome, counted));
+            history.add(new HistoryPull(record.name(), record.itemId(), record.itemType(), record.rank(), record.time(),
+                    pity, segmentKnown, pool.hasFeatured() ? outcome : null));
             segmentKnown = true;
             pity = 0;
         }
@@ -141,6 +154,7 @@ public class PityAnalyzer {
                 pool.hasFeatured() ? guaranteed : null,
                 excludedPulls,
                 gaps,
+                List.copyOf(history),
                 luck,
                 fiftyFifty);
     }

@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import org.springframework.stereotype.Component;
@@ -25,6 +26,42 @@ public class GachaSimulator {
     private static final double SECOND_RANK_RATE = 0.051;
     private static final int SECOND_RANK_PITY = 10;
     private static final String SAMPLE_UID = "800000001";
+
+    /** 워프 기록 화면에서 아이콘이 보이도록 쓰는 실제 아이템. 픽업 판정이 어긋나지 않게 상시·초대 후보에 든 적 없는 한정만 고른다 */
+    record SampleItem(String id, String name, String type) {
+    }
+
+    static final Map<Game, Map<ItemKind, List<SampleItem>>> FEATURED = Map.of(
+            Game.GENSHIN, Map.of(
+                    ItemKind.CHARACTER, List.of(new SampleItem("10000052", "라이덴 쇼군", "캐릭터"),
+                            new SampleItem("10000073", "나히다", "캐릭터"), new SampleItem("10000089", "푸리나", "캐릭터"),
+                            new SampleItem("10000046", "호두", "캐릭터"), new SampleItem("10000030", "종려", "캐릭터")),
+                    ItemKind.EQUIPMENT, List.of(new SampleItem("11509", "안개를 가르는 회광", "무기"),
+                            new SampleItem("13509", "예초의 번개", "무기"), new SampleItem("15507", "극지의 별", "무기"),
+                            new SampleItem("12512", "판정", "무기"))),
+            Game.STAR_RAIL, Map.of(
+                    ItemKind.CHARACTER, List.of(new SampleItem("1310", "반디", "캐릭터"), new SampleItem("1308", "아케론", "캐릭터"),
+                            new SampleItem("1212", "경류", "캐릭터"), new SampleItem("1309", "로빈", "캐릭터")),
+                    ItemKind.EQUIPMENT, List.of(new SampleItem("23026", "찬란하게 빛나는 밤", "광추"),
+                            new SampleItem("23024", "흘러가는 강가를 따라", "광추"), new SampleItem("23014", "이 몸이 검이니", "광추"),
+                            new SampleItem("23020", "순수 사유의 세례", "광추"))),
+            Game.ZZZ, Map.of(
+                    ItemKind.CHARACTER, List.of(new SampleItem("1191", "엘렌", "에이전트"), new SampleItem("1091", "미야비", "에이전트"),
+                            new SampleItem("1201", "하루마사", "에이전트")),
+                    ItemKind.EQUIPMENT, List.of(new SampleItem("14119", "심해 방문객", "W-엔진"),
+                            new SampleItem("14109", "싸락눈 내린 별각", "W-엔진"))));
+
+    static final Map<Game, List<SampleItem>> SECOND_RANK = Map.of(
+            Game.GENSHIN, List.of(new SampleItem("10000032", "베넷", "캐릭터"), new SampleItem("11401", "페보니우스 검", "무기"),
+                    new SampleItem("10000025", "행추", "캐릭터"), new SampleItem("15401", "페보니우스 활", "무기"),
+                    new SampleItem("10000023", "향릉", "캐릭터"), new SampleItem("14401", "페보니우스 비전", "무기"),
+                    new SampleItem("10000031", "피슬", "캐릭터"), new SampleItem("12401", "페보니우스 대검", "무기")),
+            Game.STAR_RAIL, List.of(new SampleItem("1001", "Mar. 7th", "캐릭터"), new SampleItem("21000", "수술 후의 대화", "광추"),
+                    new SampleItem("1002", "단항", "캐릭터"), new SampleItem("21001", "밤 인사와 잠든 얼굴", "광추"),
+                    new SampleItem("1009", "아스타", "캐릭터"), new SampleItem("1105", "나타샤", "캐릭터")),
+            Game.ZZZ, List.of(new SampleItem("1011", "엔비", "에이전트"), new SampleItem("13001", "거리의 슈퍼스타", "W-엔진"),
+                    new SampleItem("1031", "니콜", "에이전트"), new SampleItem("13002", "시간의 파편", "W-엔진"),
+                    new SampleItem("1081", "빌리", "에이전트"), new SampleItem("1061", "코린", "에이전트")));
 
     private final StandardPool standardPool;
 
@@ -65,17 +102,28 @@ public class GachaSimulator {
         int secondPity = 0;
         boolean guaranteed = false;
         int featuredCount = 0;
+        int secondCount = 0;
+        List<SampleItem> featuredItems = FEATURED.getOrDefault(game, Map.of()).getOrDefault(banner.itemKind(), List.of());
+        // 뱅부는 아이콘이 없어서 그대로 둔다
+        List<SampleItem> secondItems = banner.itemKind() == ItemKind.BANGBOO ? List.of() : SECOND_RANK.getOrDefault(game, List.of());
 
         for (int i = 0; i < pulls; i++) {
             pity++;
             secondPity++;
             String itemId;
             String name;
+            String type = noun;
             int rank;
             if (random.nextDouble() < model.rate(pity)) {
                 rank = topRank;
                 boolean featured = standard.isEmpty() || banner.hasFeatured() && (guaranteed || random.nextDouble() < model.featuredRate());
-                if (featured) {
+                if (featured && !featuredItems.isEmpty()) {
+                    SampleItem item = featuredItems.get(featuredCount++ % featuredItems.size());
+                    itemId = item.id();
+                    name = "[샘플] " + item.name();
+                    type = item.type();
+                    guaranteed = false;
+                } else if (featured) {
                     featuredCount++;
                     itemId = "9%d%04d".formatted(banner.itemKind().ordinal(), featuredCount);
                     name = "[샘플] 한정 %s #%d".formatted(noun, featuredCount);
@@ -90,8 +138,15 @@ public class GachaSimulator {
                 secondPity = 0;
             } else if (secondPity >= SECOND_RANK_PITY || random.nextDouble() < SECOND_RANK_RATE) {
                 rank = topRank - 1;
-                itemId = "8%d0001".formatted(banner.itemKind().ordinal());
-                name = "[샘플] %s %s".formatted(game.topRank() == 5 ? "4성" : "A급", noun);
+                if (secondItems.isEmpty()) {
+                    itemId = "8%d0001".formatted(banner.itemKind().ordinal());
+                    name = "[샘플] %s %s".formatted(game.topRank() == 5 ? "4성" : "A급", noun);
+                } else {
+                    SampleItem item = secondItems.get(secondCount++ % secondItems.size());
+                    itemId = item.id();
+                    name = "[샘플] " + item.name();
+                    type = item.type();
+                }
                 secondPity = 0;
             } else {
                 rank = topRank - 2;
@@ -99,7 +154,7 @@ public class GachaSimulator {
                 name = "[샘플] 일반 아이템";
             }
             records.add(new GachaRecord(clock.nextId(), SAMPLE_UID, banner.queryValue(), "0", itemId, name,
-                    noun, rank, clock.nextTime(random)));
+                    type, rank, clock.nextTime(random)));
         }
         return records;
     }

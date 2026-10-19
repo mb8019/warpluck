@@ -1,14 +1,8 @@
 import { useState } from 'react'
-import { grade, josa, percent, toneOfPity } from '../format'
-import type { BannerInfo, FiveStarPull, GameInfo, Outcome, PoolReport } from '../types'
-
-const OUTCOME_LABEL: Record<Outcome, string | null> = {
-  WON: '픽업 승리',
-  LOST: '픽뚫',
-  GUARANTEED: '확정 픽업',
-  UNKNOWN: '판정 불가',
-  NONE: null,
-}
+import { grade, josa, OUTCOME_LABEL, percent, toneOfPity } from '../format'
+import { iconUrl, type IconIndex } from '../icons'
+import type { BannerInfo, FiveStarPull, GameInfo, PoolReport } from '../types'
+import { ItemIcon } from './ItemIcon'
 
 const VISIBLE_PULLS = 8
 
@@ -16,6 +10,7 @@ interface Props {
   game: GameInfo
   info: BannerInfo | undefined
   report: PoolReport
+  icons: IconIndex | null
 }
 
 function PityBar({ pity, hardPity, softPityStart }: { pity: number; hardPity: number; softPityStart: number }) {
@@ -27,12 +22,20 @@ function PityBar({ pity, hardPity, softPityStart }: { pity: number; hardPity: nu
   )
 }
 
-function PullRow({ pull, hardPity, softPityStart }: { pull: FiveStarPull; hardPity: number; softPityStart: number }) {
+interface PullRowProps {
+  pull: FiveStarPull
+  hardPity: number
+  softPityStart: number
+  icon: string | null
+}
+
+function PullRow({ pull, hardPity, softPityStart, icon }: PullRowProps) {
   // 계산에서 뺀 기록은 거의 항상 판정도 할 수 없어서 '계산 제외' 하나만 붙인다 (태그가 이름을 가리지 않게)
   const outcome = !pull.counted && pull.outcome === 'UNKNOWN' ? null : OUTCOME_LABEL[pull.outcome]
   return (
     <li className={pull.counted ? 'pull' : 'pull excluded'}>
       <span className="pull-name">
+        <ItemIcon src={icon} name={pull.name} rarity="top" size="small" />
         <span className="pull-label" title={pull.name ?? undefined}>
           {pull.name ?? '이름 없음'}
         </span>
@@ -49,7 +52,7 @@ function PullRow({ pull, hardPity, softPityStart }: { pull: FiveStarPull; hardPi
   )
 }
 
-export function BannerCard({ game, info, report }: Props) {
+export function BannerCard({ game, info, report, icons }: Props) {
   const [expanded, setExpanded] = useState(false)
   const { luck, fiftyFifty } = report
   const softPityStart = info?.softPityStart ?? Math.round(report.hardPity * 0.82)
@@ -158,7 +161,13 @@ export function BannerCard({ game, info, report }: Props) {
           </div>
           <ul className="pulls">
             {shown.map((pull, index) => (
-              <PullRow key={`${pull.itemId}-${pull.time}-${index}`} pull={pull} hardPity={report.hardPity} softPityStart={softPityStart} />
+              <PullRow
+                key={`${pull.itemId}-${pull.time}-${index}`}
+                pull={pull}
+                hardPity={report.hardPity}
+                softPityStart={softPityStart}
+                icon={iconUrl(icons, game.slug, pull.itemId, pull.name)}
+              />
             ))}
           </ul>
           {(expanded || shown.length < pulls.length) && (

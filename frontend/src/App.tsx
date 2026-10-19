@@ -13,6 +13,7 @@ import {
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
 import { GameSwitcher } from './components/GameSwitcher'
+import { HistoryPanel } from './components/HistoryPanel'
 import { InputPanel } from './components/InputPanel'
 import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
@@ -20,6 +21,7 @@ import { SavePanel } from './components/SavePanel'
 import { SummaryCard } from './components/SummaryCard'
 import { grade, percent } from './format'
 import { isGameSlug } from './games'
+import { useIconIndex } from './icons'
 import type {
   AnalysisReport,
   FetchProgress,
@@ -58,6 +60,8 @@ export default function App() {
   const [comment, setComment] = useState<GeneratedComment | null>(null)
   const [commentLoading, setCommentLoading] = useState(false)
   const [commentError, setCommentError] = useState<string | null>(null)
+  /** 결과 화면: 운 분석 또는 기록 목록 */
+  const [view, setView] = useState<'luck' | 'history'>('luck')
   /** UID로 본 공개 프로필 (기록이 없는 UID도 프로필은 보여준다) */
   const [lookup, setLookup] = useState<{ uid: string; player: PlayerView } | null>(null)
   // 게임을 바꾸면 이전 요청의 결과가 늦게 와도 무시한다
@@ -80,6 +84,7 @@ export default function App() {
   }, [slug])
 
   const game = games.find((candidate) => candidate.slug === slug)
+  const icons = useIconIndex(slug)
 
   // 주소의 #게임 이 바뀌면 (링크, 뒤로 가기) 그 게임으로 바꾼다
   const selectGameRef = useRef<(next: GameSlug) => void>(() => {})
@@ -260,7 +265,22 @@ export default function App() {
           />
           <AiComment comment={comment} loading={commentLoading} error={commentError} />
 
-          {scoredPools.length > 1 && (
+          {scoredPools.length > 0 && (
+            <div className="view-switch" role="group" aria-label="결과 보기 방식">
+              <button type="button" aria-pressed={view === 'luck'} onClick={() => setView('luck')}>
+                운 분석
+              </button>
+              <button type="button" aria-pressed={view === 'history'} onClick={() => setView('history')}>
+                {game.pullTerm} 기록
+              </button>
+            </div>
+          )}
+
+          {view === 'history' && scoredPools.length > 0 && (
+            <HistoryPanel key={`${slug}-${report.recordCount}-${report.pools.length}`} game={game} pools={scoredPools} icons={icons} />
+          )}
+
+          {view === 'luck' && scoredPools.length > 1 && (
             <nav className="banner-index" aria-label="배너별 결과로 이동">
               {scoredPools.map((pool) => (
                 <a key={pool.banner} href={`#banner-${pool.banner}`} onClick={(event) => {
@@ -278,11 +298,19 @@ export default function App() {
             </nav>
           )}
 
-          <div className="banner-grid">
-            {scoredPools.map((pool) => (
-              <BannerCard key={pool.banner} game={game} info={game.banners.find((b) => b.key === pool.banner)} report={pool} />
-            ))}
-          </div>
+          {view === 'luck' && (
+            <div className="banner-grid">
+              {scoredPools.map((pool) => (
+                <BannerCard
+                  key={pool.banner}
+                  game={game}
+                  info={game.banners.find((b) => b.key === pool.banner)}
+                  report={pool}
+                  icons={icons}
+                />
+              ))}
+            </div>
+          )}
           {scoredPools.length === 0 && <p className="card muted">불러온 {game.pullTerm} 기록이 없어요.</p>}
         </main>
       )}
@@ -293,6 +321,13 @@ export default function App() {
           배너별 결과를 뽑은 횟수만큼 가중해 합쳤어요. 기본 확률·천장은 게임 공지, 소프트 천장 구간은 커뮤니티 추정치를 썼어요.
         </p>
         <p>비공식 팬 사이트이며 HoYoverse와 관련이 없어요. 기록 URL은 저장하지 않고, UID 저장은 직접 고른 경우에만 해요.</p>
+        <p>
+          캐릭터·아이템 이미지의 저작권은 HoYoverse에 있어요. 아이콘은{' '}
+          <a href="https://github.com/frzyc/genshin-optimizer" target="_blank" rel="noreferrer">
+            genshin-optimizer
+          </a>{' '}
+          프로젝트의 자료를 줄여서 썼어요.
+        </p>
       </footer>
     </div>
   )

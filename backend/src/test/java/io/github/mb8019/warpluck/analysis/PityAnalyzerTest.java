@@ -289,4 +289,78 @@ class PityAnalyzerTest {
         assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.WON, Outcome.LOST, Outcome.GUARANTEED);
         assertThat(report.fiftyFifty().played()).isEqualTo(1);
     }
+    @Test
+    void historyListsTopAndSecondRankInOrderWithTheirOwnPity() {
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), characterEventHistory(), true);
+
+        // 5성 3개 + 4성 14개. 3성은 개수만 센다
+        assertThat(report.history()).hasSize(17);
+        assertThat(report.history()).extracting(HistoryPull::rank)
+                .containsExactly(5, 4, 4, 4, 4, 4, 4, 4, 5, 4, 4, 4, 4, 4, 4, 4, 5);
+        // 4성은 마지막 4성 이후로 세고, 사이에 나온 5성(90번째)도 그 횟수에 들어간다
+        assertThat(report.history()).extracting(HistoryPull::pity)
+                .containsExactly(10, 20, 10, 10, 10, 10, 10, 10, 80, 20, 10, 10, 10, 10, 10, 10, 75);
+        assertThat(report.history()).allMatch(HistoryPull::pityExact);
+        assertThat(report.history()).filteredOn(pull -> pull.rank() == 5).extracting(HistoryPull::outcome)
+                .containsExactly(Outcome.WON, Outcome.LOST, Outcome.GUARANTEED);
+        assertThat(report.history()).filteredOn(pull -> pull.rank() == 4).extracting(HistoryPull::outcome).containsOnlyNulls();
+        assertThat(report.history().getFirst().name()).isEqualTo("아이템 " + FEATURED_CHARACTER);
+        assertThat(report.history().getFirst().itemType()).isEqualTo("캐릭터");
+    }
+
+    @Test
+    void historyPityBeforeTheFirstKnownPullIsALowerBound() {
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), characterEventHistory(), false);
+
+        // 기록 시작 전 횟수를 모르는 첫 5성과 첫 4성만 "이상"이다
+        assertThat(report.history()).extracting(HistoryPull::pityExact)
+                .containsExactly(false, false, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true);
+    }
+
+    @Test
+    void historyPityAcrossAGapIsALowerBound() {
+        List<GachaRecord> records = new ArrayList<>();
+        long n = appendSegment(records, 0, 10, FEATURED_CHARACTER);
+        for (int i = 0; i < 15; i++) {
+            records.add(pull(++n, "11", "20000", 3));
+        }
+        String gapId = pull(n + 1, "11", "20000", 3).id();
+        n = appendSegment(records, n, 30, STANDARD_CHARACTER);
+        appendSegment(records, n, 40, FEATURED_CHARACTER);
+
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, true,
+                java.util.Set.of(gapId));
+
+        assertThat(report.history()).extracting(HistoryPull::rank).containsExactly(5, 4, 4, 5, 4, 4, 4, 5);
+        assertThat(report.history()).extracting(HistoryPull::pity).containsExactly(10, 35, 10, 45, 20, 10, 10, 40);
+        assertThat(report.history()).extracting(HistoryPull::pityExact)
+                .containsExactly(true, false, true, false, true, true, true, true);
+    }
+
+    @Test
+    void historyPityLongerThanHardPityIsALowerBound() {
+        List<GachaRecord> records = new ArrayList<>();
+        long n = appendSegment(records, 0, 20, FEATURED_CHARACTER);
+        n = appendSegment(records, n, 95, STANDARD_CHARACTER);
+        appendSegment(records, n, 30, FEATURED_CHARACTER);
+
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, true);
+
+        List<HistoryPull> top = report.history().stream().filter(pull -> pull.rank() == 5).toList();
+        assertThat(top).extracting(HistoryPull::pityExact).containsExactly(true, false, true);
+        // 빠진 기록 뒤의 첫 4성도 횟수를 모른다
+        HistoryPull firstSecondAfter = report.history().get(report.history().indexOf(top.get(1)) + 1);
+        assertThat(firstSecondAfter.rank()).isEqualTo(4);
+        assertThat(firstSecondAfter.pityExact()).isFalse();
+    }
+
+    @Test
+    void historyOfPoolWithoutFeaturedHasNoOutcome() {
+        List<GachaRecord> records = new ArrayList<>();
+        appendSegment(records, 0, 50, STANDARD_CHARACTER);
+
+        PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "STANDARD"), records, true);
+
+        assertThat(report.history()).extracting(HistoryPull::outcome).containsOnlyNulls();
+    }
 }

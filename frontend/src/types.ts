@@ -31,6 +31,21 @@ export interface FiveStarPull {
   counted: boolean
 }
 
+/** 워프 기록 화면의 최고 등급·그 아래 등급 기록 한 건 */
+export interface HistoryPull {
+  name: string | null
+  itemId: string | null
+  itemType: string | null
+  rank: number
+  time: string | null
+  /** 같은 등급 이상이 마지막으로 나온 뒤 몇 번째 뽑기인지 */
+  pity: number
+  /** false면 기록 시작 전·끊긴 곳 앞의 횟수를 몰라서 실제로는 더 많을 수 있음 */
+  pityExact: boolean
+  /** 최고 등급의 픽업 판정 (그 아래 등급은 null) */
+  outcome: Outcome | null
+}
+
 export interface LuckScore {
   fiveStarCount: number
   /** 최고 등급들을 얻는 데 쓴 횟수 */
@@ -63,6 +78,8 @@ export interface PoolReport {
   excludedPulls: number
   /** 저장된 기록과 새 기록 사이가 끊겨 기록이 빠졌을 수 있는 곳의 수 */
   gaps: number
+  /** 최고 등급과 그 아래 등급 기록 (시간순) */
+  history: HistoryPull[]
   luck: LuckScore | null
   fiftyFifty: FiftyFifty | null
 }

@@ -107,7 +107,13 @@ class GameControllerTest {
         mockMvc.perform(get("/api/games/starrail/players/812345678"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.recordCount").value(120))
-                .andExpect(jsonPath("$.report.overall.fiveStarCount").value(3));
+                .andExpect(jsonPath("$.report.overall.fiveStarCount").value(3))
+                // UID로 볼 때도 워프 기록 목록이 저장된 기록에서 나온다
+                .andExpect(jsonPath("$.report.pools[0].history", hasSize(3)))
+                .andExpect(jsonPath("$.report.pools[0].history[0].pity").value(40))
+                .andExpect(jsonPath("$.report.pools[0].history[0].itemId").value(TestFixtures.FEATURED_CHARACTER))
+                .andExpect(jsonPath("$.report.pools[0].history[0].time").value("2026-05-01 12:00:00"))
+                .andExpect(jsonPath("$.report.pools[0].history[0].pityExact").value(true));
 
         // 저장된 계정은 다시 불러오면 새 기록만 추가되고, 저장된 전체 기록으로 분석한다
         serve(history(160).subList(40, 160));
@@ -146,7 +152,9 @@ class GameControllerTest {
                 .andExpect(jsonPath("$.overall.topPercent", notNullValue()))
                 // 반올림 전 값은 서버 안에서만 쓴다
                 .andExpect(jsonPath("$.overall.rawTopPercent").doesNotExist())
-                .andExpect(jsonPath("$.pools[0].luck.rawTopPercent").doesNotExist());
+                .andExpect(jsonPath("$.pools[0].luck.rawTopPercent").doesNotExist())
+                .andExpect(jsonPath("$.pools[0].history[0].name", notNullValue()))
+                .andExpect(jsonPath("$.pools[0].history[0].rank", notNullValue()));
     }
 
     @Test
