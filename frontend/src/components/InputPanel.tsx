@@ -1,0 +1,187 @@
+import { useState, type FormEvent } from 'react'
+import { josa } from '../format'
+import { GUIDES, scriptCommand } from '../games'
+import type { GameInfo } from '../types'
+
+type Mode = 'url' | 'uid' | 'file' | 'demo'
+
+interface Props {
+  game: GameInfo
+  busy: boolean
+  onUrl: (url: string, fullHistory: boolean) => void
+  onUid: (uid: string) => void
+  onFile: (file: File, fullHistory: boolean) => void
+  onDemo: () => void
+  /** URL·파일 탭의 실행 버튼 이름 (운 분석: 분석하기, 가챠 기록: 기록 불러오기) */
+  submitLabel: string
+}
+
+const TABS: [Mode, string][] = [
+  ['url', 'URL로 불러오기'],
+  ['uid', 'UID로 보기'],
+  ['file', '파일 가져오기'],
+  ['demo', '샘플 체험'],
+]
+
+export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLabel }: Props) {
+  const guide = GUIDES[game.slug]
+  const [mode, setMode] = useState<Mode>('url')
+  const [url, setUrl] = useState('')
+  const [uid, setUid] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [fullHistory, setFullHistory] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const command = scriptCommand(game.slug)
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (mode === 'url' && url.trim()) onUrl(url, fullHistory)
+    if (mode === 'uid' && uid.trim()) onUid(uid.trim())
+    if (mode === 'file' && file) onFile(file, fullHistory)
+  }
+
+  const copyCommand = async () => {
+    try {
+      await navigator.clipboard.writeText(command)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  const fullHistoryBox = (
+    <label className="checkbox" htmlFor="full-history">
+      <input id="full-history" type="checkbox" checked={fullHistory} onChange={(event) => setFullHistory(event.target.checked)} />
+      <span>
+        첫 {game.pullTerm}부터 기록이 다 있어요
+        <span className="muted"> · 계정을 만든 지 {guide.retention} 이내라면 체크</span>
+        <span className="checkbox-note">UID로 저장한 계정은 한 번 체크해 저장하면 다음부터 체크하지 않아도 유지돼요.</span>
+      </span>
+    </label>
+  )
+
+  return (
+    <section className="card input-panel">
+      <div className="tabs" role="tablist" aria-label="불러오는 방법">
+        {TABS.map(([value, label]) => (
+          <button
+            key={value}
+            id={`tab-${value}`}
+            type="button"
+            role="tab"
+            aria-selected={mode === value}
+            className={mode === value ? 'tab active' : 'tab'}
+            onClick={() => {
+              setMode(value)
+              // 파일 칸은 탭을 바꾸면 비워진 채로 다시 그려지므로, 보이지 않는 파일이 올라가지 않게 같이 비운다
+              if (value !== 'file') setFile(null)
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'demo' ? (
+        <div className="tab-body">
+          <p>
+            게임이 없어도 괜찮아요. 확률 모델대로 만든 가상의 {game.label} 기록으로 분석 결과를 미리 볼 수 있어요.
+            누를 때마다 다른 운이 나와요.
+          </p>
+          <button type="button" className="primary" disabled={busy} onClick={onDemo}>
+            {busy ? '분석하는 중…' : '샘플 기록으로 분석하기'}
+          </button>
+        </div>
+      ) : (
+        <form className="tab-body" onSubmit={submit}>
+          {mode === 'url' && (
+            <>
+              <ol className="steps">
+                <li>
+                  PC에서 {josa(game.label, '을', '를')} 켜고 <b>{guide.historyPlace}</b>을 한 번 열어 주세요.
+                </li>
+                <li>
+                  <a href="/get-gacha-url.ps1" download>
+                    URL 추출 스크립트
+                  </a>
+                  를 받아서 PowerShell에서 실행하면 기록 URL이 클립보드에 복사돼요.
+                  <div className="command">
+                    <code>{command}</code>
+                    <button type="button" className="ghost" onClick={copyCommand}>
+                      {copied ? '복사됨' : '명령 복사'}
+                    </button>
+                  </div>
+                </li>
+                <li>
+                  아래 칸에 붙여넣고 {submitLabel}를 눌러 주세요.
+                </li>
+              </ol>
+              <label className="field-label" htmlFor="gacha-url">
+                기록 URL
+              </label>
+              <textarea
+                id="gacha-url"
+                value={url}
+                onChange={(event) => setUrl(event.target.value)}
+                placeholder={guide.urlExample}
+                rows={3}
+                spellCheck={false}
+              />
+              <p className="hint">
+                URL은 약 24시간 동안 {game.pullTerm} 기록을 조회만 할 수 있는 링크예요. 서버에 저장하지 않아요.
+              </p>
+              {fullHistoryBox}
+            </>
+          )}
+          {mode === 'uid' && (
+            <>
+              <p>
+                기록 URL로 한 번 불러온 뒤 <b>UID로 저장</b>한 계정은 UID만 입력해도 결과를 볼 수 있어요.
+              </p>
+              <label className="field-label" htmlFor="uid-input">
+                {game.label} UID
+              </label>
+              <input
+                id="uid-input"
+                className="text-input"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="예: 812345678"
+                value={uid}
+                onChange={(event) => setUid(event.target.value.replace(/\D/g, ''))}
+                maxLength={12}
+              />
+              <p className="hint">
+                호요버스는 UID만으로는 {game.pullTerm} 기록을 주지 않아서, 저장한 적이 없는 UID는 볼 수 없어요.
+              </p>
+            </>
+          )}
+          {mode === 'file' && (
+            <>
+              <p>다른 기록 사이트에서 내보낸 UIGF v4 파일을 올려 주세요. (원신 UIGF v3, 스타레일 SRGF도 돼요)</p>
+              <label className="field-label" htmlFor="file-input">
+                기록 파일 (.json)
+              </label>
+              <input
+                id="file-input"
+                type="file"
+                accept="application/json,.json"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              />
+              <p className="hint">파일은 UID를 확인할 수 없어서 분석만 하고 저장하지 않아요.</p>
+              {fullHistoryBox}
+            </>
+          )}
+          <button
+            type="submit"
+            className="primary"
+            disabled={busy || (mode === 'url' ? !url.trim() : mode === 'uid' ? uid.length < 6 : !file)}
+          >
+            {busy ? '불러오는 중…' : mode === 'uid' ? 'UID로 보기' : submitLabel}
+          </button>
+        </form>
+      )}
+    </section>
+  )
+}

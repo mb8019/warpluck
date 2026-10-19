@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: warpluck
+      POSTGRES_USER: warpluck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 정해 주세요}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warpluck -d warpluck"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # 포트를 열지 않는다: 백엔드만 compose 네트워크 안에서 접근
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      # UID로 저장한 기록이 재시작해도 남도록 PostgreSQL을 쓴다 (스키마는 Flyway가 만든다)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/warpluck
+      SPRING_DATASOURCE_USERNAME: warpluck
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      # 비워 두면 AI 대신 기본 해설로 동작한다
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      WARPLUCK_AI_MODEL: ${WARPLUCK_AI_MODEL:-claude-opus-5-5}
+      WARPLUCK_AI_REFUSAL_FALLBACK: ${WARPLUCK_AI_REFUSAL_FALLBACK:-true}
+      # UID 조회 때 Enka.Network에서 공개 프로필(닉네임·레벨)을 가져온다
+      WARPLUCK_ENKA_ENABLED: ${WARPLUCK_ENKA_ENABLED:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    # 포트를 열지 않는다: nginx(frontend)를 거쳐야만 접근 가능
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  db-data:

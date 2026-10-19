@@ -1,0 +1,115 @@
+spring:
+  application:
+    name: warpluck
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  # 로컬 실행·테스트는 메모리 H2(PostgreSQL 호환 모드). 배포에서는 SPRING_DATASOURCE_URL로 PostgreSQL을 쓴다
+  datasource:
+    url: jdbc:h2:mem:warpluck;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+
+server:
+  # nginx 뒤에서 X-Forwarded-For로 실제 IP를 받는다 (백엔드 포트를 외부에 직접 열지 말 것).
+  # native(Tomcat RemoteIpValve)는 내부망 프록시가 보낸 X-Forwarded-For만 믿고, 클라이언트가 직접 보낸
+  # Forwarded 헤더는 쓰지 않는다. framework 방식은 Forwarded를 먼저 읽어서 IP를 위조할 수 있었다.
+  forward-headers-strategy: native
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+warpluck:
+  # 이벤트 배너에서 이 최고 등급이 나오면 픽뚫. 상시 풀이 바뀌면 갱신해야 한다 (2026-10 조사 기준).
+  # - 원신 기록 API는 item_id를 비워서 줘서 이름(한국어·영어)으로도 찾는다.
+  # - since: 그 날짜부터 상시. 그 전에는 자기 픽업 배너가 있던 한정이라 나와도 픽업 승리다.
+  # - ambiguous: 픽뚫로도, 자기 복각 픽업으로도 나올 수 있어서 "판정 불가"로 둔다
+  #   (스타레일 3.2 「별빛 인연의 초대」, 젠레스 3.1 커스텀 변조에서 유저가 고른 후보).
+  standard-pools:
+    genshin:
+      - { id: "10000003", kind: character, names: [진, Jean] }
+      - { id: "10000016", kind: character, names: [다이루크, Diluc] }
+      - { id: "10000035", kind: character, names: [치치, Qiqi] }
+      - { id: "10000041", kind: character, names: [모나, Mona] }
+      - { id: "10000042", kind: character, names: [각청, Keqing] }
+      - { id: "10000069", kind: character, names: [타이나리, Tighnari], since: 2022-09-28 }
+      - { id: "10000079", kind: character, names: [데히야, Dehya], since: 2023-04-12 }
+      - { id: "10000109", kind: character, names: [유메미즈키 미즈키, Yumemizuki Mizuki], since: 2025-03-26 }
+      # 상시 5성 무기는 초기(1.0)부터 3.6(2023-05)까지 무기 배너에 픽업으로 걸리기도 했다(예: 1.0 매의 검·아모스의 활,
+      # 3.6 2부 아모스의 활). 그 전 기록은 픽뚫인지 픽업인지 날짜만으로 확실히 가를 수 없어 판정하지 않는다.
+      - { id: "11501", kind: equipment, names: [매의 검, Aquila Favonia], ambiguousBefore: 2023-05-24 }
+      - { id: "11502", kind: equipment, names: [천공의 검, Skyward Blade], ambiguousBefore: 2023-05-24 }
+      - { id: "12501", kind: equipment, names: [천공의 긍지, Skyward Pride], ambiguousBefore: 2023-05-24 }
+      - { id: "12502", kind: equipment, names: [늑대의 말로, "Wolf's Gravestone"], ambiguousBefore: 2023-05-24 }
+      - { id: "13502", kind: equipment, names: [천공의 마루, Skyward Spine], ambiguousBefore: 2023-05-24 }
+      - { id: "13505", kind: equipment, names: [화박연, Primordial Jade Winged-Spear], ambiguousBefore: 2023-05-24 }
+      - { id: "14501", kind: equipment, names: [천공의 두루마리, Skyward Atlas], ambiguousBefore: 2023-05-24 }
+      - { id: "14502", kind: equipment, names: [사풍 원서, Lost Prayer to the Sacred Winds], ambiguousBefore: 2023-05-24 }
+      - { id: "15501", kind: equipment, names: [천공의 날개, Skyward Harp], ambiguousBefore: 2023-05-24 }
+      - { id: "15502", kind: equipment, names: [아모스의 활, "Amos' Bow"], ambiguousBefore: 2023-05-24 }
+    starrail:
+      - { id: "1003", kind: character, names: [히메코, Himeko] }
+      - { id: "1004", kind: character, names: [웰트, Welt] }
+      - { id: "1101", kind: character, names: [브로냐, Bronya] }
+      - { id: "1104", kind: character, names: [게파드, Gepard] }
+      - { id: "1107", kind: character, names: [클라라, Clara] }
+      - { id: "1209", kind: character, names: [연경, Yanqing] }
+      - { id: "1211", kind: character, names: [백로, Bailu] }
+      - { id: "1102", kind: character, names: [제레, Seele], since: 2025-04-09, ambiguous: true }
+      - { id: "1205", kind: character, names: [블레이드, Blade], since: 2025-04-09, ambiguous: true }
+      - { id: "1208", kind: character, names: [부현, Fu Xuan], since: 2025-04-09, ambiguous: true }
+      - { id: "1006", kind: character, names: [은랑, Silver Wolf], since: 2026-04-22, ambiguous: true }
+      - { id: "1302", kind: character, names: [아젠티, Argenti], since: 2026-04-22, ambiguous: true }
+      - { id: "1221", kind: character, names: [운리, Yunli], since: 2026-04-22, ambiguous: true }
+      - { id: "23000", kind: equipment, names: [은하철도의 밤, Night on the Milky Way] }
+      - { id: "23002", kind: equipment, names: [대체할 수 없는 것, Something Irreplaceable] }
+      - { id: "23003", kind: equipment, names: [아직 전투는 끝나지 않았다, "But the Battle Isn't Over"] }
+      - { id: "23004", kind: equipment, names: [세계의 이름으로, In the Name of the World] }
+      - { id: "23005", kind: equipment, names: [승리의 순간, Moment of Victory] }
+      - { id: "23012", kind: equipment, names: [깊게 든 단잠, Sleep Like the Dead] }
+      - { id: "23013", kind: equipment, names: [세월은 흐를 뿐, Time Waits for No One] }
+    zzz:
+      - { id: "1021", kind: character, names: [네코마타, Nekomata] }
+      - { id: "1041", kind: character, names: [11호, Soldier 11] }
+      - { id: "1101", kind: character, names: [콜레다, Koleda] }
+      - { id: "1141", kind: character, names: [라이칸, 폰 라이칸, 리카온, Lycaon, Von Lycaon] }
+      - { id: "1181", kind: character, names: [그레이스, Grace] }
+      - { id: "1211", kind: character, names: [리나, Rina] }
+      - { id: "1221", kind: character, names: [야나기, 츠키시로 야나기, Tsukishiro Yanagi], since: 2026-07-29, ambiguous: true }
+      - { id: "1071", kind: character, names: [시저, Caesar], since: 2026-07-29, ambiguous: true }
+      - { id: "1241", kind: character, names: [주연, Zhu Yuan], since: 2026-07-29, ambiguous: true }
+      - { id: "14102", kind: equipment, names: [스틸 쿠션, Steel Cushion] }
+      - { id: "14104", kind: equipment, names: [유황석, The Brimstone] }
+      - { id: "14110", kind: equipment, names: [헬파이어 기어, Hellfire Gears] }
+      - { id: "14114", kind: equipment, names: [구속된 자, The Restrained] }
+      - { id: "14118", kind: equipment, names: [감입 컴파일러, Fusion Compiler] }
+      - { id: "14121", kind: equipment, names: [흐느끼는 요람, Weeping Cradle] }
+      - { id: "14122", kind: equipment, names: [Timeweaver], since: 2026-07-29, ambiguous: true }
+      - { id: "14107", kind: equipment, names: [Tusks of Fury], since: 2026-07-29, ambiguous: true }
+      - { id: "14124", kind: equipment, names: [서프레서 VI형, Riot Suppressor Mark VI], since: 2026-07-29, ambiguous: true }
+  hoyo:
+    allowed-host-suffixes:
+      - hoyoverse.com
+      - mihoyo.com
+    page-delay: 300ms
+    timeout: 10s
+    max-pages-per-pool: 500
+    requests-per-minute: 5
+  enka:
+    enabled: ${WARPLUCK_ENKA_ENABLED:true}
+    base-url: https://enka.network
+    timeout: 5s
+  ai:
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${WARPLUCK_AI_MODEL:claude-opus-5-5}
+    max-tokens: 4000
+    # Claude Haiku 계열은 서버 측 거절 폴백을 지원하지 않으니 false로 둔다
+    refusal-fallback: ${WARPLUCK_AI_REFUSAL_FALLBACK:true}
+    requests-per-minute: 10

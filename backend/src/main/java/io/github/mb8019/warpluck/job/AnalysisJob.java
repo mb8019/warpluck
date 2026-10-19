@@ -1,0 +1,37 @@
+package io.github.mb8019.warpluck.job;
+
+import io.github.mb8019.warpluck.analysis.AnalysisReport;
+import io.github.mb8019.warpluck.gacha.FetchProgress;
+import io.github.mb8019.warpluck.game.Game;
+
+/**
+ * URL로 기록을 불러와 분석하는 작업 하나. id를 아는 사람(요청한 사람)만 결과를 보고 저장·삭제할 수 있다.
+ * 받아온 기록은 authkey로 호요버스가 직접 준 것이라, 이 작업을 통해서만 UID에 저장할 수 있다.
+ */
+final class AnalysisJob {
+
+    final String id;
+    final Game game;
+    final boolean fullHistory;
+
+    volatile JobStatus status = JobStatus.RUNNING;
+    volatile FetchProgress progress;
+    volatile AnalysisReport report;
+    volatile JobView.JobError error;
+    volatile String uid;
+    volatile JobView.Saved saved;
+    /** 배너당 최대 페이지 수에 걸려 오래된 기록을 다 받지 못했는지 (그러면 "첫 뽑기부터 있음"으로 저장하지 않는다) */
+    volatile boolean truncated;
+
+    AnalysisJob(String id, Game game, boolean fullHistory) {
+        this.id = id;
+        this.game = game;
+        this.fullHistory = fullHistory;
+    }
+
+    /** @param recordsHeld 저장에 쓸 기록을 아직 들고 있는지 */
+    JobView view(boolean recordsHeld) {
+        return new JobView(id, game.slug(), status, progress, report, error, saved,
+                status == JobStatus.DONE && uid != null && recordsHeld);
+    }
+}
