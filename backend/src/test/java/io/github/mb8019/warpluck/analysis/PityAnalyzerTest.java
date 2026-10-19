@@ -338,7 +338,7 @@ class PityAnalyzerTest {
     }
 
     @Test
-    void historyPityLongerThanHardPityIsALowerBound() {
+    void historyPityInsideASegmentLongerThanHardPityIsNotExact() {
         List<GachaRecord> records = new ArrayList<>();
         long n = appendSegment(records, 0, 20, FEATURED_CHARACTER);
         n = appendSegment(records, n, 95, STANDARD_CHARACTER);
@@ -346,12 +346,16 @@ class PityAnalyzerTest {
 
         PoolReport report = analyzer.analyze(Game.STAR_RAIL, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), records, true);
 
-        List<HistoryPull> top = report.history().stream().filter(pull -> pull.rank() == 5).toList();
+        List<HistoryPull> history = report.history();
+        List<HistoryPull> top = history.stream().filter(pull -> pull.rank() == 5).toList();
         assertThat(top).extracting(HistoryPull::pityExact).containsExactly(true, false, true);
-        // 빠진 기록 뒤의 첫 4성도 횟수를 모른다
-        HistoryPull firstSecondAfter = report.history().get(report.history().indexOf(top.get(1)) + 1);
-        assertThat(firstSecondAfter.rank()).isEqualTo(4);
-        assertThat(firstSecondAfter.pityExact()).isFalse();
+        int firstTop = history.indexOf(top.get(0));
+        int longTop = history.indexOf(top.get(1));
+        // 빠진 기록이 천장보다 긴 구간 어디에 있었는지 모르므로, 그 구간 안의 4성(10·20·…·90번째)도 정확하지 않다
+        assertThat(history.subList(firstTop + 1, longTop)).hasSize(9).allMatch(pull -> pull.rank() == 4 && !pull.pityExact());
+        // 그 구간의 마지막 4성부터 세는 5성 뒤 첫 4성도 정확하지 않고, 그다음부터는 정확하다
+        assertThat(history.get(longTop + 1).pityExact()).isFalse();
+        assertThat(history.get(longTop + 2).pityExact()).isTrue();
     }
 
     @Test

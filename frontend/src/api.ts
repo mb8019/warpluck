@@ -1,6 +1,22 @@
 import type { AnalysisReport, GameInfo, GameSlug, GeneratedComment, JobView, LuckSummary, PlayerView } from './types'
 
-/** 서버 오류는 ProblemDetail(detail에 사용자용 문장)로 온다 */
+/** 서버(nginx 포함)가 받는 파일 크기 상한 */
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+const TOO_LARGE = '파일이 너무 커요. 10MB 이하로 올려 주세요.'
+
+/**
+ * 서버 오류는 ProblemDetail(detail에 사용자용 문장)로 온다. 다만 백엔드에 닿기 전에 nginx가 거절하거나(파일 크기)
+ * 백엔드가 꺼져 있으면(502·504) HTML 오류 페이지가 와서 detail이 없으므로, 상태 코드로 문장을 정한다
+ */
+async function failureMessage(response: Response): Promise<string> {
+  const problem = await response.json().catch(() => null)
+  if (typeof problem?.detail === 'string') return problem.detail
+  if (response.status === 413) return TOO_LARGE
+  if (response.status === 429) return '요청이 너무 많아요. 1분 뒤에 다시 시도해 주세요.'
+  if (response.status >= 502 && response.status <= 504) return '서버가 응답하지 않아요. 잠시 후 다시 시도해 주세요.'
+  return `요청에 실패했어요 (${response.status})`
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
@@ -9,8 +25,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
   }
   if (!response.ok) {
-    const problem = await response.json().catch(() => null)
-    throw new Error(problem?.detail ?? `요청에 실패했어요 (${response.status})`)
+    throw new Error(await failureMessage(response))
   }
   return response.json() as Promise<T>
 }
@@ -35,6 +50,8 @@ export const lookupUid = (game: GameSlug, uid: string) =>
   request<PlayerView>(`/api/games/${game}/players/${encodeURIComponent(uid.trim())}`)
 
 export function importFile(game: GameSlug, file: File, fullHistory: boolean) {
+  // 올리기 전에 막는다: 큰 파일을 다 보낸 뒤에야 거절당하지 않게
+  if (file.size > MAX_UPLOAD_BYTES) return Promise.reject(new Error(TOO_LARGE))
   const form = new FormData()
   form.append('file', file)
   return request<AnalysisReport>(`/api/games/${game}/import?fullHistory=${fullHistory}`, { method: 'POST', body: form })
@@ -84,8 +101,7 @@ async function pollJob(id: string): Promise<JobView> {
     throw new TransientError('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
   }
   if (!response.ok) {
-    const problem = await response.json().catch(() => null)
-    const message = problem?.detail ?? `요청에 실패했어요 (${response.status})`
+    const message = await failureMessage(response)
     throw response.status >= 500 ? new TransientError(message) : new Error(message)
   }
   return response.json() as Promise<JobView>

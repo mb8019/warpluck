@@ -38,9 +38,9 @@ export interface HistoryPull {
   itemType: string | null
   rank: number
   time: string | null
-  /** 같은 등급 이상이 마지막으로 나온 뒤 몇 번째 뽑기인지 */
+  /** 최고 등급은 직전 최고 등급 이후, 그 아래 등급은 직전 같은 등급 이후 몇 번째 뽑기인지 (4성은 사이의 5성도 센다) */
   pity: number
-  /** false면 기록 시작 전·끊긴 곳 앞의 횟수를 몰라서 실제로는 더 많을 수 있음 */
+  /** false면 기록 시작 전 횟수를 모르거나 사이에 빠진 기록이 있어서 정확한 횟수가 아님 */
   pityExact: boolean
   /** 최고 등급의 픽업 판정 (그 아래 등급은 null) */
   outcome: Outcome | null

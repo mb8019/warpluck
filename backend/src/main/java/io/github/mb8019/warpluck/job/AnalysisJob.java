@@ -29,6 +29,13 @@ final class AnalysisJob {
         this.fullHistory = fullHistory;
     }
 
+    /** 캐시 무게: 작업 자체(10) + 결과의 기록 목록 건수 */
+    int weight() {
+        AnalysisReport current = report;
+        int history = current == null ? 0 : current.pools().stream().mapToInt(pool -> pool.history().size()).sum();
+        return 10 + history;
+    }
+
     /** @param recordsHeld 저장에 쓸 기록을 아직 들고 있는지 */
     JobView view(boolean recordsHeld) {
         return new JobView(id, game.slug(), status, progress, report, error, saved,
