@@ -282,26 +282,28 @@ export default function App() {
           <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </header>
 
-        <div className="page">
+        <main className="page">
           {page === 'luck' ? (
-            <header className="hero">
+            <div className="hero">
               <p className="eyebrow">호요버스 게임 뽑기 운 분석기</p>
               <h1>워프럭</h1>
               <p className="lead">
                 내 뽑기 기록으로 최고 등급 운이 같은 만큼 뽑은 유저 중 상위 몇 %인지 확률 모델로 계산하고, AI가 결과를 해설해 줘요.
               </p>
-            </header>
+            </div>
           ) : (
-            <header className="hero">
+            <div className="hero">
               <p className="eyebrow">워프럭</p>
               <h1>가챠 기록</h1>
               <p className="lead">
                 기록을 불러오면 게임 안 기록 화면처럼 배너별 최고 등급과 그 아래 등급을 캐릭터·무기 그림과 함께 최신순으로 보여줘요.
               </p>
-            </header>
+            </div>
           )}
 
           <GameSwitcher games={games} selected={slug} disabled={busy} onSelect={selectGame} />
+
+          {!game && !gamesError && <p className="card muted">게임 목록을 불러오는 중이에요…</p>}
 
           {gamesError && (
             <p className="card error" role="alert">
@@ -335,7 +337,7 @@ export default function App() {
           )}
 
           {report && game && source && page === 'luck' && (
-            <main className="results">
+            <section className="results" aria-label="결과">
               <SummaryCard game={game} report={report} />
               <SavePanel
                 game={game}
@@ -383,11 +385,11 @@ export default function App() {
                 ))}
               </div>
               {scoredPools.length === 0 && <p className="card muted">불러온 {game.pullTerm} 기록이 없어요.</p>}
-            </main>
+            </section>
           )}
 
           {report && game && source && page === 'records' && (
-            <main className="results">
+            <section className="results" aria-label="결과">
               <SavePanel
                 game={game}
                 source={source}
@@ -405,7 +407,7 @@ export default function App() {
               ) : (
                 <p className="card muted">불러온 {game.pullTerm} 기록이 없어요.</p>
               )}
-            </main>
+            </section>
           )}
 
           <footer className="footer">
@@ -422,7 +424,7 @@ export default function App() {
               프로젝트의 자료를 줄여서 썼어요.
             </p>
           </footer>
-        </div>
+        </main>
       </div>
     </div>
   )

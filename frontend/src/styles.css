@@ -59,10 +59,10 @@
   --muted: #444c6c;
   --faint: #565e7e;
   --great: #9a6a00;
-  --good: #0b7a4f;
+  --good: #076a45;
   --fair: #2a59bd;
   --poor: #ad520c;
-  --bad: #c42b40;
+  --bad: #ab2236;
   --rarity-top: #8f5a00;
   --rarity-second: #6a3fc8;
   color-scheme: light;
@@ -70,7 +70,8 @@
 
 :root[data-theme='light'][data-game='genshin'] {
   --accent: #8a5b00;
-  --accent-strong: #a56d00;
+  /* 버튼에 마우스를 올리면 더 어둡게: 흰 글자 대비가 WCAG AA(4.5:1) 아래로 내려가지 않게 */
+  --accent-strong: #734c00;
   --on-accent: #ffffff;
 }
 
