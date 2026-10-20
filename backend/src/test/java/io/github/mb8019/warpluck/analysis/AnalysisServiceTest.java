@@ -81,6 +81,47 @@ class AnalysisServiceTest {
         assertThat(report.overall().topPercent()).isEqualTo(Math.round(expected * 10) / 10.0);
     }
 
+    @ParameterizedTest
+    @EnumSource(Game.class)
+    void separatesOverallWithoutStandardBanner(Game game) {
+        // 상시 배너를 뺀 종합은 상시 배너 기록을 아예 빼고 분석한 것과 같아야 한다
+        List<GachaRecord> records = simulator.simulate(game, 7L);
+        BannerType standard = game.banners().stream().filter(BannerType::standard).findFirst().orElseThrow();
+        List<GachaRecord> withoutStandardRecords = records.stream()
+                .filter(record -> !standard.recordTypes().contains(record.gachaType()))
+                .toList();
+
+        AnalysisReport report = service.analyze(game, records, true);
+        AnalysisReport limitedOnly = service.analyze(game, withoutStandardRecords, true);
+
+        assertThat(report.pools()).filteredOn(pool -> pool.banner().equals("STANDARD")).singleElement()
+                .satisfies(pool -> assertThat(pool.luck()).isNotNull());
+        assertThat(report.overallWithoutStandard()).isEqualTo(limitedOnly.overall());
+        assertThat(report.overallWithoutStandard().fiveStarCount())
+                .isEqualTo(report.overall().fiveStarCount() - report.pools().stream()
+                        .filter(pool -> pool.banner().equals("STANDARD")).mapToInt(pool -> pool.luck().fiveStarCount()).sum());
+    }
+
+    @Test
+    void overallWithoutStandardIsNullWhenOnlyStandardWasPulled() {
+        List<GachaRecord> records = new ArrayList<>();
+        for (int i = 1; i <= 80; i++) {
+            records.add(TestFixtures.pull(i, "1", "20000", i == 80 ? 5 : 3));
+        }
+
+        AnalysisReport report = service.analyze(Game.STAR_RAIL, records, true);
+
+        assertThat(report.overall()).isNotNull();
+        assertThat(report.overallWithoutStandard()).isNull();
+    }
+
+    @Test
+    void onlyTheStandardBannerOfEachGameIsStandard() {
+        for (Game game : Game.values()) {
+            assertThat(game.banners()).filteredOn(BannerType::standard).extracting(BannerType::key).containsExactly("STANDARD");
+        }
+    }
+
     @Test
     void ignoresUnsupportedBanners() {
         List<GachaRecord> records = List.of(

@@ -17,6 +17,9 @@ const loaded = new Map<GameSlug, Promise<IconIndex | null>>()
 export const normalizeName = (name: string) =>
   name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 
+/** 젠레스 뱅부(item_id 5xxxx)인지. 뱅부는 아이콘 자료가 없어서 공통 뱅부 그림으로 보여준다 */
+export const isBangboo = (game: GameSlug, itemId: string | null) => game === 'zzz' && !!itemId && /^5\d{4}$/.test(itemId)
+
 /** 체험용 기록의 "[샘플] 진" 같은 머리말을 뗀다 */
 export const displayName = (name: string) => name.replace(/^\[[^\]]*\]\s*/, '')
 

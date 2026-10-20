@@ -1,15 +1,18 @@
-import { grade, percent, plainLuck } from '../format'
-import type { AnalysisReport, GameInfo } from '../types'
+import { useState } from 'react'
+import { grade, josa, percent, plainLuck } from '../format'
+import type { AnalysisReport, GameInfo, LuckScore } from '../types'
 
 interface Props {
   game: GameInfo
   report: AnalysisReport
 }
 
-/** 결과의 첫 화면: 큰 숫자 하나와 그것을 풀어 쓴 문장 */
+type Scope = 'all' | 'withoutStandard'
+
+/** 결과의 첫 화면: 큰 숫자 하나와 그것을 풀어 쓴 문장. 상시 배너를 뽑았으면 상시를 뺀 종합도 골라 볼 수 있다 */
 export function SummaryCard({ game, report }: Props) {
-  const overall = report.overall
-  if (!overall) {
+  const [scope, setScope] = useState<Scope>('all')
+  if (!report.overall) {
     return (
       <section className="card summary">
         <p className="eyebrow">{game.label} 종합 운</p>
@@ -19,8 +22,14 @@ export function SummaryCard({ game, report }: Props) {
       </section>
     )
   }
-  const { label, tone } = grade(overall.topPercent)
-  const diff = overall.averagePity === null ? null : overall.expectedAveragePity - overall.averagePity
+  const standardInfo = game.banners.find((banner) => banner.key === 'STANDARD')
+  const standardPool = report.pools.find((pool) => pool.banner === 'STANDARD')
+  // 상시 배너가 운 계산에 들어갔을 때만 두 결과가 다르다
+  const split = !!standardPool?.luck
+  const standardLabel = standardInfo?.label ?? '상시 배너'
+  const selected: LuckScore | null = split && scope === 'withoutStandard' ? report.overallWithoutStandard : report.overall
+  const recordCount =
+    split && scope === 'withoutStandard' ? report.recordCount - (standardPool?.totalPulls ?? 0) : report.recordCount
 
   return (
     <section className="card summary" aria-labelledby="summary-title">
@@ -28,16 +37,56 @@ export function SummaryCard({ game, report }: Props) {
         <p className="eyebrow">
           {game.label} 종합 운{report.uid ? ` · UID ${report.uid}` : ''}
         </p>
-        <span className={`badge ${tone}`}>{label}</span>
+        {selected && <span className={`badge ${grade(selected.topPercent).tone}`}>{grade(selected.topPercent).label}</span>}
       </div>
+
+      {split && (
+        <div className="chip-row summary-scope" role="group" aria-label="종합 운 범위">
+          <button type="button" className="chip" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
+            전체
+            <span className="chip-count">{percent(report.overall.topPercent)}</span>
+          </button>
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={scope === 'withoutStandard'}
+            onClick={() => setScope('withoutStandard')}
+          >
+            상시 제외
+            <span className="chip-count">
+              {report.overallWithoutStandard ? percent(report.overallWithoutStandard.topPercent) : '기록 없음'}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {selected ? (
+        <Detail game={game} score={selected} recordCount={recordCount} />
+      ) : (
+        <p className="summary-empty">
+          {josa(standardLabel, '을', '를')} 빼면 운을 계산할 기록이 없어요. 다른 배너 기록이 쌓이면 다시 분석해 보세요.
+        </p>
+      )}
+      {split && scope === 'withoutStandard' && selected && (
+        <p className="summary-note muted">{josa(standardLabel, '을', '를')} 뺀 결과예요.</p>
+      )}
+    </section>
+  )
+}
+
+function Detail({ game, score, recordCount }: { game: GameInfo; score: LuckScore; recordCount: number }) {
+  const { tone } = grade(score.topPercent)
+  const diff = score.averagePity === null ? null : score.expectedAveragePity - score.averagePity
+  return (
+    <>
       <p id="summary-title" className={`summary-percent ${tone}`}>
-        {percent(overall.topPercent)}
+        {percent(score.topPercent)}
       </p>
-      <p className="summary-sentence">{plainLuck(overall.topPercent)}</p>
+      <p className="summary-sentence">{plainLuck(score.topPercent)}</p>
 
       <div className="scale" aria-hidden="true">
         <div className="scale-track">
-          <span className={`scale-marker ${tone}`} style={{ left: `${Math.min(98, Math.max(2, overall.topPercent))}%` }} />
+          <span className={`scale-marker ${tone}`} style={{ left: `${Math.min(98, Math.max(2, score.topPercent))}%` }} />
         </div>
         <div className="scale-labels">
           <span>운 좋음</span>
@@ -49,17 +98,17 @@ export function SummaryCard({ game, report }: Props) {
       <dl className="summary-stats">
         <div>
           <dt>분석한 기록</dt>
-          <dd>{report.recordCount.toLocaleString()}개</dd>
+          <dd>{recordCount.toLocaleString()}개</dd>
         </div>
         <div>
           <dt>{game.topRarityLabel}</dt>
-          <dd>{overall.fiveStarCount}개</dd>
+          <dd>{score.fiveStarCount}개</dd>
         </div>
         <div>
           <dt>평균 {game.topRarityLabel} 간격</dt>
           <dd>
-            {overall.averagePity === null ? '–' : `${overall.averagePity}회`}
-            <span className="sub">기대 {overall.expectedAveragePity}회</span>
+            {score.averagePity === null ? '–' : `${score.averagePity}회`}
+            <span className="sub">기대 {score.expectedAveragePity}회</span>
           </dd>
         </div>
         {diff !== null && (
@@ -71,6 +120,6 @@ export function SummaryCard({ game, report }: Props) {
           </div>
         )}
       </dl>
-    </section>
+    </>
   )
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { grade, josa, OUTCOME_LABEL, percent, toneOfPity } from '../format'
-import { iconUrl, type IconIndex } from '../icons'
+import { iconUrl, isBangboo, type IconIndex } from '../icons'
 import type { BannerInfo, FiveStarPull, GameInfo, PoolReport } from '../types'
 import { ItemIcon } from './ItemIcon'
 
@@ -27,15 +27,16 @@ interface PullRowProps {
   hardPity: number
   softPityStart: number
   icon: string | null
+  bangboo: boolean
 }
 
-function PullRow({ pull, hardPity, softPityStart, icon }: PullRowProps) {
+function PullRow({ pull, hardPity, softPityStart, icon, bangboo }: PullRowProps) {
   // 계산에서 뺀 기록은 거의 항상 판정도 할 수 없어서 '계산 제외' 하나만 붙인다 (태그가 이름을 가리지 않게)
   const outcome = !pull.counted && pull.outcome === 'UNKNOWN' ? null : OUTCOME_LABEL[pull.outcome]
   return (
     <li className={pull.counted ? 'pull' : 'pull excluded'}>
       <span className="pull-name">
-        <ItemIcon src={icon} name={pull.name} rarity="top" size="small" />
+        <ItemIcon src={icon} name={pull.name} rarity="top" size="small" fallback={bangboo ? 'bangboo' : 'initial'} />
         <span className="pull-label" title={pull.name ?? undefined}>
           {pull.name ?? '이름 없음'}
         </span>
@@ -167,6 +168,7 @@ export function BannerCard({ game, info, report, icons }: Props) {
                 hardPity={report.hardPity}
                 softPityStart={softPityStart}
                 icon={iconUrl(icons, game.slug, pull.itemId, pull.name)}
+                bangboo={isBangboo(game.slug, pull.itemId)}
               />
             ))}
           </ul>

@@ -94,6 +94,8 @@ export interface AnalysisReport {
   recordCount: number
   pools: PoolReport[]
   overall: LuckScore | null
+  /** 상시 배너를 뺀 종합 (남는 배너에 계산할 기록이 없으면 null) */
+  overallWithoutStandard: LuckScore | null
   summary: LuckSummary
 }
 

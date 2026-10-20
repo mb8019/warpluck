@@ -23,4 +23,9 @@ public record BannerType(
         ItemKind itemKind,
         boolean hasFeatured,
         boolean scored) {
+
+    /** 상시 배너(상시 기원·상시 워프·일반 채널)인지. 종합 운을 이 배너를 뺀 결과로도 따로 낸다 */
+    public boolean standard() {
+        return "STANDARD".equals(key);
+    }
 }

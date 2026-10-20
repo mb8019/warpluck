@@ -41,14 +41,20 @@ public class AnalysisService {
             pools.add(analyzer.analyze(game, banner, bannerRecords, fullHistory, gapIds));
         }
         LuckScore overall = overallOf(pools);
+        // 상시 배너는 픽업이 없어서 운의 결이 다르다: 상시를 뺀 종합도 따로 낸다
+        LuckScore withoutStandard = overallOf(pools.stream().filter(pool -> !isStandard(game, pool)).toList());
         String uid = records.stream()
                 .map(GachaRecord::uid)
                 .filter(Objects::nonNull)
                 .findFirst()
                 .map(AnalysisService::maskUid)
                 .orElse(null);
-        return new AnalysisReport(game.slug(), uid, fullHistory, analyzed, List.copyOf(pools), overall,
+        return new AnalysisReport(game.slug(), uid, fullHistory, analyzed, List.copyOf(pools), overall, withoutStandard,
                 summarize(game, pools, overall));
+    }
+
+    private static boolean isStandard(Game game, PoolReport pool) {
+        return game.banners().stream().anyMatch(banner -> banner.key().equals(pool.banner()) && banner.standard());
     }
 
     /**

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { josa, OUTCOME_LABEL, toneOfPity } from '../format'
 import { GUIDES } from '../games'
-import { displayName, iconUrl, type IconIndex } from '../icons'
+import { displayName, iconUrl, isBangboo, type IconIndex } from '../icons'
 import type { GameInfo, HistoryPull, PoolReport } from '../types'
 import { ItemIcon } from './ItemIcon'
 
@@ -49,6 +49,7 @@ export function HistoryPanel({ game, pools, icons }: Props) {
     setShown(PAGE)
   }
   const src = (pull: HistoryPull) => iconUrl(icons, game.slug, pull.itemId, pull.name)
+  const fallback = (pull: HistoryPull) => (isBangboo(game.slug, pull.itemId) ? 'bangboo' : 'initial')
 
   return (
     <section className="card history" aria-labelledby="history-title">
@@ -101,7 +102,7 @@ export function HistoryPanel({ game, pools, icons }: Props) {
           <ol>
             {tops.map((pull, index) => (
               <li key={`${pull.time}-${index}`} title={`${pull.name ?? '이름 없음'} · ${pityText(pull)}째`}>
-                <ItemIcon src={src(pull)} name={pull.name} rarity="top" size="large" />
+                <ItemIcon src={src(pull)} name={pull.name} rarity="top" size="large" fallback={fallback(pull)} />
                 <span className={`gallery-pity ${toneOfPity(pull.pity, softPityStart)}`}>{pityText(pull)}</span>
                 <span className="gallery-name">{displayName(pull.name ?? '이름 없음')}</span>
               </li>
@@ -131,7 +132,7 @@ export function HistoryPanel({ game, pools, icons }: Props) {
             const outcome = top && pull.outcome ? OUTCOME_LABEL[pull.outcome] : null
             return (
               <li key={`${pull.time}-${pull.itemId}-${index}`} className={top ? 'history-row top' : 'history-row'}>
-                <ItemIcon src={src(pull)} name={pull.name} rarity={top ? 'top' : 'second'} />
+                <ItemIcon src={src(pull)} name={pull.name} rarity={top ? 'top' : 'second'} fallback={fallback(pull)} />
                 <span className="history-main">
                   <span className="history-name">
                     <span className="history-label">{pull.name ?? '이름 없음'}</span>
