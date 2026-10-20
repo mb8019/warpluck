@@ -86,7 +86,7 @@ class AnalysisServiceTest {
         List<GachaRecord> records = List.of(
                 TestFixtures.pull(1, "11", "20000", 3),
                 TestFixtures.pull(2, "12", "20000", 3),
-                TestFixtures.pull(3, "21", "20000", 3));
+                TestFixtures.pull(3, "99", "20000", 3));
 
         AnalysisReport report = service.analyze(Game.STAR_RAIL, records, true);
 

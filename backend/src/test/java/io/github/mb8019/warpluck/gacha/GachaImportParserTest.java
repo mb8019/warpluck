@@ -90,6 +90,28 @@ class GachaImportParserTest {
     }
 
     @Test
+    void readsNewerChannelsFromExportedFiles() {
+        // 다른 도구가 내보낸 파일에 든 젠레스 재개봉 채널(102·103)과 스타레일 콜라보 워프(21·22)도 분석 대상이다
+        String nap = """
+                {"info":{"version":"v4.0"},
+                 "nap":[{"uid":"1300000001","list":[
+                   {"gacha_type":"102","item_id":"1191","name":"엘렌","rank_type":"4","id":"1700000000000000001"},
+                   {"gacha_type":"103","item_id":"14119","name":"딥 씨 비지터","rank_type":"4","id":"1700000000000000002"}]}]}
+                """;
+        String hkrpg = """
+                {"info":{"version":"v4.0"},
+                 "hkrpg":[{"uid":"800000000","list":[
+                   {"gacha_type":"21","item_id":"1014","name":"세이버","rank_type":"5","id":"1700000000000000003"},
+                   {"gacha_type":"22","item_id":"23041","name":"광추","rank_type":"5","id":"1700000000000000004"}]}]}
+                """;
+
+        assertThat(parse(Game.ZZZ, nap)).extracting(GachaRecord::gachaType).containsExactly("102", "103");
+        assertThat(parse(Game.STAR_RAIL, hkrpg)).extracting(GachaRecord::gachaType).containsExactly("21", "22");
+        assertThat(Game.ZZZ.bannerOf("102")).map(banner -> banner.key()).contains("AGENT_RESCREENING");
+        assertThat(Game.STAR_RAIL.bannerOf("22")).map(banner -> banner.key()).contains("COLLAB_LIGHT_CONE");
+    }
+
+    @Test
     void rejectsFileOfAnotherGame() {
         String srgf = """
                 {"info":{"uid":"812345678","srgf_version":"v1.0"},"list":[{"gacha_type":"11","id":"1","rank_type":"5"}]}
@@ -198,7 +220,7 @@ class GachaImportParserTest {
     void rejectsFilesWithoutAnyAnalyzableBanner() {
         String json = """
                 {"info":{"uid":"812345678","srgf_version":"v1.0"},
-                 "list":[{"gacha_type":"21","id":"1","rank_type":"5"},{"gacha_type":"99","id":"2","rank_type":"3"}]}
+                 "list":[{"gacha_type":"98","id":"1","rank_type":"5"},{"gacha_type":"99","id":"2","rank_type":"3"}]}
                 """;
 
         assertThatThrownBy(() -> parse(json))

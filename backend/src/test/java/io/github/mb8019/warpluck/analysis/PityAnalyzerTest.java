@@ -129,6 +129,26 @@ class PityAnalyzerTest {
     }
 
     @Test
+    void zenlessRescreeningCountsPityButDoesNotJudgeFeatured() {
+        // 독점 재개봉은 고른 에이전트를 기록으로 알 수 없고 첫 S급은 확정이라 픽업 판정을 하지 않는다 (상시 S급이 나와도 픽뚫로 보지 않는다)
+        List<GachaRecord> records = new ArrayList<>();
+        for (int i = 1; i < 60; i++) {
+            records.add(pull(i, "102", "20000", i % 10 == 0 ? 3 : 2));
+        }
+        records.add(pull(60, "102", "1181", 4));
+        records.add(pull(61, "102", "20000", 2));
+
+        PoolReport report = analyzer.analyze(Game.ZZZ, TestFixtures.banner(Game.ZZZ, "AGENT_RESCREENING"), records, true);
+
+        assertThat(report.label()).isEqualTo("독점 재개봉");
+        assertThat(report.fiveStars()).extracting(FiveStarPull::pity).containsExactly(60);
+        assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.NONE);
+        assertThat(report.fiftyFifty()).isNull();
+        assertThat(report.guaranteed()).isNull();
+        assertThat(report.currentPity()).isEqualTo(1);
+    }
+
+    @Test
     void genshinDetectsLossByNameAndKeepsBannerTwoInSamePity() {
         List<GachaRecord> records = new ArrayList<>();
         for (int i = 1; i < 40; i++) {

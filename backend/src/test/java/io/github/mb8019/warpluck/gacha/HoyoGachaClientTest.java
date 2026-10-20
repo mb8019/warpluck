@@ -71,9 +71,33 @@ class HoyoGachaClientTest {
         List<GachaRecord> records = client.fetchAll(Game.STAR_RAIL, url, progress::add).records();
 
         assertThat(records).hasSize(3 * Game.STAR_RAIL.banners().size());
-        assertThat(progress).extracting(FetchProgress::bannerIndex).containsExactly(1, 2, 3, 4);
-        assertThat(progress.getLast().totalRecords()).isEqualTo(9);
+        assertThat(progress).extracting(FetchProgress::bannerIndex)
+                .containsExactlyElementsOf(IntStream.rangeClosed(1, Game.STAR_RAIL.banners().size()).boxed().toList());
+        assertThat(progress.getLast().totalRecords()).isEqualTo(3 * (Game.STAR_RAIL.banners().size() - 1));
         server.verify();
+    }
+
+    @Test
+    void queriesEveryZenlessChannelIncludingRescreening() {
+        // 독점 재개봉(102)·W-엔진의 메아리(103)도 따로 조회해야 그 기록이 빠지지 않는다
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer zzzServer = MockRestServiceServer.bindTo(builder).build();
+        HoyoGachaClient zzz = new HoyoGachaClient(builder.build(), TestFixtures.properties());
+        GachaUrl zzzUrl = zzz.parseUrl(Game.ZZZ, "https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog"
+                + "?authkey_ver=1&init_log_gacha_base_type=2&authkey=abc&game_biz=nap_global&gacha_type=2001&real_gacha_type=2&lang=ko-kr");
+        List<String> channels = List.of("2", "3", "102", "103", "1", "5");
+        for (int i = 0; i < channels.size(); i++) {
+            zzzServer.expect(requestTo(org.hamcrest.Matchers.allOf(
+                            containsString("real_gacha_type=" + channels.get(i) + "&"),
+                            org.hamcrest.Matchers.not(containsString("&gacha_type=")))))
+                    .andRespond(page(1000 - i * 100, 2));
+        }
+
+        List<GachaRecord> records = zzz.fetchAll(Game.ZZZ, zzzUrl, FetchProgress.Listener.NONE).records();
+
+        assertThat(records).extracting(GachaRecord::gachaType)
+                .containsExactly("2", "2", "3", "3", "102", "102", "103", "103", "1", "1", "5", "5");
+        zzzServer.verify();
     }
 
     @Test
@@ -203,15 +227,16 @@ class HoyoGachaClientTest {
     void reportsWhetherAnyBannerStoppedAtSavedRecords() {
         // 첫 배너만 저장된 기록(95번)에 닿고, 나머지 배너는 처음 보는 기록이라 끝까지 읽는다
         server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
-        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(300, 3));
-        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(400, 3));
-        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(500, 3));
+        int others = Game.STAR_RAIL.banners().size() - 1;
+        for (int i = 1; i <= others; i++) {
+            server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100 + i * 100, 3));
+        }
 
         FetchResult result = client.fetchAll(Game.STAR_RAIL, url, FetchProgress.Listener.NONE, record -> record.id().equals("95"));
 
         assertThat(result.reachedSaved()).isTrue();
         assertThat(result.truncated()).isFalse();
-        assertThat(result.records()).hasSize(29);
+        assertThat(result.records()).hasSize(20 + 3 * others);
         server.verify();
     }
 

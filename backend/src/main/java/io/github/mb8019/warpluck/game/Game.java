@@ -29,6 +29,9 @@ public enum Game {
             "https://public-operation-hkrpg.mihoyo.com/common/gacha_record/api/getGachaLog", List.of(
             new BannerType("CHARACTER_EVENT", "캐릭터 이벤트 워프", "11", Set.of("11"), Models.HSR_CHARACTER, ItemKind.CHARACTER, true, true),
             new BannerType("LIGHT_CONE_EVENT", "광추 이벤트 워프", "12", Set.of("12"), Models.HSR_LIGHT_CONE, ItemKind.EQUIPMENT, true, true),
+            // 콜라보 워프(3.4~): 이벤트 워프와 천장을 따로 세고, 콜라보 워프끼리 이어진다. 픽뚫이면 상시 5성이 나온다
+            new BannerType("COLLAB_CHARACTER", "캐릭터 콜라보 워프", "21", Set.of("21"), Models.HSR_CHARACTER, ItemKind.CHARACTER, true, true),
+            new BannerType("COLLAB_LIGHT_CONE", "광추 콜라보 워프", "22", Set.of("22"), Models.HSR_LIGHT_CONE, ItemKind.EQUIPMENT, true, true),
             new BannerType("STANDARD", "상시 워프", "1", Set.of("1"), Models.HSR_CHARACTER, ItemKind.CHARACTER, false, true),
             new BannerType("DEPARTURE", "초심자 워프", "2", Set.of("2"), Models.HSR_DEPARTURE, ItemKind.CHARACTER, false, false))),
 
@@ -37,6 +40,10 @@ public enum Game {
             "https://public-operation-nap.mihoyo.com/common/gacha_record/api/getGachaLog", List.of(
             new BannerType("AGENT_EVENT", "독점 채널", "2", Set.of("2"), Models.ZZZ_AGENT, ItemKind.CHARACTER, true, true),
             new BannerType("W_ENGINE_EVENT", "W-엔진 채널", "3", Set.of("3"), Models.ZZZ_W_ENGINE, ItemKind.EQUIPMENT, true, true),
+            // 재개봉 채널(2.5~): 지난 한정 S급 중 하나를 골라서 뽑는다. 천장은 다른 채널과 따로 세고, 기간마다 첫 S급은
+            // 고른 것으로 확정된다. 무엇을 골랐는지 기록에 없어서 픽업 판정은 하지 않고 천장 운만 계산한다
+            new BannerType("AGENT_RESCREENING", "독점 재개봉", "102", Set.of("102"), Models.ZZZ_AGENT, ItemKind.CHARACTER, false, true),
+            new BannerType("W_ENGINE_REVERBERATION", "W-엔진의 메아리", "103", Set.of("103"), Models.ZZZ_W_ENGINE, ItemKind.EQUIPMENT, false, true),
             new BannerType("STANDARD", "일반 채널", "1", Set.of("1"), Models.ZZZ_AGENT, ItemKind.CHARACTER, false, true),
             new BannerType("BANGBOO", "Bangboo 채널", "5", Set.of("5"), Models.ZZZ_BANGBOO, ItemKind.BANGBOO, false, true)));
 

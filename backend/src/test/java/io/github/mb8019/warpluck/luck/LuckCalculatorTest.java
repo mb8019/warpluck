@@ -30,10 +30,15 @@ class LuckCalculatorTest {
     @Test
     void everyGameModelReproducesItsOfficialConsolidatedRate() {
         // 공지된 종합 확률: 캐릭터형 1.6%, 원신 무기 1.85%, 스타레일 광추 1.87%, 젠레스 W-엔진·Bangboo 2.0%
-        java.util.Map<String, Double> official = java.util.Map.of(
-                "genshin/CHARACTER_EVENT", 0.016, "genshin/WEAPON_EVENT", 0.0185, "genshin/STANDARD", 0.016,
-                "starrail/CHARACTER_EVENT", 0.016, "starrail/LIGHT_CONE_EVENT", 0.0187, "starrail/STANDARD", 0.016,
-                "zzz/AGENT_EVENT", 0.016, "zzz/W_ENGINE_EVENT", 0.02, "zzz/STANDARD", 0.016, "zzz/BANGBOO", 0.02);
+        java.util.Map<String, Double> official = java.util.Map.ofEntries(
+                java.util.Map.entry("genshin/CHARACTER_EVENT", 0.016), java.util.Map.entry("genshin/WEAPON_EVENT", 0.0185),
+                java.util.Map.entry("genshin/STANDARD", 0.016),
+                java.util.Map.entry("starrail/CHARACTER_EVENT", 0.016), java.util.Map.entry("starrail/LIGHT_CONE_EVENT", 0.0187),
+                java.util.Map.entry("starrail/STANDARD", 0.016),
+                java.util.Map.entry("starrail/COLLAB_CHARACTER", 0.016), java.util.Map.entry("starrail/COLLAB_LIGHT_CONE", 0.0187),
+                java.util.Map.entry("zzz/AGENT_EVENT", 0.016), java.util.Map.entry("zzz/W_ENGINE_EVENT", 0.02),
+                java.util.Map.entry("zzz/STANDARD", 0.016), java.util.Map.entry("zzz/BANGBOO", 0.02),
+                java.util.Map.entry("zzz/AGENT_RESCREENING", 0.016), java.util.Map.entry("zzz/W_ENGINE_REVERBERATION", 0.02));
         for (io.github.mb8019.warpluck.game.Game game : io.github.mb8019.warpluck.game.Game.values()) {
             for (io.github.mb8019.warpluck.game.BannerType banner : game.banners()) {
                 Double rate = official.get(game.slug() + "/" + banner.key());

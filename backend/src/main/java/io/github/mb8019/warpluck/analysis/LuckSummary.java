@@ -21,7 +21,8 @@ public record LuckSummary(
         @NotBlank @Size(max = 10) String pullTerm,
         @NotBlank @Size(max = 10) String topRarityLabel,
         @DecimalMin("0") @DecimalMax("100") Double overallTopPercent,
-        @NotNull @Size(max = 5) List<@Valid @NotNull PoolSummary> pools) {
+        // 운을 계산하는 배너 수 (젠레스 6개)보다 조금 넉넉하게 둔다
+        @NotNull @Size(max = 8) List<@Valid @NotNull PoolSummary> pools) {
 
     public record PoolSummary(
             @NotBlank @Size(max = 20) String banner,

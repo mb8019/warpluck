@@ -85,7 +85,9 @@ public class GachaSimulator {
             case "CHARACTER_EVENT", "AGENT_EVENT" -> 300 + random.nextInt(400);
             case "WEAPON_EVENT", "LIGHT_CONE_EVENT", "W_ENGINE_EVENT" -> 80 + random.nextInt(160);
             case "STANDARD" -> 60 + random.nextInt(120);
-            case "CHRONICLED" -> random.nextInt(3) == 0 ? 40 + random.nextInt(80) : 0;
+            // 가끔 열리거나 고른 사람만 뽑는 배너는 셋 중 하나만 기록이 있다
+            case "CHRONICLED", "COLLAB_CHARACTER", "COLLAB_LIGHT_CONE", "AGENT_RESCREENING", "W_ENGINE_REVERBERATION" ->
+                    random.nextInt(3) == 0 ? 40 + random.nextInt(80) : 0;
             case "BANGBOO" -> 30 + random.nextInt(120);
             case "BEGINNER" -> 20;
             default -> 50;

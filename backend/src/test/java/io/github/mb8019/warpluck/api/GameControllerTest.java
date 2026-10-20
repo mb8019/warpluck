@@ -36,15 +36,20 @@ import org.springframework.web.multipart.MultipartException;
 import com.jayway.jsonpath.JsonPath;
 
 import io.github.mb8019.warpluck.TestFixtures;
+import io.github.mb8019.warpluck.analysis.AnalysisService;
+import io.github.mb8019.warpluck.analysis.LuckSummary;
 import io.github.mb8019.warpluck.gacha.FetchResult;
 import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.gacha.GachaUrl;
 import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
+import io.github.mb8019.warpluck.game.BannerType;
 import io.github.mb8019.warpluck.game.Game;
+import tools.jackson.databind.ObjectMapper;
 
 // API 키가 환경 변수에 있어도 테스트에서 실제 Claude를 부르지 않게 비운다.
 // 한 테스트에서 같은 계정을 여러 번 불러오므로 IP당 불러오기 제한은 넉넉히 둔다
-@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false", "warpluck.hoyo.requests-per-minute=100"})
+@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false", "warpluck.hoyo.requests-per-minute=100",
+        "warpluck.ai.requests-per-minute=100"})
 @AutoConfigureMockMvc
 class GameControllerTest {
 
@@ -52,6 +57,12 @@ class GameControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private AnalysisService analysisService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     /** 호요버스 서버 대신 정해진 기록을 돌려준다 (URL 검사는 실제 코드 그대로) */
     @MockitoBean
@@ -268,6 +279,26 @@ class GameControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.source").value("template"))
                 .andExpect(jsonPath("$.text", containsString("상위 12.3%")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"genshin", "starrail", "zzz"})
+    void commentAcceptsSummaryOfAccountThatPulledOnEveryBanner(String slug) throws Exception {
+        // 분석 결과의 요약을 그대로 돌려보내므로, 모든 배너를 뽑은 계정(젠레스는 운 계산 배너 6개)의 요약도 받아야 한다
+        Game game = Game.fromSlug(slug).orElseThrow();
+        List<GachaRecord> records = new ArrayList<>();
+        long n = 0;
+        for (BannerType banner : game.banners()) {
+            for (int i = 1; i <= 20; i++) {
+                records.add(TestFixtures.pull(++n, banner.queryValue(), "20000", i == 20 ? game.topRank() : game.topRank() - 2));
+            }
+        }
+        LuckSummary summary = analysisService.analyze(game, records, true).summary();
+        assertThat(summary.pools()).hasSize((int) game.banners().stream().filter(BannerType::scored).count());
+
+        mockMvc.perform(post("/api/comment").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(summary)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.text", notNullValue()));
     }
 
     @Test
