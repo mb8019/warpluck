@@ -13,7 +13,9 @@
 - 분석 결과의 배너마다 `history`에 최고 등급과 그 아래 등급 기록(이름, item_id, 종류, 시간, 횟수, 판정)이 시간순으로 들어 있어요. 가장 낮은 등급(3성 / B급)은 양이 많아서 개수만 세요.
 - 횟수는 5성은 직전 5성 이후, 4성은 직전 4성 이후 몇 번째인지예요. 4성은 5성이 나와도 이어서 세요 (게임의 4성 보장과 같아요). 기록 시작 전 횟수를 모르거나 사이에 빠진 기록이 있으면(끊긴 곳, 천장보다 긴 구간) 정확하지 않다는 뜻으로 `+`를 붙여요.
 - 아이콘은 `frontend/public/icons/{게임}/{item_id}.webp`(128px)에 저장돼 있어요. 원신 API는 item_id를 비워 주므로 `index.json`의 이름표(한국어·영어, 띄어쓰기·대소문자 무시)로 찾아요.
-- 아이콘은 [genshin-optimizer](https://github.com/frzyc/genshin-optimizer)의 자료를 `tools/icons/build_icons.py`로 줄여서 만들어요. 새 캐릭터가 나오면 스크립트의 `SOURCE_COMMIT`을 최신으로 바꾸고 `python3 tools/icons/build_icons.py`를 다시 실행하면 돼요 (git, Pillow 필요). 이미지의 저작권은 HoYoverse에 있어요.
+- 아이콘은 [genshin-optimizer](https://github.com/frzyc/genshin-optimizer)의 자료를 `tools/icons/build_icons.py`로 줄여서 만들어요. 이미지의 저작권은 HoYoverse에 있어요.
+  - 스타레일은 genshin-optimizer 자료가 3.2(미미)에서 멈춰 있어요. 그래서 그 뒤 캐릭터·광추(히아킨, 파이논, 콜라보 캐릭터 등)는 [StarRailRes](https://github.com/Mar-7th/StarRailRes)의 아이콘으로 채워요.
+  - 새 캐릭터가 나오면 스크립트의 `SOURCE_COMMIT`·`STARRAIL_EXTRA_COMMIT`을 최신으로 바꾸고 `python3 tools/icons/build_icons.py`를 다시 실행하면 돼요 (git, Pillow 필요).
 - 아이콘이 없는 아이템(젠레스 뱅부, 아직 반영 안 된 신규 캐릭터)은 이름 첫 글자로 보여줘요.
 - 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)(OFL-1.1)를 `frontend/src/assets/fonts/pretendard`에 넣어 함께 배포해요. 화면에 쓰인 글자가 든 조각(woff2)만 내려받아요. PowerShell 명령처럼 고정폭이 필요한 곳은 Cascadia Mono·Consolas를 써요 (한국어 Windows 기본 고정폭 글꼴은 `\`를 `₩`로 보여줘요).
 

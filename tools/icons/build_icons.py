@@ -3,11 +3,14 @@
 
 genshin-optimizer 저장소(MIT, 게임 이미지 저작권은 HoYoverse)에서 원신·붕괴: 스타레일·젠레스 존 제로의
 아이콘과 item_id·이름 매핑을 받아서, 작은 webp와 게임별 index.json으로 바꿔 frontend/public/icons/ 아래에 둔다.
+붕괴: 스타레일은 genshin-optimizer 자료가 3.2(미미)에서 멈춰 있어서, 그 뒤에 나온 캐릭터·광추는 StarRailRes
+(코드는 AGPL-3.0, 게임 이미지 저작권은 HoYoverse)의 아이콘과 이름으로 채운다.
 
-    python3 tools/icons/build_icons.py            # 저장소를 임시 폴더에 받아서 만든다
-    python3 tools/icons/build_icons.py --source DIR  # 이미 받아 둔 저장소를 쓴다
+    python3 tools/icons/build_icons.py            # 저장소들을 임시 폴더에 받아서 만든다
+    python3 tools/icons/build_icons.py --source DIR --starrail-source DIR  # 이미 받아 둔 저장소를 쓴다
 
-필요한 것: git, Pillow(webp 지원). 새 캐릭터가 나오면 SOURCE_COMMIT을 최신 커밋으로 바꾸고 다시 실행하면 된다.
+필요한 것: git, Pillow(webp 지원). 새 캐릭터가 나오면 SOURCE_COMMIT·STARRAIL_EXTRA_COMMIT을 최신 커밋으로 바꾸고
+다시 실행하면 된다.
 """
 from __future__ import annotations
 
@@ -52,6 +55,18 @@ SPARSE = [
 # 매핑 파일과 이름·이미지 폴더의 키가 다른 것
 KEY_ALIASES = {"starrail": {"TopazNumby": "TopazAndNumby"}}
 
+# genshin-optimizer에 없는 붕괴: 스타레일 캐릭터·광추를 채우는 저장소 (id가 같은 것은 genshin-optimizer 것을 쓴다)
+STARRAIL_EXTRA_REPO = "https://github.com/Mar-7th/StarRailRes"
+STARRAIL_EXTRA_COMMIT = "dbe8cdfcfb0bf657b9fe1cf92d5537f118ccb487"
+STARRAIL_EXTRA_SPARSE = [
+    "/index_new/kr/characters.json",
+    "/index_new/en/characters.json",
+    "/index_new/kr/light_cones.json",
+    "/index_new/en/light_cones.json",
+    "/icon/character/*.png",
+    "/icon/light_cone/*.png",
+]
+
 
 def normalize(name: str) -> str:
     """대소문자·띄어쓰기·문장부호를 무시하고 비교한다. 프론트엔드 icons.ts의 normalizeName과 같아야 한다."""
@@ -59,10 +74,10 @@ def normalize(name: str) -> str:
     return "".join(ch for ch in text if unicodedata.category(ch)[0] in "LN")
 
 
-def checkout(target: Path) -> None:
-    subprocess.run(["git", "clone", "--filter=blob:none", "--no-checkout", SOURCE_REPO, str(target)], check=True)
-    subprocess.run(["git", "-C", str(target), "sparse-checkout", "set", "--no-cone", *SPARSE], check=True)
-    subprocess.run(["git", "-C", str(target), "checkout", SOURCE_COMMIT], check=True)
+def checkout(repo: str, commit: str, sparse: list[str], target: Path) -> None:
+    subprocess.run(["git", "clone", "--filter=blob:none", "--no-checkout", repo, str(target)], check=True)
+    subprocess.run(["git", "-C", str(target), "sparse-checkout", "set", "--no-cone", *sparse], check=True)
+    subprocess.run(["git", "-C", str(target), "checkout", commit], check=True)
 
 
 def load(path: Path) -> dict:
@@ -126,6 +141,27 @@ def collect(source: Path) -> dict[str, list[dict]]:
     return result
 
 
+def collect_starrail_extra(source: Path, known: set[str]) -> list[dict]:
+    """genshin-optimizer에 없는 스타레일 캐릭터·광추. 개척자({NICKNAME})는 뽑기에서 나오지 않아서 뺀다"""
+    items = []
+    for file, folder in (("characters.json", "character"), ("light_cones.json", "light_cone")):
+        ko = load(source / "index_new" / "kr" / file)
+        en = load(source / "index_new" / "en" / file)
+        for item_id, info in ko.items():
+            name = info.get("name") or ""
+            if item_id in known or not name or "{NICKNAME}" in name:
+                continue
+            path = source / "icon" / folder / f"{item_id}.png"
+            if not path.exists():
+                continue
+            items.append({
+                "id": item_id,
+                "names": [n for n in (name, en.get(item_id, {}).get("name")) if n],
+                "image": path,
+            })
+    return items
+
+
 def square(path: Path) -> Image.Image:
     with Image.open(path) as opened:
         image = opened.convert("RGBA")
@@ -139,7 +175,7 @@ def square(path: Path) -> Image.Image:
     return canvas.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
 
 
-def write(game: str, items: list[dict]) -> None:
+def write(game: str, items: list[dict], sources: list[str]) -> None:
     folder = OUT / game
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.glob("*.webp"):
@@ -161,7 +197,7 @@ def write(game: str, items: list[dict]) -> None:
                 shared += 1
             names.setdefault(key, item["id"])
 
-    index = {"source": f"{SOURCE_REPO}/tree/{SOURCE_COMMIT}", "ids": ids, "names": dict(sorted(names.items()))}
+    index = {"source": sources, "ids": ids, "names": dict(sorted(names.items()))}
     (folder / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"{game}: {len(ids)} icons, {len(names)} names ({shared} shared names kept for the smallest id)", file=sys.stderr)
 
@@ -169,19 +205,30 @@ def write(game: str, items: list[dict]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", type=Path, help="이미 받아 둔 genshin-optimizer 저장소")
+    parser.add_argument("--starrail-source", type=Path, help="이미 받아 둔 StarRailRes 저장소")
     args = parser.parse_args()
-    if args.source:
-        build(args.source)
-        return
     with tempfile.TemporaryDirectory() as temp:
-        target = Path(temp) / "genshin-optimizer"
-        checkout(target)
-        build(target)
+        source = args.source
+        if not source:
+            source = Path(temp) / "genshin-optimizer"
+            checkout(SOURCE_REPO, SOURCE_COMMIT, SPARSE, source)
+        starrail = args.starrail_source
+        if not starrail:
+            starrail = Path(temp) / "StarRailRes"
+            checkout(STARRAIL_EXTRA_REPO, STARRAIL_EXTRA_COMMIT, STARRAIL_EXTRA_SPARSE, starrail)
+        build(source, starrail)
 
 
-def build(source: Path) -> None:
+def build(source: Path, starrail: Path) -> None:
+    main_source = f"{SOURCE_REPO}/tree/{SOURCE_COMMIT}"
     for game, items in collect(source).items():
-        write(game, items)
+        sources = [main_source]
+        if game == "starrail":
+            extra = collect_starrail_extra(starrail, {item["id"] for item in items})
+            print(f"starrail: {len(extra)} icons added from StarRailRes", file=sys.stderr)
+            items = items + extra
+            sources.append(f"{STARRAIL_EXTRA_REPO}/tree/{STARRAIL_EXTRA_COMMIT}")
+        write(game, items, sources)
 
 
 if __name__ == "__main__":

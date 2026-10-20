@@ -430,6 +430,10 @@ export default function App() {
               캐릭터·아이템 이미지의 저작권은 HoYoverse에 있어요. 아이콘은{' '}
               <a href="https://github.com/frzyc/genshin-optimizer" target="_blank" rel="noreferrer">
                 genshin-optimizer
+              </a>
+              와{' '}
+              <a href="https://github.com/Mar-7th/StarRailRes" target="_blank" rel="noreferrer">
+                StarRailRes
               </a>{' '}
               프로젝트의 자료를 줄여서 썼어요.
             </p>
