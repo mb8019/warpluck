@@ -1,0 +1,12 @@
+# 서버용 추가 설정. 저장소 폴더에서 이렇게 복사해 쓴다:
+#   cp deploy/docker-compose.override.example.yml docker-compose.override.yml
+# docker compose가 docker-compose.yml과 함께 자동으로 읽는다. 커밋하지 않는 파일이라 git pull과 부딪히지 않는다.
+services:
+  frontend:
+    volumes:
+      # 앞에 HTTPS 프록시(Caddy 등)를 둘 때: 프록시가 알려 준 실제 접속 IP로 요청 제한을 센다
+      - ./deploy/nginx-realip.conf:/etc/nginx/warpluck.d/realip.conf:ro
+
+  # 메모리가 2GB인 서버라면 백엔드 상한을 둔다 (자바 힙은 이 값의 75%)
+  # backend:
+  #   mem_limit: 1g

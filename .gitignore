@@ -33,8 +33,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# 환경 변수
+# 환경 변수, 서버별 compose 설정
 .env
+docker-compose.override.yml
 
 # IDE
 .idea/

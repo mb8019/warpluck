@@ -36,7 +36,7 @@ import io.github.mb8019.warpluck.job.JobView;
 import io.github.mb8019.warpluck.profile.EnkaClient;
 import io.github.mb8019.warpluck.profile.PlayerProfile;
 import io.github.mb8019.warpluck.store.GachaRecordStore;
-import io.github.mb8019.warpluck.store.StoredHistory;
+import io.github.mb8019.warpluck.store.SavedReports;
 import io.github.mb8019.warpluck.store.StoredPlayer;
 
 @RestController
@@ -53,6 +53,7 @@ public class GameController {
     private final AnalysisService analysisService;
     private final JobService jobService;
     private final GachaRecordStore store;
+    private final SavedReports savedReports;
     private final EnkaClient enka;
     private final FixedWindowRateLimiter analyzeLimiter;
     private final FixedWindowRateLimiter uidLimiter = new FixedWindowRateLimiter(UID_LOOKUPS_PER_MINUTE);
@@ -65,6 +66,7 @@ public class GameController {
             AnalysisService analysisService,
             JobService jobService,
             GachaRecordStore store,
+            SavedReports savedReports,
             EnkaClient enka,
             WarpLuckProperties properties) {
         this.client = client;
@@ -73,6 +75,7 @@ public class GameController {
         this.analysisService = analysisService;
         this.jobService = jobService;
         this.store = store;
+        this.savedReports = savedReports;
         this.enka = enka;
         this.analyzeLimiter = new FixedWindowRateLimiter(properties.hoyo().requestsPerMinute());
     }
@@ -150,8 +153,7 @@ public class GameController {
             }
             return new PlayerView(profile, null, null, 0);
         }
-        StoredHistory history = store.load(game, trimmed);
-        AnalysisReport report = analysisService.analyze(game, history.records(), player.get().fullHistory(), history.gapIds());
+        AnalysisReport report = savedReports.report(player.get());
         return new PlayerView(profile, report, player.get().updatedAt(), player.get().recordCount());
     }
 

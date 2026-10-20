@@ -70,6 +70,8 @@ UID만으로는 호요버스가 뽑기 기록을 주지 않아요. 그래서 저
      └─ ai        통계 JSON → Claude → 해설 문장 (캐시, IP별 요청 제한, 실패 시 기본 해설)
 ```
 
+쓴 기술과 버전 전체 목록, 개인 서버에 올리는 방법은 [docs/STACK_AND_DEPLOY.md](docs/STACK_AND_DEPLOY.md)에 정리했어요.
+
 ## 운 퍼센타일 계산 방식
 
 ### 확률 모델
@@ -230,6 +232,7 @@ docker compose up --build
 
 - PostgreSQL(`db`)에 UID 저장 기록이 남아요. 데이터는 볼륨 `warpluck_db-data`에 있어요 (`docker-compose.yml`의 `name: warpluck`으로 폴더 이름과 상관없이 같은 볼륨을 써요. 이 설정 전에 다른 폴더 이름으로 실행했다면 그때 기록은 `<폴더 이름>_db-data` 볼륨에 남아 있어요). 스키마는 백엔드가 시작할 때 Flyway가 만들어요.
 - 백엔드와 DB 포트는 밖으로 열지 않아요. nginx가 `X-Forwarded-For`를 실제 접속 IP로 덮어쓰고 `Forwarded` 같은 다른 전달 헤더는 지워서, 헤더를 위조해 요청 제한을 우회할 수 없어요.
+- 개인 서버에 올려 여러 사람이 쓰게 하려면 HTTPS 프록시, 실제 접속 IP 설정, 백업까지 [docs/STACK_AND_DEPLOY.md](docs/STACK_AND_DEPLOY.md)를 따라 하면 돼요.
 
 ### 테스트
 
@@ -277,13 +280,13 @@ GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌
   - 젠레스 일반 채널의 라이칸 한국어 표기는 여러 후보를 모두 넣어 뒀어요.
   - 원신 「포착의 빛」의 실효 픽업 확률(55%)은 추정치예요.
 - **파일 스키마:** UIGF v4 / SRGF 가져오기는 `list` 항목 필드 기준으로 만들었어요. 공식 스키마 파일과는 아직 대조하지 않았어요.
-- **미지원 배너:** 스타레일 콜라보 워프 등 새 배너 종류는 아직 무시해요.
+- **새 배너 종류:** 게임에 새 배너 종류가 생기면 그 배너 기록은 받지 않아요. `Game.java`에 배너 코드를 추가해야 해요 (지금은 스타레일 콜라보 워프, 젠레스 독점 재개봉·W-엔진의 메아리까지 넣어 뒀어요).
 
 ## 다음 단계
 
 - 저장된 UID 기록으로 실측 분포 vs 이론 분포 비교 페이지
 - 결과 공유 카드(OG 이미지), AI 코멘트 스트리밍
-- AWS 배포(Terraform), Prometheus + Grafana 모니터링
+- 친구 개인 서버 배포 ([docs/STACK_AND_DEPLOY.md](docs/STACK_AND_DEPLOY.md)), Prometheus + Grafana 모니터링
 
 ---
 

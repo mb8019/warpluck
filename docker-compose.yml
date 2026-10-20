@@ -40,7 +40,8 @@ services:
   frontend:
     build: ./frontend
     ports:
-      - "8000:80"
+      # 서버에서는 .env에 WARPLUCK_PORT=127.0.0.1:8000 을 넣어 HTTPS 프록시만 들어오게 한다
+      - "${WARPLUCK_PORT:-8000}:80"
     depends_on:
       - backend
     restart: unless-stopped
