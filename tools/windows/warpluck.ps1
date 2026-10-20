@@ -23,12 +23,16 @@ $ProgressPreference = 'SilentlyContinue'
 $Project = 'warpluck'
 # 비공개 저장소의 압축 파일은 GitHub API로만 받을 수 있다 (공개 저장소면 토큰 없이도 받을 수 있다)
 $ZipUrl = if ($env:WARPLUCK_ZIP_URL) { $env:WARPLUCK_ZIP_URL } else { 'https://api.github.com/repos/mb8019/devops/zipball/main' }
+# main의 최신 커밋을 알려 준다 (지난번에 설치한 버전과 같으면 받지 않는다)
+$BranchUrl = if ($env:WARPLUCK_BRANCH_URL) { $env:WARPLUCK_BRANCH_URL } else { 'https://api.github.com/repos/mb8019/devops/branches/main' }
 # 초대받은 친구 계정에서도 되도록 classic 토큰을 쓴다 (fine-grained 토큰은 남의 개인 저장소에 못 쓴다)
 $TokenPage = 'https://github.com/settings/tokens/new?scopes=repo&description=WarpLuck'
 $Site = 'http://localhost:8000'
 $Root = if ($env:WARPLUCK_HOME) { $env:WARPLUCK_HOME } elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'WarpLuck' } else { Join-Path $HOME '.warpluck' }
 $App = Join-Path $Root 'app'
 $TokenFile = Join-Path $Root 'github-token'
+# 설치해서 만들기까지 끝난 버전(main 커밋)
+$VersionFile = Join-Path $Root 'version.txt'
 $OnWindows = $env:OS -eq 'Windows_NT'
 $CanAsk = -not $env:WARPLUCK_NO_PROMPT
 # 한 줄 명령이 넘겨준 토큰. docker 같은 하위 프로그램에는 넘기지 않는다
@@ -100,6 +104,20 @@ function AskToken([string]$Why) {
     return (Plain $secure).Trim()
 }
 
+# main의 최신 커밋. 못 알아내면 $null (그러면 비교하지 않고 새로 받는다)
+function LatestVersion([string]$Token) {
+    $headers = @{}
+    if ($Token) { $headers['Authorization'] = "token $Token" }
+    try {
+        $branch = Invoke-RestMethod -UseBasicParsing -Uri $BranchUrl -Headers $headers -TimeoutSec 15 -ErrorAction Stop
+        $sha = [string]$branch.commit.sha
+        if ($sha -match '^[0-9a-f]{40}$') { return $sha }
+    } catch {
+        # 토큰이 없거나 틀렸으면 아래에서 받으면서 다시 물어본다
+    }
+    return $null
+}
+
 # 받으면 0, 못 받으면 HTTP 상태 코드 (응답조차 없으면 -1). 실패 이유는 $script:downloadError에 남긴다
 function TryDownload([string]$Token) {
     $headers = @{}
@@ -152,7 +170,6 @@ New-Item -ItemType Directory -Path $Root -Force | Out-Null
 # 지난번에 중간에 멈춘 실행이 남긴 다운로드 폴더를 치운다
 Get-ChildItem -Path $Root -Directory -Filter 'download-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 $haveApp = Test-Path (Join-Path $App 'docker-compose.yml')
-Say '최신 버전을 받는 중이에요...'
 $temp = Join-Path $Root ('download-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp -Force | Out-Null
 $zip = Join-Path $temp 'main.zip'
@@ -161,7 +178,18 @@ $source = $null
 $token = $GivenToken
 $newToken = [bool]$token
 if (-not $token) { $token = SavedToken }
-$status = TryDownload $token
+# 지난번에 설치한 버전이 main의 최신 커밋과 같으면 받기·압축 풀기·다시 만들기를 건너뛰고 바로 켠다
+$latest = LatestVersion $token
+$current = if (Test-Path $VersionFile) { Get-Content -Path $VersionFile -TotalCount 1 -ErrorAction SilentlyContinue } else { $null }
+$upToDate = $haveApp -and $latest -and $latest -eq $current
+if ($upToDate) {
+    Say '이미 최신 버전이에요.' 'Green'
+    if ($newToken) { SaveToken $token }
+    $status = 0
+} else {
+    Say '최신 버전을 받는 중이에요...'
+    $status = TryDownload $token
+}
 # 401·403·404: 토큰이 없거나, 만료됐거나, 저장소에 초대받지 않은 계정이다
 for ($tries = 0; $status -in 401, 403, 404 -and $CanAsk -and $tries -lt 3; $tries++) {
     $why = if ($token) {
@@ -174,8 +202,10 @@ for ($tries = 0; $status -in 401, 403, 404 -and $CanAsk -and $tries -lt 3; $trie
     $newToken = $true
     $status = TryDownload $token
 }
-if ($status -eq 0 -and $newToken) {
-    SaveToken $token
+if (-not $upToDate -and $status -eq 0) {
+    if ($newToken) { SaveToken $token }
+    # 저장해 둔 토큰이 틀려서 버전을 못 알아냈으면 새 토큰으로 다시 알아낸다
+    if (-not $latest) { $latest = LatestVersion $token }
 }
 if ($status -ne 0) {
     $reason = if ($status -in 401, 403, 404) { 'GitHub 토큰이 없거나 맞지 않아요. 다시 실행해서 토큰을 넣어 주세요' } else { "인터넷 연결을 확인해 주세요. $script:downloadError" }
@@ -252,18 +282,27 @@ foreach ($line in @($busy | Where-Object { $_ })) {
     if ($old) { docker stop $old | Out-Null }
 }
 
-# 5. 새로 만들어 실행 (처음에는 5~10분, 다음부터는 바뀐 부분만 다시 만든다)
-Say '새 버전을 만들어 실행하는 중이에요... (처음에는 5~10분 걸려요)'
+# 5. 새로 만들어 실행 (처음에는 5~10분, 다음부터는 바뀐 부분만 다시 만든다). 최신 버전 그대로면 만들지 않고 켜기만 한다
 try {
     Push-Location -Path $App -ErrorAction Stop
 } catch {
     Fail "설치 폴더를 열지 못했어요. ($App)"
 }
-docker compose -p $Project up --build -d
+if ($upToDate) {
+    Say '워프럭을 켜는 중이에요...'
+    docker compose -p $Project up -d
+} else {
+    Say '새 버전을 만들어 실행하는 중이에요... (처음에는 5~10분 걸려요)'
+    docker compose -p $Project up --build -d
+}
 $code = $LASTEXITCODE
 Pop-Location
 if ($code -ne 0) {
     Fail '실행하지 못했어요. 위에 나온 빨간 글자를 캡처해서 보내 주세요.'
+}
+# 새로 받은 버전을 만들기까지 끝냈을 때만 적는다 (만들다 실패하면 다음에 다시 만든다)
+if ($source -and $latest) {
+    Set-Content -Path $VersionFile -Value $latest -Encoding Ascii
 }
 
 # 6. 바탕화면 바로가기 (다음부터는 이걸 더블클릭)

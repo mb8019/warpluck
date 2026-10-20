@@ -160,16 +160,65 @@ class HoyoGachaClientTest {
         limited.expect(requestTo(containsString("end_id=81"))).andRespond(page(80, 20));
 
         List<GachaRecord> out = new java.util.ArrayList<>();
-        boolean truncated = small.fetchBanner(Game.STAR_RAIL, small.parseUrl(Game.STAR_RAIL, URL),
-                TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), 1, out, FetchProgress.Listener.NONE);
+        HoyoGachaClient.Stop stop = small.fetchBanner(Game.STAR_RAIL, small.parseUrl(Game.STAR_RAIL, URL),
+                TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), 1, out, FetchProgress.Listener.NONE,
+                HoyoGachaClient.SavedRecords.NONE);
 
-        assertThat(truncated).isTrue();
+        assertThat(stop).isEqualTo(HoyoGachaClient.Stop.TRUNCATED);
         assertThat(out).hasSize(40);
+    }
+
+    @Test
+    void stopsAfterThePageThatReachesSavedRecords() {
+        // 70번까지 저장돼 있으면 70번이 든 두 번째 페이지까지만 받는다 (겹치는 기록이 있어야 빈틈이 없다고 확인된다)
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
+        server.expect(requestTo(containsString("end_id=81"))).andRespond(page(80, 20));
+        HoyoGachaClient.SavedRecords saved = record -> Long.parseLong(record.id()) <= 70;
+
+        List<GachaRecord> out = new java.util.ArrayList<>();
+        HoyoGachaClient.Stop stop = client.fetchBanner(Game.STAR_RAIL, url, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"),
+                1, out, FetchProgress.Listener.NONE, saved);
+
+        assertThat(stop).isEqualTo(HoyoGachaClient.Stop.SAVED);
+        assertThat(out).hasSize(40);
+        server.verify();
+    }
+
+    @Test
+    void readsToTheEndWhenTheLastPageReachesSavedRecords() {
+        // 짧은 마지막 페이지에서 닿았으면 끝까지 읽은 것이다 (받은 기록이 그 배너 전체)
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
+        server.expect(requestTo(containsString("end_id=81"))).andRespond(page(80, 5));
+
+        List<GachaRecord> out = new java.util.ArrayList<>();
+        HoyoGachaClient.Stop stop = client.fetchBanner(Game.STAR_RAIL, url, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"),
+                1, out, FetchProgress.Listener.NONE, record -> record.id().equals("77"));
+
+        assertThat(stop).isEqualTo(HoyoGachaClient.Stop.END);
+        assertThat(out).hasSize(25);
+        server.verify();
+    }
+
+    @Test
+    void reportsWhetherAnyBannerStoppedAtSavedRecords() {
+        // 첫 배너만 저장된 기록(95번)에 닿고, 나머지 배너는 처음 보는 기록이라 끝까지 읽는다
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(300, 3));
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(400, 3));
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(500, 3));
+
+        FetchResult result = client.fetchAll(Game.STAR_RAIL, url, FetchProgress.Listener.NONE, record -> record.id().equals("95"));
+
+        assertThat(result.reachedSaved()).isTrue();
+        assertThat(result.truncated()).isFalse();
+        assertThat(result.records()).hasSize(29);
+        server.verify();
     }
 
     private List<GachaRecord> fetch(String bannerKey) {
         List<GachaRecord> out = new java.util.ArrayList<>();
-        client.fetchBanner(Game.STAR_RAIL, url, TestFixtures.banner(Game.STAR_RAIL, bannerKey), 1, out, FetchProgress.Listener.NONE);
+        client.fetchBanner(Game.STAR_RAIL, url, TestFixtures.banner(Game.STAR_RAIL, bannerKey), 1, out, FetchProgress.Listener.NONE,
+                HoyoGachaClient.SavedRecords.NONE);
         return out;
     }
 

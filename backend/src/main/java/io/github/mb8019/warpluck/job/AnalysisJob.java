@@ -22,6 +22,8 @@ final class AnalysisJob {
     volatile JobView.Saved saved;
     /** 배너당 최대 페이지 수에 걸려 오래된 기록을 다 받지 못했는지 (그러면 "첫 뽑기부터 있음"으로 저장하지 않는다) */
     volatile boolean truncated;
+    /** 이미 저장한 기록에 닿아서 새 기록만 받았는지 (그러면 받은 기록만으로 처음부터 다시 저장할 수 없다) */
+    volatile boolean reachedSaved;
 
     AnalysisJob(String id, Game game, boolean fullHistory) {
         this.id = id;

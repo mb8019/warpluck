@@ -9,7 +9,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,7 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,8 +42,9 @@ import io.github.mb8019.warpluck.gacha.GachaUrl;
 import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
 import io.github.mb8019.warpluck.game.Game;
 
-// API 키가 환경 변수에 있어도 테스트에서 실제 Claude를 부르지 않게 비운다
-@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false"})
+// API 키가 환경 변수에 있어도 테스트에서 실제 Claude를 부르지 않게 비운다.
+// 한 테스트에서 같은 계정을 여러 번 불러오므로 IP당 불러오기 제한은 넉넉히 둔다
+@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false", "warpluck.hoyo.requests-per-minute=100"})
 @AutoConfigureMockMvc
 class GameControllerTest {
 
@@ -55,11 +57,30 @@ class GameControllerTest {
     @MockitoBean
     private HoyoGachaClient client;
 
+    /** 받은 페이지 수 (저장한 계정은 새 기록이 든 페이지까지만 받는지 본다) */
+    private final AtomicInteger pagesRead = new AtomicInteger();
+
+    /** 실제 클라이언트처럼 최신 기록부터 20건씩 읽고, 저장한 기록에 닿은 페이지에서 멈춘다 */
     private void serve(List<GachaRecord> records) {
-        // 다시 스텁할 때 기존 스텁이 실행되지 않도록 doAnswer/doReturn을 쓴다
+        // 다시 스텁할 때 기존 스텁이 실행되지 않도록 doAnswer를 쓴다
         doAnswer(invocation -> GachaUrl.parse(invocation.getArgument(1), invocation.getArgument(0),
                 List.of("hoyoverse.com", "mihoyo.com"))).when(client).parseUrl(any(), anyString());
-        doReturn(new FetchResult(records, false)).when(client).fetchAll(eq(Game.STAR_RAIL), any(), any());
+        pagesRead.set(0);
+        doAnswer(invocation -> {
+            HoyoGachaClient.SavedRecords saved = invocation.getArgument(3);
+            List<GachaRecord> newestFirst = new ArrayList<>(records);
+            Collections.reverse(newestFirst);
+            List<GachaRecord> out = new ArrayList<>();
+            for (int from = 0; from < newestFirst.size(); from += 20) {
+                List<GachaRecord> page = newestFirst.subList(from, Math.min(from + 20, newestFirst.size()));
+                pagesRead.incrementAndGet();
+                out.addAll(page);
+                if (page.size() == 20 && page.stream().anyMatch(saved::contains)) {
+                    return new FetchResult(out, false, true);
+                }
+            }
+            return new FetchResult(out, false, false);
+        }).when(client).fetchAll(eq(Game.STAR_RAIL), any(), any(), any());
     }
 
     private static List<GachaRecord> history(int pulls) {
@@ -115,17 +136,72 @@ class GameControllerTest {
                 .andExpect(jsonPath("$.report.pools[0].history[0].time").value("2026-05-01 12:00:00"))
                 .andExpect(jsonPath("$.report.pools[0].history[0].pityExact").value(true));
 
-        // 저장된 계정은 다시 불러오면 새 기록만 추가되고, 저장된 전체 기록으로 분석한다
+        // 저장된 계정은 다시 불러오면 새 기록만 추가되고, 저장된 전체 기록으로 분석한다.
+        // 새 기록 40건과 저장된 기록이 처음 겹치는 페이지까지(3페이지)만 받는다 (게임 서버에는 6페이지가 있다)
         serve(history(160).subList(40, 160));
         String second = startAnalysis();
+        assertThat(pagesRead.get()).isEqualTo(3);
         mockMvc.perform(get("/api/jobs/" + second))
                 .andExpect(jsonPath("$.saved.addedRecords").value(40))
                 .andExpect(jsonPath("$.saved.storedRecords").value(160))
-                .andExpect(jsonPath("$.report.recordCount").value(160));
+                .andExpect(jsonPath("$.report.recordCount").value(160))
+                .andExpect(jsonPath("$.report.overall.fiveStarCount").value(4))
+                .andExpect(jsonPath("$.report.pools[0].history[0].pityExact").value(true));
+        mockMvc.perform(get("/api/games/starrail/players/812345678"))
+                .andExpect(jsonPath("$.recordCount").value(160))
+                .andExpect(jsonPath("$.report.fullHistory").value(true));
 
         mockMvc.perform(delete("/api/jobs/" + second + "/saved"))
                 .andExpect(jsonPath("$.saved").value(nullValue()));
         mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(status().isNotFound());
+        // 새 기록만 받은 작업은 지운 뒤에 다시 저장하면 오래된 기록이 빠지므로 거절한다
+        mockMvc.perform(post("/api/jobs/" + second + "/save"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("다시 불러온 뒤")));
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(status().isNotFound());
+
+        // 저장 기록이 없으면 처음부터 끝까지 받는다
+        serve(history(160).subList(40, 160));
+        String third = startAnalysis();
+        assertThat(pagesRead.get()).isEqualTo(6);
+        mockMvc.perform(post("/api/jobs/" + third + "/save"))
+                .andExpect(jsonPath("$.saved.storedRecords").value(120));
+        mockMvc.perform(delete("/api/jobs/" + third + "/saved"));
+    }
+
+    @Test
+    void readsEverythingWhenFirstPullCheckIsNew() throws Exception {
+        // "첫 뽑기부터 있음" 없이 저장한 계정을 체크하고 다시 불러오면, 가장 오래된 기록까지 받아야 확인할 수 있다
+        serve(history(120));
+        MvcResult started = mockMvc.perform(post("/api/games/starrail/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"" + URL + "\",\"fullHistory\":false}"))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        String first = JsonPath.read(started.getResponse().getContentAsString(), "$.id");
+        for (int i = 0; i < 100 && mockMvc.perform(get("/api/jobs/" + first)).andReturn().getResponse()
+                .getContentAsString().contains("RUNNING"); i++) {
+            Thread.sleep(50);
+        }
+        mockMvc.perform(post("/api/jobs/" + first + "/save")).andExpect(jsonPath("$.saved.storedRecords").value(120));
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(jsonPath("$.report.fullHistory").value(false));
+
+        serve(history(160));
+        startAnalysis();
+        assertThat(pagesRead.get()).isEqualTo(8);
+        mockMvc.perform(get("/api/games/starrail/players/812345678"))
+                .andExpect(jsonPath("$.recordCount").value(160))
+                .andExpect(jsonPath("$.report.fullHistory").value(true));
+
+        // 이제 "첫 뽑기부터 있음"이 저장됐으니 다음에는 새 기록이 있는 페이지까지만 받는다
+        // (새 기록 10건과 저장된 기록이 첫 페이지에 같이 있다)
+        serve(history(170));
+        String last = startAnalysis();
+        assertThat(pagesRead.get()).isEqualTo(1);
+        mockMvc.perform(get("/api/games/starrail/players/812345678"))
+                .andExpect(jsonPath("$.recordCount").value(170))
+                .andExpect(jsonPath("$.report.fullHistory").value(true));
+        mockMvc.perform(delete("/api/jobs/" + last + "/saved"));
     }
 
     @Test

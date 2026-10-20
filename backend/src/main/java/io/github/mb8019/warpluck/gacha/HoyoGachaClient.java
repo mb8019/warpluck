@@ -40,41 +40,66 @@ public class HoyoGachaClient {
         return GachaUrl.parse(raw, game, properties.allowedHostSuffixes());
     }
 
-    /** 게임의 모든 배너를 차례로 읽는다 (동시에 읽으면 retcode -110으로 차단되기 쉽다) */
+    /** 이미 저장해 둔 기록인지. 닿으면 그 배너는 더 읽지 않는다 (그보다 오래된 기록은 저장돼 있다) */
+    @FunctionalInterface
+    public interface SavedRecords {
+        SavedRecords NONE = record -> false;
+
+        boolean contains(GachaRecord record);
+    }
+
+    /** 배너 하나를 어디까지 읽었는지 */
+    enum Stop { END, TRUNCATED, SAVED }
+
+    /** 게임의 모든 배너를 차례로 끝까지 읽는다 */
     public FetchResult fetchAll(Game game, GachaUrl url, FetchProgress.Listener listener) {
-        List<GachaRecord> records = new ArrayList<>();
-        List<BannerType> banners = game.banners();
-        boolean truncated = false;
-        for (int i = 0; i < banners.size(); i++) {
-            truncated |= fetchBanner(game, url, banners.get(i), i + 1, records, listener);
-        }
-        return new FetchResult(records, truncated);
+        return fetchAll(game, url, listener, SavedRecords.NONE);
     }
 
     /**
-     * 한 배너를 최신 기록부터 end_id로 넘겨 가며 끝까지 읽는다.
-     *
-     * @return 최대 페이지 수에 걸려 더 오래된 기록을 다 읽지 못했으면 true
+     * 게임의 모든 배너를 차례로 읽는다 (동시에 읽으면 retcode -110으로 차단되기 쉽다).
+     * 이미 저장한 기록에 닿은 배너는 거기서 멈춰서, 저장한 계정은 새 기록이 있는 몇 페이지만 받는다.
      */
-    boolean fetchBanner(Game game, GachaUrl url, BannerType banner, int bannerIndex, List<GachaRecord> out,
-            FetchProgress.Listener listener) {
+    public FetchResult fetchAll(Game game, GachaUrl url, FetchProgress.Listener listener, SavedRecords saved) {
+        List<GachaRecord> records = new ArrayList<>();
+        List<BannerType> banners = game.banners();
+        boolean truncated = false;
+        boolean reachedSaved = false;
+        for (int i = 0; i < banners.size(); i++) {
+            Stop stop = fetchBanner(game, url, banners.get(i), i + 1, records, listener, saved);
+            truncated |= stop == Stop.TRUNCATED;
+            reachedSaved |= stop == Stop.SAVED;
+        }
+        return new FetchResult(records, truncated, reachedSaved);
+    }
+
+    /** 한 배너를 최신 기록부터 end_id로 넘겨 가며 끝까지(또는 저장한 기록에 닿을 때까지) 읽는다 */
+    Stop fetchBanner(Game game, GachaUrl url, BannerType banner, int bannerIndex, List<GachaRecord> out,
+            FetchProgress.Listener listener, SavedRecords saved) {
         int before = out.size();
         Set<String> seen = new HashSet<>();
         String endId = "0";
-        boolean truncated = false;
+        Stop stop = Stop.END;
         for (int page = 1; page <= properties.maxPagesPerPool(); page++) {
             listener.onProgress(new FetchProgress(banner.label(), bannerIndex, game.banners().size(), page, out.size()));
             pause(properties.pageDelay());
             List<HoyoResponse.Item> items = fetchPage(game, url.page(game.poolParam(), banner.queryValue(), page, PAGE_SIZE, endId));
             int added = 0;
+            boolean reachedSaved = false;
             for (HoyoResponse.Item item : items) {
                 GachaRecord record = item.toRecord(banner);
+                // 저장된 기록과 겹치는 페이지까지는 받는다: 겹쳐야 그 사이에 빠진 기록이 없다고 확인된다
+                reachedSaved |= saved.contains(record);
                 if (seen.add(record.id())) {
                     out.add(record);
                     added++;
                 }
             }
             if (items.size() < PAGE_SIZE) {
+                break;
+            }
+            if (reachedSaved) {
+                stop = Stop.SAVED;
                 break;
             }
             String lastId = items.getLast().id();
@@ -84,10 +109,13 @@ public class HoyoGachaClient {
                 break;
             }
             endId = lastId;
-            truncated = page == properties.maxPagesPerPool();
+            if (page == properties.maxPagesPerPool()) {
+                stop = Stop.TRUNCATED;
+            }
         }
-        log.info("fetched {} {} records for {}{}", out.size() - before, game.slug(), banner.key(), truncated ? " (truncated)" : "");
-        return truncated;
+        log.info("fetched {} {} records for {}{}", out.size() - before, game.slug(), banner.key(),
+                stop == Stop.END ? "" : " (" + stop.name().toLowerCase() + ")");
+        return stop;
     }
 
     /** 기록 id는 시간순으로 커지는 숫자 문자열이다. endId "0"은 첫 페이지라는 뜻 */

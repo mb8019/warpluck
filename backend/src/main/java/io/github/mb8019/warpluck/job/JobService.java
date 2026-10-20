@@ -92,10 +92,11 @@ public class JobService {
 
     private void run(AnalysisJob job, GachaUrl url) {
         try {
-            FetchResult fetched = client.fetchAll(job.game, url, progress -> job.progress = progress);
+            FetchResult fetched = client.fetchAll(job.game, url, progress -> job.progress = progress, new SavedIds(job));
             List<GachaRecord> fetchedRecords = fetched.records();
             String uid = uidOf(fetchedRecords);
             job.truncated = fetched.truncated();
+            job.reachedSaved = fetched.reachedSaved();
             // 최대 페이지 수에 걸려 오래된 기록을 다 못 받았으면 첫 뽑기부터 있다고 볼 수 없다
             boolean fullHistory = job.fullHistory && !fetched.truncated();
             List<GachaRecord> analyzed = fetchedRecords;
@@ -104,6 +105,10 @@ public class JobService {
             if (uid != null) {
                 // 이미 저장한 계정이면 새 기록을 추가하고, 보관 기간보다 오래된 기록까지 합쳐서 분석한다
                 Optional<SaveResult> merged = store.mergeIfSaved(job.game, uid, fetchedRecords, fullHistory);
+                if (merged.isEmpty() && fetched.reachedSaved()) {
+                    // 저장된 기록에 이어서 새 기록만 받았는데 그 사이 저장 기록이 지워졌다: 받은 기록만으로는 전체가 아니다
+                    throw new UserFacingException(HttpStatus.CONFLICT, "불러오는 사이에 저장 기록이 지워졌어요. 다시 불러와 주세요.");
+                }
                 if (merged.isPresent()) {
                     StoredHistory history = store.load(job.game, uid);
                     analyzed = history.records();
@@ -136,6 +141,36 @@ public class JobService {
     }
 
     /**
+     * 이미 저장한 계정이면, 저장된 기록에 닿은 배너는 더 받지 않는다. 저장된 기록은 불러올 때마다 그때까지의
+     * 기록을 이어 붙인 것이라, 겹치는 기록보다 오래된 기록은 이미 다 저장돼 있다. 처음 받은 기록으로 UID를 알게 되면 한 번만 찾아본다.
+     * "첫 뽑기부터 있음"을 새로 확인해야 할 때(저장된 계정은 아직 아닌데 이번에 체크했을 때)는 가장 오래된 기록까지 받아야 해서 끝까지 읽는다.
+     */
+    private final class SavedIds implements HoyoGachaClient.SavedRecords {
+
+        private final AnalysisJob job;
+        private Set<String> ids;
+
+        SavedIds(AnalysisJob job) {
+            this.job = job;
+        }
+
+        @Override
+        public boolean contains(GachaRecord record) {
+            if (ids == null) {
+                String uid = record.uid() == null ? "" : record.uid().strip();
+                if (!UID.matcher(uid).matches()) {
+                    return false;
+                }
+                ids = store.findPlayer(job.game, uid)
+                        .filter(player -> player.fullHistory() || !job.fullHistory)
+                        .map(player -> store.savedIds(job.game, uid))
+                        .orElse(Set.of());
+            }
+            return ids.contains(record.id());
+        }
+    }
+
+    /**
      * 한 authkey로 받은 기록은 한 계정 것이어야 한다. 섞여 있으면 분석하지 않고,
      * UID 형식이 아니면 분석만 하고 저장은 못 하게 한다 (UID로 다시 볼 수 없는 키로 저장되지 않게).
      */
@@ -161,6 +196,10 @@ public class JobService {
         AnalysisJob job = findDone(id);
         List<GachaRecord> held = records.get(id).orElseThrow(() -> new UserFacingException(HttpStatus.CONFLICT,
                 "저장할 수 있는 시간이 지났어요. 기록 URL로 다시 불러온 뒤 저장해 주세요."));
+        if (job.reachedSaved && store.findPlayer(job.game, job.uid).isEmpty()) {
+            // 저장된 기록에 이어서 새 기록만 받았는데 그 사이 저장 기록을 지웠다: 받은 기록만 저장하면 오래된 기록이 빠진다
+            throw new UserFacingException(HttpStatus.CONFLICT, "저장 기록을 지워서 새 기록만으로는 다시 저장할 수 없어요. 기록 URL로 다시 불러온 뒤 저장해 주세요.");
+        }
         SaveResult result = store.save(job.game, job.uid, held, job.fullHistory && !job.truncated);
         int stored = store.findPlayer(job.game, job.uid).map(StoredPlayer::recordCount).orElse(0);
         job.saved = new JobView.Saved(Instant.now(), stored, result.addedRecords());

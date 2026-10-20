@@ -157,6 +157,13 @@ public class GachaRecordStore {
                 .optional();
     }
 
+    /** 이 UID로 저장한 기록 id들. 다시 불러올 때 여기에 닿으면 그보다 오래된 기록은 받지 않는다 */
+    public Set<String> savedIds(Game game, String uid) {
+        return new HashSet<>(jdbc.sql("select id from gacha_record where game = :game and uid = :uid")
+                .param("game", game.slug()).param("uid", uid)
+                .query(String.class).list());
+    }
+
     public StoredHistory load(Game game, String uid) {
         Set<String> gapIds = new HashSet<>();
         List<GachaRecord> records = jdbc.sql("""
