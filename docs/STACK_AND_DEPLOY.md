@@ -204,6 +204,26 @@ docker compose up -d --build
 - DB 스키마 변경은 백엔드가 시작할 때 Flyway가 자동으로 적용해요.
 - 화면 파일(index.html)은 매번 새 버전인지 확인하도록 해 뒀어요. 그래서 업데이트 직후에도 사용자가 옛 화면에 갇히지 않아요. JS·CSS는 파일 이름에 해시가 붙어서 1년 동안 캐시해요.
 
+#### 자동 업데이트 (권장)
+
+main에 PR이 합쳐지면 서버가 5분 안에 스스로 받아서 다시 빌드해요. 서버에서 한 번만 등록하면 돼요.
+
+```bash
+cd warpluck
+git fetch                        # 비밀번호를 묻지 않고 끝나야 해요 (2번처럼 deploy key로 받았으면 돼요)
+./deploy/auto-update.sh          # 한 번 직접 돌려 보기: "업데이트 완료"가 나오면 정상
+(crontab -l 2>/dev/null; echo "*/5 * * * * $PWD/deploy/auto-update.sh >> $HOME/warpluck-update.log 2>&1") | crontab -
+crontab -l                       # 위 줄이 들어갔는지 확인
+```
+
+- **기록:** `~/warpluck-update.log`에 남아요 (`tail -f ~/warpluck-update.log`). 바뀐 게 없을 때는 아무것도 남기지 않아요.
+- **빌드 실패:** 지금 돌던 버전이 그대로 돌아요. 같은 커밋은 3번까지 다시 시도해요.
+- **새 버전이 안 뜰 때:** 3분 안에 정상으로 뜨지 않으면 직전 버전으로 자동으로 되돌리고 로그에 남겨요. 그 커밋은 다시 시도하지 않고 다음 커밋을 기다려요.
+- **서버에서 고친 파일:** 저장소 파일을 서버에서 직접 고쳐 두었으면 덮어쓰지 않고 멈춰요. 서버 설정은 `.env`와 `docker-compose.override.yml`에만 넣어 주세요.
+- **설정 예시 변경:** `.env.example`이나 override 예시가 바뀐 업데이트면 확인하라는 줄을 로그에 남겨요.
+- **계정:** cron은 저장소를 받은 계정으로 등록해요. 그 계정은 `docker` 명령을 쓸 수 있어야 해요 (`docker` 그룹).
+- **끄기·다시 빌드:** 끄려면 `crontab -e`에서 그 줄을 지워요. 같은 버전을 다시 빌드하려면 `rm ~/.local/state/warpluck/deployed` 후 스크립트를 실행해요.
+
 ### 9. 백업과 복구
 
 UID로 저장한 기록은 Docker 볼륨 `warpluck_db-data`에 있어요.
@@ -250,7 +270,7 @@ frontend/           React 화면 + nginx 설정 (Dockerfile 포함)
   public/get-gacha-url.ps1  기록 URL 추출 스크립트 (사용자용)
 tools/icons/        아이콘 만드는 스크립트 (Python)
 tools/windows/      Windows PC 한 번에 실행 스크립트
-deploy/             서버용 설정 예시 (docker-compose.override 예시, nginx 실제 IP 설정)
+deploy/             서버용 설정 예시 (docker-compose.override 예시, nginx 실제 IP 설정), 자동 업데이트 스크립트
 docs/               이 문서
 docker-compose.yml  세 컨테이너 구성
 .env.example        설정 예시
