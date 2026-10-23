@@ -1,0 +1,67 @@
+# Portainer GitOps: refs/heads/portainer-live / deploy/portainer/docker-compose.yml
+# CI replaces both app image tags only after both images are published.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: warpluck
+      POSTGRES_USER: warpluck
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Portainer}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warpluck -d warpluck"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  backend:
+    image: ghcr.io/mb8019/devops-backend:${WARPLUCK_IMAGE_TAG:-latest}
+    pull_policy: missing
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/warpluck
+      SPRING_DATASOURCE_USERNAME: warpluck
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Portainer}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      WARPLUCK_AI_MODEL: ${WARPLUCK_AI_MODEL:-claude-opus-5-5}
+      WARPLUCK_AI_REFUSAL_FALLBACK: ${WARPLUCK_AI_REFUSAL_FALLBACK:-true}
+      WARPLUCK_ENKA_ENABLED: ${WARPLUCK_ENKA_ENABLED:-true}
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "5", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 6s
+      start_period: 60s
+      retries: 5
+    stop_grace_period: 45s
+    restart: unless-stopped
+    logging: *logging
+
+  frontend:
+    image: ghcr.io/mb8019/devops-frontend:${WARPLUCK_IMAGE_TAG:-latest}
+    container_name: warpluck
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+    networks: [default, proxy]
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  db-data:
+    external: true
+    name: warpluck_db-data
+
+networks:
+  default:
+  proxy:
+    external: true

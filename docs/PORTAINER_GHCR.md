@@ -1,0 +1,37 @@
+# Portainer GHCR automatic deployment
+
+The existing `docker-compose.yml` and tar deployment stay available. This deployment uses only `image:` on the NAS.
+
+## Release flow
+
+1. A push to `main` starts CI (or run CI manually on `main`).
+2. Backend tests, frontend build, release-rendering tests, and Docker builds must pass.
+3. GitHub Actions publishes `ghcr.io/mb8019/devops-backend:sha-<commit>` and `ghcr.io/mb8019/devops-frontend:sha-<commit>` using `GITHUB_TOKEN`.
+4. After both images succeed, CI updates only `deploy/portainer/docker-compose.yml` on `portainer-live`. Both image references contain the same source commit.
+5. Portainer polls that branch and deploys the new release. No inbound webhook or NAS build is required.
+
+A failed build does not change the deployment branch. A superseded source commit does not overwrite the latest release. Runtime secrets stay in Portainer and never enter Git or images. Publishing requires repository Actions permission for `packages: write` and deployment-branch updates require `contents: write` (declared in CI).
+
+## Initial Portainer setup
+
+- Docker Standalone environment; current NAS environment ID is 2.
+- Reuse the existing authenticated `GHCR` registry connection.
+- Git repository: `https://github.com/mb8019/devops.git`, private repository read credentials required.
+- Repository reference: `refs/heads/portainer-live`.
+- Compose path: `deploy/portainer/docker-compose.yml`.
+- Enable GitOps polling every 5 minutes. Force redeployment and forced image re-pull are unnecessary: each release has new immutable tags and a new Git commit.
+- Preserve the current Stack variables, especially `POSTGRES_PASSWORD` and `ANTHROPIC_API_KEY`.
+- Keep frontend container name `warpluck` for the existing reverse proxy route.
+- Reuse external database volume `warpluck_db-data` and external network `proxy`.
+
+The branch is created by the first successful CI publish on main. Wait for this before changing the running Stack. An existing Web editor Stack must be migrated to a Git-managed Stack: save its Compose and environment, back up the database, remove the old Stack without deleting volumes, then create the Git Stack with the same name and variables. Do not run two databases against the same volume.
+
+## Checks and rollback
+
+Check that all three containers are healthy and test `/api/games` through the normal site URL. Portainer accepting a deployment does not mean startup has completed.
+
+To roll back application images, revert the release-manifest commit on `portainer-live`, or stop GitOps polling and restore a prior tested image pair. Database migrations are not automatically rolled back; take a database backup before changes that migrate data. The `postgres:17-alpine` image is not updated by the application publishing jobs.
+
+The legacy server-side `deploy/auto-update.sh` rebuilds sources. Do not enable its cron job for the same Stack while using this Portainer GitOps deployment.
+
+References: [Portainer GitOps](https://docs.portainer.io/user/docker/stacks/add#gitops-updates), [GHCR publishing](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images).

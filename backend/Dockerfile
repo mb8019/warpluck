@@ -10,7 +10,7 @@ COPY src src
 RUN ./gradlew bootJar --no-daemon -q
 
 FROM eclipse-temurin:21-jre
-RUN useradd --system --uid 1001 app
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* && useradd --system --uid 1001 app
 WORKDIR /app
 COPY --from=build /app/build/libs/app.jar app.jar
 USER app
