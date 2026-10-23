@@ -176,7 +176,7 @@ class HoyoGachaClientTest {
         WarpLuckProperties base = TestFixtures.properties();
         WarpLuckProperties twoPages = new WarpLuckProperties(base.standardPools(),
                 new WarpLuckProperties.Hoyo(base.hoyo().allowedHostSuffixes(), java.time.Duration.ZERO, base.hoyo().timeout(), 2, 5),
-                base.ai(), base.enka());
+                base.kuro(), base.ai(), base.enka());
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer limited = MockRestServiceServer.bindTo(builder).build();
         HoyoGachaClient small = new HoyoGachaClient(builder.build(), twoPages);

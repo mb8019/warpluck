@@ -25,7 +25,7 @@ import io.github.mb8019.warpluck.game.Game;
  * 붙여넣은 URL을 그대로 쓰고 페이지 관련 파라미터만 바꾼다. 대신 호스트는 화이트리스트로 검사한다
  * (서버가 대신 요청을 보내므로 임의 주소를 허용하면 SSRF가 된다).
  */
-public final class GachaUrl {
+public final class GachaUrl implements GachaLink {
 
     /** URL에 쓸 수 있는 문자(RFC 3986)만 이어 붙인다. 한글·전각 공백·백틱 같은 글자가 붙어 있어도 URL에 섞이지 않는다 */
     private static final Pattern URL_IN_TEXT =

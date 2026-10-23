@@ -11,7 +11,7 @@ import io.github.mb8019.warpluck.luck.BannerModel;
  * 지원하는 게임과 게임별 배너 구성.
  *
  * <p>확률 모델의 기본 확률·천장·픽업 확률은 게임 공지 기준이고, 소프트 천장 구간은 커뮤니티 추정치다.
- * 각 모델의 평균 획득 횟수가 공지된 종합 확률과 맞는지는 테스트로 확인한다.
+ * 각 모델의 평균 획득 횟수가 공지된 종합 확률과 맞는지는 테스트로 확인한다 (명조는 소프트 천장 없이 계산해서 예외).
  */
 public enum Game {
 
@@ -45,7 +45,29 @@ public enum Game {
             new BannerType("AGENT_RESCREENING", "독점 재개봉", "102", Set.of("102"), Models.ZZZ_AGENT, ItemKind.CHARACTER, false, true),
             new BannerType("W_ENGINE_REVERBERATION", "W-엔진의 메아리", "103", Set.of("103"), Models.ZZZ_W_ENGINE, ItemKind.EQUIPMENT, false, true),
             new BannerType("STANDARD", "일반 채널", "1", Set.of("1"), Models.ZZZ_AGENT, ItemKind.CHARACTER, false, true),
-            new BannerType("BANGBOO", "Bangboo 채널", "5", Set.of("5"), Models.ZZZ_BANGBOO, ItemKind.BANGBOO, false, true)));
+            new BannerType("BANGBOO", "Bangboo 채널", "5", Set.of("5"), Models.ZZZ_BANGBOO, ItemKind.BANGBOO, false, true))),
+
+    // 쿠로 게임즈: 기록 링크(게임 로그의 튜닝 기록 주소)의 값으로 배너 종류(cardPoolType)마다 기록 전체를 POST로 받는다.
+    // 기록 API 주소는 설정(warpluck.kuro)에 있다. 배너 이름은 게임 한국어판 기준이고, 메아리·새 항해 튜닝은
+    // 공식 한국어 이름을 확인하지 못해 뜻으로 지었다
+    WUTHERING_WAVES("wuwa", "명조", "튜닝", "5성", "aki-game", "cardPoolType", 5, null, null, List.of(
+            new BannerType("CHARACTER_EVENT", "캐릭터 이벤트 튜닝", "1", Set.of("1"), Models.WUWA_CHARACTER, ItemKind.CHARACTER, true, true),
+            // 무기 이벤트는 첫 5성이 무조건 픽업 무기라서 판정할 것이 없다
+            new BannerType("WEAPON_EVENT", "무기 이벤트 튜닝", "2", Set.of("2"), Models.WUWA_WEAPON, ItemKind.EQUIPMENT, false, true),
+            // 메아리 튜닝(3.5~, 忆旅): 지난 한정 5성 중 하나를 골라 50/50으로 뽑는다. 천장은 메아리 튜닝끼리 이어진다
+            new BannerType("CHARACTER_REVERB", "캐릭터 메아리 튜닝", "12", Set.of("12"), Models.WUWA_CHARACTER, ItemKind.CHARACTER, true, true),
+            new BannerType("WEAPON_REVERB", "무기 메아리 튜닝", "13", Set.of("13"), Models.WUWA_WEAPON, ItemKind.EQUIPMENT, false, true),
+            new BannerType("STANDARD", "캐릭터 상시 튜닝", "3", Set.of("3"), Models.WUWA_STANDARD, ItemKind.CHARACTER, false, true),
+            new BannerType("STANDARD_WEAPON", "무기 상시 튜닝", "4", Set.of("4"), Models.WUWA_STANDARD, ItemKind.EQUIPMENT, false, true),
+            // 새 항해 튜닝(新旅)과 초보자 튜닝은 정해진 횟수 안에 고른 5성을 주는 배너라 운 계산에서 뺀다
+            new BannerType("CHARACTER_NEW_VOYAGE", "캐릭터 새 항해 튜닝", "8", Set.of("8"), Models.WUWA_STANDARD, ItemKind.CHARACTER, false, false),
+            new BannerType("WEAPON_NEW_VOYAGE", "무기 새 항해 튜닝", "9", Set.of("9"), Models.WUWA_STANDARD, ItemKind.EQUIPMENT, false, false),
+            new BannerType("BEGINNER", "초보자 튜닝", "5", Set.of("5"), Models.WUWA_BEGINNER, ItemKind.CHARACTER, false, false),
+            new BannerType("BEGINNER_CHOICE", "초보자 자유 선택 튜닝", "6", Set.of("6"), Models.WUWA_STANDARD, ItemKind.CHARACTER, false, false),
+            new BannerType("GIVEBACK_CHOICE", "감사 자유 선택 튜닝", "7", Set.of("7"), Models.WUWA_STANDARD, ItemKind.CHARACTER, false, false)));
+
+    /** 기록을 주는 회사. 기록 링크 모양과 받는 방법이 다르다 */
+    public enum Provider { HOYOVERSE, KURO }
 
     private final String slug;
     private final String label;
@@ -72,11 +94,15 @@ public enum Game {
         this.banners = banners;
     }
 
+    public Provider provider() {
+        return this == WUTHERING_WAVES ? Provider.KURO : Provider.HOYOVERSE;
+    }
+
     public static Optional<Game> fromSlug(String slug) {
         return Arrays.stream(values()).filter(game -> game.slug.equals(slug)).findFirst();
     }
 
-    /** API 호스트 이름으로 게임을 알아낸다 (예: public-operation-hk4e-sg → 원신). 모르는 호스트면 빈 값 */
+    /** API 호스트 이름으로 게임을 알아낸다 (예: public-operation-hk4e-sg → 원신, aki-gm-resources.aki-game.net → 명조). 모르는 호스트면 빈 값 */
     public static Optional<Game> fromHost(String host) {
         return Arrays.stream(values()).filter(game -> host.contains(game.hostKeyword)).findFirst();
     }
@@ -168,5 +194,12 @@ public enum Game {
         // W-엔진·Bangboo: 기본 1%, 종합 2.0%가 되도록 소프트 천장을 65회부터 +6%로 둔다 (평균 49.9회)
         static final BannerModel ZZZ_W_ENGINE = new BannerModel(0.01, 65, 0.06, 80, 0.75);
         static final BannerModel ZZZ_BANGBOO = new BannerModel(0.01, 65, 0.06, 80, 1.0);
+        // 명조: 기본 0.8%, 80회 천장. 소프트 천장은 공식 값이 없어서 두지 않는다 (80회 전까지 0.8%로 같음, 평균 59.3회).
+        // 공지된 종합 확률 1.8%(평균 55.6회)보다 평균 간격이 길게 잡혀서, 실제 유저는 조금 운 좋은 쪽으로 나올 수 있다
+        static final BannerModel WUWA_CHARACTER = new BannerModel(0.008, 80, 0.0, 80, 0.5);
+        static final BannerModel WUWA_WEAPON = new BannerModel(0.008, 80, 0.0, 80, 1.0);
+        static final BannerModel WUWA_STANDARD = new BannerModel(0.008, 80, 0.0, 80, 1.0);
+        // 초보자 튜닝: 50회 안에 5성 확정
+        static final BannerModel WUWA_BEGINNER = new BannerModel(0.008, 50, 0.0, 50, 1.0);
     }
 }

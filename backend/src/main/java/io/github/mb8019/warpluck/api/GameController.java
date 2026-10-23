@@ -28,8 +28,8 @@ import io.github.mb8019.warpluck.config.UserFacingException;
 import io.github.mb8019.warpluck.config.WarpLuckProperties;
 import io.github.mb8019.warpluck.gacha.GachaImportParser;
 import io.github.mb8019.warpluck.gacha.GachaSimulator;
-import io.github.mb8019.warpluck.gacha.GachaUrl;
-import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
+import io.github.mb8019.warpluck.gacha.GachaClients;
+import io.github.mb8019.warpluck.gacha.GachaLink;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.job.JobService;
 import io.github.mb8019.warpluck.job.JobView;
@@ -47,7 +47,7 @@ public class GameController {
     /** 파일 분석은 서버에서만 계산하므로 큰 파일을 연달아 보내 서버를 느리게 만들지 못하게 한다 */
     private static final int IMPORTS_PER_MINUTE = 10;
 
-    private final HoyoGachaClient client;
+    private final GachaClients client;
     private final GachaImportParser importParser;
     private final GachaSimulator simulator;
     private final AnalysisService analysisService;
@@ -60,7 +60,7 @@ public class GameController {
     private final FixedWindowRateLimiter importLimiter = new FixedWindowRateLimiter(IMPORTS_PER_MINUTE);
 
     public GameController(
-            HoyoGachaClient client,
+            GachaClients client,
             GachaImportParser importParser,
             GachaSimulator simulator,
             AnalysisService analysisService,
@@ -94,7 +94,7 @@ public class GameController {
     public JobView analyze(@PathVariable("game") String slug, @Valid @RequestBody AnalyzeRequest request,
             HttpServletRequest servletRequest) {
         Game game = game(slug);
-        GachaUrl url = client.parseUrl(game, request.url());
+        GachaLink url = client.parseUrl(game, request.url());
         if (!analyzeLimiter.tryAcquire(servletRequest.getRemoteAddr())) {
             throw new UserFacingException(HttpStatus.TOO_MANY_REQUESTS, "기록 불러오기 요청이 너무 많아요. 1분 뒤에 다시 시도해 주세요.");
         }

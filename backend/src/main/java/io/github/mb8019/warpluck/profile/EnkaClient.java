@@ -39,7 +39,8 @@ public class EnkaClient {
     }
 
     public Optional<PlayerProfile> profile(Game game, String uid) {
-        if (!enabled) {
+        // Enka는 호요버스 게임만 지원한다 (명조 공개 프로필은 없다)
+        if (!enabled || game.provider() != Game.Provider.HOYOVERSE) {
             return Optional.empty();
         }
         return cache.get(game.slug() + ":" + uid, key -> fetch(game, uid));
@@ -61,14 +62,19 @@ public class EnkaClient {
             case GENSHIN -> "/api/uid/{uid}?info";
             case STAR_RAIL -> "/api/hsr/uid/{uid}";
             case ZZZ -> "/api/zzz/uid/{uid}";
+            case WUTHERING_WAVES -> throw new IllegalArgumentException("Enka에는 명조 프로필이 없다");
         };
     }
 
     static Optional<PlayerProfile> parse(Game game, JsonNode body) {
+        if (game.provider() != Game.Provider.HOYOVERSE) {
+            return Optional.empty();
+        }
         JsonNode node = switch (game) {
             case GENSHIN -> body.path("playerInfo");
             case STAR_RAIL -> body.path("detailInfo");
             case ZZZ -> body.path("PlayerInfo").path("SocialDetail").path("ProfileDetail");
+            case WUTHERING_WAVES -> body.path("");
         };
         String nickname = switch (game) {
             case ZZZ -> node.path("Nickname").asString(null);
@@ -82,11 +88,13 @@ public class EnkaClient {
             case GENSHIN -> node.path("signature").asString(null);
             case STAR_RAIL -> node.path("signature").asString(null);
             case ZZZ -> body.path("PlayerInfo").path("SocialDetail").path("Desc").asString(null);
+            case WUTHERING_WAVES -> null;
         };
         String levelLabel = switch (game) {
             case GENSHIN -> "모험 등급";
             case STAR_RAIL -> "개척 레벨";
             case ZZZ -> "인터노트 레벨";
+            case WUTHERING_WAVES -> "유니온 레벨";
         };
         return Optional.of(new PlayerProfile(nickname, level.isNumber() ? level.asInt() : null, levelLabel,
                 signature == null || signature.isBlank() ? null : signature));

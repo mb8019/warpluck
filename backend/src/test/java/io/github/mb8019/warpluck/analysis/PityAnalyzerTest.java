@@ -33,11 +33,38 @@ class PityAnalyzerTest {
     }
 
     private static long appendSegment(List<GachaRecord> records, long n, int pity, String fiveStarId) {
+        return appendSegment(records, n, pity, fiveStarId, "11");
+    }
+
+    private static long appendSegment(List<GachaRecord> records, long n, int pity, String fiveStarId, String gachaType) {
         for (int i = 1; i < pity; i++) {
-            records.add(pull(++n, "11", i % 10 == 0 ? "1001" : "20000", i % 10 == 0 ? 4 : 3));
+            records.add(pull(++n, gachaType, i % 10 == 0 ? "1001" : "20000", i % 10 == 0 ? 4 : 3));
         }
-        records.add(pull(++n, "11", fiveStarId, 5));
+        records.add(pull(++n, gachaType, fiveStarId, 5));
         return n;
+    }
+
+    @Test
+    void wuwaCharacterEventJudgesFiftyFiftyAndWeaponEventDoesNot() {
+        // 명조: 캐릭터 이벤트에서 상시 5성(벨리나)이 나오면 픽뚫, 다음은 확정. 80회 천장
+        List<GachaRecord> character = new ArrayList<>();
+        long n = 0;
+        n = appendSegment(character, n, 30, "1503", "1");
+        n = appendSegment(character, n, 80, "1404", "1");
+        PoolReport report = analyzer.analyze(Game.WUTHERING_WAVES, TestFixtures.banner(Game.WUTHERING_WAVES, "CHARACTER_EVENT"), character, true);
+
+        assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.LOST, Outcome.GUARANTEED);
+        assertThat(report.hardPity()).isEqualTo(80);
+        assertThat(report.luck()).isNotNull();
+
+        List<GachaRecord> weapon = new ArrayList<>();
+        appendSegment(weapon, 0, 40, "21020015", "2");
+        PoolReport weaponReport = analyzer.analyze(Game.WUTHERING_WAVES, TestFixtures.banner(Game.WUTHERING_WAVES, "WEAPON_EVENT"), weapon, true);
+
+        // 무기 이벤트는 늘 픽업 무기라 판정하지 않는다
+        assertThat(weaponReport.fiftyFifty()).isNull();
+        assertThat(weaponReport.guaranteed()).isNull();
+        assertThat(weaponReport.luck()).isNotNull();
     }
 
     @Test
@@ -99,7 +126,8 @@ class PityAnalyzerTest {
                 java.util.Map.of("starrail", List.of(
                         new io.github.mb8019.warpluck.config.WarpLuckProperties.StandardItem("1003", io.github.mb8019.warpluck.game.ItemKind.CHARACTER, List.of("히메코"), null, false, null),
                         new io.github.mb8019.warpluck.config.WarpLuckProperties.StandardItem("1205", io.github.mb8019.warpluck.game.ItemKind.CHARACTER, List.of("블레이드"), java.time.LocalDate.of(2025, 4, 9), true, null))),
-                TestFixtures.properties().hoyo(), TestFixtures.properties().ai(), TestFixtures.properties().enka())));
+                TestFixtures.properties().hoyo(), TestFixtures.properties().kuro(), TestFixtures.properties().ai(),
+                TestFixtures.properties().enka())));
         List<GachaRecord> records = new ArrayList<>();
         long n = 0;
         n = appendSegment(records, n, 30, FEATURED_CHARACTER);  // 승리

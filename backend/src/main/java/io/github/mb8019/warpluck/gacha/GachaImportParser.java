@@ -42,6 +42,10 @@ public class GachaImportParser {
     }
 
     public List<GachaRecord> parse(Game game, byte[] json) {
+        // UIGF·SRGF는 호요버스 게임 형식이다. 명조 기록 파일은 도구마다 형식이 달라 아직 받지 않는다
+        if (game.provider() != Game.Provider.HOYOVERSE) {
+            throw invalid("%s 기록 파일은 아직 가져올 수 없어요. 튜닝 기록 링크로 불러와 주세요.".formatted(game.label()));
+        }
         JsonNode root;
         try {
             root = objectMapper.readTree(json);
@@ -93,6 +97,7 @@ public class GachaImportParser {
             case GENSHIN -> "hk4e";
             case STAR_RAIL -> "hkrpg";
             case ZZZ -> "nap";
+            case WUTHERING_WAVES -> throw new IllegalArgumentException("명조는 UIGF 형식이 없다");
         };
     }
 
@@ -100,7 +105,7 @@ public class GachaImportParser {
         return switch (game) {
             case GENSHIN -> " 또는 UIGF v3";
             case STAR_RAIL -> " 또는 SRGF";
-            case ZZZ -> "";
+            case ZZZ, WUTHERING_WAVES -> "";
         };
     }
 

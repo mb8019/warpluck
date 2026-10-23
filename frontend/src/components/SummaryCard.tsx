@@ -22,14 +22,16 @@ export function SummaryCard({ game, report }: Props) {
       </section>
     )
   }
-  const standardInfo = game.banners.find((banner) => banner.key === 'STANDARD')
-  const standardPool = report.pools.find((pool) => pool.banner === 'STANDARD')
+  // 상시 배너는 보통 하나지만 명조는 캐릭터·무기 상시 튜닝 둘이다 (키가 STANDARD로 시작)
+  const standardInfos = game.banners.filter((banner) => banner.key.startsWith('STANDARD'))
+  const standardPools = report.pools.filter((pool) => pool.banner.startsWith('STANDARD'))
   // 상시 배너가 운 계산에 들어갔을 때만 두 결과가 다르다
-  const split = !!standardPool?.luck
-  const standardLabel = standardInfo?.label ?? '상시 배너'
+  const split = standardPools.some((pool) => !!pool.luck)
+  const standardLabel =
+    standardInfos.length === 1 ? standardInfos[0].label : standardInfos.length > 1 ? `상시 ${game.pullTerm}` : '상시 배너'
   const selected: LuckScore | null = split && scope === 'withoutStandard' ? report.overallWithoutStandard : report.overall
-  const recordCount =
-    split && scope === 'withoutStandard' ? report.recordCount - (standardPool?.totalPulls ?? 0) : report.recordCount
+  const standardPulls = standardPools.reduce((sum, pool) => sum + pool.totalPulls, 0)
+  const recordCount = split && scope === 'withoutStandard' ? report.recordCount - standardPulls : report.recordCount
 
   return (
     <section className="card summary" aria-labelledby="summary-title">

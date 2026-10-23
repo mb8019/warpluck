@@ -6,11 +6,15 @@ genshin-optimizer 저장소(MIT, 게임 이미지 저작권은 HoYoverse)에서 
 붕괴: 스타레일은 genshin-optimizer 자료가 3.2(미미)에서 멈춰 있어서, 그 뒤에 나온 캐릭터·광추는 StarRailRes
 (코드는 AGPL-3.0, 게임 이미지 저작권은 HoYoverse)의 아이콘과 이름으로 채운다.
 
+명조는 쿠로 게임즈 게임이라 따로 모은다. 그림은 wuthering-waves-assets(영어 이름 파일), 공명자·무기 번호와 등급은
+WutheringWaves_Data(3.7), 한국어·영어 이름은 WutheringData(3.1까지)에서 가져온다 (게임 이미지 저작권은 Kuro Games).
+
     python3 tools/icons/build_icons.py            # 저장소들을 임시 폴더에 받아서 만든다
     python3 tools/icons/build_icons.py --source DIR --starrail-source DIR  # 이미 받아 둔 저장소를 쓴다
+    python3 tools/icons/build_icons.py --games wuwa  # 명조만 다시 만든다
 
-필요한 것: git, Pillow(webp 지원). 새 캐릭터가 나오면 SOURCE_COMMIT·STARRAIL_EXTRA_COMMIT을 최신 커밋으로 바꾸고
-다시 실행하면 된다.
+필요한 것: git, Pillow(webp 지원). 새 캐릭터가 나오면 SOURCE_COMMIT·STARRAIL_EXTRA_COMMIT·WUWA_*_COMMIT을 최신 커밋으로
+바꾸고 다시 실행하면 된다.
 """
 from __future__ import annotations
 
@@ -66,6 +70,25 @@ STARRAIL_EXTRA_SPARSE = [
     "/icon/character/*.png",
     "/icon/light_cone/*.png",
 ]
+
+
+# 명조
+WUWA_DATA_REPO = "https://github.com/Arikatsu/WutheringWaves_Data"
+WUWA_DATA_COMMIT = "9218d612ad815e398e064e577e42aaf878899968"
+WUWA_DATA_SPARSE = ["/BinData/role/roleinfo.json", "/BinData/weapon/weaponconf.json"]
+WUWA_TEXT_REPO = "https://github.com/Dimbreath/WutheringData"
+WUWA_TEXT_COMMIT = "e9234ffe094b2d944d16b222d31102e8ab32d954"
+WUWA_TEXT_SPARSE = ["/TextMap/ko/MultiText.json", "/TextMap/en/MultiText.json"]
+WUWA_IMAGE_REPO = "https://github.com/ryanbenson/wuthering-waves-assets"
+WUWA_IMAGE_COMMIT = "e69260313edc04ca9b8ca1d52fec1bb485c6c1b1"
+WUWA_IMAGE_SPARSE = ["/images/*.png", "/images/weapons/*.png"]
+# 이름표(WutheringData)가 3.1에서 멈춰 있어서, 그 뒤에 나온 공명자는 게임 데이터의 그림 파일 이름
+# (예: T_IconRole_Pile_Xigelika_UI → Sigrika, Feixue(绯雪) → Hiyuki)으로 찾은 영어 이름을 적어 둔다.
+# 3.2 이후 5성 무기 12개는 이름을 확실히 알 수 없어서 넣지 않는다 (화면에서는 글자 아이콘)
+WUWA_NEW_ROLES = {
+    "1108": "Hiyuki", "1109": "Lucilla", "1110": "Suisui", "1211": "Denia", "1212": "Jingran", "1308": "Rebecca",
+    "1311": "Hsin", "1312": "Suoming", "1412": "Sigrika", "1413": "Qingxiao", "1511": "Lucy", "1610": "Yangyang Xuanling",
+}
 
 
 def normalize(name: str) -> str:
@@ -162,6 +185,37 @@ def collect_starrail_extra(source: Path, known: set[str]) -> list[dict]:
     return items
 
 
+def collect_wuwa(data: Path, text: Path, images: Path) -> list[dict]:
+    """명조 공명자(4·5성)와 무기(3·4·5성). 방랑자는 뽑기에서 나오지 않아서 뺀다"""
+    ko = load(text / "TextMap" / "ko" / "MultiText.json")
+    en = load(text / "TextMap" / "en" / "MultiText.json")
+    files = {normalize(p.stem): p for p in (images / "images").glob("*.png")}
+    weapon_files = {normalize(p.stem): p for p in (images / "images" / "weapons").glob("*.png")}
+    roles = json.loads((data / "BinData" / "role" / "roleinfo.json").read_text(encoding="utf-8"))
+    weapons = json.loads((data / "BinData" / "weapon" / "weaponconf.json").read_text(encoding="utf-8"))
+    items = []
+    for role in roles:
+        item_id = str(role["Id"])
+        if role.get("IsTrial") or role.get("RoleType") != 1 or role.get("QualityId") not in (4, 5):
+            continue
+        english = en.get(role["Name"]) or WUWA_NEW_ROLES.get(item_id)
+        korean = ko.get(role["Name"])
+        if not english or english.startswith("Rover") or (korean or "").startswith("방랑자"):
+            continue
+        path = files.get(normalize(english))
+        if path:
+            items.append({"id": item_id, "names": [n for n in (korean, english) if n], "image": path})
+    for weapon in weapons:
+        item_id = str(weapon["ItemId"])
+        if weapon.get("QualityId") not in (3, 4, 5):
+            continue
+        english = en.get(weapon["WeaponName"])
+        path = weapon_files.get(normalize(english)) if english else None
+        if path:
+            items.append({"id": item_id, "names": [n for n in (ko.get(weapon["WeaponName"]), english) if n], "image": path})
+    return items
+
+
 def square(path: Path) -> Image.Image:
     with Image.open(path) as opened:
         image = opened.convert("RGBA")
@@ -206,22 +260,38 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", type=Path, help="이미 받아 둔 genshin-optimizer 저장소")
     parser.add_argument("--starrail-source", type=Path, help="이미 받아 둔 StarRailRes 저장소")
+    parser.add_argument("--games", default="genshin,starrail,zzz,wuwa", help="만들 게임 (쉼표로 구분)")
     args = parser.parse_args()
+    games = set(args.games.split(","))
     with tempfile.TemporaryDirectory() as temp:
-        source = args.source
-        if not source:
-            source = Path(temp) / "genshin-optimizer"
-            checkout(SOURCE_REPO, SOURCE_COMMIT, SPARSE, source)
-        starrail = args.starrail_source
-        if not starrail:
-            starrail = Path(temp) / "StarRailRes"
-            checkout(STARRAIL_EXTRA_REPO, STARRAIL_EXTRA_COMMIT, STARRAIL_EXTRA_SPARSE, starrail)
-        build(source, starrail)
+        if games & {"genshin", "starrail", "zzz"}:
+            source = args.source
+            if not source:
+                source = Path(temp) / "genshin-optimizer"
+                checkout(SOURCE_REPO, SOURCE_COMMIT, SPARSE, source)
+            starrail = args.starrail_source
+            if not starrail:
+                starrail = Path(temp) / "StarRailRes"
+                checkout(STARRAIL_EXTRA_REPO, STARRAIL_EXTRA_COMMIT, STARRAIL_EXTRA_SPARSE, starrail)
+            build(source, starrail, games)
+        if "wuwa" in games:
+            folders = {}
+            for name, repo, commit, sparse in (("data", WUWA_DATA_REPO, WUWA_DATA_COMMIT, WUWA_DATA_SPARSE),
+                                               ("text", WUWA_TEXT_REPO, WUWA_TEXT_COMMIT, WUWA_TEXT_SPARSE),
+                                               ("images", WUWA_IMAGE_REPO, WUWA_IMAGE_COMMIT, WUWA_IMAGE_SPARSE)):
+                folders[name] = Path(temp) / f"wuwa-{name}"
+                checkout(repo, commit, sparse, folders[name])
+            write("wuwa", collect_wuwa(folders["data"], folders["text"], folders["images"]),
+                  [f"{repo}/tree/{commit}" for repo, commit in ((WUWA_IMAGE_REPO, WUWA_IMAGE_COMMIT),
+                                                                (WUWA_DATA_REPO, WUWA_DATA_COMMIT),
+                                                                (WUWA_TEXT_REPO, WUWA_TEXT_COMMIT))])
 
 
-def build(source: Path, starrail: Path) -> None:
+def build(source: Path, starrail: Path, games: set[str]) -> None:
     main_source = f"{SOURCE_REPO}/tree/{SOURCE_COMMIT}"
     for game, items in collect(source).items():
+        if game not in games:
+            continue
         sources = [main_source]
         if game == "starrail":
             extra = collect_starrail_extra(starrail, {item["id"] for item in items})

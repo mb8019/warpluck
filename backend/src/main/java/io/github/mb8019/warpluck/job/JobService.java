@@ -27,7 +27,8 @@ import io.github.mb8019.warpluck.analysis.AnalysisService;
 import io.github.mb8019.warpluck.config.UserFacingException;
 import io.github.mb8019.warpluck.gacha.FetchResult;
 import io.github.mb8019.warpluck.gacha.GachaRecord;
-import io.github.mb8019.warpluck.gacha.GachaUrl;
+import io.github.mb8019.warpluck.gacha.GachaClients;
+import io.github.mb8019.warpluck.gacha.GachaLink;
 import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.store.GachaRecordStore;
@@ -51,7 +52,7 @@ public class JobService {
     /** 저장할 수 있는 UID (GameController의 UID 조회와 같은 규칙) */
     public static final Pattern UID = Pattern.compile("\\d{6,12}");
 
-    private final HoyoGachaClient client;
+    private final GachaClients client;
     private final AnalysisService analysisService;
     private final GachaRecordStore store;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -69,13 +70,13 @@ public class JobService {
     /** 동시에 호요버스에서 기록을 받는 작업 수 */
     private final Semaphore running = new Semaphore(MAX_RUNNING_JOBS);
 
-    public JobService(HoyoGachaClient client, AnalysisService analysisService, GachaRecordStore store) {
+    public JobService(GachaClients client, AnalysisService analysisService, GachaRecordStore store) {
         this.client = client;
         this.analysisService = analysisService;
         this.store = store;
     }
 
-    public JobView start(Game game, GachaUrl url, boolean fullHistory) {
+    public JobView start(Game game, GachaLink url, boolean fullHistory) {
         if (!running.tryAcquire()) {
             throw new UserFacingException(HttpStatus.SERVICE_UNAVAILABLE, "지금 기록을 불러오는 사람이 많아요. 잠시 후 다시 시도해 주세요.");
         }
@@ -90,7 +91,7 @@ public class JobService {
         return view(job);
     }
 
-    private void run(AnalysisJob job, GachaUrl url) {
+    private void run(AnalysisJob job, GachaLink url) {
         try {
             FetchResult fetched = client.fetchAll(job.game, url, progress -> job.progress = progress, new SavedIds(job));
             List<GachaRecord> fetchedRecords = fetched.records();

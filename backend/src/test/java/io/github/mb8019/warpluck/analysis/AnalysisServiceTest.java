@@ -84,11 +84,11 @@ class AnalysisServiceTest {
     @ParameterizedTest
     @EnumSource(Game.class)
     void separatesOverallWithoutStandardBanner(Game game) {
-        // 상시 배너를 뺀 종합은 상시 배너 기록을 아예 빼고 분석한 것과 같아야 한다
+        // 상시 배너를 뺀 종합은 상시 배너 기록을 아예 빼고 분석한 것과 같아야 한다 (명조는 캐릭터·무기 상시 둘 다 뺀다)
         List<GachaRecord> records = simulator.simulate(game, 7L);
-        BannerType standard = game.banners().stream().filter(BannerType::standard).findFirst().orElseThrow();
+        List<BannerType> standard = game.banners().stream().filter(BannerType::standard).toList();
         List<GachaRecord> withoutStandardRecords = records.stream()
-                .filter(record -> !standard.recordTypes().contains(record.gachaType()))
+                .filter(record -> standard.stream().noneMatch(banner -> banner.recordTypes().contains(record.gachaType())))
                 .toList();
 
         AnalysisReport report = service.analyze(game, records, true);
@@ -99,7 +99,8 @@ class AnalysisServiceTest {
         assertThat(report.overallWithoutStandard()).isEqualTo(limitedOnly.overall());
         assertThat(report.overallWithoutStandard().fiveStarCount())
                 .isEqualTo(report.overall().fiveStarCount() - report.pools().stream()
-                        .filter(pool -> pool.banner().equals("STANDARD")).mapToInt(pool -> pool.luck().fiveStarCount()).sum());
+                        .filter(pool -> pool.banner().startsWith("STANDARD") && pool.luck() != null)
+                        .mapToInt(pool -> pool.luck().fiveStarCount()).sum());
     }
 
     @Test
@@ -118,7 +119,9 @@ class AnalysisServiceTest {
     @Test
     void onlyTheStandardBannerOfEachGameIsStandard() {
         for (Game game : Game.values()) {
-            assertThat(game.banners()).filteredOn(BannerType::standard).extracting(BannerType::key).containsExactly("STANDARD");
+            // 명조는 상시 튜닝이 캐릭터·무기 두 가지다
+            String[] expected = game == Game.WUTHERING_WAVES ? new String[] {"STANDARD", "STANDARD_WEAPON"} : new String[] {"STANDARD"};
+            assertThat(game.banners()).filteredOn(BannerType::standard).extracting(BannerType::key).containsExactly(expected);
         }
     }
 

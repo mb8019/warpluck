@@ -42,6 +42,8 @@ import io.github.mb8019.warpluck.gacha.FetchResult;
 import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.gacha.GachaUrl;
 import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
+import io.github.mb8019.warpluck.gacha.KuroGachaClient;
+import io.github.mb8019.warpluck.gacha.KuroLink;
 import io.github.mb8019.warpluck.game.BannerType;
 import io.github.mb8019.warpluck.game.Game;
 import tools.jackson.databind.ObjectMapper;
@@ -67,6 +69,100 @@ class GameControllerTest {
     /** 호요버스 서버 대신 정해진 기록을 돌려준다 (URL 검사는 실제 코드 그대로) */
     @MockitoBean
     private HoyoGachaClient client;
+
+    /** 명조 서버 대신 정해진 기록을 돌려준다 (링크 검사는 실제 코드 그대로) */
+    @MockitoBean
+    private KuroGachaClient kuro;
+
+    private static final String WUWA_LINK = "https://aki-gm-resources-oversea.aki-game.net/aki/gacha/index.html#/record"
+            + "?svr_id=591d6af3&player_id=500123456&lang=ko&svr_area=global&record_id=6f1a2b3c&resources_id=917dfa69";
+
+    private void serveWuwa(List<GachaRecord> records) {
+        doAnswer(invocation -> KuroLink.parse(invocation.getArgument(0))).when(kuro).parseUrl(anyString());
+        doAnswer(invocation -> new FetchResult(records, false, false)).when(kuro).fetchAll(eq(Game.WUTHERING_WAVES), any(), any());
+    }
+
+    /** 명조 기록: id는 시각(초) × 10000 + 배너 종류 × 100 + 같은 초 안의 순서, 40회마다 5성 */
+    private static List<GachaRecord> wuwaHistory(int pulls) {
+        List<GachaRecord> records = new ArrayList<>();
+        long start = 1_790_000_000L;
+        for (int i = 1; i <= pulls; i++) {
+            boolean fiveStar = i % 40 == 0;
+            long second = start + (i - 1) / 10 * 60;
+            records.add(new GachaRecord(Long.toString(second * 10_000 + 100 + (i - 1) % 10), "500123456", "1", "",
+                    fiveStar ? "1404" : "21010013", fiveStar ? "기염" : "흑야의 대검 · 현명", fiveStar ? "공명자" : "무기",
+                    fiveStar ? 5 : 3, "2026-09-21 12:00:00"));
+        }
+        return records;
+    }
+
+    private String startWuwaAnalysis(String link) throws Exception {
+        MvcResult started = mockMvc.perform(post("/api/games/wuwa/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"" + link + "\",\"fullHistory\":false}"))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        String id = JsonPath.read(started.getResponse().getContentAsString(), "$.id");
+        for (int i = 0; i < 100; i++) {
+            String body = mockMvc.perform(get("/api/jobs/" + id)).andReturn().getResponse().getContentAsString();
+            if (!"RUNNING".equals(JsonPath.read(body, "$.status"))) {
+                return id;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("job did not finish");
+    }
+
+    @Test
+    void wuwaLinkIsAnalyzedSavedAndMergedByUid() throws Exception {
+        serveWuwa(wuwaHistory(100));
+        String first = startWuwaAnalysis(WUWA_LINK);
+        mockMvc.perform(get("/api/jobs/" + first))
+                .andExpect(jsonPath("$.status").value("DONE"))
+                .andExpect(jsonPath("$.report.game").value("wuwa"))
+                .andExpect(jsonPath("$.report.recordCount").value(100))
+                .andExpect(jsonPath("$.report.pools[0].banner").value("CHARACTER_EVENT"))
+                .andExpect(jsonPath("$.report.pools[0].hardPity").value(80))
+                .andExpect(jsonPath("$.savable").value(true));
+        mockMvc.perform(post("/api/jobs/" + first + "/save"))
+                .andExpect(jsonPath("$.saved.storedRecords").value(100));
+
+        // 다시 불러오면 겹치는 100건은 그대로 두고 새 30건만 더한다 (같은 기록은 같은 id)
+        serveWuwa(wuwaHistory(130));
+        String second = startWuwaAnalysis(WUWA_LINK);
+        mockMvc.perform(get("/api/jobs/" + second))
+                .andExpect(jsonPath("$.status").value("DONE"))
+                .andExpect(jsonPath("$.saved.storedRecords").value(130))
+                .andExpect(jsonPath("$.saved.addedRecords").value(30))
+                .andExpect(jsonPath("$.report.recordCount").value(130));
+        mockMvc.perform(get("/api/games/wuwa/players/500123456"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.profile").value(nullValue()))
+                .andExpect(jsonPath("$.report.recordCount").value(130));
+        mockMvc.perform(delete("/api/jobs/" + second + "/saved")).andExpect(status().isOk());
+    }
+
+    @Test
+    void wuwaExplainsLinksFromOtherGames() throws Exception {
+        serve(history(1));
+        serveWuwa(List.of());
+        mockMvc.perform(post("/api/games/wuwa/analyze").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?authkey=k&game_biz=hkrpg_global\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("붕괴: 스타레일 기록 URL이에요. 위에서 붕괴: 스타레일을 고른 뒤 다시 불러와 주세요."));
+        mockMvc.perform(post("/api/games/starrail/analyze").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"" + WUWA_LINK + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("명조 기록 URL이에요. 위에서 명조를 고른 뒤 다시 불러와 주세요."));
+    }
+
+    @Test
+    void wuwaFilesCannotBeImportedYet() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/games/wuwa/import")
+                        .file(new org.springframework.mock.web.MockMultipartFile("file", "wuwa.json", "application/json", "{}".getBytes())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("튜닝 기록 링크")));
+    }
 
     /** 받은 페이지 수 (저장한 계정은 새 기록이 든 페이지까지만 받는지 본다) */
     private final AtomicInteger pagesRead = new AtomicInteger();
@@ -225,13 +321,15 @@ class GameControllerTest {
     @Test
     void listsAllGames() throws Exception {
         mockMvc.perform(get("/api/games"))
-                .andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$", hasSize(4)))
                 .andExpect(jsonPath("$[0].slug").value("genshin"))
-                .andExpect(jsonPath("$[2].topRarityLabel").value("S급"));
+                .andExpect(jsonPath("$[2].topRarityLabel").value("S급"))
+                .andExpect(jsonPath("$[3].slug").value("wuwa"))
+                .andExpect(jsonPath("$[3].pullTerm").value("튜닝"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"genshin", "starrail", "zzz"})
+    @ValueSource(strings = {"genshin", "starrail", "zzz", "wuwa"})
     void demoWorksForEveryGame(String game) throws Exception {
         mockMvc.perform(get("/api/games/" + game + "/demo").param("seed", "42"))
                 .andExpect(status().isOk())

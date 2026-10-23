@@ -43,7 +43,7 @@
 | 패키지 | 하는 일 |
 |---|---|
 | `api` | REST 컨트롤러, 게임 목록, 오류 응답(RFC 9457 ProblemDetail) |
-| `gacha` | 기록 URL 검사(호스트 화이트리스트), 호요버스 API 페이지 넘기기, 파일(UIGF·SRGF) 가져오기, 체험용 가상 기록 |
+| `gacha` | 기록 URL 검사(호스트 화이트리스트), 호요버스 API 페이지 넘기기, 명조 튜닝 기록 API, 파일(UIGF·SRGF) 가져오기, 체험용 가상 기록 |
 | `game` | 게임·배너 카탈로그 (배너 코드, 천장, 확률 모델, 상시 풀) |
 | `analysis` | 천장 횟수·픽업 판정(50/50), 배너별·종합 리포트, 가챠 기록 목록 |
 | `luck` | 운 퍼센타일 계산 (천장 분포 합성곱, 종합 점수는 FFT 합성곱) |
@@ -62,7 +62,7 @@
 | Vite | 8.3 | 개발 서버(`/api`는 8080으로 프록시)와 빌드 |
 | CSS (직접 작성) | | CSS 변수로 밝은/어두운 화면, 반응형(사이드바 ↔ 위쪽 메뉴), 외부 UI 라이브러리 없음 |
 | Pretendard Variable | | 글꼴 (OFL). 글자 범위별로 쪼갠 woff2라 쓰는 글자의 파일만 받음 |
-| 아이콘 (webp 128px) | | 캐릭터·무기 그림. genshin-optimizer + StarRailRes 자료를 `tools/icons/build_icons.py`(Python, Pillow)로 줄여 저장 |
+| 아이콘 (webp 128px) | | 캐릭터·무기 그림. genshin-optimizer + StarRailRes + wuthering-waves-assets 자료를 `tools/icons/build_icons.py`(Python, Pillow)로 줄여 저장 |
 | nginx | 1.29 | 빌드한 파일 제공, `/api` 프록시, gzip(미리 압축한 `.gz` 그대로 전송), 캐시 헤더, 보안 헤더 |
 
 ### 인프라·도구
@@ -72,17 +72,17 @@
 | Docker, Docker Compose v2 | 세 컨테이너 빌드·실행 (`docker-compose.yml`, 프로젝트 이름 `warpluck`) |
 | GitHub Actions | `.github/workflows/ci.yml`: 백엔드 테스트, 프론트 빌드, Docker 이미지 빌드 |
 | PowerShell 스크립트 | `tools/windows/warpluck.ps1`: Windows PC에서 한 번에 설치·업데이트·실행 (서버에는 필요 없음) |
-| `get-gacha-url.ps1` | 게임 캐시에서 기록 URL을 뽑는 사용자용 스크립트 (사이트에서 내려받음) |
+| `get-gacha-url.ps1` | 게임 캐시(명조는 게임 로그)에서 기록 URL을 뽑는 사용자용 스크립트 (사이트에서 내려받음) |
 | Playwright, axe-core | 브라우저 E2E와 접근성 검사 (개발할 때 사용) |
 
 ## 주요 동작 방식
 
-- **기록 받기:** 사용자가 붙여넣은 기록 URL(authkey)로 서버가 호요버스 API를 배너마다 페이지 단위로 읽어요(페이지 사이 0.3초). 오래 걸려서 백그라운드 작업으로 돌리고, 화면은 0.7초마다 진행 상황을 물어봐요.
+- **기록 받기:** 사용자가 붙여넣은 기록 URL(authkey)로 서버가 호요버스 API를 배너마다 페이지 단위로 읽어요(페이지 사이 0.3초). 오래 걸려서 백그라운드 작업으로 돌리고, 화면은 0.7초마다 진행 상황을 물어봐요. 명조는 튜닝 기록 링크의 값으로 쿠로 게임즈 기록 API(`gmserver-api.aki-game2.net`)에 배너 종류마다 한 번씩 물어봐요.
 - **UID 저장:** 사용자가 고를 때만 저장해요. 다시 불러오면 새 기록만 이어 붙이고, 저장한 기록에 닿은 페이지에서 멈춰서 빨라요.
 - **운 계산:** 배너마다 "같은 횟수를 뽑은 사람 중 상위 몇 %"를 확률 모델로 정확히 계산하고, 종합은 배너별 점수를 합성곱해서 구해요. 종합은 "전체"와 "상시 제외" 두 가지예요.
 - **보안·개인정보:**
   - 기록 URL(authkey)은 저장하지도, 로그에 남기지도 않아요.
-  - 서버가 대신 요청을 보내므로 URL 호스트를 `hoyoverse.com`, `mihoyo.com`으로 제한해요(SSRF 방지).
+  - 서버가 대신 요청을 보내므로 URL 호스트를 `hoyoverse.com`, `mihoyo.com`으로 제한해요(SSRF 방지). 명조는 링크의 호스트로 요청하지 않고, 설정(`warpluck.kuro`)에 적힌 기록 API 주소로만 보내요.
   - nginx가 `X-Forwarded-For`를 실제 접속 IP로 덮어써서, 헤더를 위조해 요청 제한을 피할 수 없어요.
 
 ## 설정 (환경 변수)

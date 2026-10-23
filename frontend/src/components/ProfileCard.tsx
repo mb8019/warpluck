@@ -1,3 +1,4 @@
+import { GUIDES } from '../games'
 import type { GameInfo, PlayerProfile } from '../types'
 
 interface Props {
@@ -28,7 +29,9 @@ export function ProfileCard({ game, uid, profile, hasRecords }: Props) {
             </p>
           </>
         ) : (
-          <p className="profile-meta muted">공개 프로필을 불러오지 못했어요.</p>
+          <p className="profile-meta muted">
+            {GUIDES[game.slug].publicProfile ? '공개 프로필을 불러오지 못했어요.' : `${game.label}는 공개 프로필을 볼 수 없어서 저장된 기록만 보여 드려요.`}
+          </p>
         )}
       </div>
       {!hasRecords && (

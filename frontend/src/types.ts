@@ -1,6 +1,6 @@
 // 백엔드 응답 타입 (io.github.mb8019.warpluck 의 record와 같은 모양)
 
-export type GameSlug = 'genshin' | 'starrail' | 'zzz'
+export type GameSlug = 'genshin' | 'starrail' | 'zzz' | 'wuwa'
 
 export type Outcome = 'WON' | 'LOST' | 'GUARANTEED' | 'UNKNOWN' | 'NONE'
 

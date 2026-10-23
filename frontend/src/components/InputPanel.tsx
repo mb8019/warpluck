@@ -25,7 +25,10 @@ const TABS: [Mode, string][] = [
 
 export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLabel }: Props) {
   const guide = GUIDES[game.slug]
-  const [mode, setMode] = useState<Mode>('url')
+  const [selected, setMode] = useState<Mode>('url')
+  // 파일을 가져올 수 없는 게임(명조)으로 바꾸면 파일 탭 대신 URL 탭을 보여준다
+  const mode: Mode = selected === 'file' && !guide.fileImport ? 'url' : selected
+  const tabs = TABS.filter(([value]) => value !== 'file' || guide.fileImport)
   const [url, setUrl] = useState('')
   const [uid, setUid] = useState('')
   const [file, setFile] = useState<File | null>(null)
@@ -64,7 +67,7 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
   return (
     <section className="card input-panel">
       <div className="tabs" role="tablist" aria-label="불러오는 방법">
-        {TABS.map(([value, label]) => (
+        {tabs.map(([value, label]) => (
           <button
             key={value}
             id={`tab-${value}`}
@@ -129,7 +132,8 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
                 spellCheck={false}
               />
               <p className="hint">
-                URL은 약 24시간 동안 {game.pullTerm} 기록을 조회만 할 수 있는 링크예요. 서버에 저장하지 않아요.
+                URL은 {guide.linkLifetime} 동안 {game.pullTerm} 기록을 조회만 할 수 있는 링크예요. 서버에 저장하지 않아요.
+                {guide.linkTip && ` ${guide.linkTip}`}
               </p>
               {fullHistoryBox}
             </>
@@ -153,7 +157,7 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
                 maxLength={12}
               />
               <p className="hint">
-                호요버스는 UID만으로는 {game.pullTerm} 기록을 주지 않아서, 저장한 적이 없는 UID는 볼 수 없어요.
+                {guide.company}는 UID만으로는 {game.pullTerm} 기록을 주지 않아서, 저장한 적이 없는 UID는 볼 수 없어요.
               </p>
             </>
           )}

@@ -49,7 +49,14 @@ public class GachaSimulator {
                     ItemKind.CHARACTER, List.of(new SampleItem("1191", "엘렌", "에이전트"), new SampleItem("1091", "미야비", "에이전트"),
                             new SampleItem("1201", "하루마사", "에이전트")),
                     ItemKind.EQUIPMENT, List.of(new SampleItem("14119", "심해 방문객", "W-엔진"),
-                            new SampleItem("14109", "싸락눈 내린 별각", "W-엔진"))));
+                            new SampleItem("14109", "싸락눈 내린 별각", "W-엔진"))),
+            Game.WUTHERING_WAVES, Map.of(
+                    ItemKind.CHARACTER, List.of(new SampleItem("1404", "기염", "공명자"), new SampleItem("1304", "금희", "공명자"),
+                            new SampleItem("1205", "장리", "공명자"), new SampleItem("1603", "카멜리아", "공명자"),
+                            new SampleItem("1409", "카르티시아", "공명자")),
+                    ItemKind.EQUIPMENT, List.of(new SampleItem("21010016", "청룡의 천장", "무기"),
+                            new SampleItem("21020016", "솟아오르는 화염", "무기"), new SampleItem("21050016", "꼭두각시의 손", "무기"),
+                            new SampleItem("21030016", "죽음과 춤", "무기"))));
 
     static final Map<Game, List<SampleItem>> SECOND_RANK = Map.of(
             Game.GENSHIN, List.of(new SampleItem("10000032", "베넷", "캐릭터"), new SampleItem("11401", "페보니우스 검", "무기"),
@@ -61,7 +68,10 @@ public class GachaSimulator {
                     new SampleItem("1009", "아스타", "캐릭터"), new SampleItem("1105", "나타샤", "캐릭터")),
             Game.ZZZ, List.of(new SampleItem("1011", "엔비", "에이전트"), new SampleItem("13001", "거리의 슈퍼스타", "W-엔진"),
                     new SampleItem("1031", "니콜", "에이전트"), new SampleItem("13002", "시간의 파편", "W-엔진"),
-                    new SampleItem("1081", "빌리", "에이전트"), new SampleItem("1061", "코린", "에이전트")));
+                    new SampleItem("1081", "빌리", "에이전트"), new SampleItem("1061", "코린", "에이전트")),
+            Game.WUTHERING_WAVES, List.of(new SampleItem("1102", "산화", "공명자"), new SampleItem("21010024", "기묘한 울림", "무기"),
+                    new SampleItem("1402", "양양", "공명자"), new SampleItem("21020024", "행진의 서곡", "무기"),
+                    new SampleItem("1202", "치샤", "공명자"), new SampleItem("1601", "도기", "공명자")));
 
     private final StandardPool standardPool;
 
@@ -89,6 +99,10 @@ public class GachaSimulator {
             case "CHRONICLED", "COLLAB_CHARACTER", "COLLAB_LIGHT_CONE", "AGENT_RESCREENING", "W_ENGINE_REVERBERATION" ->
                     random.nextInt(3) == 0 ? 40 + random.nextInt(80) : 0;
             case "BANGBOO" -> 30 + random.nextInt(120);
+            // 명조
+            case "CHARACTER_REVERB", "WEAPON_REVERB", "STANDARD_WEAPON" -> random.nextInt(3) == 0 ? 30 + random.nextInt(60) : 0;
+            case "CHARACTER_NEW_VOYAGE", "WEAPON_NEW_VOYAGE", "GIVEBACK_CHOICE" -> 0;
+            case "BEGINNER_CHOICE" -> random.nextInt(2) == 0 ? 30 + random.nextInt(50) : 0;
             case "BEGINNER" -> 20;
             default -> 50;
         };
@@ -118,7 +132,10 @@ public class GachaSimulator {
             int rank;
             if (random.nextDouble() < model.rate(pity)) {
                 rank = topRank;
-                boolean featured = standard.isEmpty() || banner.hasFeatured() && (guaranteed || random.nextDouble() < model.featuredRate());
+                // 명조 무기 이벤트·메아리 튜닝은 5성이 늘 픽업 무기다 (판정할 것이 없어서 hasFeatured는 false)
+                boolean alwaysFeatured = game.provider() == Game.Provider.KURO && !banner.standard() && model.featuredRate() >= 1.0;
+                boolean featured = standard.isEmpty() || alwaysFeatured
+                        || banner.hasFeatured() && (guaranteed || random.nextDouble() < model.featuredRate());
                 if (featured && !featuredItems.isEmpty()) {
                     SampleItem item = featuredItems.get(featuredCount++ % featuredItems.size());
                     itemId = item.id();
@@ -163,9 +180,13 @@ public class GachaSimulator {
 
     private static String noun(Game game, ItemKind kind) {
         return switch (kind) {
-            case CHARACTER -> game == Game.ZZZ ? "에이전트" : "캐릭터";
+            case CHARACTER -> switch (game) {
+                case ZZZ -> "에이전트";
+                case WUTHERING_WAVES -> "공명자";
+                default -> "캐릭터";
+            };
             case EQUIPMENT -> switch (game) {
-                case GENSHIN -> "무기";
+                case GENSHIN, WUTHERING_WAVES -> "무기";
                 case STAR_RAIL -> "광추";
                 case ZZZ -> "W-엔진";
             };

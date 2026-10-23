@@ -19,7 +19,8 @@ class StandardPoolTest {
             Map.of("genshin", List.of(
                     new StandardItem("10000069", ItemKind.CHARACTER, List.of("타이나리", "Tighnari"), LocalDate.of(2022, 9, 28), false, null),
                     new StandardItem("15502", ItemKind.EQUIPMENT, List.of("아모스의 활", "Amos' Bow"), null, false, LocalDate.of(2023, 5, 24)))),
-            TestFixtures.properties().hoyo(), TestFixtures.properties().ai(), TestFixtures.properties().enka()));
+            TestFixtures.properties().hoyo(), TestFixtures.properties().kuro(), TestFixtures.properties().ai(),
+            TestFixtures.properties().enka()));
 
     @Test
     void itemBecomesStandardFromItsSinceDate() {

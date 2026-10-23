@@ -23,7 +23,8 @@ class EnkaClientTest {
     private final RestClient.Builder builder = RestClient.builder().baseUrl("https://enka.test").defaultHeader("User-Agent", "warpluck-test");
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final EnkaClient client = new EnkaClient(builder.build(), new WarpLuckProperties(
-            TestFixtures.properties().standardPools(), TestFixtures.properties().hoyo(), TestFixtures.properties().ai(),
+            TestFixtures.properties().standardPools(), TestFixtures.properties().hoyo(), TestFixtures.properties().kuro(),
+            TestFixtures.properties().ai(),
             new WarpLuckProperties.Enka(true, "https://enka.test", Duration.ofSeconds(1))));
 
     @Test

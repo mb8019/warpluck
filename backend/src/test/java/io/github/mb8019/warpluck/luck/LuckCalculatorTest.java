@@ -53,6 +53,17 @@ class LuckCalculatorTest {
     }
 
     @Test
+    void wuwaUsesFlatRateWithoutSoftPity() {
+        // 명조는 소프트 천장을 두지 않기로 했다: 80회 전까지 0.8%로 같고 80회째 확정.
+        // 평균 = (1 - 0.992^80) / 0.008 = 59.26회 (종합 1.69%, 공지된 종합 확률 1.8%보다 낮다)
+        io.github.mb8019.warpluck.game.BannerType character = io.github.mb8019.warpluck.game.Game.WUTHERING_WAVES.banners().getFirst();
+        double expected = (1 - Math.pow(0.992, 80)) / 0.008;
+        assertThat(expectedValue(pityDistribution(character.model()))).isCloseTo(expected, within(1e-9));
+        assertThat(character.model().rate(79)).isEqualTo(0.008);
+        assertThat(character.model().rate(80)).isEqualTo(1.0);
+    }
+
+    @Test
     void noFiveStarYetMatchesClosedForm() {
         // 30회 동안 5성이 없을 확률은 0.994^30. 그보다 운이 좋은 사람은 그 밖의 전부, 같은 사람은 절반
         double nothing = Math.pow(0.994, 30);

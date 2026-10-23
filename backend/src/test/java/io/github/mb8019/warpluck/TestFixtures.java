@@ -32,8 +32,12 @@ public final class TestFixtures {
                                 new StandardItem("10000016", ItemKind.CHARACTER, List.of("다이루크", "Diluc"), null, false, null),
                                 new StandardItem("15502", ItemKind.EQUIPMENT, List.of("아모스의 활", "Amos' Bow"), null, false, null)),
                         "zzz", List.of(
-                                new StandardItem("1181", ItemKind.CHARACTER, List.of("그레이스", "Grace"), null, false, null))),
+                                new StandardItem("1181", ItemKind.CHARACTER, List.of("그레이스", "Grace"), null, false, null)),
+                        "wuwa", List.of(
+                                new StandardItem("1503", ItemKind.CHARACTER, List.of("벨리나", "Verina"), null, false, null),
+                                new StandardItem("21020015", ItemKind.EQUIPMENT, List.of("천년의 회류", "Emerald of Genesis"), null, false, null))),
                 new WarpLuckProperties.Hoyo(List.of("hoyoverse.com", "mihoyo.com"), Duration.ZERO, Duration.ofSeconds(5), 50, 5),
+                new WarpLuckProperties.Kuro("https://kuro.test/gacha/record/query", "https://kuro-cn.test/gacha/record/query"),
                 new WarpLuckProperties.Ai("", "claude-opus-5-5", 4000, true, 2),
                 new WarpLuckProperties.Enka(false, "http://localhost", Duration.ofSeconds(1)));
     }

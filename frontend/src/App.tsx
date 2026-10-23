@@ -273,7 +273,7 @@ export default function App() {
           워프럭
         </a>
         <PageNav game={slug} current={page} className="side-nav" />
-        <p className="sidebar-foot">호요버스 게임 뽑기 운 분석기</p>
+        <p className="sidebar-foot">원신·스타레일·젠레스·명조 뽑기 운 분석기</p>
       </aside>
 
       <div className="main-col">
@@ -295,7 +295,7 @@ export default function App() {
         <main className="page">
           {page === 'luck' ? (
             <div className="hero">
-              <p className="eyebrow">호요버스 게임 뽑기 운 분석기</p>
+              <p className="eyebrow">원신·스타레일·젠레스·명조 뽑기 운 분석기</p>
               <h1>워프럭</h1>
               <p className="lead">
                 내 뽑기 기록으로 최고 등급 운이 같은 만큼 뽑은 유저 중 상위 몇 %인지 확률 모델로 계산하고, AI가 결과를 해설해 줘요.
@@ -340,7 +340,7 @@ export default function App() {
             </p>
           )}
 
-          {fetching && game && <ProgressCard banners={game.banners} progress={progress} />}
+          {fetching && game && <ProgressCard game={game.slug} banners={game.banners} progress={progress} />}
 
           {lookup && game && (
             <ProfileCard game={game} uid={lookup.uid} profile={lookup.player.profile} hasRecords={lookup.player.report !== null} />
@@ -423,17 +423,25 @@ export default function App() {
           <footer className="footer">
             <p>
               상위 %는 나와 같은 횟수를 뽑은 유저 중 최고 등급을 더 많이, 또는 같은 개수를 더 빨리 얻은 사람의 비율이에요. 종합은
-              배너별 결과를 뽑은 횟수만큼 가중해 합쳤어요. 기본 확률·천장은 게임 공지, 소프트 천장 구간은 커뮤니티 추정치를 썼어요.
+              배너별 결과를 뽑은 횟수만큼 가중해 합쳤어요. 기본 확률·천장은 게임 공지, 소프트 천장 구간은 커뮤니티 추정치를 썼어요(명조는
+              소프트 천장 없이 계산해요).
             </p>
-            <p>비공식 팬 사이트이며 HoYoverse와 관련이 없어요. 기록 URL은 저장하지 않고, UID 저장은 직접 고른 경우에만 해요.</p>
             <p>
-              캐릭터·아이템 이미지의 저작권은 HoYoverse에 있어요. 아이콘은{' '}
+              비공식 팬 사이트이며 HoYoverse, Kuro Games와 관련이 없어요. 기록 URL은 저장하지 않고, UID 저장은 직접 고른 경우에만
+              해요.
+            </p>
+            <p>
+              캐릭터·아이템 이미지의 저작권은 HoYoverse와 Kuro Games에 있어요. 아이콘은{' '}
               <a href="https://github.com/frzyc/genshin-optimizer" target="_blank" rel="noreferrer">
                 genshin-optimizer
               </a>
               와{' '}
               <a href="https://github.com/Mar-7th/StarRailRes" target="_blank" rel="noreferrer">
                 StarRailRes
+              </a>
+              ,{' '}
+              <a href="https://github.com/ryanbenson/wuthering-waves-assets" target="_blank" rel="noreferrer">
+                wuthering-waves-assets
               </a>{' '}
               프로젝트의 자료를 줄여서 썼어요.
             </p>

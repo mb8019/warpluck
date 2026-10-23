@@ -24,8 +24,8 @@ public record BannerType(
         boolean hasFeatured,
         boolean scored) {
 
-    /** 상시 배너(상시 기원·상시 워프·일반 채널)인지. 종합 운을 이 배너를 뺀 결과로도 따로 낸다 */
+    /** 상시 배너(상시 기원·상시 워프·일반 채널, 명조는 캐릭터·무기 상시 튜닝)인지. 종합 운을 이 배너를 뺀 결과로도 따로 낸다 */
     public boolean standard() {
-        return "STANDARD".equals(key);
+        return key.startsWith("STANDARD");
     }
 }

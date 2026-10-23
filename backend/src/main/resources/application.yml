@@ -92,6 +92,18 @@ warpluck:
       - { id: "14118", kind: equipment, names: [감입 컴파일러, Fusion Compiler] }
       - { id: "14121", kind: equipment, names: [흐느끼는 요람, Weeping Cradle] }
       - { id: "14122", kind: equipment, names: [Timeweaver], since: 2026-07-29, ambiguous: true }
+    # 명조: 캐릭터 이벤트·메아리 튜닝에서 픽뚫이면 상시 5성 공명자가 나온다 (무기 이벤트는 늘 픽업 무기라 판정하지 않는다)
+    wuwa:
+      - { id: "1104", kind: character, names: [능양, Lingyang] }
+      - { id: "1203", kind: character, names: [앙코, Encore] }
+      - { id: "1301", kind: character, names: [카카루, Calcharo] }
+      - { id: "1405", kind: character, names: [감심, Jianxin] }
+      - { id: "1503", kind: character, names: [벨리나, Verina] }
+      - { id: "21010015", kind: equipment, names: [푸른물결의 빛, Lustrous Razor] }
+      - { id: "21020015", kind: equipment, names: [천년의 회류, Emerald of Genesis] }
+      - { id: "21030015", kind: equipment, names: [부동의 안개, Static Mist] }
+      - { id: "21040015", kind: equipment, names: [물결의 파동, Abyss Surges] }
+      - { id: "21050015", kind: equipment, names: [파도의 기록, Cosmic Ripples] }
       - { id: "14107", kind: equipment, names: [Tusks of Fury], since: 2026-07-29, ambiguous: true }
       - { id: "14124", kind: equipment, names: [서프레서 VI형, Riot Suppressor Mark VI], since: 2026-07-29, ambiguous: true }
   hoyo:
@@ -102,6 +114,10 @@ warpluck:
     timeout: 10s
     max-pages-per-pool: 500
     requests-per-minute: 5
+  # 명조(쿠로 게임즈) 튜닝 기록 API. 요청 간격·제한 시간·배너당 최대 기록 수(최대 페이지 × 20)는 hoyo 설정을 같이 쓴다
+  kuro:
+    global-api: https://gmserver-api.aki-game2.net/gacha/record/query
+    china-api: https://gmserver-api.aki-game2.com/gacha/record/query
   enka:
     enabled: ${WARPLUCK_ENKA_ENABLED:true}
     base-url: https://enka.network

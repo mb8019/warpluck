@@ -1,12 +1,15 @@
-import type { BannerInfo, FetchProgress } from '../types'
+import { GUIDES } from '../games'
+import type { BannerInfo, FetchProgress, GameSlug } from '../types'
 
 interface Props {
+  game: GameSlug
   banners: BannerInfo[]
   progress: FetchProgress | null
 }
 
 /** 기록이 많으면 수십 초 걸리므로 어느 배너를 몇 페이지째 읽는지 보여준다 */
-export function ProgressCard({ banners, progress }: Props) {
+export function ProgressCard({ game, banners, progress }: Props) {
+  const guide = GUIDES[game]
   const current = progress?.bannerIndex ?? 0
   const count = progress?.bannerCount ?? banners.length
   // 배너 안에서는 페이지 수를 미리 모르므로 페이지가 늘수록 천천히 차오르게 한다
@@ -32,14 +35,12 @@ export function ProgressCard({ banners, progress }: Props) {
                 {state === 'done' ? '✓' : step}
               </span>
               <span>{banner.label}</span>
-              {state === 'active' && progress && <span className="step-note">{progress.page}페이지째</span>}
+              {state === 'active' && progress && guide.paged && <span className="step-note">{progress.page}페이지째</span>}
             </li>
           )
         })}
       </ol>
-      <p className="hint">
-        호요버스 서버가 요청을 막지 않도록 한 페이지씩 천천히 읽어요. 기록이 많으면 1분 가까이 걸릴 수 있어요.
-      </p>
+      <p className="hint">{guide.fetchNote}</p>
     </section>
   )
 }

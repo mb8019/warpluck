@@ -16,8 +16,18 @@ import io.github.mb8019.warpluck.game.ItemKind;
 public record WarpLuckProperties(
         Map<String, List<StandardItem>> standardPools,
         Hoyo hoyo,
+        Kuro kuro,
         Ai ai,
         Enka enka) {
+
+    /**
+     * 명조 튜닝 기록 API. 기록 링크의 호스트가 아니라 이 주소로만 요청한다 (링크 값은 요청 본문에만 쓴다).
+     *
+     * @param globalApi 글로벌 서버 (테스트에서 가짜 서버로 바꿀 수 있게 설정으로 둔다)
+     * @param chinaApi  중국 서버
+     */
+    public record Kuro(String globalApi, String chinaApi) {
+    }
 
     /**
      * UID 공개 프로필(닉네임·레벨) 조회. 뽑기 기록은 주지 않는다.

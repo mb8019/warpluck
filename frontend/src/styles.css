@@ -48,6 +48,12 @@
   --on-accent: #171b04;
 }
 
+:root[data-game='wuwa'] {
+  --accent: #6ad3c6;
+  --accent-strong: #45bfb0;
+  --on-accent: #04201c;
+}
+
 /* 밝은 화면: html[data-theme]은 index.html·theme.ts가 OS 설정이나 오른쪽 위 버튼으로 정한다 */
 :root[data-theme='light'] {
   --bg: #f3f4f9;
@@ -84,6 +90,12 @@
 :root[data-theme='light'][data-game='zzz'] {
   --accent: #566600;
   --accent-strong: #485600;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='light'][data-game='wuwa'] {
+  --accent: #00706a;
+  --accent-strong: #005f5a;
   --on-accent: #ffffff;
 }
 
@@ -379,8 +391,15 @@ pre {
 /* 게임 선택 */
 .game-switcher {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+}
+
+/* 게임 4개: 태블릿·휴대폰에서는 2 × 2로 놓아 이름이 여러 줄로 쪼개지지 않게 한다 */
+@media (max-width: 760px) {
+  .game-switcher {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .game-tab {
