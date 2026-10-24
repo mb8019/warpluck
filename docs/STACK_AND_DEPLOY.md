@@ -103,7 +103,7 @@
 
 | 값 | 기본 | 뜻 |
 |---|---|---|
-| `warpluck.hoyo.requests-per-minute` | 5 | IP당 분당 URL 불러오기 횟수 |
+| `warpluck.hoyo.requests-per-minute` | 10 | IP당 분당 URL 불러오기 횟수 (세 게임 한 번에 불러오기는 3번으로 센다) |
 | `warpluck.hoyo.page-delay` | 300ms | 호요버스 페이지 사이 간격 (너무 줄이면 호요버스가 막아요) |
 | `warpluck.ai.requests-per-minute` | 10 | IP당 분당 AI 해설 새로 만들기 횟수 |
 | (코드 고정) | 30 / 10 | IP당 분당 UID 조회 / 파일 가져오기 횟수 |

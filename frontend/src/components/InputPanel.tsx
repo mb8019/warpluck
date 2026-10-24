@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { BETA, HOYO_GAMES, hoyoLinksIn } from '../batch'
 import { josa } from '../format'
 import { GUIDES, scriptCommand } from '../games'
 import type { GameInfo } from '../types'
@@ -14,6 +15,16 @@ interface Props {
   onDemo: () => void
   /** URL·파일 탭의 실행 버튼 이름 (운 분석: 분석하기, 가챠 기록: 기록 불러오기) */
   submitLabel: string
+}
+
+const ALL_HOYO_KEY = 'warpluck.hoyoAll'
+
+function storedAllHoyo(): boolean {
+  try {
+    return localStorage.getItem(ALL_HOYO_KEY) === '1'
+  } catch {
+    return false
+  }
 }
 
 const TABS: [Mode, string][] = [
@@ -34,7 +45,23 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
   const [file, setFile] = useState<File | null>(null)
   const [fullHistory, setFullHistory] = useState(false)
   const [copied, setCopied] = useState(false)
-  const command = scriptCommand(game.slug)
+  // 세 게임 한 번에 불러오기는 베타(?beta)에서만 보인다
+  const hoyo = BETA && HOYO_GAMES.includes(game.slug)
+  /** 호요버스 세 게임 URL을 한 번에 찾는 명령을 보여 줄지 (다른 게임으로 바꿔도 유지) */
+  const [allHoyo, setAllHoyo] = useState(storedAllHoyo)
+  const together = hoyo && allHoyo
+  const command = scriptCommand(together ? 'hoyo' : game.slug)
+  // 두 게임 이상의 URL을 붙여넣으면 게임마다 따로 불러온다 (App의 analyzeUrl과 같은 판단)
+  const linkCount = hoyo && mode === 'url' ? hoyoLinksIn(url).length : 0
+
+  const toggleAllHoyo = (checked: boolean) => {
+    setAllHoyo(checked)
+    try {
+      localStorage.setItem(ALL_HOYO_KEY, checked ? '1' : '0')
+    } catch {
+      // 저장소를 못 쓰면 이번에만
+    }
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -59,7 +86,10 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
       <span>
         첫 {game.pullTerm}부터 기록이 다 있어요
         <span className="muted"> · 계정을 만든 지 {guide.retention} 이내라면 체크</span>
-        <span className="checkbox-note">UID로 저장한 계정은 한 번 체크해 저장하면 다음부터 체크하지 않아도 유지돼요.</span>
+        <span className="checkbox-note">
+          UID로 저장한 계정은 한 번 체크해 저장하면 다음부터 체크하지 않아도 유지돼요.
+          {linkCount > 1 && ` 여러 게임을 한 번에 불러오면 이 체크는 ${game.label}에만 적용돼요.`}
+        </span>
       </span>
     </label>
   )
@@ -100,12 +130,31 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
         <form className="tab-body" onSubmit={submit}>
           {mode === 'url' && (
             <>
+              {hoyo && (
+                <label className="checkbox" htmlFor="all-hoyo">
+                  <input id="all-hoyo" type="checkbox" checked={allHoyo} onChange={(event) => toggleAllHoyo(event.target.checked)} />
+                  <span>
+                    원신·스타레일·젠레스를 한 번에 불러오기
+                    <span className="muted"> · 세 게임의 URL을 한꺼번에 찾아서 게임마다 따로 불러와요</span>
+                  </span>
+                </label>
+              )}
               <ol className="steps">
                 <li>
-                  PC에서 {josa(game.label, '을', '를')} 켜고 <b>{guide.historyPlace}</b>을 한 번 열어 주세요.
+                  {together ? (
+                    <>
+                      PC에서 불러올 게임을 켜고 기록 화면을 한 번씩 열어 주세요 (원신 <b>기원 기록</b>, 스타레일 <b>워프 기록</b>,
+                      젠레스 <b>변조 기록</b>). 설치하지 않은 게임은 건너뛰어요.
+                    </>
+                  ) : (
+                    <>
+                      PC에서 {josa(game.label, '을', '를')} 켜고 <b>{guide.historyPlace}</b>을 한 번 열어 주세요.
+                    </>
+                  )}
                 </li>
                 <li>
-                  PowerShell을 열고 아래 명령을 붙여넣어 실행하면 기록 URL이 클립보드에 복사돼요. 명령은 이 사이트의 최신{' '}
+                  PowerShell을 열고 아래 명령을 붙여넣어 실행하면 {together ? '찾은 게임의 기록 URL이 한꺼번에' : '기록 URL이'}{' '}
+                  클립보드에 복사돼요. 명령은 이 사이트의 최신{' '}
                   <a href="/get-gacha-url.ps1" download>
                     URL 추출 스크립트
                   </a>
@@ -118,7 +167,7 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
                   </div>
                 </li>
                 <li>
-                  아래 칸에 붙여넣고 {submitLabel}를 눌러 주세요.
+                  아래 칸에 붙여넣고 {submitLabel}를 눌러 주세요.{together && ' URL이 여러 개면 게임마다 따로 불러와요.'}
                 </li>
               </ol>
               <label className="field-label" htmlFor="gacha-url">
@@ -183,7 +232,7 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
             className="primary"
             disabled={busy || (mode === 'url' ? !url.trim() : mode === 'uid' ? uid.length < 6 : !file)}
           >
-            {busy ? '불러오는 중…' : mode === 'uid' ? 'UID로 보기' : submitLabel}
+            {busy ? '불러오는 중…' : mode === 'uid' ? 'UID로 보기' : linkCount > 1 ? `${linkCount}개 게임 한 번에 ${submitLabel}` : submitLabel}
           </button>
         </form>
       )}

@@ -1603,4 +1603,58 @@ button.more {
   font-size: 0.85rem;
   color: var(--faint);
   font-variant-numeric: tabular-nums;
+
+/* 호요버스 게임 여러 개를 한 번에 불러오기 */
+.batch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.batch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.batch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.batch-name {
+  min-width: 6em;
+  font-weight: 700;
+}
+
+.batch-name a {
+  color: var(--accent);
+}
+
+.batch-status {
+  flex: 1 1 16em;
+  min-width: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.batch-row.done .batch-status:not(.error) {
+  color: var(--text);
+}
+
+.batch-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.batch-save .hint {
+  flex: 1 1 20em;
 }

@@ -108,10 +108,14 @@ export const GAME_ORDER: GameSlug[] = ['genshin', 'starrail', 'zzz', 'wuwa']
  * 내려받은 옛 파일이 남아 있어도 늘 최신판이 돈다. 스크립트는 exit 하지 않아서 창이 닫히지 않는다.
  * 새 PowerShell을 띄우지 않는다: "powershell -ExecutionPolicy Bypass -Command (내려받아 실행)" 모양은 백신이 막는다.
  * 명령으로 만든 스크립트 블록은 실행 정책의 적용을 받지 않아서 Bypass도 필요 없다.
+ * 'hoyo'는 원신·스타레일·젠레스 URL을 한 번에 찾아 한 줄에 하나씩 복사하는 별도 스크립트(베타)를 돌린다.
+ * 한 게임용 스크립트와 파일을 나눠서, 베타에 문제가 있어도 기존 명령은 영향을 받지 않는다.
  */
-export const scriptCommand = (slug: GameSlug, origin = window.location.origin) =>
+export const scriptCommand = (slug: GameSlug | 'hoyo', origin = window.location.origin) =>
   `[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor 3072; ` +
-  `& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('${origin}/get-gacha-url.ps1'))) ${slug}`
+  (slug === 'hoyo'
+    ? `& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('${origin}/get-gacha-url-hoyo.ps1')))`
+    : `& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('${origin}/get-gacha-url.ps1'))) ${slug}`)
 
 export function isGameSlug(value: string): value is GameSlug {
   return (GAME_ORDER as string[]).includes(value)

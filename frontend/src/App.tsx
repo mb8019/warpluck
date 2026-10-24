@@ -10,8 +10,10 @@ import {
   startAnalysis,
   waitForJob,
 } from './api'
+import { BETA, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
+import { BatchCard } from './components/BatchCard'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
 import { PageIcon, PageNav, PAGES, pageHash, type Page } from './components/Navigation'
@@ -77,6 +79,8 @@ export default function App() {
   const [theme, toggleTheme] = useTheme()
   /** UID로 본 공개 프로필 (기록이 없는 UID도 프로필은 보여준다) */
   const [lookup, setLookup] = useState<{ uid: string; player: PlayerView } | null>(null)
+  /** 호요버스 게임 여러 개를 한 번에 불러온 결과. 게임을 바꿔도 남아서, 그 게임 결과를 다시 받지 않고 보여 준다 */
+  const [batch, setBatch] = useState<BatchEntry[] | null>(null)
   // 게임을 바꾸면 이전 요청의 결과가 늦게 와도 무시한다
   const generation = useRef(0)
 
@@ -154,6 +158,9 @@ export default function App() {
     // 주소의 #게임 이 바뀌면 불러오는 중에도 여기로 온다
     clearResults()
     setSlug(next)
+    // 한 번에 불러온 게임이면 받아 둔 결과를 바로 보여 준다
+    const loaded = batch?.find((entry) => entry.game === next && entry.status === 'done')?.job
+    if (loaded?.report) void showReport(loaded.report, { kind: 'url', job: loaded }, generation.current)
   }
 
   selectGameRef.current = selectGame
@@ -169,6 +176,7 @@ export default function App() {
     const hash = pageHash(slug, 'luck')
     if (window.location.hash !== hash) history.pushState(null, '', hash)
     clearResults()
+    setBatch(null)
     setPage('luck')
     window.scrollTo({ top: 0 })
   }
@@ -197,6 +205,7 @@ export default function App() {
     setReport(null)
     setSource(null)
     setLookup(null)
+    setBatch(null)
     try {
       const result = await load(token)
       if (generation.current !== token || !result) return
@@ -212,7 +221,13 @@ export default function App() {
     }
   }
 
-  const analyzeUrl = (url: string, fullHistory: boolean) =>
+  const analyzeUrl = (url: string, fullHistory: boolean) => {
+    // 베타가 아니면 URL을 여러 개 붙여넣어도 예전처럼 지금 게임 URL만 불러온다 (서버가 그 게임 URL을 골라 쓴다)
+    const links = BETA && HOYO_GAMES.includes(slug) ? hoyoLinksIn(url) : []
+    return links.length > 1 ? analyzeBatch(links, fullHistory) : analyzeOne(url, fullHistory)
+  }
+
+  const analyzeOne = (url: string, fullHistory: boolean) =>
     run(async (token) => {
       const current = () => generation.current === token
       const started = await startAnalysis(slug, url, fullHistory)
@@ -231,6 +246,67 @@ export default function App() {
       if (job.status === 'FAILED' || !job.report) throw new Error(job.error?.detail ?? '분석에 실패했어요.')
       return [job.report, { kind: 'url', job }]
     })
+
+  /**
+   * 게임마다 그 게임 URL로 작업을 동시에 돌린다 (게임마다 기록 서버가 달라서 서로 막지 않는다). 한 게임이 실패해도
+   * 나머지는 계속한다. 다 끝나면 지금 게임 결과를, 지금 게임이 없거나 실패했으면 처음 끝난 게임 결과를 보여 준다
+   */
+  const analyzeBatch = (links: { game: GameSlug; url: string }[], fullHistory: boolean) =>
+    run(async (token) => {
+      const current = () => generation.current === token
+      const update = (game: GameSlug, change: Partial<BatchEntry>) => {
+        if (current()) setBatch((entries) => entries?.map((entry) => (entry.game === game ? { ...entry, ...change } : entry)) ?? null)
+      }
+      setBatch(links.map(({ game }) => ({ game, status: 'running', progress: null, job: null, error: null, saveError: null })))
+      const jobs = await Promise.all(
+        links.map(async ({ game, url }): Promise<JobView | null> => {
+          try {
+            // "첫 뽑기부터 기록이 다 있어요"는 지금 게임 문구라 그 게임에만 쓴다 (보관 기간이 게임마다 다르다)
+            const started = await startAnalysis(game, url, game === slug && fullHistory)
+            update(game, { progress: started.progress })
+            const job = await waitForJob(started.id, (latest) => update(game, { progress: latest.progress }), current)
+            if (job.status === 'FAILED' || !job.report) {
+              update(game, { status: 'failed', error: job.error?.detail ?? '분석에 실패했어요.' })
+              return null
+            }
+            update(game, { status: 'done', job })
+            return job
+          } catch (e) {
+            update(game, { status: 'failed', error: (e as Error).message })
+            return null
+          }
+        }),
+      )
+      if (!current()) return null
+      const shown = jobs.find((job) => job?.game === slug) ?? jobs.find((job) => job !== null)
+      if (!shown?.report) return null
+      // 결과는 비어 있으니 clearResults 없이 게임만 바꾼다 (이 작업의 token이 그대로 살아 있어야 결과를 보여 준다)
+      if (shown.game !== slug) setSlug(shown.game)
+      return [shown.report, { kind: 'url', job: shown }]
+    })
+
+  /** 한 번에 불러온 게임 중 아직 저장하지 않은 게임을 차례로 UID로 저장한다 */
+  const saveAll = async () => {
+    const targets = (batch ?? []).flatMap((entry) =>
+      entry.status === 'done' && entry.job?.savable && !entry.job.saved ? [entry.job] : [],
+    )
+    const token = generation.current
+    setBusy(true)
+    setError(null)
+    for (const target of targets) {
+      try {
+        const job = await saveJob(target.id)
+        setBatch((entries) => entries?.map((entry) => (entry.job?.id === job.id ? { ...entry, job, saveError: null } : entry)) ?? null)
+        if (generation.current === token) {
+          setSource((shown) => (shown?.kind === 'url' && shown.job.id === job.id ? { kind: 'url', job } : shown))
+        }
+      } catch (e) {
+        const message = (e as Error).message
+        setBatch((entries) => entries?.map((entry) => (entry.job?.id === target.id ? { ...entry, saveError: message } : entry)) ?? null)
+      }
+    }
+    if (generation.current === token) setBusy(false)
+  }
 
   const viewUid = (uid: string) =>
     run(async (token) => {
@@ -253,6 +329,8 @@ export default function App() {
     setError(null)
     try {
       const job = await action(source.job.id)
+      // 한 번에 불러온 게임이면 그 목록의 저장 상태도 맞춘다
+      setBatch((entries) => entries?.map((entry) => (entry.job?.id === job.id ? { ...entry, job, saveError: null } : entry)) ?? null)
       if (generation.current === token) setSource({ kind: 'url', job })
     } catch (e) {
       if (generation.current === token) setError((e as Error).message)
@@ -341,6 +419,10 @@ export default function App() {
             <p className="card error" role="alert">
               {error}
             </p>
+          )}
+
+          {batch && page !== 'codes' && (
+            <BatchCard entries={batch} current={slug} page={page} busy={busy} onSaveAll={saveAll} />
           )}
 
           {fetching && game && page !== 'codes' && <ProgressCard game={game.slug} banners={game.banners} progress={progress} />}
