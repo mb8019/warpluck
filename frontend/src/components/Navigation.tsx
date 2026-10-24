@@ -8,15 +8,8 @@ export const PAGES: { page: Page; label: string }[] = [
   { page: 'codes', label: '리딤코드' },
 ]
 
-/** 리딤코드 목록이 있는 게임 (명조는 아직 없다) */
-export const CODE_GAMES: GameSlug[] = ['genshin', 'starrail', 'zzz']
-
-/** 리딤코드 화면은 세 게임 중 하나로 연다 */
-export const codesGame = (game: GameSlug): GameSlug => (CODE_GAMES.includes(game) ? game : 'genshin')
-
 /** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/codes = 리딤코드 */
-export const pageHash = (game: GameSlug, page: Page) =>
-  page === 'luck' ? `#${game}` : `#${page === 'codes' ? codesGame(game) : game}/${page}`
+export const pageHash = (game: GameSlug, page: Page) => (page === 'luck' ? `#${game}` : `#${game}/${page}`)
 
 export function PageIcon({ page }: { page: Page }) {
   if (page === 'codes') {

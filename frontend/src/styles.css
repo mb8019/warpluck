@@ -1598,3 +1598,9 @@ button.more {
 .codes .hint a {
   color: inherit;
 }
+
+.code-expiry {
+  font-size: 0.85rem;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}

@@ -14,7 +14,7 @@ import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
-import { CODE_GAMES, codesGame, PageIcon, PageNav, PAGES, pageHash, type Page } from './components/Navigation'
+import { PageIcon, PageNav, PAGES, pageHash, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
 import { InputPanel } from './components/InputPanel'
 import { ProfileCard } from './components/ProfileCard'
@@ -39,13 +39,12 @@ import type {
 
 const STORAGE_KEY = 'warpluck.game'
 
-/** 주소의 #게임, #게임/records, #게임/codes 를 읽는다. 모르는 값이면 null. 리딤코드가 없는 게임(명조)은 원신 코드로 */
+/** 주소의 #게임, #게임/records, #게임/codes 를 읽는다. 모르는 값이면 null */
 function parseHash(): { game: GameSlug; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isGameSlug(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: 'luck' }
-  if (page === 'codes') return { game: codesGame(game), page: 'codes' }
-  return page === 'records' ? { game, page: 'records' } : null
+  return page === 'records' || page === 'codes' ? { game, page } : null
 }
 
 function initialGame(): GameSlug {
@@ -158,11 +157,6 @@ export default function App() {
   }
 
   selectGameRef.current = selectGame
-
-  // 리딤코드 화면은 호요버스 세 게임만 있다: 명조를 보던 중에 넘어오면 원신 코드를 연다
-  useEffect(() => {
-    if (page === 'codes' && !CODE_GAMES.includes(slug)) selectGameRef.current('genshin')
-  }, [page, slug])
 
   /**
    * 로고: 지금 게임의 운 분석 첫 화면으로. 주소는 직접 새 항목으로 쌓는다: 링크 이동에 맡기면 화면을 먼저 바꾸는 사이
@@ -318,7 +312,6 @@ export default function App() {
             selected={slug}
             disabled={busy && page !== 'codes'}
             onSelect={selectGame}
-            only={page === 'codes' ? CODE_GAMES : undefined}
           />
 
           {!game && !gamesError && <p className="card muted">게임 목록을 불러오는 중이에요…</p>}
@@ -329,7 +322,7 @@ export default function App() {
             </p>
           )}
 
-          {page === 'codes' && game && CODE_GAMES.includes(game.slug) && <CodesPanel game={game} />}
+          {page === 'codes' && game && <CodesPanel game={game} />}
 
           {game && page !== 'codes' && (
             <InputPanel

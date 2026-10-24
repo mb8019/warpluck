@@ -460,16 +460,15 @@ class GameControllerTest {
 
     @Test
     void redeemCodesPerGame() throws Exception {
-        // 목록 받기는 꺼 두었다 (실제 커뮤니티 API를 부르지 않게): 호요버스 게임은 지원, 명조는 아직 없음
-        mockMvc.perform(get("/api/games/genshin/codes"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.game").value("genshin"))
-                .andExpect(jsonPath("$.supported").value(true))
-                .andExpect(jsonPath("$.codes", hasSize(0)))
-                .andExpect(jsonPath("$.checkedAt").value(nullValue()));
-        mockMvc.perform(get("/api/games/wuwa/codes"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.supported").value(false));
+        // 목록 받기는 꺼 두었다 (실제 커뮤니티 목록을 부르지 않게): 네 게임 모두 지원
+        for (String game : List.of("genshin", "starrail", "zzz", "wuwa")) {
+            mockMvc.perform(get("/api/games/" + game + "/codes"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.game").value(game))
+                    .andExpect(jsonPath("$.supported").value(true))
+                    .andExpect(jsonPath("$.codes", hasSize(0)))
+                    .andExpect(jsonPath("$.checkedAt").value(nullValue()));
+        }
         mockMvc.perform(get("/api/games/nope/codes")).andExpect(status().isNotFound());
     }
 }

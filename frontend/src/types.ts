@@ -151,11 +151,12 @@ export type ResultSource =
   | { kind: 'file' }
   | { kind: 'demo' }
 
-/** 리딤코드 목록 (원신·스타레일·젠레스). checkedAt이 null이면 아직 받아 오지 못한 것 */
+/** 리딤코드 목록. checkedAt이 null이면 아직 받아 오지 못한 것 */
 export interface RedeemCodes {
   game: GameSlug
   supported: boolean
-  codes: { code: string; rewards: string[]; redeemUrl: string }[]
+  /** redeemUrl: 공식 교환 페이지 (명조는 게임 안에서만 교환해서 null), expiresAt: 목록이 만료일을 알려 줄 때만 */
+  codes: { code: string; rewards: string[]; redeemUrl: string | null; expiresAt: string | null }[]
   checkedAt: string | null
   stale: boolean
 }

@@ -14,7 +14,16 @@ function checkedLabel(checkedAt: string): string {
   return `${Math.round(minutes / 60)}시간 전 확인`
 }
 
-function CodeRow({ code, rewards, redeemUrl }: RedeemCodes['codes'][number]) {
+/**
+ * "10월 30일까지". 날짜만 아는 목록은 서버가 그날 끝(UTC)으로 바꿔 주므로 1ms 앞의 UTC 날짜를 보여 준다
+ * (한국 시간으로 바꾸면 다음 날로 보인다)
+ */
+function expiryLabel(expiresAt: string): string {
+  const date = new Date(new Date(expiresAt).getTime() - 1)
+  return `${date.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', timeZone: 'UTC' })}까지`
+}
+
+function CodeRow({ code, rewards, redeemUrl, expiresAt }: RedeemCodes['codes'][number]) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -30,14 +39,17 @@ function CodeRow({ code, rewards, redeemUrl }: RedeemCodes['codes'][number]) {
       <div className="code-main">
         <code className="code-value">{code}</code>
         {rewards.length > 0 && <span className="code-rewards">{rewards.join(' · ')}</span>}
+        {expiresAt && <span className="code-expiry">{expiryLabel(expiresAt)}</span>}
       </div>
       <div className="code-actions">
         <button type="button" className="ghost" onClick={copy} aria-label={`${code} 복사`}>
           {copied ? '복사됨' : '복사'}
         </button>
-        <a className="code-redeem" href={redeemUrl} target="_blank" rel="noreferrer" aria-label={`${code} 공식 페이지에서 교환 (새 창)`}>
-          교환하기
-        </a>
+        {redeemUrl && (
+          <a className="code-redeem" href={redeemUrl} target="_blank" rel="noreferrer" aria-label={`${code} 공식 페이지에서 교환 (새 창)`}>
+            교환하기
+          </a>
+        )}
       </div>
     </li>
   )
@@ -45,6 +57,8 @@ function CodeRow({ code, rewards, redeemUrl }: RedeemCodes['codes'][number]) {
 
 /** 리딤코드 목록. 서버가 커뮤니티 목록을 30분마다 다시 받아서, 새 코드는 들어오고 만료된 코드는 빠진다 */
 export function CodesPanel({ game }: Props) {
+  // 명조(쿠로 게임즈)는 웹 교환 페이지가 없어서 게임 안에서 입력한다
+  const inGame = game.slug === 'wuwa'
   const [data, setData] = useState<RedeemCodes | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -84,18 +98,29 @@ export function CodesPanel({ game }: Props) {
           ))}
         </ul>
       )}
-      <p className="hint">
-        <b>교환하기</b>를 누르면 호요버스 공식 교환 페이지가 코드가 채워진 채로 열려요. 로그인하고 서버를 고른 뒤 교환하면 돼요.
-        일부 코드는 특정 서버(예: 아시아)에서만 쓸 수 있어요. 목록은{' '}
-        <a href="https://github.com/seriaati/hoyo-codes" target="_blank" rel="noreferrer">
-          hoyo-codes
-        </a>
-        와{' '}
-        <a href="https://github.com/torikushiii/hoyoverse-api" target="_blank" rel="noreferrer">
-          hoyoverse-api
-        </a>
-        에서 모아요.
-      </p>
+      {inGame ? (
+        <p className="hint">
+          명조 코드는 웹에서 교환할 수 없어요. <b>복사</b>한 뒤 게임 안 <b>설정 → 기타 설정 → 리딤 코드</b>에 붙여넣어 교환해요.
+          대소문자를 구분하니 복사해서 붙여넣는 게 안전해요. 목록은{' '}
+          <a href="https://github.com/thomasttrr/wuwa-today" target="_blank" rel="noreferrer">
+            wuwa-today
+          </a>
+          에서 모아요 (두 곳 이상에서 확인한 코드만 올라와요).
+        </p>
+      ) : (
+        <p className="hint">
+          <b>교환하기</b>를 누르면 호요버스 공식 교환 페이지가 코드가 채워진 채로 열려요. 로그인하고 서버를 고른 뒤 교환하면 돼요.
+          일부 코드는 특정 서버(예: 아시아)에서만 쓸 수 있어요. 목록은{' '}
+          <a href="https://github.com/seriaati/hoyo-codes" target="_blank" rel="noreferrer">
+            hoyo-codes
+          </a>
+          와{' '}
+          <a href="https://github.com/torikushiii/hoyoverse-api" target="_blank" rel="noreferrer">
+            hoyoverse-api
+          </a>
+          에서 모아요.
+        </p>
+      )}
     </section>
   )
 }
