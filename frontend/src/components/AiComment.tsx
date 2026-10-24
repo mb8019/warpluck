@@ -16,7 +16,7 @@ export function AiComment({ comment, loading, error }: Props) {
   return (
     <section className="card ai-comment" aria-live="polite">
       <div className="card-head">
-        <h2>AI 코멘트</h2>
+        <h2>해설</h2>
         {comment && <span className="badge subtle">{SOURCE_LABEL[comment.source]}</span>}
       </div>
       {loading && <p className="muted typing">해설을 쓰는 중…</p>}

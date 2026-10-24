@@ -1,24 +1,23 @@
-/* 어두운 화면이 기본, 밝은 화면은 OS 설정을 따른다. 강조색은 게임마다 다르다 (html[data-game]) */
+/* 어두운 화면이 기본, 밝은 화면은 OS 설정을 따른다. 강조색은 게임마다 다르고 링크·선택 표시에만 쓴다 (html[data-game]) */
 :root {
-  --bg: #0c0f1d;
-  --bg-glow: #1c2350;
-  --surface: #151a2d;
-  --surface-2: #1e2540;
-  --border: #2d3660;
-  --text: #f0f2fb;
-  --muted: #b6bedc;
-  --faint: #a3acce;
+  --bg: #111214;
+  --surface: #17181b;
+  --surface-2: #202125;
+  --border: #2c2e33;
+  --text: #ececee;
+  --muted: #a6a7ad;
+  --faint: #9a9ba2;
   --accent: #c4a8ff;
   --accent-strong: #a983ff;
   --on-accent: #170f2e;
-  --great: #ffd36b;
-  --good: #6fe3b2;
-  --fair: #8db7ff;
-  --poor: #f7ad70;
-  --bad: #ff8794;
-  --rarity-top: #f5c562;
-  --rarity-second: #c3a0ff;
-  --radius: 16px;
+  --great: #e5be5c;
+  --good: #63c495;
+  --fair: #86a9dc;
+  --poor: #dc9d62;
+  --bad: #e5808b;
+  --rarity-top: #e0b45a;
+  --rarity-second: #b39ae6;
+  --radius: 8px;
   color-scheme: dark;
   /* 본문은 함께 배포하는 Pretendard(src/assets/fonts), 없으면 OS 기본 한글 글꼴 */
   font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo',
@@ -56,15 +55,14 @@
 
 /* 밝은 화면: html[data-theme]은 index.html·theme.ts가 OS 설정이나 오른쪽 위 버튼으로 정한다 */
 :root[data-theme='light'] {
-  --bg: #f3f4f9;
-  --bg-glow: #e3e0fb;
+  --bg: #f6f6f7;
   --surface: #ffffff;
-  --surface-2: #eef0f7;
-  --border: #d3d8ea;
-  --text: #12162a;
-  --muted: #444c6c;
-  --faint: #565e7e;
-  --great: #9a6a00;
+  --surface-2: #f0f0f2;
+  --border: #dcdce0;
+  --text: #18181b;
+  --muted: #4f5057;
+  --faint: #5b5c63;
+  --great: #855c00;
   --good: #076a45;
   --fair: #2a59bd;
   --poor: #ad520c;
@@ -114,7 +112,7 @@ body {
   margin: 0;
   min-height: 100vh;
   color: var(--text);
-  background: radial-gradient(1100px 520px at 50% -180px, var(--bg-glow), transparent), var(--bg);
+  background: var(--bg);
   /* 한글이 음절 중간에서 줄바꿈되지 않게 */
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -145,26 +143,25 @@ pre {
   font-family: var(--mono);
 }
 
-.hero h1 {
-  margin: 4px 0 8px;
-  font-size: clamp(2.4rem, 7vw, 3.4rem);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+.intro h1 {
+  margin: 0 0 4px;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .lead {
   margin: 0;
   max-width: 62ch;
   color: var(--muted);
-  font-size: 1.05rem;
 }
 
+/* 카드 위 작은 제목 (게임 이름 · UID) */
 .eyebrow {
   margin: 0;
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .muted {
@@ -187,7 +184,8 @@ pre {
 
 .card h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
+  font-weight: 700;
 }
 
 .card-head {
@@ -225,23 +223,16 @@ pre {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
+  padding: 6px 12px;
   color: var(--text);
-  font-size: 1.35rem;
-  font-weight: 900;
+  font-size: 1.2rem;
+  font-weight: 800;
   letter-spacing: -0.02em;
   text-decoration: none;
 }
 
 .brand:hover {
-  background: var(--surface-2);
-}
-
-.brand-mark {
   color: var(--accent);
-  font-size: 1.05em;
 }
 
 .side-nav {
@@ -254,8 +245,8 @@ pre {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 9px 12px;
+  border-radius: 6px;
   color: var(--muted);
   font-weight: 600;
   text-decoration: none;
@@ -268,7 +259,7 @@ pre {
 }
 
 .nav-item[aria-current='page'] {
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  background: var(--surface-2);
   color: var(--text);
 }
 
@@ -310,8 +301,7 @@ pre {
   gap: 12px;
   min-height: 56px;
   padding: 8px 20px;
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 
@@ -337,8 +327,8 @@ pre {
   width: 40px;
   height: 40px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
+  border-radius: 6px;
+  background: transparent;
   color: var(--text);
   cursor: pointer;
 }
@@ -357,70 +347,56 @@ pre {
   stroke-linejoin: round;
 }
 
-.hero {
-  padding: clamp(28px, 6vw, 52px) clamp(18px, 4vw, 40px);
-  text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 20px;
+.intro {
+  padding-top: 8px;
 }
 
-.hero .lead {
-  margin-inline: auto;
-}
-
-/* 운 분석 ↔ 가챠 기록 바로가기 */
+/* 운 분석 ↔ 가챠 기록 바로가기: 평범한 글자 링크 */
 .cross-link {
   align-self: flex-start;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+  gap: 6px;
   color: var(--accent);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
 }
 
 .cross-link:hover {
-  background: var(--surface-2);
+  text-decoration: underline;
 }
 
-/* 게임 선택 */
-.game-switcher {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-}
-
-/* 게임 4개: 태블릿·휴대폰에서는 2 × 2로 놓아 이름이 여러 줄로 쪼개지지 않게 한다 */
-@media (max-width: 760px) {
-  .game-switcher {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* 밑줄 탭 (게임 선택·입력 방법): 한 줄로 두고 넘치면 옆으로 민다.
+   바닥 선은 안쪽 그림자로 그려서, 옆으로 밀리는 칸 안에서도 선택 밑줄이 잘리지 않고 그 위에 겹친다 */
+.game-switcher,
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--border);
 }
 
 .game-tab {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-shrink: 0;
   min-width: 0;
-  padding: 14px 16px;
-  border: 2px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text);
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
   font: inherit;
-  text-align: left;
+  font-weight: 600;
   cursor: pointer;
 }
 
+.game-tab:hover:not(:disabled) {
+  color: var(--text);
+}
+
 .game-tab[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--surface-2);
+  border-bottom-color: var(--accent);
+  color: var(--text);
 }
 
 .game-tab:disabled {
@@ -428,42 +404,12 @@ pre {
   cursor: not-allowed;
 }
 
-.game-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--faint);
-}
-
-.game-tab[aria-pressed='true'] .game-dot {
-  background: var(--accent);
-}
-
-.game-name {
-  font-weight: 800;
-  font-size: 1.05rem;
-}
-
-.game-term {
-  font-size: 0.85rem;
-  color: var(--muted);
-}
-
-/* 입력 */
-.tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  background: var(--surface-2);
-  border-radius: 12px;
-}
-
 .tab {
+  flex-shrink: 0;
   min-width: 0;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 9px;
-  padding: 10px 6px;
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -472,10 +418,13 @@ pre {
   cursor: pointer;
 }
 
-.tab.active {
-  background: var(--surface);
+.tab:hover {
   color: var(--text);
-  box-shadow: 0 0 0 1px var(--border);
+}
+
+.tab.active {
+  border-bottom-color: var(--text);
+  color: var(--text);
 }
 
 .tab-body {
@@ -509,7 +458,8 @@ pre {
   margin-top: 8px;
   padding: 8px 10px;
   background: var(--surface-2);
-  border-radius: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
 
 .command code {
@@ -524,17 +474,17 @@ pre {
 }
 
 .field-label {
-  font-weight: 700;
+  font-weight: 600;
   margin-bottom: -6px;
 }
 
 textarea,
 .text-input {
   width: 100%;
-  padding: 12px 14px;
-  border-radius: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
   border: 1px solid var(--border);
-  background: var(--surface-2);
+  background: var(--bg);
   color: var(--text);
   font: 0.9rem var(--mono);
 }
@@ -581,12 +531,12 @@ a:focus-visible {
 button.primary {
   align-self: flex-start;
   border: 0;
-  border-radius: 12px;
-  padding: 13px 24px;
+  border-radius: 6px;
+  padding: 10px 20px;
   background: var(--accent);
   color: var(--on-accent);
   font: inherit;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -602,7 +552,7 @@ button.primary:disabled {
 button.ghost,
 button.danger {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 6px 12px;
   background: transparent;
   color: var(--text);
@@ -660,9 +610,9 @@ button.danger {
 .step-mark {
   display: inline-grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
   border: 1px solid currentColor;
   font-size: 0.8rem;
   flex-shrink: 0;
@@ -704,18 +654,20 @@ button.danger {
   font-size: 0.9rem;
 }
 
-.summary-percent {
-  margin: 6px 0 4px;
-  font-size: clamp(2.8rem, 11vw, 4.2rem);
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+/* 큰 숫자는 본문색으로 둔다. 운 좋고 나쁨은 옆의 작은 글자(등급)만 색으로 알린다 */
+.summary .summary-percent {
+  margin: 8px 0 2px;
+  color: var(--text);
+  font-size: clamp(2.4rem, 9vw, 3.2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .summary-sentence {
   margin: 0 0 18px;
-  font-size: 1.1rem;
-  font-weight: 600;
+  color: var(--muted);
 }
 
 .summary-empty {
@@ -727,54 +679,61 @@ button.danger {
   margin-bottom: 18px;
 }
 
+/* 0~100% 눈금: 회색 선 위에 내 위치만 세로 막대로 찍는다 (가운데 = 평균) */
 .scale-track {
   position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.scale-track::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  width: 1px;
   height: 12px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--great), var(--good) 25%, var(--fair) 50%, var(--poor) 75%, var(--bad));
-  opacity: 0.9;
+  background: var(--faint);
 }
 
 .scale-marker {
   position: absolute;
   top: 50%;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 4px solid var(--surface);
-  background: currentColor;
+  width: 4px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--text);
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 2px currentColor;
 }
 
 .scale-labels {
   display: flex;
   justify-content: space-between;
-  margin-top: 6px;
-  font-size: 0.9rem;
-  font-weight: 600;
+  margin-top: 8px;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
+/* 숫자 묶음: 칸마다 색을 깔지 않고 위쪽 선과 간격으로만 나눈다 */
 .summary-stats,
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0 20px;
   margin: 0;
+  border-top: 1px solid var(--border);
 }
 
 .summary-stats div,
 .stats div {
-  background: var(--surface-2);
-  border-radius: 12px;
-  padding: 10px 14px;
+  padding: 10px 0 0;
   min-width: 0;
 }
 
 .summary-stats dt,
 .stats dt {
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   color: var(--muted);
 }
 
@@ -782,7 +741,7 @@ button.danger {
 .stats dd {
   margin: 2px 0 0;
   font-size: 1.1rem;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -794,25 +753,23 @@ button.danger {
   color: var(--muted);
 }
 
+/* 등급·상위 %: 테두리 알약 없이 색 글자만 */
 .badge {
   flex-shrink: 0;
-  padding: 3px 12px;
-  border-radius: 999px;
-  font-size: 0.9rem;
-  font-weight: 800;
-  border: 2px solid currentColor;
+  font-size: 0.95rem;
+  font-weight: 700;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .badge.large {
-  font-size: 1.05rem;
-  padding: 4px 14px;
+  font-size: 1.1rem;
 }
 
 .badge.subtle {
-  border-width: 1px;
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
+  font-size: 0.85rem;
 }
 
 .great {
@@ -844,8 +801,8 @@ button.danger {
 
 .profile-name {
   margin: 4px 0 0;
-  font-size: 1.6rem;
-  font-weight: 900;
+  font-size: 1.4rem;
+  font-weight: 700;
 }
 
 .profile-meta {
@@ -858,7 +815,7 @@ button.danger {
 .profile-empty {
   margin: 0;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: 6px;
   background: var(--surface-2);
 }
 
@@ -869,11 +826,7 @@ button.danger {
   justify-content: space-between;
   align-items: center;
   gap: 14px;
-  border-color: var(--accent);
-}
-
-.save-panel.saved {
-  border-style: dashed;
+  border-left: 3px solid var(--accent);
 }
 
 .save-text {
@@ -898,8 +851,7 @@ button.danger {
 
 /* AI 코멘트 */
 .comment-text {
-  margin: 12px 0 0;
-  font-size: 1.08rem;
+  margin: 10px 0 0;
   line-height: 1.75;
   max-width: 70ch;
 }
@@ -932,13 +884,16 @@ button.danger {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
+  padding: 6px 12px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
+  border-radius: 6px;
   color: var(--text);
   text-decoration: none;
-  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.banner-index a:hover {
+  background: var(--surface-2);
 }
 
 .banner-index a b {
@@ -971,7 +926,8 @@ button.danger {
 
 .banner h3 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.1rem;
+  font-weight: 700;
 }
 
 .banner-verdict {
@@ -995,7 +951,8 @@ button.danger {
 }
 
 .current-pity-text b {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1007,8 +964,8 @@ button.danger {
 .pity-bar {
   position: relative;
   display: block;
-  height: 10px;
-  border-radius: 999px;
+  height: 6px;
+  border-radius: 3px;
   background: var(--surface-2);
   overflow: hidden;
 }
@@ -1046,9 +1003,9 @@ button.danger {
 
 .swatch {
   display: inline-block;
-  width: 14px;
-  height: 8px;
-  border-radius: 999px;
+  width: 12px;
+  height: 6px;
+  border-radius: 3px;
   background: currentColor;
 }
 
@@ -1111,8 +1068,8 @@ button.danger {
 .pull-pity {
   grid-area: pity;
   text-align: right;
-  font-size: 1.05rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1133,30 +1090,33 @@ button.danger {
 .tag {
   flex-shrink: 0;
   white-space: nowrap;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 0.8rem;
-  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
   line-height: 1.4;
   background: var(--surface-2);
   color: var(--muted);
   border: 1px solid transparent;
 }
 
-/* 판정 태그는 글자색과 같은 계열의 옅은 배경을 깔아 한눈에 구분되게 한다 */
+/* 판정 태그는 같은 계열 색의 테두리로만 구분한다 */
 .tag.won {
   color: var(--good);
-  background: color-mix(in srgb, var(--good) 16%, transparent);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--good) 55%, transparent);
 }
 
 .tag.lost {
   color: var(--bad);
-  background: color-mix(in srgb, var(--bad) 16%, transparent);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--bad) 55%, transparent);
 }
 
 .tag.guaranteed {
   color: var(--fair);
-  background: color-mix(in srgb, var(--fair) 16%, transparent);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--fair) 55%, transparent);
 }
 
 .tag.unknown {
@@ -1184,8 +1144,8 @@ button.more {
 }
 
 .meter {
-  height: 10px;
-  border-radius: 999px;
+  height: 6px;
+  border-radius: 3px;
   background: var(--surface-2);
   overflow: hidden;
 }
@@ -1211,8 +1171,8 @@ button.more {
   display: none;
 }
 
-/* 아주 좁은 휴대폰: 게임 이름이 세 줄로 쪼개지지 않게 줄임 이름을 쓴다 */
-@media (max-width: 380px) {
+/* 휴대폰: 게임 탭 네 개가 한 줄에 들어가게 줄임 이름을 쓴다 (붕괴: 스타레일 → 스타레일) */
+@media (max-width: 560px) {
   .name-full {
     display: none;
   }
@@ -1223,14 +1183,17 @@ button.more {
   }
 
   .game-switcher .game-tab {
-    padding: 10px 8px;
+    padding: 10px 10px;
   }
+}
 
-  .game-name {
-    font-size: 0.95rem;
+@media (max-width: 380px) {
+  .game-switcher .game-tab {
+    padding: 10px 7px;
   }
 
   .tab {
+    padding: 8px 9px;
     font-size: 0.9rem;
   }
 }
@@ -1241,17 +1204,6 @@ button.more {
     padding: 18px;
   }
 
-  .game-tab {
-    padding: 10px 10px;
-  }
-
-  .game-term {
-    display: none;
-  }
-
-  .tabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 
   .pull {
     grid-template-columns: minmax(0, 1fr) 3.4em;
@@ -1273,7 +1225,7 @@ button.more {
   place-items: center;
   width: var(--icon-size);
   height: var(--icon-size);
-  border-radius: 10px;
+  border-radius: 6px;
   overflow: hidden;
   color: #fff;
   font-weight: 800;
@@ -1281,12 +1233,13 @@ button.more {
   line-height: 1;
 }
 
+/* 등급 색은 게임과 같은 계열의 단색으로 */
 .item-icon.top {
-  background: linear-gradient(160deg, #8c5a2c, #d79a45);
+  background: #a87436;
 }
 
 .item-icon.second {
-  background: linear-gradient(160deg, #4e4386, #9370c6);
+  background: #6a5a9c;
 }
 
 .item-icon img {
@@ -1297,12 +1250,12 @@ button.more {
 
 .item-icon.small {
   --icon-size: 28px;
-  border-radius: 7px;
+  border-radius: 4px;
 }
 
 .item-icon.large {
   --icon-size: 64px;
-  border-radius: 14px;
+  border-radius: 8px;
 }
 
 .item-icon.placeholder {
@@ -1338,20 +1291,24 @@ button.more {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
+  padding: 5px 12px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
   font: inherit;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
 }
 
+.chip:hover {
+  color: var(--text);
+}
+
 .chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  border-color: var(--text);
+  color: var(--text);
 }
 
 .chip-count {
@@ -1363,14 +1320,13 @@ button.more {
 .history-counts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 0 20px;
   margin: 0;
+  border-top: 1px solid var(--border);
 }
 
 .history-counts div {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--surface-2);
+  padding: 10px 0 0;
 }
 
 .history-counts dt {
@@ -1380,8 +1336,8 @@ button.more {
 
 .history-counts dd {
   margin: 0;
-  font-size: 1.15rem;
-  font-weight: 800;
+  font-size: 1.1rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1424,7 +1380,7 @@ button.more {
 
 .gallery-pity {
   font-size: 0.85rem;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1455,8 +1411,10 @@ button.more {
   border-bottom: 1px solid var(--border);
 }
 
+/* 최고 등급 줄: 왼쪽에 등급 색 선 하나 */
 .history-row.top {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--rarity-top) 12%, transparent), transparent 70%);
+  box-shadow: inset 3px 0 0 var(--rarity-top);
+  padding-left: 12px;
 }
 
 .history-main {
@@ -1492,8 +1450,8 @@ button.more {
 
 .history-pity {
   text-align: right;
-  font-size: 1.05rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1567,8 +1525,7 @@ button.more {
 }
 
 @media (max-width: 420px) {
-  .top-nav .nav-icon,
-  .topbar-brand .brand-mark {
+  .top-nav .nav-icon {
     display: none;
   }
 }

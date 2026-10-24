@@ -267,9 +267,6 @@ export default function App() {
     <div className="shell">
       <aside className="sidebar">
         <a className="brand" href={pageHash(slug, 'luck')} onClick={goHome} aria-label="워프럭 처음 화면으로">
-          <span className="brand-mark" aria-hidden="true">
-            ✦
-          </span>
           워프럭
         </a>
         <PageNav game={slug} current={page} className="side-nav" />
@@ -279,9 +276,6 @@ export default function App() {
       <div className="main-col">
         <header className="topbar">
           <a className="brand topbar-brand" href={pageHash(slug, 'luck')} onClick={goHome} aria-label="워프럭 처음 화면으로">
-            <span className="brand-mark" aria-hidden="true">
-              ✦
-            </span>
             워프럭
           </a>
           <p className="crumb">
@@ -294,20 +288,14 @@ export default function App() {
 
         <main className="page">
           {page === 'luck' ? (
-            <div className="hero">
-              <p className="eyebrow">원신·스타레일·젠레스·명조 뽑기 운 분석기</p>
-              <h1>워프럭</h1>
-              <p className="lead">
-                내 뽑기 기록으로 최고 등급 운이 같은 만큼 뽑은 유저 중 상위 몇 %인지 확률 모델로 계산하고, AI가 결과를 해설해 줘요.
-              </p>
+            <div className="intro">
+              <h1>뽑기 운 분석</h1>
+              <p className="lead">같은 횟수를 뽑은 사람들 사이에서 내 최고 등급 운이 상위 몇 %인지 계산해요.</p>
             </div>
           ) : (
-            <div className="hero">
-              <p className="eyebrow">워프럭</p>
+            <div className="intro">
               <h1>가챠 기록</h1>
-              <p className="lead">
-                기록을 불러오면 게임 안 기록 화면처럼 배너별 최고 등급과 그 아래 등급을 캐릭터·무기 그림과 함께 최신순으로 보여줘요.
-              </p>
+              <p className="lead">배너별 최고 등급과 그 아래 등급을 게임 안 기록처럼 최신순으로 보여줘요.</p>
             </div>
           )}
 

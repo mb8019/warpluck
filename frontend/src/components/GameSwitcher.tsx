@@ -25,14 +25,12 @@ export function GameSwitcher({ games, selected, disabled, onSelect }: Props) {
             disabled={disabled && selected !== slug}
             onClick={() => onSelect(slug)}
           >
-            <span className="game-dot" aria-hidden="true" />
-            {/* 아주 좁은 화면에서는 줄임 이름을 보여 준다 (예: 붕괴: 스타레일 → 스타레일) */}
-            <span className="game-name" aria-hidden="true">
-              <span className="name-full">{label}</span>
-              <span className="name-short">{GUIDES[slug].short}</span>
+            {/* 휴대폰에서는 줄임 이름을 보여 준다 (예: 붕괴: 스타레일 → 스타레일) */}
+            <span className="name-full" aria-hidden="true">
+              {label}
             </span>
-            <span className="game-term" aria-hidden="true">
-              {info ? `${info.pullTerm} · ${info.topRarityLabel}` : ''}
+            <span className="name-short" aria-hidden="true">
+              {GUIDES[slug].short}
             </span>
           </button>
         )
