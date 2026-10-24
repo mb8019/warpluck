@@ -40,10 +40,11 @@ class HoyoGachaClientTest {
     }
 
     @Test
-    void followsEndIdUntilShortPage() {
+    void followsEndIdUntilEmptyPage() {
         server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
         server.expect(requestTo(containsString("end_id=81"))).andRespond(page(80, 20));
         server.expect(requestTo(containsString("end_id=61"))).andRespond(page(60, 3));
+        server.expect(requestTo(containsString("end_id=58"))).andRespond(page(0, 0));
 
         List<GachaRecord> records = fetch("CHARACTER_EVENT");
 
@@ -57,6 +58,7 @@ class HoyoGachaClientTest {
     void tagsRecordsWithTheQueriedBanner() {
         // 응답의 gacha_type(11)이 조회한 배너(정규 워프 1)의 값이 아니면 조회한 배너로 맞춘다
         server.expect(requestTo(containsString("gacha_type=1&"))).andRespond(page(10, 2));
+        server.expect(requestTo(containsString("end_id=9"))).andRespond(page(0, 0));
 
         assertThat(fetch("STANDARD")).extracting(GachaRecord::gachaType).containsOnly("1");
     }
@@ -65,15 +67,18 @@ class HoyoGachaClientTest {
     void reportsProgressForEveryBanner() {
         for (int i = 0; i < Game.STAR_RAIL.banners().size(); i++) {
             server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100 - i * 10, 3));
+            server.expect(requestTo(containsString("end_id=" + (98 - i * 10)))).andRespond(page(0, 0));
         }
         List<FetchProgress> progress = new java.util.ArrayList<>();
 
         List<GachaRecord> records = client.fetchAll(Game.STAR_RAIL, url, progress::add).records();
 
         assertThat(records).hasSize(3 * Game.STAR_RAIL.banners().size());
-        assertThat(progress).extracting(FetchProgress::bannerIndex)
+        // 페이지마다 알린다 (배너마다 기록 페이지 + 끝을 확인하는 빈 페이지)
+        assertThat(progress.stream().map(FetchProgress::bannerIndex).distinct().toList())
                 .containsExactlyElementsOf(IntStream.rangeClosed(1, Game.STAR_RAIL.banners().size()).boxed().toList());
-        assertThat(progress.getLast().totalRecords()).isEqualTo(3 * (Game.STAR_RAIL.banners().size() - 1));
+        assertThat(progress.getLast().page()).isEqualTo(2);
+        assertThat(progress.getLast().totalRecords()).isEqualTo(3 * Game.STAR_RAIL.banners().size());
         server.verify();
     }
 
@@ -91,6 +96,7 @@ class HoyoGachaClientTest {
                             containsString("real_gacha_type=" + channels.get(i) + "&"),
                             org.hamcrest.Matchers.not(containsString("&gacha_type=")))))
                     .andRespond(page(1000 - i * 100, 2));
+            zzzServer.expect(requestTo(containsString("end_id=" + (999 - i * 100)))).andRespond(page(0, 0));
         }
 
         List<GachaRecord> records = zzz.fetchAll(Game.ZZZ, zzzUrl, FetchProgress.Listener.NONE).records();
@@ -113,6 +119,7 @@ class HoyoGachaClientTest {
     void retriesWhenServerSaysTooFrequent() {
         server.expect(requestTo(containsString("gacha_type=12"))).andRespond(json("{\"retcode\":-110,\"message\":\"visit too frequently\",\"data\":null}"));
         server.expect(requestTo(containsString("gacha_type=12"))).andRespond(page(5, 2));
+        server.expect(requestTo(containsString("end_id=4"))).andRespond(page(0, 0));
 
         assertThat(fetch("LIGHT_CONE_EVENT")).hasSize(2);
     }
@@ -145,6 +152,7 @@ class HoyoGachaClientTest {
     void dropsDuplicateIdsAcrossPages() {
         server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
         server.expect(requestTo(containsString("end_id=81"))).andRespond(page(82, 5));
+        server.expect(requestTo(containsString("end_id=78"))).andRespond(page(0, 0));
 
         assertThat(fetch("CHARACTER_EVENT")).hasSize(23).extracting(GachaRecord::id).doesNotHaveDuplicates();
     }
@@ -153,6 +161,7 @@ class HoyoGachaClientTest {
     void toleratesMissingGachaTypeButRejectsMalformedRecords() {
         server.expect(requestTo(containsString("end_id=0"))).andRespond(json("""
                 {"retcode":0,"data":{"list":[{"uid":"812345678","id":"5","rank_type":"3","item_id":"20000"}]}}"""));
+        server.expect(requestTo(containsString("end_id=5"))).andRespond(page(0, 0));
         assertThat(fetch("CHARACTER_EVENT")).singleElement().extracting(GachaRecord::gachaType).isEqualTo("11");
 
         server.reset();
@@ -209,8 +218,8 @@ class HoyoGachaClientTest {
     }
 
     @Test
-    void readsToTheEndWhenTheLastPageReachesSavedRecords() {
-        // 짧은 마지막 페이지에서 닿았으면 끝까지 읽은 것이다 (받은 기록이 그 배너 전체)
+    void stopsAtSavedRecordsOnAShortPageToo() {
+        // 짧은 페이지라도 저장된 기록(77번)에 닿으면 거기서 멈춘다 (그보다 오래된 기록은 이미 저장돼 있다)
         server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
         server.expect(requestTo(containsString("end_id=81"))).andRespond(page(80, 5));
 
@@ -218,8 +227,25 @@ class HoyoGachaClientTest {
         HoyoGachaClient.Stop stop = client.fetchBanner(Game.STAR_RAIL, url, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"),
                 1, out, FetchProgress.Listener.NONE, record -> record.id().equals("77"));
 
-        assertThat(stop).isEqualTo(HoyoGachaClient.Stop.END);
+        assertThat(stop).isEqualTo(HoyoGachaClient.Stop.SAVED);
         assertThat(out).hasSize(25);
+        server.verify();
+    }
+
+    @Test
+    void keepsPagingWhenTheServerSendsSmallerPages() {
+        // 20개를 달라고 해도 5개씩만 주는 서버: 짧은 페이지에서 멈추면 배너마다 5개만 남는다 (젠레스에서 실제로 있었던 일)
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 5));
+        server.expect(requestTo(containsString("end_id=96"))).andRespond(page(95, 5));
+        server.expect(requestTo(containsString("end_id=91"))).andRespond(page(90, 2));
+        server.expect(requestTo(containsString("end_id=89"))).andRespond(page(0, 0));
+
+        List<GachaRecord> out = new java.util.ArrayList<>();
+        HoyoGachaClient.Stop stop = client.fetchBanner(Game.STAR_RAIL, url, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"),
+                1, out, FetchProgress.Listener.NONE, HoyoGachaClient.SavedRecords.NONE);
+
+        assertThat(stop).isEqualTo(HoyoGachaClient.Stop.END);
+        assertThat(out).hasSize(12).extracting(GachaRecord::id).doesNotHaveDuplicates();
         server.verify();
     }
 
@@ -230,6 +256,7 @@ class HoyoGachaClientTest {
         int others = Game.STAR_RAIL.banners().size() - 1;
         for (int i = 1; i <= others; i++) {
             server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100 + i * 100, 3));
+            server.expect(requestTo(containsString("end_id=" + (98 + i * 100)))).andRespond(page(0, 0));
         }
 
         FetchResult result = client.fetchAll(Game.STAR_RAIL, url, FetchProgress.Listener.NONE, record -> record.id().equals("95"));

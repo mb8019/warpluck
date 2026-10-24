@@ -72,7 +72,7 @@
 | Docker, Docker Compose v2 | 세 컨테이너 빌드·실행 (`docker-compose.yml`, 프로젝트 이름 `warpluck`) |
 | GitHub Actions | `.github/workflows/ci.yml`: 백엔드 테스트, 프론트 빌드, Docker 이미지 빌드 |
 | PowerShell 스크립트 | `tools/windows/warpluck.ps1`: Windows PC에서 한 번에 설치·업데이트·실행 (서버에는 필요 없음) |
-| `get-gacha-url.ps1` | 게임 캐시(명조는 게임 로그)에서 기록 URL을 뽑는 사용자용 스크립트 (사이트에서 내려받음) |
+| `get-gacha-url.ps1` | 게임 캐시(명조는 게임 로그)에서 기록 URL을 뽑는 사용자용 스크립트. 사이트의 명령이 매번 최신판을 받아 바로 실행 (nginx가 `no-cache`, `utf-8`로 제공) |
 | Playwright, axe-core | 브라우저 E2E와 접근성 검사 (개발할 때 사용) |
 
 ## 주요 동작 방식

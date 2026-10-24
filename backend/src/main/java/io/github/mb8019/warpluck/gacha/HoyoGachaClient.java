@@ -84,6 +84,11 @@ public class HoyoGachaClient {
             listener.onProgress(new FetchProgress(banner.label(), bannerIndex, game.banners().size(), page, out.size()));
             pause(properties.pageDelay());
             List<HoyoResponse.Item> items = fetchPage(game, url.page(game.poolParam(), banner.queryValue(), page, PAGE_SIZE, endId));
+            // 빈 페이지가 와야 끝이다. 요청한 개수보다 적게 와도 끝이라고 보지 않는다:
+            // 서버가 한 페이지를 더 작게 줄 때가 있어서(젠레스에서 배너마다 5개만 받고 멈춘 일이 있었다) 다음 페이지를 한 번 더 묻는다
+            if (items.isEmpty()) {
+                break;
+            }
             int added = 0;
             boolean reachedSaved = false;
             for (HoyoResponse.Item item : items) {
@@ -94,9 +99,6 @@ public class HoyoGachaClient {
                     out.add(record);
                     added++;
                 }
-            }
-            if (items.size() < PAGE_SIZE) {
-                break;
             }
             if (reachedSaved) {
                 stop = Stop.SAVED;

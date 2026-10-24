@@ -103,8 +103,15 @@ export const GUIDES: Record<GameSlug, GameGuide> = {
 
 export const GAME_ORDER: GameSlug[] = ['genshin', 'starrail', 'zzz', 'wuwa']
 
-export const scriptCommand = (slug: GameSlug) =>
-  `powershell -ExecutionPolicy Bypass -File "$HOME\\Downloads\\get-gacha-url.ps1" ${slug}`
+/**
+ * PowerShell에 붙여넣을 명령. 이 사이트에서 최신 스크립트를 받아 새 PowerShell에서 바로 실행한다(파일로 저장하지 않는다).
+ * 내려받은 옛 파일이 남아 있어도 늘 최신판이 돌고, 스크립트가 끝나며 exit 해도 사용자 창은 닫히지 않는다.
+ * 바깥 따옴표는 작은따옴표 하나로만 쓴다: Windows PowerShell 5.1은 다른 프로그램에 넘기는 인자 속 큰따옴표를 지운다.
+ * 스크립트는 UTF-8(BOM)이라 WebClient가 한글을 그대로 읽는다.
+ */
+export const scriptCommand = (slug: GameSlug, origin = window.location.origin) =>
+  `powershell -NoProfile -ExecutionPolicy Bypass -Command '[Net.ServicePointManager]::SecurityProtocol=3072; ` +
+  `$s=(New-Object Net.WebClient).DownloadString(''${origin}/get-gacha-url.ps1''); & ([scriptblock]::Create($s)) ${slug}'`
 
 export function isGameSlug(value: string): value is GameSlug {
   return (GAME_ORDER as string[]).includes(value)

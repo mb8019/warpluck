@@ -12,6 +12,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import io.github.mb8019.warpluck.TestFixtures;
+import io.github.mb8019.warpluck.game.BannerType;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.gacha.GachaRecord;
 
@@ -64,6 +65,29 @@ class PityAnalyzerTest {
         // 무기 이벤트는 늘 픽업 무기라 판정하지 않는다
         assertThat(weaponReport.fiftyFifty()).isNull();
         assertThat(weaponReport.guaranteed()).isNull();
+        assertThat(weaponReport.luck()).isNotNull();
+    }
+
+    @Test
+    void wuwaCollabTuningIsItsOwnBannerWithFiftyFifty() {
+        // 명조 콜라보 튜닝(10·11)은 이벤트 튜닝과 따로 센다. 공명자는 상시 5성이 나오면 픽뚫, 무기는 늘 픽업
+        assertThat(Game.WUTHERING_WAVES.bannerOf("10")).map(BannerType::key).contains("COLLAB_CHARACTER");
+        assertThat(Game.WUTHERING_WAVES.bannerOf("11")).map(BannerType::key).contains("COLLAB_WEAPON");
+        List<GachaRecord> collab = new ArrayList<>();
+        long n = 0;
+        n = appendSegment(collab, n, 20, "1511", "10");
+        n = appendSegment(collab, n, 75, "1503", "10");
+        n = appendSegment(collab, n, 60, "1511", "10");
+        PoolReport report = analyzer.analyze(Game.WUTHERING_WAVES, TestFixtures.banner(Game.WUTHERING_WAVES, "COLLAB_CHARACTER"), collab, true);
+
+        assertThat(report.fiveStars()).extracting(FiveStarPull::outcome).containsExactly(Outcome.WON, Outcome.LOST, Outcome.GUARANTEED);
+        assertThat(report.fiftyFifty().played()).isEqualTo(2);
+        assertThat(report.luck()).isNotNull();
+
+        List<GachaRecord> weapon = new ArrayList<>();
+        appendSegment(weapon, 0, 50, "21010016", "11");
+        PoolReport weaponReport = analyzer.analyze(Game.WUTHERING_WAVES, TestFixtures.banner(Game.WUTHERING_WAVES, "COLLAB_WEAPON"), weapon, true);
+        assertThat(weaponReport.fiftyFifty()).isNull();
         assertThat(weaponReport.luck()).isNotNull();
     }
 

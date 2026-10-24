@@ -105,10 +105,11 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
                   PC에서 {josa(game.label, '을', '를')} 켜고 <b>{guide.historyPlace}</b>을 한 번 열어 주세요.
                 </li>
                 <li>
+                  PowerShell을 열고 아래 명령을 붙여넣어 실행하면 기록 URL이 클립보드에 복사돼요. 명령은 이 사이트의 최신{' '}
                   <a href="/get-gacha-url.ps1" download>
                     URL 추출 스크립트
                   </a>
-                  를 받아서 PowerShell에서 실행하면 기록 URL이 클립보드에 복사돼요.
+                  를 받아 바로 실행해요 (파일로 저장하지 않아요).
                   <div className="command">
                     <code>{command}</code>
                     <button type="button" className="ghost" onClick={copyCommand}>

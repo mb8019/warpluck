@@ -48,19 +48,22 @@ public enum Game {
             new BannerType("BANGBOO", "Bangboo 채널", "5", Set.of("5"), Models.ZZZ_BANGBOO, ItemKind.BANGBOO, false, true))),
 
     // 쿠로 게임즈: 기록 링크(게임 로그의 튜닝 기록 주소)의 값으로 배너 종류(cardPoolType)마다 기록 전체를 POST로 받는다.
-    // 기록 API 주소는 설정(warpluck.kuro)에 있다. 배너 이름은 게임 한국어판 기준이고, 메아리·새 항해 튜닝은
-    // 공식 한국어 이름을 확인하지 못해 뜻으로 지었다
+    // 기록 API 주소는 설정(warpluck.kuro)에 있다. 배너 이름은 게임 한국어판 기준이고(공명자 이벤트 튜닝은 확인),
+    // 나머지는 같은 말투로 지었다
     WUTHERING_WAVES("wuwa", "명조", "튜닝", "5성", "aki-game", "cardPoolType", 5, null, null, List.of(
-            new BannerType("CHARACTER_EVENT", "캐릭터 이벤트 튜닝", "1", Set.of("1"), Models.WUWA_CHARACTER, ItemKind.CHARACTER, true, true),
+            new BannerType("CHARACTER_EVENT", "공명자 이벤트 튜닝", "1", Set.of("1"), Models.WUWA_CHARACTER, ItemKind.CHARACTER, true, true),
             // 무기 이벤트는 첫 5성이 무조건 픽업 무기라서 판정할 것이 없다
             new BannerType("WEAPON_EVENT", "무기 이벤트 튜닝", "2", Set.of("2"), Models.WUWA_WEAPON, ItemKind.EQUIPMENT, false, true),
+            // 콜라보 튜닝(3.4~, 联动): 이벤트 튜닝과 천장을 따로 세고 콜라보 튜닝끼리 이어진다. 공명자는 픽뚫이면 상시 5성이 나온다
+            new BannerType("COLLAB_CHARACTER", "공명자 콜라보 튜닝", "10", Set.of("10"), Models.WUWA_CHARACTER, ItemKind.CHARACTER, true, true),
+            new BannerType("COLLAB_WEAPON", "무기 콜라보 튜닝", "11", Set.of("11"), Models.WUWA_WEAPON, ItemKind.EQUIPMENT, false, true),
             // 메아리 튜닝(3.5~, 忆旅): 지난 한정 5성 중 하나를 골라 50/50으로 뽑는다. 천장은 메아리 튜닝끼리 이어진다
-            new BannerType("CHARACTER_REVERB", "캐릭터 메아리 튜닝", "12", Set.of("12"), Models.WUWA_CHARACTER, ItemKind.CHARACTER, true, true),
+            new BannerType("CHARACTER_REVERB", "공명자 메아리 튜닝", "12", Set.of("12"), Models.WUWA_CHARACTER, ItemKind.CHARACTER, true, true),
             new BannerType("WEAPON_REVERB", "무기 메아리 튜닝", "13", Set.of("13"), Models.WUWA_WEAPON, ItemKind.EQUIPMENT, false, true),
-            new BannerType("STANDARD", "캐릭터 상시 튜닝", "3", Set.of("3"), Models.WUWA_STANDARD, ItemKind.CHARACTER, false, true),
+            new BannerType("STANDARD", "공명자 상시 튜닝", "3", Set.of("3"), Models.WUWA_STANDARD, ItemKind.CHARACTER, false, true),
             new BannerType("STANDARD_WEAPON", "무기 상시 튜닝", "4", Set.of("4"), Models.WUWA_STANDARD, ItemKind.EQUIPMENT, false, true),
             // 새 항해 튜닝(新旅)과 초보자 튜닝은 정해진 횟수 안에 고른 5성을 주는 배너라 운 계산에서 뺀다
-            new BannerType("CHARACTER_NEW_VOYAGE", "캐릭터 새 항해 튜닝", "8", Set.of("8"), Models.WUWA_STANDARD, ItemKind.CHARACTER, false, false),
+            new BannerType("CHARACTER_NEW_VOYAGE", "공명자 새 항해 튜닝", "8", Set.of("8"), Models.WUWA_STANDARD, ItemKind.CHARACTER, false, false),
             new BannerType("WEAPON_NEW_VOYAGE", "무기 새 항해 튜닝", "9", Set.of("9"), Models.WUWA_STANDARD, ItemKind.EQUIPMENT, false, false),
             new BannerType("BEGINNER", "초보자 튜닝", "5", Set.of("5"), Models.WUWA_BEGINNER, ItemKind.CHARACTER, false, false),
             new BannerType("BEGINNER_CHOICE", "초보자 자유 선택 튜닝", "6", Set.of("6"), Models.WUWA_STANDARD, ItemKind.CHARACTER, false, false),
