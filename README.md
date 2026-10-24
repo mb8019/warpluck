@@ -34,12 +34,14 @@
 기록 URL은 PC에서 게임의 기록 화면을 한 번 연 뒤 `get-gacha-url.ps1`로 꺼내요. 사이트의 **명령 복사**를 PowerShell에 붙여넣으면 클립보드에 복사돼요.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -Command '[Net.ServicePointManager]::SecurityProtocol=3072; $s=(New-Object Net.WebClient).DownloadString(''https://사이트주소/get-gacha-url.ps1''); & ([scriptblock]::Create($s)) genshin'
+[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor 3072; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://사이트주소/get-gacha-url.ps1'))) genshin
 ```
 
-- 명령은 사이트에서 스크립트 최신판을 받아서 새 PowerShell에서 바로 실행해요. 파일로 저장하지 않으니, 다운로드 폴더에 옛 스크립트가 남아 있어도 늘 최신판이 돌아요.
+- 명령은 사이트에서 스크립트 최신판을 받아서 **지금 PowerShell 창 안에서** 바로 실행해요. 파일로 저장하지 않으니, 다운로드 폴더에 옛 스크립트가 남아 있어도 늘 최신판이 돌아요.
   - 사이트 주소는 화면이 지금 열린 주소로 채워요. 게임 이름은 `genshin`, `starrail`, `zzz`, `wuwa` 중 하나예요.
-  - 바깥 따옴표는 작은따옴표만 써요. Windows PowerShell 5.1은 다른 프로그램에 넘기는 인자 속 큰따옴표를 지우기 때문이에요.
+  - 새 PowerShell을 띄우지 않아요. `powershell -ExecutionPolicy Bypass -Command (내려받아 실행)` 모양은 백신이 "액세스가 거부되었습니다"로 막았어요.
+  - 명령으로 만든 스크립트 블록에는 실행 정책이 적용되지 않아서 `Bypass`가 필요 없어요.
+  - 스크립트는 `exit`를 쓰지 않아요. 실패해도 안내만 보여 주고 끝나서 창이 닫히지 않고, 사용자 창에 변수나 설정(`$ErrorActionPreference`)을 남기지 않아요.
   - nginx는 이 파일을 `charset=utf-8`, `Cache-Control: no-cache`로 줘요. 그래서 한글이 깨지지 않고, 브라우저나 프록시가 옛 판을 들고 있지 않아요.
 - 직접 내려받은 파일로도 돌릴 수 있어요: `powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\get-gacha-url.ps1" genshin`
 

@@ -25,8 +25,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-# Windows PowerShell 5.1은 기본 TLS 버전이 낮을 수 있다
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+# Windows PowerShell 5.1은 기본 TLS 버전이 낮을 수 있다 (사용자 창에서 돌기도 하니 있던 설정은 그대로 두고 1.2만 더한다)
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $local = Join-Path $env:USERPROFILE 'AppData\LocalLow'
 $games = @{
@@ -58,9 +58,13 @@ $games = @{
 }
 $config = $games[$Game]
 
+# 사이트의 명령은 이 스크립트를 사용자의 PowerShell 창 안에서 돌린다. exit를 쓰면 그 창이 닫히므로,
+# 안내를 보여 준 뒤 아래 맨 끝의 catch까지 빠져나간다
+$stopSignal = 'warpluck-stop'
+
 function Fail([string]$message) {
     Write-Host $message -ForegroundColor Red
-    exit 1
+    throw $stopSignal
 }
 
 # ─── 명조 (쿠로 게임즈) ───────────────────────────────────────────────
@@ -68,16 +72,13 @@ function Fail([string]$message) {
 # 3.4부터는 로그가 바이트마다 뒤섞여(XOR) 있어서, 섞인 모양의 링크 머리를 찾은 뒤 그 근처만 풀어서 읽는다.
 $wuwaPattern = '^https://aki-gm-resources(-oversea)?\.aki-game\.(com|net)/aki/gacha/index\.html#/record[^\s"''<>\\]*'
 
-# 명조 설치 폴더 후보 (중복 없이, 찾은 순서대로)
-$script:wuwaRoots = New-Object System.Collections.Generic.List[string]
-$script:wuwaSeen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-
 function Add-WuwaRoot([string]$path, [int]$up = 0) {
-    # 설치 폴더나 실행 파일이 있는 폴더에서 위로 몇 단계까지 후보로 넣는다
+    # 설치 폴더나 실행 파일이 있는 폴더에서 위로 몇 단계까지 후보로 넣는다.
+    # $roots·$seen은 부르는 쪽(Get-WuwaRoots)의 변수다 (중복 없이, 찾은 순서대로)
     if (-not $path) { return }
     $path = $path.Trim().Trim('"').TrimEnd('\', '/')
     for ($i = 0; $i -le $up -and $path; $i++) {
-        if ($script:wuwaSeen.Add($path)) { $script:wuwaRoots.Add($path) }
+        if ($seen.Add($path)) { $roots.Add($path) }
         $path = Split-Path $path -Parent
     }
 }
@@ -121,6 +122,8 @@ function Get-GamingRootLocations([string]$drive) {
 }
 
 function Get-WuwaRoots {
+    $roots = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     # 1. 켜져 있는 게임의 실행 파일 위치. 런처가 게임을 관리자 권한으로 켜면 일반 PowerShell에서는 위치가 안 보인다
     foreach ($name in @('Client-Win64-Shipping', 'Wuthering Waves', 'WutheringWaves', 'launcher')) {
         foreach ($process in @(Get-Process -Name $name -ErrorAction SilentlyContinue)) {
@@ -193,7 +196,7 @@ function Get-WuwaRoots {
             }
         }
     }
-    return ,$script:wuwaRoots
+    return ,$roots
 }
 
 function Get-WuwaGameDirs([string[]]$roots) {
@@ -311,158 +314,165 @@ function Test-WuwaLink([string]$link) {
     return ($response.code -eq 0)
 }
 
-if ($Game -eq 'wuwa') {
-    Write-Host '명조 튜닝 기록 링크를 찾는 중이에요...'
-    if ($LogPath) {
-        $logFiles = @(Resolve-WuwaLogPath $LogPath)
-        if ($logFiles.Count -eq 0) { Fail "그 위치에서 명조 로그를 찾지 못했어요: $LogPath" }
-    } else {
-        $logFiles = @(Get-WuwaLogFiles (Get-WuwaGameDirs (Get-WuwaRoots)))
-    }
-    if ($logFiles.Count -eq 0) {
-        Write-Host ''
-        Write-Host '명조 게임 폴더를 자동으로 찾지 못했어요.' -ForegroundColor Yellow
-        Write-Host '런처 설정에서 게임 설치 경로를 확인한 뒤, 그 경로를 붙여넣고 Enter를 눌러 주세요. (그냥 Enter를 누르면 끝나요)'
-        $answer = $null
-        try { $answer = Read-Host '게임 설치 경로' } catch { }
-        if ($answer) { $logFiles = @(Resolve-WuwaLogPath $answer) }
-        if ($logFiles.Count -eq 0) {
-            Fail ("명조 게임 로그를 찾지 못했어요. 게임을 켜고 튜닝 → 튜닝 기록을 연 뒤 다시 실행해 주세요.`n" +
-                  "그래도 안 되면 PowerShell을 관리자 권한으로 열어 다시 실행하거나, 설치 경로를 정확히 넣어 주세요 (예: D:\Wuthering Waves).")
-        }
-    }
-    # 로그가 있는 게임 폴더 (...\Client\Saved\Logs\Client.log → 그 위 게임 폴더)
-    $gameDirs = @($logFiles | ForEach-Object { if ($_.FullName -match '^(.*)[\\/]Client[\\/]') { $Matches[1] } } | Select-Object -Unique)
-    if ($gameDirs.Count -gt 0) { Write-Host "게임 폴더: $($gameDirs[0])" -ForegroundColor DarkGray }
-    $candidates = New-Object System.Collections.Generic.List[string]
-    $unreadable = 0
-    foreach ($log in $logFiles) {
-        try {
-            $bytes = Read-LogTail $log.FullName
-        } catch {
-            $unreadable++
-            continue
-        }
-        $found = Find-WuwaLinks $bytes
-        # 로그 뒤쪽이 최신이다
-        for ($i = $found.Count - 1; $i -ge 0; $i--) {
-            if (-not $candidates.Contains($found[$i])) { $candidates.Add($found[$i]) }
-        }
-        if ($candidates.Count -gt 0) { break }
-    }
-    if ($candidates.Count -eq 0) {
-        $ini = Test-WuwaLoggingOff $gameDirs
-        if ($ini) {
-            Fail ("게임 설정에서 로그가 꺼져 있어서 링크가 남지 않아요.`n" +
-                  "$ini 파일에서 [Core.Log] 부분을 지우고 게임을 다시 켠 뒤, 튜닝 기록을 열고 다시 실행해 주세요.")
-        }
-        if ($unreadable -eq $logFiles.Count) {
-            Fail "명조 로그 파일을 읽을 권한이 없어요. PowerShell을 관리자 권한으로 열어 다시 실행해 주세요."
-        }
-        Fail "튜닝 기록 링크를 찾지 못했어요. 게임에서 튜닝 → 튜닝 기록을 연 뒤 바로 다시 실행해 주세요."
-    }
-    $link = $null
-    $checked = $false
-    foreach ($candidate in ($candidates | Select-Object -First 5)) {
-        try {
-            if (Test-WuwaLink $candidate) {
-                $link = $candidate
-                break
-            }
-            $checked = $true
-        } catch {
-            # 네트워크 오류면 다음 후보로
-        }
-        Start-Sleep -Milliseconds 300
-    }
-    if (-not $link) {
-        if ($checked) {
-            Fail "찾은 링크가 모두 만료됐어요. 게임에서 튜닝 기록을 다시 연 뒤 바로 다시 실행해 주세요."
-        }
-        $link = $candidates[0]
-        Write-Host '링크가 아직 쓸 수 있는지 확인하지 못했어요(인터넷 연결 확인). 그대로 붙여넣어 보세요.' -ForegroundColor Yellow
-    }
-    Set-Clipboard -Value $link
-    Write-Host ''
-    Write-Host '명조 튜닝 기록 링크를 클립보드에 복사했어요. 워프럭에 붙여넣어 주세요. (링크는 금방 만료될 수 있어요)' -ForegroundColor Green
-    Write-Host ''
-    exit 0
-}
-
-Write-Host "$($config.Name) 기록 URL을 찾는 중이에요..."
-
-# 1. 로그에서 설치 경로 찾기
-$dataPath = $null
-foreach ($relative in $config.Logs) {
-    $logPath = Join-Path $local $relative
-    if (-not (Test-Path $logPath)) { continue }
-    $logText = Get-Content -Path $logPath -Raw -Encoding UTF8
-    $match = [regex]::Match($logText, "[A-Za-z]:[\\/][^\r\n]*?$($config.DataDir)")
-    if ($match.Success) {
-        $dataPath = $match.Value
-        break
-    }
-}
-if (-not $dataPath) {
-    Fail "$($config.Name) 설치 경로를 찾지 못했어요. PC에서 게임을 켜고 $($config.History)을 한 번 연 뒤 다시 실행해 주세요."
-}
-
-# 2. 버전마다 폴더가 생기므로 가장 최근에 쓰인 캐시 파일을 고른다
-$cacheRoot = Join-Path $dataPath 'webCaches'
-if (-not (Test-Path $cacheRoot)) {
-    Fail "웹 캐시 폴더가 없어요: $cacheRoot`n게임에서 $($config.History)을 한 번 열어 주세요."
-}
-$cacheFile = Get-ChildItem -Path $cacheRoot -Recurse -Filter 'data_2' -File |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
-if (-not $cacheFile) {
-    Fail "기록 캐시를 찾지 못했어요. 게임에서 $($config.History)을 한 번 열어 주세요."
-}
-
-# 게임이 켜져 있으면 파일이 잠겨 있을 수 있어서 복사본을 읽는다
-$tempFile = Join-Path $env:TEMP "warpluck_data_2_$PID"
-Copy-Item -Path $cacheFile.FullName -Destination $tempFile -Force
 try {
-    $cacheText = [System.IO.File]::ReadAllText($tempFile, [System.Text.Encoding]::UTF8)
-} finally {
-    Remove-Item -Path $tempFile -Force -ErrorAction SilentlyContinue
-}
-
-# 3. authkey가 든 URL 중 이 게임 것만 고른다. 기록 API URL(…GachaLog?)을 우선하고,
-#    없으면 기록 웹페이지 URL을 쓴다 (워프럭 서버가 같은 authkey로 API 주소를 만든다)
-$all = @([regex]::Matches($cacheText, 'https://[^\s\x00"''<>]+') |
-    ForEach-Object { $_.Value } |
-    Where-Object { $_ -match 'authkey=' -and $_ -match $config.Keyword })
-$apiUrls = @($all | Where-Object { $_ -match 'GachaLog\?' })
-if ($all.Count -eq 0) {
-    Fail "기록 URL을 찾지 못했어요. 게임에서 $($config.History)을 열고 몇 페이지 넘긴 뒤 다시 실행해 주세요."
-}
-
-$found = $null
-if ($apiUrls.Count -gt 0) {
-    # 캐시 뒤쪽이 최신이므로 뒤에서부터 최대 5개까지 유효한지 확인한다
-    for ($i = $apiUrls.Count - 1; $i -ge [Math]::Max(0, $apiUrls.Count - 5); $i--) {
-        $url = $apiUrls[$i]
-        try {
-            $response = Invoke-RestMethod -Uri $url -TimeoutSec 10
-            if ($response.retcode -eq 0) {
-                $found = $url
-                break
-            }
-        } catch {
-            # 네트워크 오류면 다음 후보로
+    if ($Game -eq 'wuwa') {
+        Write-Host '명조 튜닝 기록 링크를 찾는 중이에요...'
+        if ($LogPath) {
+            $logFiles = @(Resolve-WuwaLogPath $LogPath)
+            if ($logFiles.Count -eq 0) { Fail "그 위치에서 명조 로그를 찾지 못했어요: $LogPath" }
+        } else {
+            $logFiles = @(Get-WuwaLogFiles (Get-WuwaGameDirs (Get-WuwaRoots)))
         }
-        Start-Sleep -Milliseconds 500
+        if ($logFiles.Count -eq 0) {
+            Write-Host ''
+            Write-Host '명조 게임 폴더를 자동으로 찾지 못했어요.' -ForegroundColor Yellow
+            Write-Host '런처 설정에서 게임 설치 경로를 확인한 뒤, 그 경로를 붙여넣고 Enter를 눌러 주세요. (그냥 Enter를 누르면 끝나요)'
+            $answer = $null
+            try { $answer = Read-Host '게임 설치 경로' } catch { }
+            if ($answer) { $logFiles = @(Resolve-WuwaLogPath $answer) }
+            if ($logFiles.Count -eq 0) {
+                Fail ("명조 게임 로그를 찾지 못했어요. 게임을 켜고 튜닝 → 튜닝 기록을 연 뒤 다시 실행해 주세요.`n" +
+                      "그래도 안 되면 PowerShell을 관리자 권한으로 열어 다시 실행하거나, 설치 경로를 정확히 넣어 주세요 (예: D:\Wuthering Waves).")
+            }
+        }
+        # 로그가 있는 게임 폴더 (...\Client\Saved\Logs\Client.log → 그 위 게임 폴더)
+        $gameDirs = @($logFiles | ForEach-Object { if ($_.FullName -match '^(.*)[\\/]Client[\\/]') { $Matches[1] } } | Select-Object -Unique)
+        if ($gameDirs.Count -gt 0) { Write-Host "게임 폴더: $($gameDirs[0])" -ForegroundColor DarkGray }
+        $candidates = New-Object System.Collections.Generic.List[string]
+        $unreadable = 0
+        foreach ($log in $logFiles) {
+            try {
+                $bytes = Read-LogTail $log.FullName
+            } catch {
+                $unreadable++
+                continue
+            }
+            $found = Find-WuwaLinks $bytes
+            # 로그 뒤쪽이 최신이다
+            for ($i = $found.Count - 1; $i -ge 0; $i--) {
+                if (-not $candidates.Contains($found[$i])) { $candidates.Add($found[$i]) }
+            }
+            if ($candidates.Count -gt 0) { break }
+        }
+        if ($candidates.Count -eq 0) {
+            $ini = Test-WuwaLoggingOff $gameDirs
+            if ($ini) {
+                Fail ("게임 설정에서 로그가 꺼져 있어서 링크가 남지 않아요.`n" +
+                      "$ini 파일에서 [Core.Log] 부분을 지우고 게임을 다시 켠 뒤, 튜닝 기록을 열고 다시 실행해 주세요.")
+            }
+            if ($unreadable -eq $logFiles.Count) {
+                Fail "명조 로그 파일을 읽을 권한이 없어요. PowerShell을 관리자 권한으로 열어 다시 실행해 주세요."
+            }
+            Fail "튜닝 기록 링크를 찾지 못했어요. 게임에서 튜닝 → 튜닝 기록을 연 뒤 바로 다시 실행해 주세요."
+        }
+        $link = $null
+        $checked = $false
+        foreach ($candidate in ($candidates | Select-Object -First 5)) {
+            try {
+                if (Test-WuwaLink $candidate) {
+                    $link = $candidate
+                    break
+                }
+                $checked = $true
+            } catch {
+                # 네트워크 오류면 다음 후보로
+            }
+            Start-Sleep -Milliseconds 300
+        }
+        if (-not $link) {
+            if ($checked) {
+                Fail "찾은 링크가 모두 만료됐어요. 게임에서 튜닝 기록을 다시 연 뒤 바로 다시 실행해 주세요."
+            }
+            $link = $candidates[0]
+            Write-Host '링크가 아직 쓸 수 있는지 확인하지 못했어요(인터넷 연결 확인). 그대로 붙여넣어 보세요.' -ForegroundColor Yellow
+        }
+        Set-Clipboard -Value $link
+        Write-Host ''
+        Write-Host '명조 튜닝 기록 링크를 클립보드에 복사했어요. 워프럭에 붙여넣어 주세요. (링크는 금방 만료될 수 있어요)' -ForegroundColor Green
+        Write-Host ''
+        return
     }
-    if (-not $found) {
-        Fail "찾은 URL이 모두 만료됐어요(약 24시간). 게임에서 $($config.History)을 다시 열고 스크립트를 다시 실행해 주세요."
-    }
-} else {
-    $found = $all[$all.Count - 1]
-    Write-Host '기록 API URL 대신 기록 웹페이지 URL을 찾았어요. 그대로 붙여넣어도 돼요.' -ForegroundColor Yellow
-}
 
-Set-Clipboard -Value $found
-Write-Host ''
-Write-Host "$($config.Name) 기록 URL을 클립보드에 복사했어요. 워프럭에 붙여넣어 주세요." -ForegroundColor Green
-Write-Host ''
+    Write-Host "$($config.Name) 기록 URL을 찾는 중이에요..."
+
+    # 1. 로그에서 설치 경로 찾기
+    $dataPath = $null
+    foreach ($relative in $config.Logs) {
+        $logPath = Join-Path $local $relative
+        if (-not (Test-Path $logPath)) { continue }
+        $logText = Get-Content -Path $logPath -Raw -Encoding UTF8
+        $match = [regex]::Match($logText, "[A-Za-z]:[\\/][^\r\n]*?$($config.DataDir)")
+        if ($match.Success) {
+            $dataPath = $match.Value
+            break
+        }
+    }
+    if (-not $dataPath) {
+        Fail "$($config.Name) 설치 경로를 찾지 못했어요. PC에서 게임을 켜고 $($config.History)을 한 번 연 뒤 다시 실행해 주세요."
+    }
+
+    # 2. 버전마다 폴더가 생기므로 가장 최근에 쓰인 캐시 파일을 고른다
+    $cacheRoot = Join-Path $dataPath 'webCaches'
+    if (-not (Test-Path $cacheRoot)) {
+        Fail "웹 캐시 폴더가 없어요: $cacheRoot`n게임에서 $($config.History)을 한 번 열어 주세요."
+    }
+    $cacheFile = Get-ChildItem -Path $cacheRoot -Recurse -Filter 'data_2' -File |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+    if (-not $cacheFile) {
+        Fail "기록 캐시를 찾지 못했어요. 게임에서 $($config.History)을 한 번 열어 주세요."
+    }
+
+    # 게임이 켜져 있으면 파일이 잠겨 있을 수 있어서 복사본을 읽는다
+    $tempFile = Join-Path $env:TEMP "warpluck_data_2_$PID"
+    Copy-Item -Path $cacheFile.FullName -Destination $tempFile -Force
+    try {
+        $cacheText = [System.IO.File]::ReadAllText($tempFile, [System.Text.Encoding]::UTF8)
+    } finally {
+        Remove-Item -Path $tempFile -Force -ErrorAction SilentlyContinue
+    }
+
+    # 3. authkey가 든 URL 중 이 게임 것만 고른다. 기록 API URL(…GachaLog?)을 우선하고,
+    #    없으면 기록 웹페이지 URL을 쓴다 (워프럭 서버가 같은 authkey로 API 주소를 만든다)
+    $all = @([regex]::Matches($cacheText, 'https://[^\s\x00"''<>]+') |
+        ForEach-Object { $_.Value } |
+        Where-Object { $_ -match 'authkey=' -and $_ -match $config.Keyword })
+    $apiUrls = @($all | Where-Object { $_ -match 'GachaLog\?' })
+    if ($all.Count -eq 0) {
+        Fail "기록 URL을 찾지 못했어요. 게임에서 $($config.History)을 열고 몇 페이지 넘긴 뒤 다시 실행해 주세요."
+    }
+
+    $found = $null
+    if ($apiUrls.Count -gt 0) {
+        # 캐시 뒤쪽이 최신이므로 뒤에서부터 최대 5개까지 유효한지 확인한다
+        for ($i = $apiUrls.Count - 1; $i -ge [Math]::Max(0, $apiUrls.Count - 5); $i--) {
+            $url = $apiUrls[$i]
+            try {
+                $response = Invoke-RestMethod -Uri $url -TimeoutSec 10
+                if ($response.retcode -eq 0) {
+                    $found = $url
+                    break
+                }
+            } catch {
+                # 네트워크 오류면 다음 후보로
+            }
+            Start-Sleep -Milliseconds 500
+        }
+        if (-not $found) {
+            Fail "찾은 URL이 모두 만료됐어요(약 24시간). 게임에서 $($config.History)을 다시 열고 스크립트를 다시 실행해 주세요."
+        }
+    } else {
+        $found = $all[$all.Count - 1]
+        Write-Host '기록 API URL 대신 기록 웹페이지 URL을 찾았어요. 그대로 붙여넣어도 돼요.' -ForegroundColor Yellow
+    }
+
+    Set-Clipboard -Value $found
+    Write-Host ''
+    Write-Host "$($config.Name) 기록 URL을 클립보드에 복사했어요. 워프럭에 붙여넣어 주세요." -ForegroundColor Green
+    Write-Host ''
+} catch {
+    # Fail은 안내를 이미 보여 줬다. 그 밖의 오류만 짧게 보여 준다
+    if ("$_" -ne $stopSignal) {
+        Write-Host "예상하지 못한 오류가 났어요: $($_.Exception.Message)" -ForegroundColor Red
+    }
+}

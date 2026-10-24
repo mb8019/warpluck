@@ -104,14 +104,14 @@ export const GUIDES: Record<GameSlug, GameGuide> = {
 export const GAME_ORDER: GameSlug[] = ['genshin', 'starrail', 'zzz', 'wuwa']
 
 /**
- * PowerShell에 붙여넣을 명령. 이 사이트에서 최신 스크립트를 받아 새 PowerShell에서 바로 실행한다(파일로 저장하지 않는다).
- * 내려받은 옛 파일이 남아 있어도 늘 최신판이 돌고, 스크립트가 끝나며 exit 해도 사용자 창은 닫히지 않는다.
- * 바깥 따옴표는 작은따옴표 하나로만 쓴다: Windows PowerShell 5.1은 다른 프로그램에 넘기는 인자 속 큰따옴표를 지운다.
- * 스크립트는 UTF-8(BOM)이라 WebClient가 한글을 그대로 읽는다.
+ * PowerShell에 붙여넣을 명령. 이 사이트에서 최신 스크립트를 받아 지금 창 안에서 바로 실행한다(파일로 저장하지 않는다).
+ * 내려받은 옛 파일이 남아 있어도 늘 최신판이 돈다. 스크립트는 exit 하지 않아서 창이 닫히지 않는다.
+ * 새 PowerShell을 띄우지 않는다: "powershell -ExecutionPolicy Bypass -Command (내려받아 실행)" 모양은 백신이 막는다.
+ * 명령으로 만든 스크립트 블록은 실행 정책의 적용을 받지 않아서 Bypass도 필요 없다.
  */
 export const scriptCommand = (slug: GameSlug, origin = window.location.origin) =>
-  `powershell -NoProfile -ExecutionPolicy Bypass -Command '[Net.ServicePointManager]::SecurityProtocol=3072; ` +
-  `$s=(New-Object Net.WebClient).DownloadString(''${origin}/get-gacha-url.ps1''); & ([scriptblock]::Create($s)) ${slug}'`
+  `[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor 3072; ` +
+  `& ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('${origin}/get-gacha-url.ps1'))) ${slug}`
 
 export function isGameSlug(value: string): value is GameSlug {
   return (GAME_ORDER as string[]).includes(value)
