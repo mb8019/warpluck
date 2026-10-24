@@ -118,6 +118,14 @@ warpluck:
   kuro:
     global-api: https://gmserver-api.aki-game2.net/gacha/record/query
     china-api: https://gmserver-api.aki-game2.com/gacha/record/query
+  # 리딤코드 목록 (원신·스타레일·젠레스). 공식 목록이 없어서 커뮤니티 API 두 곳을 합친다. 요청이 올 때 refresh마다 다시 받는다
+  codes:
+    enabled: ${WARPLUCK_CODES_ENABLED:true}
+    hoyo-codes-url: https://hoyo-codes.seria.moe
+    ennead-url: https://api.ennead.cc
+    refresh: 30m
+    retry-after: 5m
+    timeout: 6s
   enka:
     enabled: ${WARPLUCK_ENKA_ENABLED:true}
     base-url: https://enka.network

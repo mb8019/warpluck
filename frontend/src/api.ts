@@ -1,4 +1,4 @@
-import type { AnalysisReport, GameInfo, GameSlug, GeneratedComment, JobView, LuckSummary, PlayerView } from './types'
+import type { AnalysisReport, GameInfo, GameSlug, GeneratedComment, JobView, LuckSummary, PlayerView, RedeemCodes } from './types'
 
 /** 서버(nginx 포함)가 받는 파일 크기 상한 */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -61,6 +61,8 @@ export const fetchDemo = (game: GameSlug) =>
   request<AnalysisReport>(`/api/games/${game}/demo?seed=${Math.floor(Math.random() * 1e9)}`)
 
 export const fetchComment = (summary: LuckSummary) => request<GeneratedComment>('/api/comment', json(summary))
+
+export const fetchCodes = (game: GameSlug) => request<RedeemCodes>(`/api/games/${game}/codes`)
 
 /** 서버가 잠깐 응답하지 못한 경우 (연결 끊김, 5xx) */
 class TransientError extends Error {}

@@ -9,6 +9,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
+
 @Configuration
 public class HttpClientConfig {
 
@@ -28,6 +30,15 @@ public class HttpClientConfig {
                 .requestFactory(requestFactory(properties.enka().timeout()))
                 .baseUrl(properties.enka().baseUrl())
                 .defaultHeader("User-Agent", "warpluck/0.2 (gacha luck analyzer; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 리딤코드 목록 (커뮤니티 API) */
+    @Bean
+    RestClient codesRestClient(RedeemCodeProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (redeem code list; github.com/mb8019/devops)")
                 .build();
     }
 

@@ -6,12 +6,14 @@ interface Props {
   selected: GameSlug
   disabled: boolean
   onSelect: (game: GameSlug) => void
+  /** 이 게임들만 보여 준다 (리딤코드는 호요버스 세 게임) */
+  only?: GameSlug[]
 }
 
-export function GameSwitcher({ games, selected, disabled, onSelect }: Props) {
+export function GameSwitcher({ games, selected, disabled, onSelect, only }: Props) {
   return (
     <nav className="game-switcher" aria-label="게임 선택">
-      {GAME_ORDER.map((slug) => {
+      {GAME_ORDER.filter((slug) => !only || only.includes(slug)).map((slug) => {
         const info = games.find((game) => game.slug === slug)
         const label = info?.label ?? GUIDES[slug].short
         return (

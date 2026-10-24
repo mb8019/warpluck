@@ -1,16 +1,32 @@
 import type { GameSlug } from '../types'
 
-export type Page = 'luck' | 'records'
+export type Page = 'luck' | 'records' | 'codes'
 
 export const PAGES: { page: Page; label: string }[] = [
   { page: 'luck', label: '운 분석' },
   { page: 'records', label: '가챠 기록' },
+  { page: 'codes', label: '리딤코드' },
 ]
 
-/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록 */
-export const pageHash = (game: GameSlug, page: Page) => `#${game}${page === 'records' ? '/records' : ''}`
+/** 리딤코드 목록이 있는 게임 (명조는 아직 없다) */
+export const CODE_GAMES: GameSlug[] = ['genshin', 'starrail', 'zzz']
+
+/** 리딤코드 화면은 세 게임 중 하나로 연다 */
+export const codesGame = (game: GameSlug): GameSlug => (CODE_GAMES.includes(game) ? game : 'genshin')
+
+/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/codes = 리딤코드 */
+export const pageHash = (game: GameSlug, page: Page) =>
+  page === 'luck' ? `#${game}` : `#${page === 'codes' ? codesGame(game) : game}/${page}`
 
 export function PageIcon({ page }: { page: Page }) {
+  if (page === 'codes') {
+    return (
+      <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 8a2 2 0 0 0 2-2h12a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H6a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" />
+        <path d="M14 7v10" strokeDasharray="1.5 2" />
+      </svg>
+    )
+  }
   return page === 'luck' ? (
     <svg className="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 19.5h16M7 16V11M12 16V6.5M17 16v-7" />

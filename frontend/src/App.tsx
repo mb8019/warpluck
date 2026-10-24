@@ -14,7 +14,8 @@ import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
-import { PageIcon, PageNav, PAGES, pageHash, type Page } from './components/Navigation'
+import { CODE_GAMES, codesGame, PageIcon, PageNav, PAGES, pageHash, type Page } from './components/Navigation'
+import { CodesPanel } from './components/CodesPanel'
 import { InputPanel } from './components/InputPanel'
 import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
@@ -38,11 +39,12 @@ import type {
 
 const STORAGE_KEY = 'warpluck.game'
 
-/** 주소의 #게임 또는 #게임/records 를 읽는다. 모르는 값이면 null */
+/** 주소의 #게임, #게임/records, #게임/codes 를 읽는다. 모르는 값이면 null. 리딤코드가 없는 게임(명조)은 원신 코드로 */
 function parseHash(): { game: GameSlug; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isGameSlug(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: 'luck' }
+  if (page === 'codes') return { game: codesGame(game), page: 'codes' }
   return page === 'records' ? { game, page: 'records' } : null
 }
 
@@ -156,6 +158,11 @@ export default function App() {
   }
 
   selectGameRef.current = selectGame
+
+  // 리딤코드 화면은 호요버스 세 게임만 있다: 명조를 보던 중에 넘어오면 원신 코드를 연다
+  useEffect(() => {
+    if (page === 'codes' && !CODE_GAMES.includes(slug)) selectGameRef.current('genshin')
+  }, [page, slug])
 
   /**
    * 로고: 지금 게임의 운 분석 첫 화면으로. 주소는 직접 새 항목으로 쌓는다: 링크 이동에 맡기면 화면을 먼저 바꾸는 사이
@@ -287,19 +294,32 @@ export default function App() {
         </header>
 
         <main className="page">
-          {page === 'luck' ? (
+          {page === 'luck' && (
             <div className="intro">
               <h1>뽑기 운 분석</h1>
               <p className="lead">같은 횟수를 뽑은 사람들 사이에서 내 최고 등급 운이 상위 몇 %인지 계산해요.</p>
             </div>
-          ) : (
+          )}
+          {page === 'records' && (
             <div className="intro">
               <h1>가챠 기록</h1>
               <p className="lead">배너별 최고 등급과 그 아래 등급을 게임 안 기록처럼 최신순으로 보여줘요.</p>
             </div>
           )}
+          {page === 'codes' && (
+            <div className="intro">
+              <h1>리딤코드</h1>
+              <p className="lead">지금 쓸 수 있는 코드만 모았어요. 새 코드는 자동으로 들어오고, 만료된 코드는 목록에서 빠져요.</p>
+            </div>
+          )}
 
-          <GameSwitcher games={games} selected={slug} disabled={busy} onSelect={selectGame} />
+          <GameSwitcher
+            games={games}
+            selected={slug}
+            disabled={busy && page !== 'codes'}
+            onSelect={selectGame}
+            only={page === 'codes' ? CODE_GAMES : undefined}
+          />
 
           {!game && !gamesError && <p className="card muted">게임 목록을 불러오는 중이에요…</p>}
 
@@ -309,7 +329,9 @@ export default function App() {
             </p>
           )}
 
-          {game && (
+          {page === 'codes' && game && CODE_GAMES.includes(game.slug) && <CodesPanel game={game} />}
+
+          {game && page !== 'codes' && (
             <InputPanel
               key={slug}
               game={game}
@@ -322,15 +344,15 @@ export default function App() {
             />
           )}
 
-          {error && (
+          {error && page !== 'codes' && (
             <p className="card error" role="alert">
               {error}
             </p>
           )}
 
-          {fetching && game && <ProgressCard game={game.slug} banners={game.banners} progress={progress} />}
+          {fetching && game && page !== 'codes' && <ProgressCard game={game.slug} banners={game.banners} progress={progress} />}
 
-          {lookup && game && (
+          {lookup && game && page !== 'codes' && (
             <ProfileCard game={game} uid={lookup.uid} profile={lookup.player.profile} hasRecords={lookup.player.report !== null} />
           )}
 

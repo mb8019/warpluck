@@ -1,0 +1,205 @@
+package io.github.mb8019.warpluck.codes;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.RestClient;
+
+import io.github.mb8019.warpluck.game.Game;
+
+class RedeemCodeServiceTest {
+
+    private static final String HOYO = "https://hoyo-codes.test";
+    private static final String ENNEAD = "https://ennead.test";
+    private static final RedeemCodeProperties PROPERTIES = new RedeemCodeProperties(true, HOYO, ENNEAD,
+            Duration.ofMinutes(30), Duration.ofMinutes(5), Duration.ofSeconds(1));
+
+    private MockRestServiceServer server;
+    private RedeemCodeService service;
+    private final MutableClock clock = new MutableClock();
+
+    /** 테스트에서 시간을 앞으로 돌릴 수 있는 시계 */
+    static final class MutableClock extends Clock {
+        Instant now = Instant.parse("2026-10-24T09:00:00Z");
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = new RedeemCodeService(builder.build(), PROPERTIES, clock);
+    }
+
+    private void respond(String hoyoGame, String hoyoBody, String enneadGame, String enneadBody) {
+        server.expect(requestTo(HOYO + "/codes?game=" + hoyoGame)).andRespond(withSuccess(hoyoBody, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ENNEAD + "/mihoyo/" + enneadGame + "/codes")).andRespond(withSuccess(enneadBody, MediaType.APPLICATION_JSON));
+    }
+
+    @Test
+    void mergesBothSourcesNewestFirstAndDropsExpiredCodes() {
+        respond("genshin", """
+                {"codes":[
+                  {"id":3,"code":"OLDBUTOK","status":"OK","game":"genshin","rewards":"60 Primogems, 5 Hero's Wit"},
+                  {"id":9,"code":"newcode99","status":"OK","game":"genshin","rewards":""}],"game":"genshin"}""",
+                "genshin", """
+                {"active":[{"code":"NEWCODE99","rewards":["Primogems x60","Mora x10000"]},{"code":"ENNEADONLY","rewards":["Primogems x30"]}],
+                 "inactive":[{"code":"EXPIRED1","rewards":["Primogems x30"]}]}""");
+
+        RedeemCodes result = service.codes(Game.GENSHIN);
+
+        server.verify();
+        assertThat(result.supported()).isTrue();
+        assertThat(result.stale()).isFalse();
+        assertThat(result.checkedAt()).isEqualTo(clock.now);
+        // hoyo-codes의 새 코드(id 큰 것) 먼저, ennead에만 있는 코드는 뒤에. 만료 코드는 없다
+        assertThat(result.codes()).extracting(RedeemCodes.Code::code).containsExactly("NEWCODE99", "OLDBUTOK", "ENNEADONLY");
+        // 보상은 목록으로 주는 ennead를 먼저 쓰고, 주요 재화 이름은 한국어로
+        assertThat(result.codes().get(0).rewards()).containsExactly("원석 x60", "모라 x10000");
+        assertThat(result.codes().get(1).rewards()).containsExactly("60 원석", "5 영웅의 경험");
+        assertThat(result.codes().get(0).redeemUrl()).isEqualTo("https://genshin.hoyoverse.com/en/gift?code=NEWCODE99");
+    }
+
+    @Test
+    void usesEachGamesKeysAndRedeemPages() {
+        respond("hkrpg", "{\"codes\":[{\"id\":1,\"code\":\"STARRAILGIFT\",\"status\":\"OK\",\"rewards\":\"Stellar Jade x50\"}]}",
+                "starrail", "{\"active\":[],\"inactive\":[]}");
+        respond("nap", "{\"codes\":[]}", "zenless", "{\"active\":[{\"code\":\"ZENLESSGIFT\",\"rewards\":[\"Polychrome x60\",\"Dennies x10000\"]}]}");
+
+        RedeemCodes starRail = service.codes(Game.STAR_RAIL);
+        RedeemCodes zzz = service.codes(Game.ZZZ);
+
+        server.verify();
+        assertThat(starRail.codes()).singleElement().satisfies(code -> {
+            assertThat(code.rewards()).containsExactly("성옥 x50");
+            assertThat(code.redeemUrl()).isEqualTo("https://hsr.hoyoverse.com/gift?code=STARRAILGIFT");
+        });
+        assertThat(zzz.codes()).singleElement().satisfies(code -> {
+            assertThat(code.rewards()).containsExactly("필름 x60", "디니 x10000");
+            assertThat(code.redeemUrl()).isEqualTo("https://zenless.hoyoverse.com/redemption?code=ZENLESSGIFT");
+        });
+    }
+
+    @Test
+    void keepsTheListUntilTheRefreshInterval() {
+        respond("genshin", "{\"codes\":[{\"id\":1,\"code\":\"FIRSTCODE\",\"status\":\"OK\"}]}", "genshin", "{\"active\":[]}");
+        service.codes(Game.GENSHIN);
+        clock.now = clock.now.plus(Duration.ofMinutes(29));
+
+        // 30분 전에는 다시 묻지 않는다 (요청 기대가 없으니 물으면 실패)
+        assertThat(service.codes(Game.GENSHIN).codes()).extracting(RedeemCodes.Code::code).containsExactly("FIRSTCODE");
+
+        clock.now = clock.now.plus(Duration.ofMinutes(2));
+        server.verify();
+        server.reset();
+        respond("genshin", "{\"codes\":[]}", "genshin", "{\"active\":[]}");
+        // 새로 받은 목록에서 빠진 코드(만료)는 사라진다
+        assertThat(service.codes(Game.GENSHIN).codes()).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void showsTheOldListWhenBothSourcesFailAndWaitsBeforeRetrying() {
+        respond("genshin", "{\"codes\":[{\"id\":1,\"code\":\"KEEPME123\",\"status\":\"OK\"}]}", "genshin", "{\"active\":[]}");
+        Instant first = clock.now;
+        service.codes(Game.GENSHIN);
+
+        clock.now = clock.now.plus(Duration.ofMinutes(31));
+        server.verify();
+        server.reset();
+        server.expect(requestTo(HOYO + "/codes?game=genshin")).andRespond(withServerError());
+        server.expect(requestTo(ENNEAD + "/mihoyo/genshin/codes")).andRespond(withServerError());
+        RedeemCodes stale = service.codes(Game.GENSHIN);
+
+        assertThat(stale.stale()).isTrue();
+        assertThat(stale.checkedAt()).isEqualTo(first);
+        assertThat(stale.codes()).extracting(RedeemCodes.Code::code).containsExactly("KEEPME123");
+        // 실패한 뒤 5분 동안은 다시 묻지 않는다
+        clock.now = clock.now.plus(Duration.ofMinutes(4));
+        assertThat(service.codes(Game.GENSHIN).stale()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    void oneSourceIsEnough() {
+        server.expect(requestTo(HOYO + "/codes?game=genshin")).andRespond(withServerError());
+        server.expect(requestTo(ENNEAD + "/mihoyo/genshin/codes"))
+                .andRespond(withSuccess("{\"active\":[{\"code\":\"ONLYENNEAD\",\"rewards\":[]}]}", MediaType.APPLICATION_JSON));
+
+        RedeemCodes result = service.codes(Game.GENSHIN);
+
+        assertThat(result.stale()).isFalse();
+        assertThat(result.codes()).extracting(RedeemCodes.Code::code).containsExactly("ONLYENNEAD");
+    }
+
+    @Test
+    void neverFetchedYetMeansNoTime() {
+        server.expect(requestTo(HOYO + "/codes?game=genshin")).andRespond(withServerError());
+        server.expect(requestTo(ENNEAD + "/mihoyo/genshin/codes")).andRespond(withServerError());
+
+        RedeemCodes result = service.codes(Game.GENSHIN);
+
+        assertThat(result.checkedAt()).isNull();
+        assertThat(result.codes()).isEmpty();
+        assertThat(result.stale()).isFalse();
+    }
+
+    @Test
+    void dropsValuesThatAreNotCodes() {
+        // 교환 주소에 그대로 넣으므로 영문 대문자·숫자 말고는 버린다
+        respond("genshin", """
+                {"codes":[{"id":1,"code":"GOOD12345","status":"OK"},{"id":2,"code":"bad code&x=1","status":"OK"},
+                          {"id":3,"code":"NOTOKCODE","status":"NOT_OK"},{"id":4,"code":"AB","status":"OK"}]}""",
+                "genshin", "{\"active\":[{\"code\":\"<script>\"},{\"code\":null}]}");
+
+        assertThat(service.codes(Game.GENSHIN).codes()).extracting(RedeemCodes.Code::code).containsExactly("GOOD12345");
+    }
+
+    @Test
+    void wuwaIsNotSupportedAndAsksNothing() {
+        RedeemCodes result = service.codes(Game.WUTHERING_WAVES);
+
+        assertThat(result.supported()).isFalse();
+        assertThat(result.codes()).isEmpty();
+        server.verify();
+    }
+
+    @Test
+    void disabledAsksNothing() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer none = MockRestServiceServer.bindTo(builder).build();
+        RedeemCodeService off = new RedeemCodeService(builder.build(),
+                new RedeemCodeProperties(false, HOYO, ENNEAD, Duration.ofMinutes(30), Duration.ofMinutes(5), Duration.ofSeconds(1)), clock);
+
+        RedeemCodes result = off.codes(Game.GENSHIN);
+
+        assertThat(result.supported()).isTrue();
+        assertThat(result.checkedAt()).isNull();
+        none.verify();
+    }
+}

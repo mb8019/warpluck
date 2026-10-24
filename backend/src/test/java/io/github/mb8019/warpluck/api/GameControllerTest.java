@@ -51,7 +51,7 @@ import tools.jackson.databind.ObjectMapper;
 // API 키가 환경 변수에 있어도 테스트에서 실제 Claude를 부르지 않게 비운다.
 // 한 테스트에서 같은 계정을 여러 번 불러오므로 IP당 불러오기 제한은 넉넉히 둔다
 @SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false", "warpluck.hoyo.requests-per-minute=100",
-        "warpluck.ai.requests-per-minute=100"})
+        "warpluck.ai.requests-per-minute=100", "warpluck.codes.enabled=false"})
 @AutoConfigureMockMvc
 class GameControllerTest {
 
@@ -456,5 +456,20 @@ class GameControllerTest {
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/comment").contentType(MediaType.APPLICATION_JSON).content(body.formatted(pool.formatted(1, 5))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void redeemCodesPerGame() throws Exception {
+        // 목록 받기는 꺼 두었다 (실제 커뮤니티 API를 부르지 않게): 호요버스 게임은 지원, 명조는 아직 없음
+        mockMvc.perform(get("/api/games/genshin/codes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.game").value("genshin"))
+                .andExpect(jsonPath("$.supported").value(true))
+                .andExpect(jsonPath("$.codes", hasSize(0)))
+                .andExpect(jsonPath("$.checkedAt").value(nullValue()));
+        mockMvc.perform(get("/api/games/wuwa/codes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.supported").value(false));
+        mockMvc.perform(get("/api/games/nope/codes")).andExpect(status().isNotFound());
     }
 }
