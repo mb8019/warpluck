@@ -105,7 +105,17 @@ class GachaImportParserTest {
                    {"gacha_type":"22","item_id":"23041","name":"광추","rank_type":"5","id":"1700000000000000004"}]}]}
                 """;
 
+        // 원신 Lightrace 기원: 기록 API 값(500)이든 op_gacha_type(5001)을 쓴 파일이든 묶음 기원으로 센다
+        String hk4e = """
+                {"info":{"version":"v4.0"},
+                 "hk4e":[{"uid":"812345678","lang":"ko-kr","list":[
+                   {"gacha_type":"500","op_gacha_type":"5001","item_id":"","name":"야에 미코","rank_type":"5","id":"1700000000000000005"},
+                   {"gacha_type":"5001","item_id":"","name":"사이노","rank_type":"5","id":"1700000000000000006"}]}]}
+                """;
+
         assertThat(parse(Game.ZZZ, nap)).extracting(GachaRecord::gachaType).containsExactly("102", "103");
+        assertThat(parse(Game.GENSHIN, hk4e)).extracting(record -> Game.GENSHIN.bannerOf(record.gachaType()).orElseThrow().key())
+                .containsExactly("CHRONICLED", "CHRONICLED");
         assertThat(parse(Game.STAR_RAIL, hkrpg)).extracting(GachaRecord::gachaType).containsExactly("21", "22");
         assertThat(Game.ZZZ.bannerOf("102")).map(banner -> banner.key()).contains("AGENT_RESCREENING");
         assertThat(Game.STAR_RAIL.bannerOf("22")).map(banner -> banner.key()).contains("COLLAB_LIGHT_CONE");

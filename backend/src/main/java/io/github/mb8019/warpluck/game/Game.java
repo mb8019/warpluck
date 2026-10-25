@@ -21,7 +21,10 @@ public enum Game {
             new BannerType("CHARACTER_EVENT", "캐릭터 이벤트 기원", "301", Set.of("301", "400"), Models.GENSHIN_CHARACTER, ItemKind.CHARACTER, true, true),
             new BannerType("WEAPON_EVENT", "무기 이벤트 기원", "302", Set.of("302"), Models.GENSHIN_WEAPON, ItemKind.EQUIPMENT, true, true),
             new BannerType("STANDARD", "상시 기원", "200", Set.of("200"), Models.GENSHIN_STANDARD, ItemKind.CHARACTER, false, true),
-            new BannerType("CHRONICLED", "묶음 기원", "500", Set.of("500"), Models.GENSHIN_STANDARD, ItemKind.CHARACTER, false, true),
+            // 묶음 기원(4.5~)과 Lightrace 기원(6.7~)은 천장을 같이 쓴다. 기록 API는 둘 다 gacha_type 500으로 주고
+            // Lightrace 기원은 op_gacha_type 5001을 덧붙인다. 그 값을 gacha_type으로 내보내는 도구도 있을 수 있어서 같이 받는다.
+            // 둘 다 고른 5성이 50%로 나오는 구조인데, 무엇을 골랐는지 기록에 없어서 픽업 판정은 하지 않는다
+            new BannerType("CHRONICLED", "묶음 기원", "500", Set.of("500", "5001"), Models.GENSHIN_STANDARD, ItemKind.CHARACTER, false, true),
             new BannerType("BEGINNER", "초보자 기원", "100", Set.of("100"), Models.GENSHIN_BEGINNER, ItemKind.CHARACTER, false, false))),
 
     STAR_RAIL("starrail", "붕괴: 스타레일", "워프", "5성", "hkrpg", "gacha_type", 5,

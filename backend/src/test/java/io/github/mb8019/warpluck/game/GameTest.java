@@ -15,6 +15,9 @@ class GameTest {
         assertThat(Game.GENSHIN.normalizeGachaType("400")).isEqualTo("400");
         assertThat(Game.GENSHIN.bannerOf("400")).map(BannerType::key).contains("CHARACTER_EVENT");
         assertThat(Game.STAR_RAIL.normalizeGachaType("21")).isEqualTo("21");
+        // 원신 Lightrace 기원(op_gacha_type 5001)은 묶음 기원과 천장을 같이 쓴다
+        assertThat(Game.GENSHIN.normalizeGachaType("5001")).isEqualTo("5001");
+        assertThat(Game.GENSHIN.bannerOf("5001")).map(BannerType::key).contains("CHRONICLED");
     }
 
     @Test

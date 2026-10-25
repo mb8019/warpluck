@@ -138,15 +138,46 @@ class HoyoGachaClientTest {
     }
 
     @Test
+    void readsGenshinRecordsThatAlsoCarryOpGachaType() {
+        // 원신 6.6부터 기록에 op_gacha_type이 같이 오고, Lightrace 기원(6.7~)은 gacha_type 500 + op_gacha_type 5001로 온다.
+        // 묶음 기원을 조회하면 같이 오며 천장도 같이 쓴다
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer genshin = MockRestServiceServer.bindTo(builder).build();
+        HoyoGachaClient genshinClient = new HoyoGachaClient(builder.build(), TestFixtures.properties());
+        GachaUrl genshinUrl = genshinClient.parseUrl(Game.GENSHIN, "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog"
+                + "?authkey_ver=1&authkey=abc&game_biz=hk4e_global&lang=ko-kr");
+        genshin.expect(requestTo(containsString("gacha_type=500"))).andRespond(json("""
+                {"retcode":0,"data":{"list":[
+                  {"uid":"812345678","gacha_type":"500","op_gacha_type":"5001","item_id":"","count":"1","time":"2026-07-02 12:00:00",
+                   "name":"야에 미코","lang":"ko-kr","item_type":"캐릭터","rank_type":"5","id":"1782000000000000002"},
+                  {"uid":"812345678","gacha_type":"500","op_gacha_type":"500","item_id":"","count":"1","time":"2026-06-02 12:00:00",
+                   "name":"각청","lang":"ko-kr","item_type":"캐릭터","rank_type":"5","id":"1781000000000000001"}]}}"""));
+        genshin.expect(requestTo(containsString("end_id=1781000000000000001"))).andRespond(json("{\"retcode\":0,\"data\":{\"list\":[]}}"));
+
+        List<GachaRecord> out = new java.util.ArrayList<>();
+        HoyoGachaClient.Stop stop = genshinClient.fetchBanner(Game.GENSHIN, genshinUrl, TestFixtures.banner(Game.GENSHIN, "CHRONICLED"), 1, out,
+                FetchProgress.Listener.NONE, HoyoGachaClient.SavedRecords.NONE);
+
+        assertThat(stop).isEqualTo(HoyoGachaClient.Stop.END);
+        assertThat(out).extracting(GachaRecord::name).containsExactly("야에 미코", "각청");
+        assertThat(out).extracting(GachaRecord::gachaType).containsOnly("500");
+        genshin.verify();
+    }
+
+    @Test
     void stopsWhenPagingDoesNotAdvance() {
         // end_id를 무시하고 같은 페이지를 계속 주는 서버: 끝없이 요청하지 않고 중복 없이 멈춘다
         server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
         server.expect(requestTo(containsString("end_id=81"))).andRespond(page(100, 20));
 
-        List<GachaRecord> records = fetch("CHARACTER_EVENT");
+        List<GachaRecord> records = new java.util.ArrayList<>();
+        HoyoGachaClient.Stop stop = client.fetchBanner(Game.STAR_RAIL, url, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"), 1,
+                records, FetchProgress.Listener.NONE, HoyoGachaClient.SavedRecords.NONE);
 
         assertThat(records).hasSize(20);
         assertThat(records).extracting(GachaRecord::id).doesNotHaveDuplicates();
+        // 빈 페이지까지 못 받았으니 더 오래된 기록이 남았을 수 있다: 첫 뽑기부터 있다고 보거나 다시 받기를 끝내면 안 된다
+        assertThat(stop).isEqualTo(HoyoGachaClient.Stop.TRUNCATED);
         server.verify();
     }
 
@@ -248,6 +279,22 @@ class HoyoGachaClientTest {
 
         assertThat(stop).isEqualTo(HoyoGachaClient.Stop.END);
         assertThat(out).hasSize(12).extracting(GachaRecord::id).doesNotHaveDuplicates();
+        server.verify();
+    }
+
+    @Test
+    void endsWhenOnlyTheEndIdRecordComesBack() {
+        // end_id 기록까지 포함해서 주는 서버: 마지막에는 빈 페이지 대신 그 기록 하나만 온다. 덜 받은 것이 아니라 끝이다
+        server.expect(requestTo(containsString("end_id=0"))).andRespond(page(100, 20));
+        server.expect(requestTo(containsString("end_id=81"))).andRespond(page(81, 20));
+        server.expect(requestTo(containsString("end_id=62"))).andRespond(page(62, 1));
+
+        List<GachaRecord> out = new java.util.ArrayList<>();
+        HoyoGachaClient.Stop stop = client.fetchBanner(Game.STAR_RAIL, url, TestFixtures.banner(Game.STAR_RAIL, "CHARACTER_EVENT"),
+                1, out, FetchProgress.Listener.NONE, HoyoGachaClient.SavedRecords.NONE);
+
+        assertThat(stop).isEqualTo(HoyoGachaClient.Stop.END);
+        assertThat(out).hasSize(39).extracting(GachaRecord::id).doesNotHaveDuplicates();
         server.verify();
     }
 

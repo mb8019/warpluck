@@ -106,8 +106,15 @@ public class HoyoGachaClient {
             }
             String lastId = items.getLast().id();
             if (added == 0 || !olderThan(lastId, endId)) {
-                // 같은 페이지가 반복되거나 end_id가 무시되면 끝없이 같은 기록을 받게 되므로 여기서 멈춘다
-                log.warn("{} {} paging did not advance at page {}", game.slug(), banner.key(), page);
+                // 같은 페이지가 반복되거나 end_id가 무시되면 끝없이 같은 기록을 받게 되므로 여기서 멈춘다.
+                // end_id보다 새 기록이 다시 왔으면 서버가 end_id를 무시한 것이라 더 오래된 기록이 남아 있을 수 있다:
+                // 끝까지 받았다고 보면 "첫 뽑기부터 있음"으로 저장되고, 다음에 불러올 때 저장된 기록에서 멈춰서
+                // 빠진 기록을 영영 채우지 못한다. end_id 기록 자체만 다시 왔으면(그 기록까지 포함해서 주는 서버) 끝이다
+                String cursor = endId;
+                if (items.stream().anyMatch(item -> newerThan(item.id(), cursor))) {
+                    log.warn("{} {} paging did not advance at page {}", game.slug(), banner.key(), page);
+                    stop = Stop.TRUNCATED;
+                }
                 break;
             }
             endId = lastId;
@@ -122,10 +129,15 @@ public class HoyoGachaClient {
 
     /** 기록 id는 시간순으로 커지는 숫자 문자열이다. endId "0"은 첫 페이지라는 뜻 */
     private static boolean olderThan(String id, String endId) {
-        if ("0".equals(endId)) {
-            return true;
-        }
-        return id.length() != endId.length() ? id.length() < endId.length() : id.compareTo(endId) < 0;
+        return "0".equals(endId) || compareIds(id, endId) < 0;
+    }
+
+    private static boolean newerThan(String id, String endId) {
+        return !"0".equals(endId) && compareIds(id, endId) > 0;
+    }
+
+    private static int compareIds(String a, String b) {
+        return a.length() != b.length() ? Integer.compare(a.length(), b.length()) : a.compareTo(b);
     }
 
     private List<HoyoResponse.Item> fetchPage(Game game, URI uri) {

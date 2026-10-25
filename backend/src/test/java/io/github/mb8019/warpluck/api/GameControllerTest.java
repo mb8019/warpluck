@@ -363,6 +363,35 @@ class GameControllerTest {
     }
 
     @Test
+    void keepsTheRefetchMarkUntilAFetchReallyReachesTheEnd() throws Exception {
+        serve(history(120).subList(115, 120));
+        mockMvc.perform(post("/api/jobs/" + startAnalysis() + "/save")).andExpect(jsonPath("$.saved.storedRecords").value(5));
+        jdbc.sql("update player set refetch_full = true where game = 'starrail' and uid = '812345678'").update();
+
+        // 페이지가 넘어가지 않아 첫 페이지만 받고 멈췄다(끝까지 못 받음): 빈 곳이 그대로일 수 있으니 표시를 남긴다
+        doAnswer(invocation -> {
+            List<GachaRecord> newestFirst = new ArrayList<>(history(120));
+            Collections.reverse(newestFirst);
+            return new FetchResult(new ArrayList<>(newestFirst.subList(0, 20)), true, false);
+        }).when(client).fetchAll(eq(Game.STAR_RAIL), any(), any(), any());
+        startAnalysis();
+        assertThat(refetchMark()).isTrue();
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(jsonPath("$.recordCount").value(20));
+
+        // 끝까지 받으면 그때 지운다
+        serve(history(120));
+        String last = startAnalysis();
+        assertThat(pagesRead.get()).isEqualTo(6);
+        assertThat(refetchMark()).isFalse();
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(jsonPath("$.recordCount").value(120));
+        mockMvc.perform(delete("/api/jobs/" + last + "/saved"));
+    }
+
+    private boolean refetchMark() {
+        return jdbc.sql("select refetch_full from player where game = 'starrail' and uid = '812345678'").query(Boolean.class).single();
+    }
+
+    @Test
     void readsEverythingWhenFirstPullCheckIsNew() throws Exception {
         // "첫 뽑기부터 있음" 없이 저장한 계정을 체크하고 다시 불러오면, 가장 오래된 기록까지 받아야 확인할 수 있다
         serve(history(120));
