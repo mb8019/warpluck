@@ -1,27 +1,8 @@
 import { GAME_ORDER } from './games'
-import type { FetchProgress, GameSlug, JobView } from './types'
+import type { FetchProgress, GameSlug, JobView, PlayerView } from './types'
 
 /** 한 번에 불러올 수 있는 호요버스 세 게임 */
 export const HOYO_GAMES: GameSlug[] = ['genshin', 'starrail', 'zzz']
-
-const BETA_KEY = 'warpluck.beta'
-
-/**
- * 베타 기능(세 게임 한 번에 불러오기)을 켤지. 주소에 ?beta를 붙여 열면 켜지고 이 브라우저에 기억한다. ?beta=off면 끈다.
- * 꺼져 있으면 체크 상자도 보이지 않고, URL을 여러 개 붙여넣어도 예전처럼 지금 게임 URL 하나만 불러온다
- */
-function readBeta(): boolean {
-  const param = new URLSearchParams(window.location.search).get('beta')
-  try {
-    if (param !== null) localStorage.setItem(BETA_KEY, param === 'off' ? '0' : '1')
-    return localStorage.getItem(BETA_KEY) === '1'
-  } catch {
-    // 저장소를 못 쓰면 이번 주소로만 판단한다
-    return param !== null && param !== 'off'
-  }
-}
-
-export const BETA = readBeta()
 
 /** 서버(GachaUrl)와 같은 규칙: URL에 쓸 수 있는 글자만 이어 붙인다 */
 const URL_IN_TEXT = /https:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&()*+,;=%]+/gi
@@ -67,13 +48,37 @@ export function hoyoLinksIn(text: string): { game: GameSlug; url: string }[] {
   return GAME_ORDER.filter((game) => found.has(game)).map((game) => ({ game, url: found.get(game)!.join('\n') }))
 }
 
-/** 한 번에 불러오기에서 게임 하나의 상태 */
+/**
+ * 여러 게임을 한 번에 본 결과에서 게임 하나의 상태. URL로 불러왔으면 job, 이어진 UID로 봤으면 player와 uid가 있다
+ */
 export interface BatchEntry {
   game: GameSlug
   status: 'running' | 'done' | 'failed'
   progress: FetchProgress | null
   job: JobView | null
+  player: PlayerView | null
+  uid: string | null
   error: string | null
   /** 모두 저장하기에서 이 게임만 실패했을 때 */
   saveError: string | null
+}
+
+export const emptyEntry = (game: GameSlug): BatchEntry => ({
+  game,
+  status: 'running',
+  progress: null,
+  job: null,
+  player: null,
+  uid: null,
+  error: null,
+  saveError: null,
+})
+
+/** 저장된 URL 결과들이 서로 다 이어져 있는지 (한 묶음에는 게임마다 계정 하나라서 게임으로 본다) */
+export function allLinked(entries: BatchEntry[]): boolean {
+  const saved = entries.filter((entry) => entry.job?.saved)
+  return (
+    saved.length >= 2 &&
+    saved.every((entry) => saved.every((other) => other === entry || entry.job!.linked.some((linked) => linked.game === other.game)))
+  )
 }

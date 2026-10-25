@@ -6,10 +6,12 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -193,7 +195,80 @@ public class GachaRecordStore {
     /** 계정 행부터 지운다 (저장과 같은 잠금 순서라 동시에 저장해도 교착되지 않는다). 기록은 외래 키로 함께 지워진다 */
     @Transactional
     public boolean delete(Game game, String uid) {
-        return jdbc.sql("delete from player where game = :game and uid = :uid").param("game", game.slug()).param("uid", uid).update() > 0;
+        Optional<String> group = linkId(game, uid);
+        boolean deleted = jdbc.sql("delete from player where game = :game and uid = :uid").param("game", game.slug()).param("uid", uid).update() > 0;
+        group.ifPresent(this::dissolveIfAlone);
+        return deleted;
+    }
+
+    /**
+     * 저장된 계정들을 한 묶음으로 잇는다. 이미 다른 묶음에 있던 계정이 있으면 그 묶음들도 하나로 합친다.
+     * 한 묶음에는 게임마다 계정 하나만 둔다: 같은 게임의 다른 계정이 묶음에 있으면 그 계정은 묶음에서 빠진다.
+     * 같은 계정들을 동시에 이어도 꼬이지 않게 정해진 순서로 잠근다
+     */
+    @Transactional
+    public void link(List<LinkedPlayer> players) {
+        Set<String> groups = new LinkedHashSet<>();
+        List<LinkedPlayer> ordered = players.stream()
+                .sorted(Comparator.comparing(LinkedPlayer::game).thenComparing(LinkedPlayer::uid))
+                .toList();
+        for (LinkedPlayer player : ordered) {
+            List<Optional<String>> rows = jdbc.sql("select link_id from player where game = :game and uid = :uid for update")
+                    .param("game", player.game()).param("uid", player.uid())
+                    .query((rs, row) -> Optional.ofNullable(rs.getString("link_id")))
+                    .list();
+            if (rows.isEmpty()) {
+                throw new UserFacingException(HttpStatus.CONFLICT, "UID로 저장한 계정만 연결할 수 있어요. 먼저 모두 저장해 주세요.");
+            }
+            rows.getFirst().ifPresent(groups::add);
+        }
+        String group = groups.isEmpty() ? UUID.randomUUID().toString() : groups.iterator().next();
+        for (String other : groups) {
+            if (!other.equals(group)) {
+                jdbc.sql("update player set link_id = :group where link_id = :other").param("group", group).param("other", other).update();
+            }
+        }
+        for (LinkedPlayer player : ordered) {
+            jdbc.sql("update player set link_id = null where link_id = :group and game = :game and uid <> :uid")
+                    .param("group", group).param("game", player.game()).param("uid", player.uid())
+                    .update();
+            jdbc.sql("update player set link_id = :group where game = :game and uid = :uid")
+                    .param("group", group).param("game", player.game()).param("uid", player.uid())
+                    .update();
+        }
+    }
+
+    /** 이 계정과 같은 묶음에 있는 다른 계정들 (묶여 있지 않으면 빈 목록) */
+    public List<LinkedPlayer> linked(Game game, String uid) {
+        return jdbc.sql("""
+                select o.game, o.uid from player p join player o on o.link_id = p.link_id
+                where p.game = :game and p.uid = :uid and not (o.game = p.game and o.uid = p.uid)
+                order by o.game, o.uid""")
+                .param("game", game.slug()).param("uid", uid)
+                .query((rs, row) -> new LinkedPlayer(rs.getString("game"), rs.getString("uid")))
+                .list();
+    }
+
+    /** 이 계정만 묶음에서 뺀다. 묶음에 하나만 남으면 그것도 푼다 */
+    @Transactional
+    public void unlink(Game game, String uid) {
+        Optional<String> group = linkId(game, uid);
+        jdbc.sql("update player set link_id = null where game = :game and uid = :uid").param("game", game.slug()).param("uid", uid).update();
+        group.ifPresent(this::dissolveIfAlone);
+    }
+
+    private Optional<String> linkId(Game game, String uid) {
+        return jdbc.sql("select link_id from player where game = :game and uid = :uid")
+                .param("game", game.slug()).param("uid", uid)
+                .query((rs, row) -> Optional.ofNullable(rs.getString("link_id")))
+                .optional()
+                .flatMap(id -> id);
+    }
+
+    private void dissolveIfAlone(String group) {
+        jdbc.sql("update player set link_id = null where link_id = :group and (select count(*) from player where link_id = :group) < 2")
+                .param("group", group)
+                .update();
     }
 
     /** 시간대를 붙여 저장한다 (서버 시간대가 바뀌어도 같은 순간으로 읽힌다) */

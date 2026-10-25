@@ -203,9 +203,13 @@ class GameControllerTest {
     }
 
     private String startAnalysis() throws Exception {
-        MvcResult started = mockMvc.perform(post("/api/games/starrail/analyze")
+        return startAnalysis("starrail", URL);
+    }
+
+    private String startAnalysis(String game, String url) throws Exception {
+        MvcResult started = mockMvc.perform(post("/api/games/" + game + "/analyze")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"url\":\"" + URL + "\",\"fullHistory\":true}"))
+                        .content("{\"url\":\"" + url + "\",\"fullHistory\":true}"))
                 .andExpect(status().isAccepted())
                 .andReturn();
         String id = JsonPath.read(started.getResponse().getContentAsString(), "$.id");
@@ -277,6 +281,58 @@ class GameControllerTest {
         mockMvc.perform(post("/api/jobs/" + third + "/save"))
                 .andExpect(jsonPath("$.saved.storedRecords").value(120));
         mockMvc.perform(delete("/api/jobs/" + third + "/saved"));
+    }
+
+    @Test
+    void linksAccountsLoadedTogetherSoOneUidShowsTheOthers() throws Exception {
+        serve(history(40));
+        List<GachaRecord> genshinRecords = new ArrayList<>();
+        for (int i = 1; i <= 30; i++) {
+            genshinRecords.add(TestFixtures.pull(i, "301", "10000", 3));
+        }
+        doAnswer(invocation -> new FetchResult(genshinRecords, false, false)).when(client).fetchAll(eq(Game.GENSHIN), any(), any(), any());
+        String starrail = startAnalysis();
+        String genshin = startAnalysis("genshin", "https://public-operation-hk4e-sg.hoyoverse.com/gacha_info/api/getGachaLog?authkey=k&game_biz=hk4e_global");
+
+        // 저장하기 전에는 이을 수 없다
+        mockMvc.perform(post("/api/jobs/link").contentType(MediaType.APPLICATION_JSON).content(linkBody(starrail, genshin)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("저장한 계정만")));
+        mockMvc.perform(post("/api/jobs/" + starrail + "/save")).andExpect(status().isOk());
+        mockMvc.perform(post("/api/jobs/" + genshin + "/save")).andExpect(status().isOk());
+
+        // 게임이 하나뿐이거나 같은 작업을 두 번 넣거나 모르는 작업이면 거절한다 (남의 UID는 작업 id를 몰라서 엮을 수 없다)
+        mockMvc.perform(post("/api/jobs/link").contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[\"" + starrail + "\"]}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/jobs/link").contentType(MediaType.APPLICATION_JSON).content(linkBody(starrail, starrail)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("두 개 이상")));
+        mockMvc.perform(post("/api/jobs/link").contentType(MediaType.APPLICATION_JSON).content(linkBody(starrail, "no-such-job")))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(jsonPath("$.linked", hasSize(0)));
+
+        mockMvc.perform(post("/api/jobs/link").contentType(MediaType.APPLICATION_JSON).content(linkBody(starrail, genshin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].linked[0].game").value("genshin"))
+                .andExpect(jsonPath("$[1].linked[0].game").value("starrail"));
+        // UID 하나로 보면 이어진 다른 게임 계정이 함께 나온다 (화면이 그 계정도 불러온다)
+        mockMvc.perform(get("/api/games/starrail/players/812345678"))
+                .andExpect(jsonPath("$.linked", hasSize(1)))
+                .andExpect(jsonPath("$.linked[0].game").value("genshin"))
+                .andExpect(jsonPath("$.linked[0].uid").value("812345678"));
+        mockMvc.perform(get("/api/jobs/" + starrail)).andExpect(jsonPath("$.linked[0].game").value("genshin"));
+
+        // 연결을 풀면 둘 다 혼자가 된다. 저장한 기록은 그대로다
+        mockMvc.perform(delete("/api/jobs/" + starrail + "/link")).andExpect(jsonPath("$.linked", hasSize(0)));
+        mockMvc.perform(get("/api/games/genshin/players/812345678"))
+                .andExpect(jsonPath("$.linked", hasSize(0)))
+                .andExpect(jsonPath("$.recordCount").value(30));
+        mockMvc.perform(delete("/api/jobs/" + starrail + "/saved"));
+        mockMvc.perform(delete("/api/jobs/" + genshin + "/saved"));
+    }
+
+    private static String linkBody(String... ids) {
+        return "{\"ids\":[\"" + String.join("\",\"", ids) + "\"]}";
     }
 
     @Test

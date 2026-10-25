@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { BETA, HOYO_GAMES, hoyoLinksIn } from '../batch'
+import { HOYO_GAMES, hoyoLinksIn } from '../batch'
 import { josa } from '../format'
 import { GUIDES, scriptCommand } from '../games'
 import type { GameInfo } from '../types'
@@ -45,8 +45,7 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
   const [file, setFile] = useState<File | null>(null)
   const [fullHistory, setFullHistory] = useState(false)
   const [copied, setCopied] = useState(false)
-  // 세 게임 한 번에 불러오기는 베타(?beta)에서만 보인다
-  const hoyo = BETA && HOYO_GAMES.includes(game.slug)
+  const hoyo = HOYO_GAMES.includes(game.slug)
   /** 호요버스 세 게임 URL을 한 번에 찾는 명령을 보여 줄지 (다른 게임으로 바꿔도 유지) */
   const [allHoyo, setAllHoyo] = useState(storedAllHoyo)
   const together = hoyo && allHoyo
@@ -192,6 +191,7 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
             <>
               <p>
                 기록 URL로 한 번 불러온 뒤 <b>UID로 저장</b>한 계정은 UID만 입력해도 결과를 볼 수 있어요.
+                {hoyo && ' 세 게임을 한 번에 불러와 UID를 연결해 두었다면, 한 게임 UID만 넣어도 연결된 게임 결과를 같이 불러와요.'}
               </p>
               <label className="field-label" htmlFor="uid-input">
                 {game.label} UID

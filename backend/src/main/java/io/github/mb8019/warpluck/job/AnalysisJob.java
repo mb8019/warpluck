@@ -1,8 +1,11 @@
 package io.github.mb8019.warpluck.job;
 
+import java.util.List;
+
 import io.github.mb8019.warpluck.analysis.AnalysisReport;
 import io.github.mb8019.warpluck.gacha.FetchProgress;
 import io.github.mb8019.warpluck.game.Game;
+import io.github.mb8019.warpluck.store.LinkedPlayer;
 
 /**
  * URL로 기록을 불러와 분석하는 작업 하나. id를 아는 사람(요청한 사람)만 결과를 보고 저장·삭제할 수 있다.
@@ -39,8 +42,8 @@ final class AnalysisJob {
     }
 
     /** @param recordsHeld 저장에 쓸 기록을 아직 들고 있는지 */
-    JobView view(boolean recordsHeld) {
+    JobView view(boolean recordsHeld, List<LinkedPlayer> linked) {
         return new JobView(id, game.slug(), status, progress, report, error, saved,
-                status == JobStatus.DONE && uid != null && recordsHeld);
+                status == JobStatus.DONE && uid != null && recordsHeld, linked);
     }
 }

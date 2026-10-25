@@ -32,6 +32,7 @@ import io.github.mb8019.warpluck.gacha.GachaLink;
 import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.store.GachaRecordStore;
+import io.github.mb8019.warpluck.store.LinkedPlayer;
 import io.github.mb8019.warpluck.store.SaveResult;
 import io.github.mb8019.warpluck.store.StoredHistory;
 import io.github.mb8019.warpluck.store.StoredPlayer;
@@ -221,8 +222,32 @@ public class JobService {
         return view(job);
     }
 
+    /**
+     * 같이 불러온 여러 게임 계정을 한 묶음으로 잇는다. 그 기록을 받아 온 작업 id(기록 URL로 계정 주인임을 확인한 사람만 안다)가
+     * 모두 있어야 해서 남의 UID는 엮을 수 없다. 모두 UID로 저장한 뒤에만 이을 수 있다
+     */
+    public List<JobView> link(List<String> ids) {
+        List<AnalysisJob> linking = ids.stream().distinct().map(this::findDone).toList();
+        if (linking.size() < 2) {
+            throw new UserFacingException(HttpStatus.BAD_REQUEST, "연결하려면 게임이 두 개 이상 있어야 해요.");
+        }
+        if (linking.stream().map(job -> job.game).distinct().count() != linking.size()) {
+            throw new UserFacingException(HttpStatus.BAD_REQUEST, "한 게임에 UID 하나씩만 연결할 수 있어요.");
+        }
+        store.link(linking.stream().map(job -> new LinkedPlayer(job.game.slug(), job.uid)).toList());
+        return linking.stream().map(this::view).toList();
+    }
+
+    /** 이 계정을 묶음에서 뺀다. 저장한 기록은 그대로 둔다 */
+    public JobView unlink(String id) {
+        AnalysisJob job = findDone(id);
+        store.unlink(job.game, job.uid);
+        return view(job);
+    }
+
     private JobView view(AnalysisJob job) {
-        return job.view(records.contains(job.id));
+        List<LinkedPlayer> linked = job.saved != null && job.uid != null ? store.linked(job.game, job.uid) : List.of();
+        return job.view(records.contains(job.id), linked);
     }
 
     private AnalysisJob find(String id) {

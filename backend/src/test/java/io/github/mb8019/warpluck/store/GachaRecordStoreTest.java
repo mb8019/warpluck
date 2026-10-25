@@ -1,6 +1,7 @@
 package io.github.mb8019.warpluck.store;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
+import io.github.mb8019.warpluck.config.UserFacingException;
 import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.game.Game;
 
@@ -111,6 +113,64 @@ class GachaRecordStoreTest {
         java.time.Instant before = java.time.Instant.now().minusSeconds(1);
         store.save(Game.ZZZ, uid, range(uid, "2", 1, 5), false);
         assertThat(store.findPlayer(Game.ZZZ, uid).orElseThrow().updatedAt()).isBetween(before, java.time.Instant.now().plusSeconds(1));
+    }
+
+    @Test
+    void linksSavedPlayersAcrossGamesAndMergesGroups() {
+        store.save(Game.GENSHIN, "820000001", range("820000001", "301", 1, 5), false);
+        store.save(Game.STAR_RAIL, "820000002", range("820000002", "11", 1, 5), false);
+        store.save(Game.ZZZ, "1320000003", range("1320000003", "2", 1, 5), false);
+        LinkedPlayer genshin = new LinkedPlayer("genshin", "820000001");
+        LinkedPlayer starrail = new LinkedPlayer("starrail", "820000002");
+        LinkedPlayer zzz = new LinkedPlayer("zzz", "1320000003");
+
+        // 처음에는 묶여 있지 않다
+        assertThat(store.linked(Game.GENSHIN, "820000001")).isEmpty();
+
+        store.link(List.of(genshin, starrail));
+        assertThat(store.linked(Game.GENSHIN, "820000001")).containsExactly(starrail);
+        assertThat(store.linked(Game.STAR_RAIL, "820000002")).containsExactly(genshin);
+
+        // 나중에 젠레스를 스타레일과 이으면 원신이 있던 묶음에 합쳐진다
+        store.link(List.of(starrail, zzz));
+        assertThat(store.linked(Game.ZZZ, "1320000003")).containsExactly(genshin, starrail);
+
+        // 하나를 빼면 나머지 둘은 그대로 묶여 있다
+        store.unlink(Game.STAR_RAIL, "820000002");
+        assertThat(store.linked(Game.STAR_RAIL, "820000002")).isEmpty();
+        assertThat(store.linked(Game.GENSHIN, "820000001")).containsExactly(zzz);
+
+        // 저장을 지우면 묶음에서도 빠지고, 혼자 남은 계정은 풀린다 (다시 저장해도 묶여 있지 않다)
+        store.delete(Game.ZZZ, "1320000003");
+        assertThat(store.linked(Game.GENSHIN, "820000001")).isEmpty();
+        store.save(Game.ZZZ, "1320000003", range("1320000003", "2", 1, 5), false);
+        assertThat(store.linked(Game.ZZZ, "1320000003")).isEmpty();
+    }
+
+    @Test
+    void aGroupKeepsOneAccountPerGame() {
+        store.save(Game.GENSHIN, "820000021", range("820000021", "301", 1, 5), false);
+        store.save(Game.STAR_RAIL, "820000022", range("820000022", "11", 1, 5), false);
+        store.save(Game.STAR_RAIL, "820000023", range("820000023", "11", 1, 5), false);
+        LinkedPlayer genshin = new LinkedPlayer("genshin", "820000021");
+        store.link(List.of(genshin, new LinkedPlayer("starrail", "820000022")));
+
+        // 같은 원신 계정을 다른 스타레일 계정과 이으면, 먼저 있던 스타레일 계정은 묶음에서 빠진다
+        store.link(List.of(genshin, new LinkedPlayer("starrail", "820000023")));
+
+        assertThat(store.linked(Game.GENSHIN, "820000021")).containsExactly(new LinkedPlayer("starrail", "820000023"));
+        assertThat(store.linked(Game.STAR_RAIL, "820000022")).isEmpty();
+    }
+
+    @Test
+    void linkingNeedsSavedPlayers() {
+        store.save(Game.GENSHIN, "820000011", range("820000011", "301", 1, 5), false);
+
+        assertThatThrownBy(() -> store.link(List.of(new LinkedPlayer("genshin", "820000011"), new LinkedPlayer("starrail", "820000012"))))
+                .isInstanceOf(UserFacingException.class)
+                .hasMessageContaining("저장한 계정만");
+        // 실패하면 아무것도 묶이지 않는다
+        assertThat(store.linked(Game.GENSHIN, "820000011")).isEmpty();
     }
 
     private static List<GachaRecord> range(String uid, String gachaType, int from, int to) {

@@ -46,6 +46,11 @@ export const saveJob = (id: string) => request<JobView>(`/api/jobs/${encodeURICo
 export const deleteSaved = (id: string) =>
   request<JobView>(`/api/jobs/${encodeURIComponent(id)}/saved`, { method: 'DELETE' })
 
+/** 같이 불러와 저장한 게임 계정들을 잇는다 (작업 id가 있어야 해서 남의 UID는 엮을 수 없다) */
+export const linkJobs = (ids: string[]) => request<JobView[]>('/api/jobs/link', json({ ids }))
+
+export const unlinkJob = (id: string) => request<JobView>(`/api/jobs/${encodeURIComponent(id)}/link`, { method: 'DELETE' })
+
 export const lookupUid = (game: GameSlug, uid: string) =>
   request<PlayerView>(`/api/games/${game}/players/${encodeURIComponent(uid.trim())}`)
 

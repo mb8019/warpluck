@@ -5,12 +5,15 @@ import {
   fetchDemo,
   fetchGames,
   importFile,
+  linkJobs,
   lookupUid,
   saveJob,
   startAnalysis,
+  unlinkJob,
   waitForJob,
 } from './api'
-import { BETA, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
+import { GAME_ORDER } from './games'
+import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
 import { BatchCard } from './components/BatchCard'
@@ -158,9 +161,13 @@ export default function App() {
     // 주소의 #게임 이 바뀌면 불러오는 중에도 여기로 온다
     clearResults()
     setSlug(next)
-    // 한 번에 불러온 게임이면 받아 둔 결과를 바로 보여 준다
-    const loaded = batch?.find((entry) => entry.game === next && entry.status === 'done')?.job
-    if (loaded?.report) void showReport(loaded.report, { kind: 'url', job: loaded }, generation.current)
+    // 한 번에 불러온 게임이면 받아 둔 결과를 바로 보여 준다 (URL로 불러왔으면 그 작업, 이어진 UID로 봤으면 그 UID 결과)
+    const loaded = batch?.find((entry) => entry.game === next && entry.status === 'done')
+    if (loaded?.job?.report) void showReport(loaded.job.report, { kind: 'url', job: loaded.job }, generation.current)
+    if (loaded?.player?.report && loaded.uid) {
+      setLookup({ uid: loaded.uid, player: loaded.player })
+      void showReport(loaded.player.report, { kind: 'uid', player: loaded.player, uid: loaded.uid }, generation.current)
+    }
   }
 
   selectGameRef.current = selectGame
@@ -222,8 +229,7 @@ export default function App() {
   }
 
   const analyzeUrl = (url: string, fullHistory: boolean) => {
-    // 베타가 아니면 URL을 여러 개 붙여넣어도 예전처럼 지금 게임 URL만 불러온다 (서버가 그 게임 URL을 골라 쓴다)
-    const links = BETA && HOYO_GAMES.includes(slug) ? hoyoLinksIn(url) : []
+    const links = HOYO_GAMES.includes(slug) ? hoyoLinksIn(url) : []
     return links.length > 1 ? analyzeBatch(links, fullHistory) : analyzeOne(url, fullHistory)
   }
 
@@ -257,7 +263,7 @@ export default function App() {
       const update = (game: GameSlug, change: Partial<BatchEntry>) => {
         if (current()) setBatch((entries) => entries?.map((entry) => (entry.game === game ? { ...entry, ...change } : entry)) ?? null)
       }
-      setBatch(links.map(({ game }) => ({ game, status: 'running', progress: null, job: null, error: null, saveError: null })))
+      setBatch(links.map(({ game }) => emptyEntry(game)))
       const jobs = await Promise.all(
         links.map(async ({ game, url }): Promise<JobView | null> => {
           try {
@@ -285,34 +291,107 @@ export default function App() {
       return [shown.report, { kind: 'url', job: shown }]
     })
 
-  /** 한 번에 불러온 게임 중 아직 저장하지 않은 게임을 차례로 UID로 저장한다 */
-  const saveAll = async () => {
-    const targets = (batch ?? []).flatMap((entry) =>
-      entry.status === 'done' && entry.job?.savable && !entry.job.saved ? [entry.job] : [],
-    )
+  /** 작업의 새 상태를 목록과(보고 있으면) 저장 칸에 반영한다 */
+  const applyJob = (job: JobView, token: number) => {
+    setBatch((entries) => entries?.map((entry) => (entry.job?.id === job.id ? { ...entry, job, saveError: null } : entry)) ?? null)
+    if (generation.current === token) {
+      setSource((shown) => (shown?.kind === 'url' && shown.job.id === job.id ? { kind: 'url', job } : shown))
+    }
+  }
+
+  /**
+   * 한 번에 불러온 게임 중 아직 저장하지 않은 게임을 차례로 UID로 저장한다.
+   * link면 저장된 게임들(이번에 저장한 것과 이미 저장돼 있던 것)을 서로 잇는다
+   */
+  const saveAll = async (link: boolean) => {
+    const entries = batch ?? []
+    const targets = entries.flatMap((entry) => (entry.status === 'done' && entry.job?.savable && !entry.job.saved ? [entry.job] : []))
+    const savedIds = entries.flatMap((entry) => (entry.job?.saved ? [entry.job.id] : []))
     const token = generation.current
     setBusy(true)
     setError(null)
     for (const target of targets) {
       try {
         const job = await saveJob(target.id)
-        setBatch((entries) => entries?.map((entry) => (entry.job?.id === job.id ? { ...entry, job, saveError: null } : entry)) ?? null)
-        if (generation.current === token) {
-          setSource((shown) => (shown?.kind === 'url' && shown.job.id === job.id ? { kind: 'url', job } : shown))
-        }
+        applyJob(job, token)
+        savedIds.push(job.id)
       } catch (e) {
         const message = (e as Error).message
-        setBatch((entries) => entries?.map((entry) => (entry.job?.id === target.id ? { ...entry, saveError: message } : entry)) ?? null)
+        setBatch((all) => all?.map((entry) => (entry.job?.id === target.id ? { ...entry, saveError: message } : entry)) ?? null)
       }
     }
+    if (link && savedIds.length >= 2) await linkSaved(savedIds, token)
     if (generation.current === token) setBusy(false)
   }
 
+  /** 저장된 게임들을 잇는다. 이후에는 한 게임 UID만 넣어도 나머지 게임 결과를 같이 불러온다 */
+  const linkSaved = async (ids: string[], token: number) => {
+    try {
+      for (const job of await linkJobs(ids)) applyJob(job, token)
+    } catch (e) {
+      if (generation.current === token) setError((e as Error).message)
+    }
+  }
+
+  const linkAll = async () => {
+    const token = generation.current
+    setBusy(true)
+    setError(null)
+    await linkSaved((batch ?? []).flatMap((entry) => (entry.job?.saved ? [entry.job.id] : [])), token)
+    if (generation.current === token) setBusy(false)
+  }
+
+  /** 이어 둔 게임들을 모두 푼다. 저장한 기록은 그대로다 */
+  const unlinkAll = async () => {
+    const token = generation.current
+    setBusy(true)
+    setError(null)
+    try {
+      for (const entry of batch ?? []) {
+        if (entry.job?.saved) applyJob(await unlinkJob(entry.job.id), token)
+      }
+    } catch (e) {
+      if (generation.current === token) setError((e as Error).message)
+    } finally {
+      if (generation.current === token) setBusy(false)
+    }
+  }
+
+  /**
+   * UID로 본다. 세 게임을 한 번에 불러와 이어 둔 계정이면, 이어진 다른 게임 UID도 같이 불러와서
+   * 한 번에 불러왔을 때처럼 게임 이름으로 오갈 수 있게 한다 (게임마다 UID가 달라서 이어 둔 것만 알 수 있다)
+   */
   const viewUid = (uid: string) =>
     run(async (token) => {
+      const current = () => generation.current === token
       const player = await lookupUid(slug, uid)
-      if (generation.current !== token) return null
+      if (!current()) return null
       setLookup({ uid, player })
+      const linked = player.report ? player.linked.filter((other) => other.game !== slug) : []
+      if (linked.length > 0) {
+        const update = (game: GameSlug, change: Partial<BatchEntry>) => {
+          if (current()) setBatch((entries) => entries?.map((entry) => (entry.game === game ? { ...entry, ...change } : entry)) ?? null)
+        }
+        const games = [{ game: slug, uid }, ...linked]
+        const order = (game: GameSlug) => GAME_ORDER.indexOf(game)
+        setBatch(
+          [...games]
+            .sort((a, b) => order(a.game) - order(b.game))
+            .map(({ game, uid: id }) => ({ ...emptyEntry(game), uid: id, ...(game === slug ? { status: 'done' as const, player } : {}) })),
+        )
+        await Promise.all(
+          linked.map(async ({ game, uid: id }) => {
+            try {
+              const other = await lookupUid(game, id)
+              if (other.report) update(game, { status: 'done', player: other })
+              else update(game, { status: 'failed', error: '저장된 기록이 없어요.' })
+            } catch (e) {
+              update(game, { status: 'failed', error: (e as Error).message })
+            }
+          }),
+        )
+        if (!current()) return null
+      }
       return player.report ? [player.report, { kind: 'uid', player, uid }] : null
     })
 
@@ -422,7 +501,15 @@ export default function App() {
           )}
 
           {batch && page !== 'codes' && (
-            <BatchCard entries={batch} current={slug} page={page} busy={busy} onSaveAll={saveAll} />
+            <BatchCard
+              entries={batch}
+              current={slug}
+              page={page}
+              busy={busy}
+              onSaveAll={saveAll}
+              onLink={linkAll}
+              onUnlink={unlinkAll}
+            />
           )}
 
           {fetching && game && page !== 'codes' && <ProgressCard game={game.slug} banners={game.banners} progress={progress} />}

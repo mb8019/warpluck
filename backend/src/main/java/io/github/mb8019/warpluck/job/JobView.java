@@ -1,9 +1,11 @@
 package io.github.mb8019.warpluck.job;
 
 import java.time.Instant;
+import java.util.List;
 
 import io.github.mb8019.warpluck.analysis.AnalysisReport;
 import io.github.mb8019.warpluck.gacha.FetchProgress;
+import io.github.mb8019.warpluck.store.LinkedPlayer;
 
 /**
  * @param progress 진행 중일 때의 상태
@@ -11,6 +13,7 @@ import io.github.mb8019.warpluck.gacha.FetchProgress;
  * @param error    실패했을 때 사용자에게 보여줄 문구
  * @param saved    UID로 저장돼 있으면 그 정보 (저장된 기록과 합쳐서 분석했다면 그 기록 수 포함)
  * @param savable  저장·삭제할 수 있는지 (UID가 있는 기록을 받아왔을 때)
+ * @param linked   저장된 계정이 다른 게임 계정과 묶여 있으면 그 계정들 (세 게임 한 번에 불러와 연결했을 때)
  */
 public record JobView(
         String id,
@@ -20,7 +23,8 @@ public record JobView(
         AnalysisReport report,
         JobError error,
         Saved saved,
-        boolean savable) {
+        boolean savable,
+        List<LinkedPlayer> linked) {
 
     public record JobError(int status, String detail) {
     }

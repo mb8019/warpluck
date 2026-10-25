@@ -113,6 +113,12 @@ export interface SavedInfo {
   addedRecords: number
 }
 
+/** 같은 묶음으로 이어진 다른 게임 계정 (세 게임 한 번에 불러와 연결했을 때) */
+export interface LinkedPlayer {
+  game: GameSlug
+  uid: string
+}
+
 export interface JobView {
   id: string
   game: GameSlug
@@ -122,6 +128,7 @@ export interface JobView {
   error: { status: number; detail: string } | null
   saved: SavedInfo | null
   savable: boolean
+  linked: LinkedPlayer[]
 }
 
 export interface PlayerProfile {
@@ -137,6 +144,8 @@ export interface PlayerView {
   report: AnalysisReport | null
   updatedAt: string | null
   recordCount: number
+  /** 이어진 다른 게임 계정. 화면이 이 계정들도 같이 불러온다 */
+  linked: LinkedPlayer[]
 }
 
 export interface GeneratedComment {

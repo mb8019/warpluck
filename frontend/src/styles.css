@@ -1603,6 +1603,7 @@ button.more {
   font-size: 0.85rem;
   color: var(--faint);
   font-variant-numeric: tabular-nums;
+}
 
 /* 호요버스 게임 여러 개를 한 번에 불러오기 */
 .batch-card {
@@ -1657,4 +1658,8 @@ button.more {
 
 .batch-save .hint {
   flex: 1 1 20em;
+}
+
+.batch-save .checkbox {
+  flex: 1 1 100%;
 }

@@ -151,10 +151,10 @@ public class GameController {
                         "저장된 %s 기록이 없는 UID예요. 기록 URL로 한 번 불러온 뒤 \"UID로 저장\"을 누르면 다음부터 UID로 볼 수 있어요."
                                 .formatted(game.label()));
             }
-            return new PlayerView(profile, null, null, 0);
+            return new PlayerView(profile, null, null, 0, List.of());
         }
         AnalysisReport report = savedReports.report(player.get());
-        return new PlayerView(profile, report, player.get().updatedAt(), player.get().recordCount());
+        return new PlayerView(profile, report, player.get().updatedAt(), player.get().recordCount(), store.linked(game, trimmed));
     }
 
     private static Game game(String slug) {
