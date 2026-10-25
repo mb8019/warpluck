@@ -66,6 +66,9 @@ class GameControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
     /** 호요버스 서버 대신 정해진 기록을 돌려준다 (URL 검사는 실제 코드 그대로) */
     @MockitoBean
     private HoyoGachaClient client;
@@ -274,6 +277,33 @@ class GameControllerTest {
         mockMvc.perform(post("/api/jobs/" + third + "/save"))
                 .andExpect(jsonPath("$.saved.storedRecords").value(120));
         mockMvc.perform(delete("/api/jobs/" + third + "/saved"));
+    }
+
+    @Test
+    void refetchesEverythingOnceWhenSavedRecordsMayHaveAGap() throws Exception {
+        // 젠레스가 배너마다 첫 몇 개만 받던 때처럼, 최신 5개만 저장된 계정 (게임 서버에는 120개가 있다)
+        serve(history(120).subList(115, 120));
+        mockMvc.perform(post("/api/jobs/" + startAnalysis() + "/save")).andExpect(jsonPath("$.saved.storedRecords").value(5));
+
+        // 그대로 다시 불러오면 저장된 기록이 든 첫 페이지에서 멈춰서 빈 곳(1~100)이 채워지지 않는다
+        serve(history(120));
+        startAnalysis();
+        assertThat(pagesRead.get()).isEqualTo(1);
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(jsonPath("$.recordCount").value(20));
+
+        // 다시 받기 표시(V4 마이그레이션이 젠레스 계정에 단다)가 있으면 저장된 기록에서 멈추지 않고 끝까지 받는다
+        jdbc.sql("update player set refetch_full = true where game = 'starrail' and uid = '812345678'").update();
+        serve(history(120));
+        startAnalysis();
+        assertThat(pagesRead.get()).isEqualTo(6);
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(jsonPath("$.recordCount").value(120));
+
+        // 끝까지 받아 합쳤으니 표시는 지워지고, 다음부터는 다시 새 기록이 든 페이지까지만 받는다
+        serve(history(130));
+        String last = startAnalysis();
+        assertThat(pagesRead.get()).isEqualTo(1);
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(jsonPath("$.recordCount").value(130));
+        mockMvc.perform(delete("/api/jobs/" + last + "/saved"));
     }
 
     @Test

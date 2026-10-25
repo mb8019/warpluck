@@ -37,7 +37,7 @@ class SavedReportsTest {
     void reusesTheReportUntilSavedRecordsChange() {
         Instant saved = Instant.parse("2026-10-20T00:00:00Z");
         when(store.load(Game.STAR_RAIL, "812345678")).thenReturn(new StoredHistory(history(120), Set.of()));
-        StoredPlayer player = new StoredPlayer(Game.STAR_RAIL, "812345678", true, saved, 120);
+        StoredPlayer player = new StoredPlayer(Game.STAR_RAIL, "812345678", true, saved, 120, false);
 
         AnalysisReport first = reports.report(player);
         AnalysisReport again = reports.report(player);
@@ -48,7 +48,7 @@ class SavedReportsTest {
 
         // 새 기록이 추가되면 업데이트 시각과 기록 수가 바뀌어 다시 계산한다
         when(store.load(Game.STAR_RAIL, "812345678")).thenReturn(new StoredHistory(history(160), Set.of()));
-        AnalysisReport updated = reports.report(new StoredPlayer(Game.STAR_RAIL, "812345678", true, saved.plusSeconds(60), 160));
+        AnalysisReport updated = reports.report(new StoredPlayer(Game.STAR_RAIL, "812345678", true, saved.plusSeconds(60), 160, false));
 
         assertThat(updated.recordCount()).isEqualTo(160);
         assertThat(updated.overall().fiveStarCount()).isEqualTo(4);
@@ -61,8 +61,8 @@ class SavedReportsTest {
         when(store.load(Game.STAR_RAIL, "812345678")).thenReturn(new StoredHistory(history(80), Set.of()));
         when(store.load(Game.STAR_RAIL, "812345679")).thenReturn(new StoredHistory(history(40), Set.of()));
 
-        AnalysisReport mine = reports.report(new StoredPlayer(Game.STAR_RAIL, "812345678", true, saved, 80));
-        AnalysisReport other = reports.report(new StoredPlayer(Game.STAR_RAIL, "812345679", true, saved, 40));
+        AnalysisReport mine = reports.report(new StoredPlayer(Game.STAR_RAIL, "812345678", true, saved, 80, false));
+        AnalysisReport other = reports.report(new StoredPlayer(Game.STAR_RAIL, "812345679", true, saved, 40, false));
 
         assertThat(mine.recordCount()).isEqualTo(80);
         assertThat(other.recordCount()).isEqualTo(40);

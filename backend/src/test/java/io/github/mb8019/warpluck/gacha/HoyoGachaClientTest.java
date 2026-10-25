@@ -94,7 +94,9 @@ class HoyoGachaClientTest {
         for (int i = 0; i < channels.size(); i++) {
             zzzServer.expect(requestTo(org.hamcrest.Matchers.allOf(
                             containsString("real_gacha_type=" + channels.get(i) + "&"),
-                            org.hamcrest.Matchers.not(containsString("&gacha_type=")))))
+                            org.hamcrest.Matchers.not(containsString("&gacha_type=")),
+                            // 쪽 번호는 보내지 않고 end_id로만 넘긴다
+                            org.hamcrest.Matchers.not(containsString("page=")))))
                     .andRespond(page(1000 - i * 100, 2));
             zzzServer.expect(requestTo(containsString("end_id=" + (999 - i * 100)))).andRespond(page(0, 0));
         }

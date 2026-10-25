@@ -21,19 +21,20 @@ class GachaUrlTest {
 
     @Test
     void replacesPagingParamsAndKeepsEncodedAuthkey() {
-        String page = GachaUrl.parse(VALID, Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 3, 20, "1700000000000000123").toString();
+        String page = GachaUrl.parse(VALID, Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 20, "1700000000000000123").toString();
 
         assertThat(page).startsWith("https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?");
         assertThat(page).contains("authkey=abc%2Bdef%2F%3D", "authkey_ver=1", "game_biz=hkrpg_global", "lang=ko-kr");
-        assertThat(page).contains("gacha_type=11", "page=3", "size=20", "end_id=1700000000000000123");
-        assertThat(page).doesNotContain("gacha_type=1&", "size=5", "end_id=0", "lang=ko-kr&lang");
+        assertThat(page).contains("gacha_type=11", "size=20", "end_id=1700000000000000123");
+        // 쪽 번호는 보내지 않는다 (붙여넣은 URL의 page=1도 지운다): end_id로만 넘긴다
+        assertThat(page).doesNotContain("gacha_type=1&", "size=5", "end_id=0", "lang=ko-kr&lang", "page=");
     }
 
     @Test
     void extractsUrlFromPastedScriptOutput() {
         String pasted = "워프 기록 URL을 클립보드에 복사했어요:\n" + VALID + "\n";
 
-        assertThat(GachaUrl.parse(pasted, Game.STAR_RAIL, ALLOWED).page("gacha_type", "1", 1, 20, "0").getHost())
+        assertThat(GachaUrl.parse(pasted, Game.STAR_RAIL, ALLOWED).page("gacha_type", "1", 20, "0").getHost())
                 .isEqualTo("public-operation-hkrpg-sg.hoyoverse.com");
     }
 
@@ -49,7 +50,7 @@ class GachaUrlTest {
         String zzz = "https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog"
                 + "?authkey=k&game_biz=nap_global&real_gacha_type=2&gacha_type=2001&lang=en&size=5";
 
-        String page = GachaUrl.parse(zzz, Game.ZZZ, ALLOWED).page(Game.ZZZ.poolParam(), "3", 1, 20, "0").toString();
+        String page = GachaUrl.parse(zzz, Game.ZZZ, ALLOWED).page(Game.ZZZ.poolParam(), "3", 20, "0").toString();
 
         assertThat(page).contains(Game.ZZZ.poolParam() + "=3", "lang=ko-kr", "authkey=k");
         assertThat(page).doesNotContain("real_gacha_type=2", "gacha_type=2001", "lang=en");
@@ -60,10 +61,10 @@ class GachaUrlTest {
         String webview = "https://gs.hoyoverse.com/nap/event/e20230424gacha/index.html?authkey_ver=1&authkey=k%2B1&game_biz=nap_global";
         String china = "https://webstatic.mihoyo.com/hk4e/event/e20190909gacha-v3/index.html?authkey=k&game_biz=hk4e_cn";
 
-        assertThat(GachaUrl.parse(webview, Game.ZZZ, ALLOWED).page("real_gacha_type", "2", 1, 20, "0").toString())
+        assertThat(GachaUrl.parse(webview, Game.ZZZ, ALLOWED).page("real_gacha_type", "2", 20, "0").toString())
                 .startsWith("https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?")
                 .contains("authkey=k%2B1", "game_biz=nap_global");
-        assertThat(GachaUrl.parse(china, Game.GENSHIN, ALLOWED).page("gacha_type", "301", 1, 20, "0").getHost())
+        assertThat(GachaUrl.parse(china, Game.GENSHIN, ALLOWED).page("gacha_type", "301", 20, "0").getHost())
                 .isEqualTo("public-operation-hk4e.mihoyo.com");
         // 웹페이지 주소의 game_biz로 다른 게임인 걸 알아챈다
         assertThatThrownBy(() -> GachaUrl.parse(webview, Game.STAR_RAIL, ALLOWED)).isInstanceOf(UserFacingException.class);
@@ -105,7 +106,7 @@ class GachaUrlTest {
     void acceptsUpperCaseSchemeAndHost() {
         String upper = VALID.replace("https://public-operation-hkrpg-sg.hoyoverse.com", "HTTPS://Public-Operation-HKRPG-SG.HoYoverse.com");
 
-        String page = GachaUrl.parse(upper, Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 1, 20, "0").toString();
+        String page = GachaUrl.parse(upper, Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 20, "0").toString();
 
         assertThat(page).startsWith("https://public-operation-hkrpg-sg.hoyoverse.com/common/gacha_record/api/getGachaLog?");
         assertThat(page).contains("authkey=abc%2Bdef%2F%3D");
@@ -116,7 +117,7 @@ class GachaUrlTest {
         // 다른 주소가 먼저 나오고, 기록 URL 뒤에 전각 공백·백틱·한글이 바로 붙어 있어도 기록 URL만 쓴다
         String pasted = "참고: https://github.com/mb8019/devops 그리고 `" + VALID + "`\u3000끝";
 
-        String page = GachaUrl.parse(pasted, Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 1, 20, "0").toString();
+        String page = GachaUrl.parse(pasted, Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 20, "0").toString();
 
         assertThat(page).contains("end_id=0").doesNotContain("`", "끝", "\u3000");
         assertThat(page).startsWith("https://public-operation-hkrpg-sg.hoyoverse.com/");
@@ -124,7 +125,7 @@ class GachaUrlTest {
 
     @Test
     void dropsTrailingPunctuationAroundTheUrl() {
-        String page = GachaUrl.parse("(" + VALID + ").", Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 1, 20, "0").toString();
+        String page = GachaUrl.parse("(" + VALID + ").", Game.STAR_RAIL, ALLOWED).page("gacha_type", "11", 20, "0").toString();
 
         assertThat(page).contains("game_biz=hkrpg_global").doesNotContain(")");
     }
@@ -133,7 +134,7 @@ class GachaUrlTest {
     void choosesServerRegionFromGameBizAndKnowsGenshinWebPath() {
         // 글로벌 계정(game_biz …_global)이면 mihoyo.com 웹페이지 주소여도 글로벌 API로 묻는다
         String legacyGlobal = "https://webstatic-sea.mihoyo.com/hk4e/event/e20190909gacha-v3/index.html?authkey=k&game_biz=hk4e_global#/log";
-        assertThat(GachaUrl.parse(legacyGlobal, Game.GENSHIN, ALLOWED).page("gacha_type", "301", 1, 20, "0").getHost())
+        assertThat(GachaUrl.parse(legacyGlobal, Game.GENSHIN, ALLOWED).page("gacha_type", "301", 20, "0").getHost())
                 .isEqualTo(java.net.URI.create(Game.GENSHIN.apiEndpoint(false)).getHost());
 
         // 원신 글로벌 웹페이지는 /genshin/ 경로를 쓴다: game_biz가 없어도 원신 URL로 알아본다
@@ -147,7 +148,7 @@ class GachaUrlTest {
     void allowsOtherPortsOnlyForLocalTestServers() {
         String local = "https://localhost:8443/common/gacha_record/api/getGachaLog?authkey=k&game_biz=hkrpg_global";
 
-        assertThat(GachaUrl.parse(local, Game.STAR_RAIL, List.of("localhost")).page("gacha_type", "11", 1, 20, "0").getPort())
+        assertThat(GachaUrl.parse(local, Game.STAR_RAIL, List.of("localhost")).page("gacha_type", "11", 20, "0").getPort())
                 .isEqualTo(8443);
     }
 }

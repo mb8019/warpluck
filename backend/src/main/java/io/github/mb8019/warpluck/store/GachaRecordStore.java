@@ -148,13 +148,21 @@ public class GachaRecordStore {
 
     public Optional<StoredPlayer> findPlayer(Game game, String uid) {
         return jdbc.sql("""
-                select p.full_history, p.updated_at,
+                select p.full_history, p.updated_at, p.refetch_full,
                        (select count(*) from gacha_record r where r.game = p.game and r.uid = p.uid) as record_count
                 from player p where p.game = :game and p.uid = :uid""")
                 .param("game", game.slug()).param("uid", uid)
                 .query((rs, row) -> new StoredPlayer(game, uid, rs.getBoolean("full_history"),
-                        rs.getObject("updated_at", OffsetDateTime.class).toInstant(), rs.getInt("record_count")))
+                        rs.getObject("updated_at", OffsetDateTime.class).toInstant(), rs.getInt("record_count"),
+                        rs.getBoolean("refetch_full")))
                 .optional();
+    }
+
+    /** 처음부터 끝까지 다시 받아 합쳤으니 빈 곳이 채워졌다: 다음부터는 저장된 기록에서 멈춰도 된다 */
+    public void markRefetched(Game game, String uid) {
+        jdbc.sql("update player set refetch_full = false where game = :game and uid = :uid and refetch_full")
+                .param("game", game.slug()).param("uid", uid)
+                .update();
     }
 
     /** 이 UID로 저장한 기록 id들. 다시 불러올 때 여기에 닿으면 그보다 오래된 기록은 받지 않는다 */

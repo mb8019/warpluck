@@ -111,6 +111,10 @@ public class JobService {
                     throw new UserFacingException(HttpStatus.CONFLICT, "불러오는 사이에 저장 기록이 지워졌어요. 다시 불러와 주세요.");
                 }
                 if (merged.isPresent()) {
+                    if (!fetched.truncated() && !fetched.reachedSaved()) {
+                        // 저장된 기록에서 멈추지 않고 끝까지 받아 합쳤다: 빈 곳을 채우려고 다시 받기로 한 계정이면 이제 끝났다
+                        store.markRefetched(job.game, uid);
+                    }
                     StoredHistory history = store.load(job.game, uid);
                     analyzed = history.records();
                     gapIds = history.gapIds();
@@ -164,6 +168,8 @@ public class JobService {
                 }
                 ids = store.findPlayer(job.game, uid)
                         .filter(player -> player.fullHistory() || !job.fullHistory)
+                        // 저장된 기록 사이에 빈 곳이 있을 수 있는 계정은 한 번 끝까지 받는다 (StoredPlayer.refetchFull)
+                        .filter(player -> !player.refetchFull())
                         .map(player -> store.savedIds(job.game, uid))
                         .orElse(Set.of());
             }

@@ -182,8 +182,10 @@ public final class GachaUrl implements GachaLink {
     /**
      * 원래 쿼리(authkey 등)는 인코딩된 그대로 두고 배너·페이지 파라미터만 바꾼 URL.
      * 이름을 한국어로 받도록 lang도 고정한다 (원신은 item_id가 비어 있어 이름으로 상시 5성을 찾는다).
+     * 쪽 번호(page)는 보내지 않고 end_id로만 넘긴다: page는 더 이상 쓰이지 않는 값이고(다른 기록 도구들도 보내지 않는다),
+     * end_id와 같이 보내면 서버가 어느 쪽을 따를지 보장되지 않는다 (젠레스가 배너마다 5개에서 멈춘 일이 있었다)
      */
-    public URI page(String poolParam, String poolValue, int page, int size, String endId) {
+    public URI page(String poolParam, String poolValue, int size, String endId) {
         List<String> params = new ArrayList<>();
         for (String param : base.getRawQuery().split("&")) {
             String key = param.contains("=") ? param.substring(0, param.indexOf('=')) : param;
@@ -193,7 +195,6 @@ public final class GachaUrl implements GachaLink {
         }
         params.add(poolParam + "=" + poolValue);
         params.add("lang=ko-kr");
-        params.add("page=" + page);
         params.add("size=" + size);
         params.add("end_id=" + endId);
         return URI.create(base.getScheme() + "://" + base.getRawAuthority() + base.getRawPath()
