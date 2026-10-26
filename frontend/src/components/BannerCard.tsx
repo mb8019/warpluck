@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { grade, josa, OUTCOME_LABEL, percent, toneOfPity } from '../format'
 import { iconUrl, isBangboo, type IconIndex } from '../icons'
 import type { BannerInfo, FiveStarPull, GameInfo, PoolReport } from '../types'
@@ -15,7 +15,8 @@ interface Props {
 
 function PityBar({ pity, hardPity, softPityStart }: { pity: number; hardPity: number; softPityStart: number }) {
   return (
-    <span className="pity-bar" aria-hidden="true">
+    // 10회(10연차)마다 마디를 끊어 그린다
+    <span className="pity-bar" aria-hidden="true" style={{ '--seg': `${(10 / hardPity) * 100}%` } as CSSProperties}>
       <span className={`pity-fill ${toneOfPity(pity, softPityStart)}`} style={{ width: `${(pity / hardPity) * 100}%` }} />
       {softPityStart < hardPity && <span className="soft-tick" style={{ left: `${(softPityStart / hardPity) * 100}%` }} />}
     </span>

@@ -61,7 +61,7 @@
 | React | 19.3 | 화면 (함수 컴포넌트 + hooks, 라우터 라이브러리 없이 주소 `#게임/records`로 화면 전환) |
 | TypeScript | 5.9 | 타입 검사 (`npm run build`가 함께 검사) |
 | Vite | 8.3 | 개발 서버(`/api`는 8080으로 프록시)와 빌드 |
-| CSS (직접 작성) | | CSS 변수로 밝은/어두운 화면, 반응형(사이드바 ↔ 위쪽 메뉴), 외부 UI 라이브러리 없음 |
+| CSS (직접 작성) | | CSS 변수로 밝은/어두운 화면, 반응형(사이드바 ↔ 위쪽 머리글), 외부 UI 라이브러리 없음 |
 | Pretendard Variable | | 글꼴 (OFL). 글자 범위별로 쪼갠 woff2라 쓰는 글자의 파일만 받음 |
 | 아이콘 (webp 128px) | | 캐릭터·무기 그림. genshin-optimizer + StarRailRes + wuthering-waves-assets 자료를 `tools/icons/build_icons.py`(Python, Pillow)로 줄여 저장 |
 | nginx | 1.29 | 빌드한 파일 제공, `/api` 프록시, gzip(미리 압축한 `.gz` 그대로 전송), 캐시 헤더, 보안 헤더 |

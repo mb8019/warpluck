@@ -19,7 +19,7 @@ import { BannerCard } from './components/BannerCard'
 import { BatchCard } from './components/BatchCard'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
-import { PageIcon, PageNav, PAGES, pageHash, type Page } from './components/Navigation'
+import { PageNav, pageHash, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
 import { InputPanel } from './components/InputPanel'
 import { ProfileCard } from './components/ProfileCard'
@@ -419,30 +419,23 @@ export default function App() {
   }
 
   const scoredPools = report?.pools.filter((pool) => pool.totalPulls > 0) ?? []
-  const pageLabel = PAGES.find((item) => item.page === page)?.label ?? ''
 
   return (
     <div className="shell">
+      {/* 넓은 화면에서는 왼쪽 사이드바, 좁은 화면에서는 같은 내용이 위쪽 머리글 한두 줄로 바뀐다 */}
       <aside className="sidebar">
         <a className="brand" href={pageHash(slug, 'luck')} onClick={goHome} aria-label="워프럭 처음 화면으로">
           워프럭
+          <span className="brand-sub" aria-hidden="true">
+            뽑기 운 기록부
+          </span>
         </a>
-        <PageNav game={slug} current={page} className="side-nav" />
-        <p className="sidebar-foot">원신·스타레일·젠레스·명조 뽑기 운 분석기</p>
+        <PageNav game={slug} current={page} className="site-nav" />
+        <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        <p className="sidebar-foot">원신·스타레일·젠레스·명조</p>
       </aside>
 
       <div className="main-col">
-        <header className="topbar">
-          <a className="brand topbar-brand" href={pageHash(slug, 'luck')} onClick={goHome} aria-label="워프럭 처음 화면으로">
-            워프럭
-          </a>
-          <p className="crumb">
-            <PageIcon page={page} />
-            {pageLabel}
-          </p>
-          <PageNav game={slug} current={page} className="top-nav" />
-          <ThemeToggle theme={theme} onToggle={toggleTheme} />
-        </header>
 
         <main className="page">
           {page === 'luck' && (
@@ -532,7 +525,6 @@ export default function App() {
 
               {scoredPools.length > 0 && (
                 <a className="cross-link" href={pageHash(slug, 'records')}>
-                  <PageIcon page="records" />
                   이 기록을 {game.pullTerm} 기록 화면으로 보기
                 </a>
               )}
@@ -582,7 +574,7 @@ export default function App() {
               {scoredPools.length > 0 ? (
                 <>
                   <a className="cross-link" href={pageHash(slug, 'luck')}>
-                    <PageIcon page="luck" />이 기록의 운 분석 보기
+                    이 기록의 운 분석 보기
                   </a>
                   <HistoryPanel key={`${slug}-${report.recordCount}-${report.pools.length}`} game={game} pools={scoredPools} icons={icons} />
                 </>
