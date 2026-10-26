@@ -22,8 +22,8 @@
   --rarity-second: #b9a2e9;
   --radius: 2px;
   color-scheme: dark;
-  /* 본문은 함께 배포하는 Pretendard(src/assets/fonts), 없으면 OS 기본 한글 글꼴 */
-  font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo',
+  /* 본문은 함께 배포하는 WarpLuck Sans(Pretendard의 굵기 400~920만 남긴 것, src/assets/fonts), 없으면 OS 기본 한글 글꼴 */
+  font-family: 'WarpLuck Sans', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo',
     'Noto Sans KR', 'Malgun Gothic', sans-serif;
   /* 고정폭: 한국어 Windows의 기본 monospace(굴림체)는 \ 를 ₩ 로 그려서 PowerShell 명령이 틀려 보인다 */
   --mono: 'Cascadia Mono', Consolas, 'SF Mono', SFMono-Regular, Menlo, 'D2Coding', monospace;

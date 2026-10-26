@@ -21,7 +21,7 @@
   - 3.x 신규 공명자 12명은 한국어·영어 이름 자료가 없어서 그림 파일 이름으로 직접 짝지어 뒀어요 (`WUWA_NEW_ROLES`).
   - 가장 최근 5성 무기 12개는 그림 자료가 아직 없어서 이름 첫 글자로 보여줘요.
 - 젠레스 뱅부는 쓸 수 있는 아이콘 자료가 없어서, 모든 뱅부에 같은 뱅부 그림(직접 그린 SVG)을 보여줘요. 아직 반영 안 된 신규 캐릭터는 이름 첫 글자로 보여줘요.
-- 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)(OFL-1.1)를 `frontend/src/assets/fonts/pretendard`에 넣어 함께 배포해요. 화면에 쓰인 글자가 든 조각(woff2)만 내려받아요. PowerShell 명령처럼 고정폭이 필요한 곳은 Cascadia Mono·Consolas를 써요 (한국어 Windows 기본 고정폭 글꼴은 `\`를 `₩`로 보여줘요).
+- 글꼴은 [Pretendard](https://github.com/orioncactus/pretendard)(OFL-1.1)에서 화면에 쓰는 굵기(400~920)만 남긴 `WarpLuck Sans`를 `frontend/src/assets/fonts/warpluck-sans`에 넣어 함께 배포해요. 가는 굵기 정보를 빼서 원본보다 27% 작고, 400~920에서는 원본과 픽셀까지 같아요. OFL의 예약 글꼴 이름 때문에 고친 글꼴은 이름을 바꿨어요 (`tools/fonts/make_web_font.py`로 다시 만들 수 있어요). 화면에 쓰인 글자가 든 조각(woff2)만 내려받아요. PowerShell 명령처럼 고정폭이 필요한 곳은 Cascadia Mono·Consolas를 써요 (한국어 Windows 기본 고정폭 글꼴은 `\`를 `₩`로 보여줘요).
 
 ## 기록을 불러오는 방법
 

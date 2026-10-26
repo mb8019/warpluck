@@ -42,10 +42,14 @@ function load(game: GameSlug): Promise<IconIndex | null> {
   return pending
 }
 
-/** 게임의 아이콘 목록. 받는 중이거나 못 받으면 null (그동안은 글자 아이콘을 보여준다) */
-export function useIconIndex(game: GameSlug): IconIndex | null {
+/**
+ * 게임의 아이콘 목록. 받는 중이거나 못 받으면 null (그동안은 글자 아이콘을 보여준다).
+ * needed가 false면 받지 않는다: 결과를 보지 않고 떠나는 첫 방문에서 목록(게임마다 수십 KB)을 아낀다
+ */
+export function useIconIndex(game: GameSlug, needed: boolean): IconIndex | null {
   const [state, setState] = useState<{ game: GameSlug; index: IconIndex | null } | null>(null)
   useEffect(() => {
+    if (!needed) return
     let alive = true
     load(game).then((index) => {
       if (alive) setState({ game, index })
@@ -53,7 +57,7 @@ export function useIconIndex(game: GameSlug): IconIndex | null {
     return () => {
       alive = false
     }
-  }, [game])
+  }, [game, needed])
   return state?.game === game ? state.index : null
 }
 

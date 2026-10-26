@@ -62,7 +62,7 @@
 | TypeScript | 5.9 | 타입 검사 (`npm run build`가 함께 검사) |
 | Vite | 8.3 | 개발 서버(`/api`는 8080으로 프록시)와 빌드 |
 | CSS (직접 작성) | | CSS 변수로 밝은/어두운 화면, 반응형(사이드바 ↔ 위쪽 머리글), 외부 UI 라이브러리 없음 |
-| Pretendard Variable | | 글꼴 (OFL). 글자 범위별로 쪼갠 woff2라 쓰는 글자의 파일만 받음 |
+| WarpLuck Sans (Pretendard Variable 기반) | | 글꼴 (OFL). 굵기 400~920만 남겨 27% 줄이고 이름을 바꿈. 글자 범위별로 쪼갠 woff2라 쓰는 글자의 파일만 받음 |
 | 아이콘 (webp 128px) | | 캐릭터·무기 그림. genshin-optimizer + StarRailRes + wuthering-waves-assets 자료를 `tools/icons/build_icons.py`(Python, Pillow)로 줄여 저장 |
 | nginx | 1.29 | 빌드한 파일 제공, `/api` 프록시, gzip(미리 압축한 `.gz` 그대로 전송), 캐시 헤더, 보안 헤더 |
 
@@ -255,6 +255,9 @@ docker stats                                                    # 메모리 사�
 - 메모리가 2GB인 서버라면 백엔드에 상한을 두는 게 좋아요. `docker-compose.override.yml` 예시의 `mem_limit: 1g` 줄 주석을 풀면 돼요.
   - 자바는 컨테이너 메모리의 75%까지 써요(`-XX:MaxRAMPercentage=75`).
   - 1만 4천 건짜리 계정 6개를 동시에 분석해도 768MB 힙 안에서 끝났어요.
+- 백엔드 이미지는 실행 jar를 의존성(`lib`, 약 77MB)과 앱 jar로 풀어 따로 층을 만들고, 이미지를 만들 때 한 번 띄워 본 클래스 목록(CDS, `app.jsa`)을 함께 넣어요.
+  - 시작 시간이 약 절반이에요 (Docker·PostgreSQL 기준 3.8초 → 1.9초). 업데이트 중 사이트가 멈추는 시간이 그만큼 짧아요.
+  - 의존성이 그대로인 업데이트는 서버가 앱 jar와 CDS 층(압축 약 20MB)만 받아요. 예전에는 실행 jar 전체(압축 약 69MB)를 매번 받았어요.
 
 ### 11. 공개 전에 정할 것
 

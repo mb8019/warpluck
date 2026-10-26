@@ -120,7 +120,8 @@ export default function App() {
   }, [page])
 
   const game = games.find((candidate) => candidate.slug === slug)
-  const icons = useIconIndex(slug)
+  // 아이콘 목록은 분석을 시작하거나 결과가 있을 때만 받는다 (결과를 기다리는 동안 미리 받아 둔다)
+  const icons = useIconIndex(slug, busy || report !== null)
 
   // 주소가 바뀌면 (메뉴 링크, 뒤로 가기) 그 게임·화면으로 바꾼다
   const selectGameRef = useRef<(next: GameSlug) => void>(() => {})
