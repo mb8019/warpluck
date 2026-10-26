@@ -57,11 +57,11 @@
   --on-accent: #04201c;
 }
 
-/* 블루 아카이브: 헤일로 같은 분홍 (하늘색은 스타레일·명조와 겹쳐서 피했다) */
+/* 블루 아카이브: 맑은 하늘색. 스타레일(옅은 청보라)·명조(청록)보다 짙고 선명한 하늘색이라 구분된다 */
 :root[data-game='bluearchive'] {
-  --accent: #f5a3c7;
-  --accent-strong: #ee86b4;
-  --on-accent: #2a0b19;
+  --accent: #49c5ff;
+  --accent-strong: #24b4f5;
+  --on-accent: #04202e;
 }
 
 /* 밝은 화면: html[data-theme]은 index.html·theme.ts가 OS 설정이나 오른쪽 위 버튼으로 정한다 */
@@ -110,8 +110,8 @@
 }
 
 :root[data-theme='light'][data-game='bluearchive'] {
-  --accent: #a3245e;
-  --accent-strong: #8a1d4f;
+  --accent: #0369a1;
+  --accent-strong: #035a8b;
   --on-accent: #ffffff;
 }
 
