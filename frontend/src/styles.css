@@ -1,13 +1,15 @@
-/* 어두운 화면이 기본, 밝은 화면은 OS 설정을 따른다. 바탕은 먹·종이처럼 따뜻한 무채색이고,
+/* 어두운 화면이 기본, 밝은 화면은 OS 설정을 따른다. 어두운 화면은 남색이 도는 먹색, 밝은 화면은 종이색이고,
    강조색은 게임마다 다르며 링크·선택 표시·버튼 그림자에만 쓴다 (html[data-game]) */
 :root {
-  --bg: #15130f;
-  --surface: #1c1a15;
-  --surface-2: #27231b;
-  --border: #3b352b;
-  --text: #eee7d7;
-  --muted: #b4ab99;
-  --faint: #a69e8c;
+  --bg: #111318;
+  --surface: #171a21;
+  --surface-2: #20242d;
+  --border: #323844;
+  --text: #e7e9ee;
+  --muted: #a7adb9;
+  --faint: #9aa1ae;
+  /* 칸 윗선·사이드바 겹줄 같은 구조선: 어두운 화면에서 글자색 그대로면 선이 너무 튀어서 한 톤 낮춘다 */
+  --rule: #6c7383;
   --accent: #9cc8f5;
   --accent-strong: #7fb4ec;
   --on-accent: #0b1a2c;
@@ -64,6 +66,7 @@
   --text: #1d1a14;
   --muted: #524a3d;
   --faint: #5d5546;
+  --rule: var(--text);
   --great: #7d5600;
   --good: #0b6541;
   --fair: #29539f;
@@ -181,7 +184,7 @@ pre {
 /* 칸: 둥근 상자 대신 기록지처럼 굵은 윗선 하나로 나눈다 (바탕색도 깔지 않는다) */
 .card {
   background: transparent;
-  border-top: 2px solid var(--text);
+  border-top: 2px solid var(--rule);
   padding: 14px 0 4px;
 }
 
@@ -226,7 +229,7 @@ pre {
   gap: 22px;
   padding: 22px 20px 18px;
   background: var(--bg);
-  border-right: 3px double var(--text);
+  border-right: 3px double var(--rule);
 }
 
 /* 블록으로 둔다: 가운데 정렬(margin auto)한 .page가 flex 항목이면 내용 폭에 맞춰져서 좁은 화면에서 넘친다 */
@@ -1518,7 +1521,7 @@ button.more {
     gap: 4px 20px;
     padding: 10px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
     border-right: 0;
-    border-bottom: 3px double var(--text);
+    border-bottom: 3px double var(--rule);
   }
 
   .brand {
