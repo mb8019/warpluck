@@ -62,14 +62,18 @@ public class AnalysisService {
      * 운 계산에 들어간 배너가 하나뿐이면 그 배너의 퍼센타일을 그대로 쓴다 (배너 카드와 종합이 같은 값이 되게).
      */
     private static LuckScore overallOf(List<PoolReport> pools) {
+        return combine(pools.stream().map(PoolReport::luck).toList());
+    }
+
+    /** 여러 배너(또는 모집 스택)의 운을 하나로 합친다. 합칠 것이 없으면 null (null 항목은 건너뛴다) */
+    public static LuckScore combine(List<LuckScore> lucks) {
         List<WeightedScore> scores = new ArrayList<>();
         LuckScore only = null;
         int count = 0;
         int completedPulls = 0;
         int pulls = 0;
         double expectedFiveStars = 0.0;
-        for (PoolReport report : pools) {
-            LuckScore luck = report.luck();
+        for (LuckScore luck : lucks) {
             if (luck == null) {
                 continue;
             }

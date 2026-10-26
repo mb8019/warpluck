@@ -1,19 +1,19 @@
-import { GAME_ORDER, GUIDES } from '../games'
-import type { GameInfo, GameSlug } from '../types'
+import { BLUE_ARCHIVE, GUIDES, SITE_GAME_ORDER } from '../games'
+import type { GameInfo, SiteGame } from '../types'
 
 interface Props {
   games: GameInfo[]
-  selected: GameSlug
+  selected: SiteGame
   disabled: boolean
-  onSelect: (game: GameSlug) => void
+  onSelect: (game: SiteGame) => void
 }
 
 export function GameSwitcher({ games, selected, disabled, onSelect }: Props) {
   return (
     <nav className="game-switcher" aria-label="게임 선택">
-      {GAME_ORDER.map((slug) => {
-        const info = games.find((game) => game.slug === slug)
-        const label = info?.label ?? GUIDES[slug].short
+      {SITE_GAME_ORDER.map((slug) => {
+        const short = slug === BLUE_ARCHIVE.slug ? BLUE_ARCHIVE.short : GUIDES[slug].short
+        const label = slug === BLUE_ARCHIVE.slug ? BLUE_ARCHIVE.label : (games.find((game) => game.slug === slug)?.label ?? short)
         return (
           <button
             key={slug}
@@ -30,7 +30,7 @@ export function GameSwitcher({ games, selected, disabled, onSelect }: Props) {
               {label}
             </span>
             <span className="name-short" aria-hidden="true">
-              {GUIDES[slug].short}
+              {short}
             </span>
           </button>
         )

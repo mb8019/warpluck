@@ -1,18 +1,30 @@
-import type { GameSlug } from '../types'
+import type { SiteGame } from '../types'
 
-export type Page = 'luck' | 'records' | 'codes'
+export type Page = 'luck' | 'records' | 'codes' | 'futures'
 
-export const PAGES: { page: Page; label: string }[] = [
-  { page: 'luck', label: '운 분석' },
-  { page: 'records', label: '가챠 기록' },
-  { page: 'codes', label: '리딤코드' },
-]
+/** 게임마다 있는 화면. 블루 아카이브는 기록을 불러올 수 없어서 가챠 기록 대신 미래시가 있고, 코드는 "쿠폰"이라 부른다 */
+export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
+  if (game === 'bluearchive') {
+    return [
+      { page: 'luck', label: '운 분석' },
+      { page: 'futures', label: '미래시' },
+      { page: 'codes', label: '쿠폰' },
+    ]
+  }
+  return [
+    { page: 'luck', label: '운 분석' },
+    { page: 'records', label: '가챠 기록' },
+    { page: 'codes', label: '리딤코드' },
+  ]
+}
 
-/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/codes = 리딤코드 */
-export const pageHash = (game: GameSlug, page: Page) => (page === 'luck' ? `#${game}` : `#${game}/${page}`)
+export const hasPage = (game: SiteGame, page: Page) => pagesOf(game).some((item) => item.page === page)
+
+/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/codes = 리딤코드, #bluearchive/futures = 미래시 */
+export const pageHash = (game: SiteGame, page: Page) => (page === 'luck' ? `#${game}` : `#${game}/${page}`)
 
 interface Props {
-  game: GameSlug
+  game: SiteGame
   current: Page
   className: string
 }
@@ -21,7 +33,7 @@ interface Props {
 export function PageNav({ game, current, className }: Props) {
   return (
     <nav className={className} aria-label="메뉴">
-      {PAGES.map(({ page, label }) => (
+      {pagesOf(game).map(({ page, label }) => (
         <a key={page} className="nav-item" href={pageHash(game, page)} aria-current={page === current ? 'page' : undefined}>
           {label}
         </a>

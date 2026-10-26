@@ -1,4 +1,4 @@
-import type { GameSlug } from './types'
+import type { GameSlug, SiteGame } from './types'
 
 /** 서버의 게임 정보에 없는, 화면 안내용 게임별 문구 */
 export interface GameGuide {
@@ -119,4 +119,14 @@ export const scriptCommand = (slug: GameSlug | 'hoyo', origin = window.location.
 
 export function isGameSlug(value: string): value is GameSlug {
   return (GAME_ORDER as string[]).includes(value)
+}
+
+/** 블루 아카이브: 기록 API가 없어서 서버의 게임 목록(/api/games)에 없고 이름도 여기서 정한다 */
+export const BLUE_ARCHIVE = { slug: 'bluearchive', label: '블루 아카이브', short: '블아' } as const
+
+/** 게임 탭 순서: 기록을 불러오는 게임 다음에 블루 아카이브 */
+export const SITE_GAME_ORDER: SiteGame[] = [...GAME_ORDER, BLUE_ARCHIVE.slug]
+
+export function isSiteGame(value: string): value is SiteGame {
+  return value === BLUE_ARCHIVE.slug || isGameSlug(value)
 }

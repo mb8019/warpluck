@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { GameSlug } from './types'
+import type { GameSlug, SiteGame } from './types'
 
 /**
  * 캐릭터·무기 아이콘. public/icons/{게임}/{item_id}.webp 와 찾기용 index.json은 tools/icons/build_icons.py로 만든다.
- * 기록에 item_id가 있으면 그걸로, 없으면(원신 API) 이름으로 찾는다.
+ * 기록에 item_id가 있으면 그걸로, 없으면(원신 API, 블루 아카이브 신규 학생) 이름으로 찾는다.
  */
 export interface IconIndex {
   ids: Set<string>
@@ -11,7 +11,7 @@ export interface IconIndex {
 }
 
 const ROOT = `${import.meta.env.BASE_URL}icons`
-const loaded = new Map<GameSlug, Promise<IconIndex | null>>()
+const loaded = new Map<SiteGame, Promise<IconIndex | null>>()
 
 /** 대소문자·띄어쓰기·문장부호를 무시한다. build_icons.py의 normalize와 같아야 한다 */
 export const normalizeName = (name: string) =>
@@ -23,7 +23,7 @@ export const isBangboo = (game: GameSlug, itemId: string | null) => game === 'zz
 /** 체험용 기록의 "[샘플] 진" 같은 머리말을 뗀다 */
 export const displayName = (name: string) => name.replace(/^\[[^\]]*\]\s*/, '')
 
-function load(game: GameSlug): Promise<IconIndex | null> {
+function load(game: SiteGame): Promise<IconIndex | null> {
   let pending = loaded.get(game)
   if (!pending) {
     pending = fetch(`${ROOT}/${game}/index.json`)
@@ -46,8 +46,8 @@ function load(game: GameSlug): Promise<IconIndex | null> {
  * 게임의 아이콘 목록. 받는 중이거나 못 받으면 null (그동안은 글자 아이콘을 보여준다).
  * needed가 false면 받지 않는다: 결과를 보지 않고 떠나는 첫 방문에서 목록(게임마다 수십 KB)을 아낀다
  */
-export function useIconIndex(game: GameSlug, needed: boolean): IconIndex | null {
-  const [state, setState] = useState<{ game: GameSlug; index: IconIndex | null } | null>(null)
+export function useIconIndex(game: SiteGame, needed: boolean): IconIndex | null {
+  const [state, setState] = useState<{ game: SiteGame; index: IconIndex | null } | null>(null)
   useEffect(() => {
     if (!needed) return
     let alive = true
@@ -61,7 +61,7 @@ export function useIconIndex(game: GameSlug, needed: boolean): IconIndex | null 
   return state?.game === game ? state.index : null
 }
 
-export function iconUrl(index: IconIndex | null, game: GameSlug, itemId: string | null, name: string | null): string | null {
+export function iconUrl(index: IconIndex | null, game: SiteGame, itemId: string | null, name: string | null): string | null {
   if (!index) return null
   let id = itemId && index.ids.has(itemId) ? itemId : undefined
   if (!id && name) id = index.names.get(normalizeName(displayName(name)))

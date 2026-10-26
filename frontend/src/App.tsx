@@ -12,23 +12,25 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { GAME_ORDER } from './games'
+import { BLUE_ARCHIVE, GAME_ORDER, isGameSlug, isSiteGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
 import { BatchCard } from './components/BatchCard'
+import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
-import { PageNav, pageHash, type Page } from './components/Navigation'
+import { hasPage, PageNav, pageHash, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
+import { FuturesPanel } from './components/FuturesPanel'
 import { InputPanel } from './components/InputPanel'
 import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
+import { RecruitmentCalculator } from './components/RecruitmentCalculator'
 import { SavePanel } from './components/SavePanel'
 import { SummaryCard } from './components/SummaryCard'
 import { ThemeToggle } from './components/ThemeToggle'
 import { grade, percent } from './format'
-import { isGameSlug } from './games'
 import { useIconIndex } from './icons'
 import { useTheme } from './theme'
 import type {
@@ -40,34 +42,54 @@ import type {
   JobView,
   PlayerView,
   ResultSource,
+  SiteGame,
 } from './types'
 
+/** 마지막으로 본 게임 탭 (블루 아카이브 포함) */
 const STORAGE_KEY = 'warpluck.game'
+/** 마지막으로 본 기록을 불러오는 게임 (블루 아카이브에서 다른 게임으로 돌아갈 때 쓴다) */
+const RECORD_GAME_KEY = 'warpluck.recordGame'
 
-/** 주소의 #게임, #게임/records, #게임/codes 를 읽는다. 모르는 값이면 null */
-function parseHash(): { game: GameSlug; page: Page } | null {
+/** 주소의 #게임, #게임/records, #게임/codes, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
+function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
-  if (!isGameSlug(game) || rest.length > 0) return null
+  if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: 'luck' }
-  return page === 'records' || page === 'codes' ? { game, page } : null
+  return (page === 'records' || page === 'codes' || page === 'futures') && hasPage(game, page) ? { game, page } : null
 }
 
-function initialGame(): GameSlug {
-  const parsed = parseHash()
-  if (parsed) return parsed.game
+function stored(key: string): string | null {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored && isGameSlug(stored)) return stored
+    return localStorage.getItem(key)
   } catch {
     // 저장소를 못 쓰는 환경이면 기본값
+    return null
   }
-  return 'genshin'
+}
+
+function initialSite(): SiteGame {
+  const parsed = parseHash()
+  if (parsed) return parsed.game
+  const saved = stored(STORAGE_KEY)
+  return saved && isSiteGame(saved) ? saved : 'genshin'
+}
+
+/** 기록을 불러오는 게임: 블루 아카이브로 시작하면 마지막으로 본 기록 게임 */
+function initialRecordGame(site: SiteGame): GameSlug {
+  if (site !== BLUE_ARCHIVE.slug) return site
+  const saved = stored(RECORD_GAME_KEY)
+  return saved && isGameSlug(saved) ? saved : 'genshin'
 }
 
 export default function App() {
   const [games, setGames] = useState<GameInfo[]>([])
   const [gamesError, setGamesError] = useState<string | null>(null)
-  const [slug, setSlug] = useState<GameSlug>(initialGame)
+  const [startSite] = useState(initialSite)
+  /** 기록을 불러오는 게임. 블루 아카이브를 보는 동안에도 마지막 게임을 기억해 둔다 */
+  const [slug, setSlug] = useState<GameSlug>(() => initialRecordGame(startSite))
+  /** 블루 아카이브는 기록 API가 없어서 기록 화면과 따로 그린다 */
+  const [blueArchive, setBlueArchive] = useState(startSite === BLUE_ARCHIVE.slug)
+  const shown: SiteGame = blueArchive ? BLUE_ARCHIVE.slug : slug
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<FetchProgress | null>(null)
   const [fetching, setFetching] = useState(false)
@@ -94,18 +116,19 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    document.documentElement.dataset.game = slug
+    document.documentElement.dataset.game = shown
     try {
-      localStorage.setItem(STORAGE_KEY, slug)
+      localStorage.setItem(STORAGE_KEY, shown)
+      localStorage.setItem(RECORD_GAME_KEY, slug)
     } catch {
       // 무시
     }
-  }, [slug])
+  }, [shown, slug])
 
   useEffect(() => {
-    const hash = pageHash(slug, page)
+    const hash = pageHash(shown, page)
     if (window.location.hash !== hash) history.replaceState(null, '', hash)
-  }, [slug, page])
+  }, [shown, page])
 
   // 메뉴로 화면을 바꾸면, 불러온 결과가 있으면 결과로, 없으면 맨 위로 간다 (처음 열 때는 그대로)
   const pageShown = useRef(false)
@@ -121,17 +144,17 @@ export default function App() {
 
   const game = games.find((candidate) => candidate.slug === slug)
   // 아이콘 목록은 분석을 시작하거나 결과가 있을 때만 받는다 (결과를 기다리는 동안 미리 받아 둔다)
-  const icons = useIconIndex(slug, busy || report !== null)
+  const icons = useIconIndex(slug, !blueArchive && (busy || report !== null))
 
   // 주소가 바뀌면 (메뉴 링크, 뒤로 가기) 그 게임·화면으로 바꾼다
-  const selectGameRef = useRef<(next: GameSlug) => void>(() => {})
-  const locationRef = useRef({ slug, page })
-  locationRef.current = { slug, page }
+  const selectSiteRef = useRef<(next: SiteGame) => void>(() => {})
+  const locationRef = useRef({ slug: shown, page })
+  locationRef.current = { slug: shown, page }
   useEffect(() => {
     const onHashChange = () => {
       const next = parseHash()
       if (next) {
-        selectGameRef.current(next.game)
+        selectSiteRef.current(next.game)
         setPage(next.page)
       } else {
         // 모르는 값(#nope 등)은 지금 화면으로 바꿔 둔다: 뒤로 가기가 엉뚱한 주소에 멈추지 않게
@@ -157,8 +180,9 @@ export default function App() {
     setCommentLoading(false)
   }
 
-  const selectGame = (next: GameSlug) => {
-    if (next === slug) return
+  /** force: 블루 아카이브에서 돌아올 때는 같은 게임이어도 받아 둔 결과를 다시 보여 준다 */
+  const selectGame = (next: GameSlug, force = false) => {
+    if (next === slug && !force) return
     // 주소의 #게임 이 바뀌면 불러오는 중에도 여기로 온다
     clearResults()
     setSlug(next)
@@ -171,7 +195,26 @@ export default function App() {
     }
   }
 
-  selectGameRef.current = selectGame
+  /** 게임 탭: 블루 아카이브와 기록을 불러오는 게임 사이를 오간다. 그 게임에 없는 화면이면 운 분석으로 */
+  const selectSite = (next: SiteGame) => {
+    const keepPage = (current: Page) => (hasPage(next, current) ? current : 'luck')
+    if (next === BLUE_ARCHIVE.slug) {
+      if (blueArchive) return
+      clearResults()
+      setBlueArchive(true)
+      setPage(keepPage)
+      return
+    }
+    setPage(keepPage)
+    if (blueArchive) {
+      setBlueArchive(false)
+      selectGame(next, true)
+      return
+    }
+    selectGame(next)
+  }
+
+  selectSiteRef.current = selectSite
 
   /**
    * 로고: 지금 게임의 운 분석 첫 화면으로. 주소는 직접 새 항목으로 쌓는다: 링크 이동에 맡기면 화면을 먼저 바꾸는 사이
@@ -181,7 +224,7 @@ export default function App() {
     // 새 탭·새 창으로 열기는 브라우저에 맡긴다
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    const hash = pageHash(slug, 'luck')
+    const hash = pageHash(shown, 'luck')
     if (window.location.hash !== hash) history.pushState(null, '', hash)
     clearResults()
     setBatch(null)
@@ -425,191 +468,239 @@ export default function App() {
     <div className="shell">
       {/* 넓은 화면에서는 왼쪽 사이드바, 좁은 화면에서는 같은 내용이 위쪽 머리글 한두 줄로 바뀐다 */}
       <aside className="sidebar">
-        <a className="brand" href={pageHash(slug, 'luck')} onClick={goHome} aria-label="워프럭 처음 화면으로">
+        <a className="brand" href={pageHash(shown, 'luck')} onClick={goHome} aria-label="워프럭 처음 화면으로">
           워프럭
           <span className="brand-sub" aria-hidden="true">
             뽑기 운 기록부
           </span>
         </a>
-        <PageNav game={slug} current={page} className="site-nav" />
+        <GameSelect games={games} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
+        <PageNav game={shown} current={page} className="site-nav" />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
-        <p className="sidebar-foot">원신·스타레일·젠레스·명조</p>
+        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브</p>
       </aside>
 
       <div className="main-col">
 
         <main className="page">
-          {page === 'luck' && (
+          {!blueArchive && page === 'luck' && (
             <div className="intro">
               <h1>뽑기 운 분석</h1>
               <p className="lead">같은 횟수를 뽑은 사람들 사이에서 내 최고 등급 운이 상위 몇 %인지 계산해요.</p>
             </div>
           )}
-          {page === 'records' && (
+          {!blueArchive && page === 'records' && (
             <div className="intro">
               <h1>가챠 기록</h1>
               <p className="lead">배너별 최고 등급과 그 아래 등급을 게임 안 기록처럼 최신순으로 보여줘요.</p>
             </div>
           )}
-          {page === 'codes' && (
+          {!blueArchive && page === 'codes' && (
             <div className="intro">
               <h1>리딤코드</h1>
               <p className="lead">지금 쓸 수 있는 코드만 모았어요. 새 코드는 자동으로 들어오고, 만료된 코드는 목록에서 빠져요.</p>
             </div>
           )}
 
-          <GameSwitcher
-            games={games}
-            selected={slug}
-            disabled={busy && page !== 'codes'}
-            onSelect={selectGame}
-          />
-
-          {!game && !gamesError && <p className="card muted">게임 목록을 불러오는 중이에요…</p>}
-
-          {gamesError && (
-            <p className="card error" role="alert">
-              {gamesError}
-            </p>
+          {blueArchive && page === 'luck' && (
+            <div className="intro">
+              <h1>모집 운 분석</h1>
+              <p className="lead">
+                픽업 학생이 나온 모집 스택을 적으면, 같은 만큼 모집한 선생님들 사이에서 내 운이 상위 몇 %인지 계산해요. 한국 서버 11월
+                10일 모집 개편(모집 스택) 기준이에요.
+              </p>
+            </div>
+          )}
+          {blueArchive && page === 'futures' && (
+            <div className="intro">
+              <h1>미래시</h1>
+              <p className="lead">한국 서버에 앞으로 열릴 모집과 이벤트를 날짜순으로 모았어요.</p>
+            </div>
+          )}
+          {blueArchive && page === 'codes' && (
+            <div className="intro">
+              <h1>쿠폰</h1>
+              <p className="lead">공식 공지에 올라온 쿠폰 중 지금 쓸 수 있는 것만 모았어요. 새 쿠폰은 자동으로 들어오고, 기한이 지나면 빠져요.</p>
+            </div>
           )}
 
-          {page === 'codes' && game && <CodesPanel game={game} />}
+          <GameSwitcher games={games} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
 
-          {game && page !== 'codes' && (
-            <InputPanel
-              key={slug}
-              game={game}
-              busy={busy}
-              submitLabel={page === 'records' ? '기록 불러오기' : '분석하기'}
-              onUrl={analyzeUrl}
-              onUid={viewUid}
-              onFile={analyzeFile}
-              onDemo={analyzeDemo}
-            />
-          )}
+          {blueArchive ? (
+            <>
+              {page === 'luck' && <RecruitmentCalculator />}
+              {page === 'futures' && <FuturesPanel />}
+              {page === 'codes' && <CodesPanel game={BLUE_ARCHIVE.slug} label={BLUE_ARCHIVE.label} />}
+            </>
+          ) : (
+            <>
+              {!game && !gamesError && <p className="card muted">게임 목록을 불러오는 중이에요…</p>}
 
-          {error && page !== 'codes' && (
-            <p className="card error" role="alert">
-              {error}
-            </p>
-          )}
-
-          {batch && page !== 'codes' && (
-            <BatchCard
-              entries={batch}
-              current={slug}
-              page={page}
-              busy={busy}
-              onSaveAll={saveAll}
-              onLink={linkAll}
-              onUnlink={unlinkAll}
-            />
-          )}
-
-          {fetching && game && page !== 'codes' && <ProgressCard game={game.slug} banners={game.banners} progress={progress} />}
-
-          {lookup && game && page !== 'codes' && (
-            <ProfileCard game={game} uid={lookup.uid} profile={lookup.player.profile} hasRecords={lookup.player.report !== null} />
-          )}
-
-          {report && game && source && page === 'luck' && (
-            <section className="results" aria-label="결과">
-              <SummaryCard game={game} report={report} />
-              <SavePanel
-                game={game}
-                source={source}
-                busy={busy}
-                onSave={() => updateSaved(saveJob)}
-                onDelete={() => updateSaved(deleteSaved)}
-              />
-              <AiComment comment={comment} loading={commentLoading} error={commentError} />
-
-              {scoredPools.length > 0 && (
-                <a className="cross-link" href={pageHash(slug, 'records')}>
-                  이 기록을 {game.pullTerm} 기록 화면으로 보기
-                </a>
+              {gamesError && (
+                <p className="card error" role="alert">
+                  {gamesError}
+                </p>
               )}
 
-              {scoredPools.length > 1 && (
-                <nav className="banner-index" aria-label="배너별 결과로 이동">
-                  {scoredPools.map((pool) => (
-                    <a key={pool.banner} href={`#banner-${pool.banner}`} onClick={(event) => {
-                      event.preventDefault()
-                      document.getElementById(`banner-${pool.banner}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                    }}>
-                      <span>{pool.label}</span>
-                      {pool.luck ? (
-                        <b className={grade(pool.luck.topPercent).tone}>{percent(pool.luck.topPercent)}</b>
-                      ) : (
-                        <b className="muted">–</b>
-                      )}
-                    </a>
-                  ))}
-                </nav>
+              {page === 'codes' && game && <CodesPanel game={game.slug} label={game.label} />}
+
+              {game && page !== 'codes' && (
+                <InputPanel
+                  key={slug}
+                  game={game}
+                  busy={busy}
+                  submitLabel={page === 'records' ? '기록 불러오기' : '분석하기'}
+                  onUrl={analyzeUrl}
+                  onUid={viewUid}
+                  onFile={analyzeFile}
+                  onDemo={analyzeDemo}
+                />
               )}
 
-              <div className="banner-grid">
-                {scoredPools.map((pool) => (
-                  <BannerCard
-                    key={pool.banner}
+              {error && page !== 'codes' && (
+                <p className="card error" role="alert">
+                  {error}
+                </p>
+              )}
+
+              {batch && page !== 'codes' && (
+                <BatchCard
+                  entries={batch}
+                  current={slug}
+                  page={page}
+                  busy={busy}
+                  onSaveAll={saveAll}
+                  onLink={linkAll}
+                  onUnlink={unlinkAll}
+                />
+              )}
+
+              {fetching && game && page !== 'codes' && <ProgressCard game={game.slug} banners={game.banners} progress={progress} />}
+
+              {lookup && game && page !== 'codes' && (
+                <ProfileCard game={game} uid={lookup.uid} profile={lookup.player.profile} hasRecords={lookup.player.report !== null} />
+              )}
+
+              {report && game && source && page === 'luck' && (
+                <section className="results" aria-label="결과">
+                  <SummaryCard game={game} report={report} />
+                  <SavePanel
                     game={game}
-                    info={game.banners.find((b) => b.key === pool.banner)}
-                    report={pool}
-                    icons={icons}
+                    source={source}
+                    busy={busy}
+                    onSave={() => updateSaved(saveJob)}
+                    onDelete={() => updateSaved(deleteSaved)}
                   />
-                ))}
-              </div>
-              {scoredPools.length === 0 && <p className="card muted">불러온 {game.pullTerm} 기록이 없어요.</p>}
-            </section>
-          )}
+                  <AiComment comment={comment} loading={commentLoading} error={commentError} />
 
-          {report && game && source && page === 'records' && (
-            <section className="results" aria-label="결과">
-              <SavePanel
-                game={game}
-                source={source}
-                busy={busy}
-                onSave={() => updateSaved(saveJob)}
-                onDelete={() => updateSaved(deleteSaved)}
-              />
-              {scoredPools.length > 0 ? (
-                <>
-                  <a className="cross-link" href={pageHash(slug, 'luck')}>
-                    이 기록의 운 분석 보기
-                  </a>
-                  <HistoryPanel key={`${slug}-${report.recordCount}-${report.pools.length}`} game={game} pools={scoredPools} icons={icons} />
-                </>
-              ) : (
-                <p className="card muted">불러온 {game.pullTerm} 기록이 없어요.</p>
+                  {scoredPools.length > 0 && (
+                    <a className="cross-link" href={pageHash(slug, 'records')}>
+                      이 기록을 {game.pullTerm} 기록 화면으로 보기
+                    </a>
+                  )}
+
+                  {scoredPools.length > 1 && (
+                    <nav className="banner-index" aria-label="배너별 결과로 이동">
+                      {scoredPools.map((pool) => (
+                        <a key={pool.banner} href={`#banner-${pool.banner}`} onClick={(event) => {
+                          event.preventDefault()
+                          document.getElementById(`banner-${pool.banner}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        }}>
+                          <span>{pool.label}</span>
+                          {pool.luck ? (
+                            <b className={grade(pool.luck.topPercent).tone}>{percent(pool.luck.topPercent)}</b>
+                          ) : (
+                            <b className="muted">–</b>
+                          )}
+                        </a>
+                      ))}
+                    </nav>
+                  )}
+
+                  <div className="banner-grid">
+                    {scoredPools.map((pool) => (
+                      <BannerCard
+                        key={pool.banner}
+                        game={game}
+                        info={game.banners.find((b) => b.key === pool.banner)}
+                        report={pool}
+                        icons={icons}
+                      />
+                    ))}
+                  </div>
+                  {scoredPools.length === 0 && <p className="card muted">불러온 {game.pullTerm} 기록이 없어요.</p>}
+                </section>
               )}
-            </section>
+
+              {report && game && source && page === 'records' && (
+                <section className="results" aria-label="결과">
+                  <SavePanel
+                    game={game}
+                    source={source}
+                    busy={busy}
+                    onSave={() => updateSaved(saveJob)}
+                    onDelete={() => updateSaved(deleteSaved)}
+                  />
+                  {scoredPools.length > 0 ? (
+                    <>
+                      <a className="cross-link" href={pageHash(slug, 'luck')}>
+                        이 기록의 운 분석 보기
+                      </a>
+                      <HistoryPanel key={`${slug}-${report.recordCount}-${report.pools.length}`} game={game} pools={scoredPools} icons={icons} />
+                    </>
+                  ) : (
+                    <p className="card muted">불러온 {game.pullTerm} 기록이 없어요.</p>
+                  )}
+                </section>
+              )}
+            </>
           )}
 
           <footer className="footer">
-            <p>
-              상위 %는 나와 같은 횟수를 뽑은 유저 중 최고 등급을 더 많이, 또는 같은 개수를 더 빨리 얻은 사람의 비율이에요. 종합은
-              배너별 결과를 뽑은 횟수만큼 가중해 합쳤어요. 기본 확률·천장은 게임 공지, 소프트 천장 구간은 커뮤니티 추정치를 썼어요(명조는
-              소프트 천장 없이 계산해요).
-            </p>
-            <p>
-              비공식 팬 사이트이며 HoYoverse, Kuro Games와 관련이 없어요. 기록 URL은 저장하지 않고, UID 저장은 직접 고른 경우에만
-              해요.
-            </p>
-            <p>
-              캐릭터·아이템 이미지의 저작권은 HoYoverse와 Kuro Games에 있어요. 아이콘은{' '}
-              <a href="https://github.com/frzyc/genshin-optimizer" target="_blank" rel="noreferrer">
-                genshin-optimizer
-              </a>
-              와{' '}
-              <a href="https://github.com/Mar-7th/StarRailRes" target="_blank" rel="noreferrer">
-                StarRailRes
-              </a>
-              ,{' '}
-              <a href="https://github.com/ryanbenson/wuthering-waves-assets" target="_blank" rel="noreferrer">
-                wuthering-waves-assets
-              </a>{' '}
-              프로젝트의 자료를 줄여서 썼어요.
-            </p>
+            {blueArchive ? (
+              <>
+                <p>
+                  블루 아카이브 운은 모집 1회에 픽업 학생이 나올 확률을 0.7%로 보고, 한국 서버 11월 10일 모집 개편 공지의 구조(100스택 ★3
+                  확정·픽업 50%, 200스택 픽업 확정, 픽업 학생이 나오면 스택 초기화)로 계산해요. 픽업 학생이 둘인 모집도 원하는 학생 하나를
+                  기준으로 봐요.
+                </p>
+                <p>
+                  비공식 팬 사이트이며 NEXON Games와 관련이 없어요. 모집 기록은 이 브라우저에만 저장하고, 계산할 때는 학생 이름 없이 스택
+                  숫자만 보내요. 쿠폰은 공식 커뮤니티 공지에서, 미래시는{' '}
+                  <a href="https://mollulog.net" target="_blank" rel="noreferrer">
+                    몰루로그
+                  </a>
+                  에서 가져와요.
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  상위 %는 나와 같은 횟수를 뽑은 유저 중 최고 등급을 더 많이, 또는 같은 개수를 더 빨리 얻은 사람의 비율이에요. 종합은
+                  배너별 결과를 뽑은 횟수만큼 가중해 합쳤어요. 기본 확률·천장은 게임 공지, 소프트 천장 구간은 커뮤니티 추정치를 썼어요(명조는
+                  소프트 천장 없이 계산해요).
+                </p>
+                <p>
+                  비공식 팬 사이트이며 HoYoverse, Kuro Games와 관련이 없어요. 기록 URL은 저장하지 않고, UID 저장은 직접 고른 경우에만
+                  해요.
+                </p>
+                <p>
+                  캐릭터·아이템 이미지의 저작권은 HoYoverse와 Kuro Games에 있어요. 아이콘은{' '}
+                  <a href="https://github.com/frzyc/genshin-optimizer" target="_blank" rel="noreferrer">
+                    genshin-optimizer
+                  </a>
+                  와{' '}
+                  <a href="https://github.com/Mar-7th/StarRailRes" target="_blank" rel="noreferrer">
+                    StarRailRes
+                  </a>
+                  ,{' '}
+                  <a href="https://github.com/ryanbenson/wuthering-waves-assets" target="_blank" rel="noreferrer">
+                    wuthering-waves-assets
+                  </a>{' '}
+                  프로젝트의 자료를 줄여서 썼어요.
+                </p>
+              </>
+            )}
           </footer>
         </main>
       </div>

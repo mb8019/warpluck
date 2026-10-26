@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { fetchCodes } from '../api'
-import type { GameInfo, RedeemCodes } from '../types'
+import { josa } from '../format'
+import type { RedeemCodes, SiteGame } from '../types'
 
 interface Props {
-  game: GameInfo
+  game: SiteGame
+  label: string
 }
 
 /** "3분 전" 같은 확인 시각 */
@@ -23,7 +25,15 @@ function expiryLabel(expiresAt: string): string {
   return `${date.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', timeZone: 'UTC' })}까지`
 }
 
-function CodeRow({ code, rewards, redeemUrl, expiresAt }: RedeemCodes['codes'][number]) {
+/** "11월 9일 오후 11:59까지". 공지에서 시각까지 읽은 목록(블루 아카이브)은 한국 시간으로 그 분까지 보여 준다 */
+function preciseExpiryLabel(expiresAt: string): string {
+  const date = new Date(new Date(expiresAt).getTime() - 1)
+  return `${date.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })}까지`
+}
+
+type CodeRowProps = RedeemCodes['codes'][number] & { precise: boolean; redeemLabel: string }
+
+function CodeRow({ code, rewards, redeemUrl, expiresAt, noticeUrl, precise, redeemLabel }: CodeRowProps) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -39,15 +49,20 @@ function CodeRow({ code, rewards, redeemUrl, expiresAt }: RedeemCodes['codes'][n
       <div className="code-main">
         <code className="code-value">{code}</code>
         {rewards.length > 0 && <span className="code-rewards">{rewards.join(' · ')}</span>}
-        {expiresAt && <span className="code-expiry">{expiryLabel(expiresAt)}</span>}
+        {expiresAt && <span className="code-expiry">{precise ? preciseExpiryLabel(expiresAt) : expiryLabel(expiresAt)}</span>}
       </div>
       <div className="code-actions">
         <button type="button" className="ghost" onClick={copy} aria-label={`${code} 복사`}>
           {copied ? '복사됨' : '복사'}
         </button>
+        {noticeUrl && (
+          <a className="code-notice" href={noticeUrl} target="_blank" rel="noreferrer" aria-label={`${code} 공지 보기 (새 창)`}>
+            공지
+          </a>
+        )}
         {redeemUrl && (
-          <a className="code-redeem" href={redeemUrl} target="_blank" rel="noreferrer" aria-label={`${code} 공식 페이지에서 교환 (새 창)`}>
-            교환하기
+          <a className="code-redeem" href={redeemUrl} target="_blank" rel="noreferrer" aria-label={`${code} ${redeemLabel} (새 창)`}>
+            {redeemLabel}
           </a>
         )}
       </div>
@@ -55,10 +70,15 @@ function CodeRow({ code, rewards, redeemUrl, expiresAt }: RedeemCodes['codes'][n
   )
 }
 
-/** 리딤코드 목록. 서버가 커뮤니티 목록을 30분마다 다시 받아서, 새 코드는 들어오고 만료된 코드는 빠진다 */
-export function CodesPanel({ game }: Props) {
+/**
+ * 리딤코드 목록. 서버가 목록을 30분마다 다시 받아서, 새 코드는 들어오고 만료된 코드는 빠진다.
+ * 블루 아카이브는 "쿠폰"이라 부르고 공식 공지에서 읽는다
+ */
+export function CodesPanel({ game, label }: Props) {
   // 명조(쿠로 게임즈)는 웹 교환 페이지가 없어서 게임 안에서 입력한다
-  const inGame = game.slug === 'wuwa'
+  const inGame = game === 'wuwa'
+  const blueArchive = game === 'bluearchive'
+  const term = blueArchive ? '쿠폰' : '코드'
   const [data, setData] = useState<RedeemCodes | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -66,39 +86,50 @@ export function CodesPanel({ game }: Props) {
     let current = true
     setData(null)
     setError(null)
-    fetchCodes(game.slug)
+    fetchCodes(game)
       .then((result) => current && setData(result))
       .catch((e: Error) => current && setError(e.message))
     return () => {
       current = false
     }
-  }, [game.slug])
+  }, [game])
 
   return (
     <section className="card codes" aria-labelledby="codes-title">
       <div className="card-head">
-        <h2 id="codes-title">{game.label} 리딤코드</h2>
+        <h2 id="codes-title">
+          {label} {blueArchive ? '쿠폰' : '리딤코드'}
+        </h2>
         {data?.checkedAt && <span className="badge subtle">{checkedLabel(data.checkedAt)}</span>}
       </div>
-      {!data && !error && <p className="muted">코드 목록을 불러오는 중이에요…</p>}
+      {!data && !error && <p className="muted">{term} 목록을 불러오는 중이에요…</p>}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {data && !data.checkedAt && <p className="muted">지금은 코드 목록을 받아 오지 못했어요. 잠시 후 다시 확인해 주세요.</p>}
+      {data && !data.checkedAt && <p className="muted">지금은 {term} 목록을 받아 오지 못했어요. 잠시 후 다시 확인해 주세요.</p>}
       {data?.checkedAt && data.stale && (
-        <p className="hint">최근 확인에 실패해서 예전에 받아 둔 목록을 보여 주고 있어요. 그 사이 만료된 코드가 있을 수 있어요.</p>
+        <p className="hint">최근 확인에 실패해서 예전에 받아 둔 목록을 보여 주고 있어요. 그 사이 만료된 {josa(term, '이', '가')} 있을 수 있어요.</p>
       )}
-      {data?.checkedAt && data.codes.length === 0 && <p className="muted">지금 쓸 수 있는 코드가 없어요.</p>}
+      {data?.checkedAt && data.codes.length === 0 && <p className="muted">지금 쓸 수 있는 {josa(term, '이', '가')} 없어요.</p>}
       {data && data.codes.length > 0 && (
         <ul className="code-list">
           {data.codes.map((item) => (
-            <CodeRow key={item.code} {...item} />
+            <CodeRow key={item.code} {...item} precise={blueArchive} redeemLabel={blueArchive ? '쿠폰 등록' : '교환하기'} />
           ))}
         </ul>
       )}
-      {inGame ? (
+      {blueArchive ? (
+        <p className="hint">
+          안드로이드·스팀은 <b>복사</b>한 뒤 게임 안 <b>계정 → 쿠폰 선택</b>에서 입력해요. iOS는 <b>쿠폰 등록</b>을 눌러 넥슨 쿠폰 페이지에서
+          서버와 회원 코드, 쿠폰 번호를 입력해요. 계정당 한 번만 쓸 수 있어요. 목록은{' '}
+          <a href="https://forum.nexon.com/bluearchive" target="_blank" rel="noreferrer">
+            블루 아카이브 공식 커뮤니티
+          </a>{' '}
+          공지에서 쿠폰 번호와 사용 기한을 자동으로 찾아 모아요 (한국 서버).
+        </p>
+      ) : inGame ? (
         <p className="hint">
           명조 코드는 웹에서 교환할 수 없어요. <b>복사</b>한 뒤 게임 안 <b>설정 → 기타 설정 → 리딤 코드</b>에 붙여넣어 교환해요.
           대소문자를 구분하니 복사해서 붙여넣는 게 안전해요. 목록은{' '}

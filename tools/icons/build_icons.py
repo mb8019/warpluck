@@ -9,9 +9,13 @@ genshin-optimizer 저장소(MIT, 게임 이미지 저작권은 HoYoverse)에서 
 명조는 쿠로 게임즈 게임이라 따로 모은다. 그림은 wuthering-waves-assets(영어 이름 파일), 공명자·무기 번호와 등급은
 WutheringWaves_Data(3.7), 한국어·영어 이름은 WutheringData(3.1까지)에서 가져온다 (게임 이미지 저작권은 Kuro Games).
 
+블루 아카이브(미래시의 학생 그림)는 SchaleDB 사이트의 한국어 학생 목록과 학생 목록 그림(collection)을 받는다
+(SchaleDB 코드는 MIT, 게임 이미지 저작권은 NEXON Games·Yostar). SchaleDB GitHub 저장소는 2024년에 멈춰서 사이트에서 받는다.
+
     python3 tools/icons/build_icons.py            # 저장소들을 임시 폴더에 받아서 만든다
     python3 tools/icons/build_icons.py --source DIR --starrail-source DIR  # 이미 받아 둔 저장소를 쓴다
     python3 tools/icons/build_icons.py --games wuwa  # 명조만 다시 만든다
+    python3 tools/icons/build_icons.py --games bluearchive  # 블루 아카이브만 다시 만든다 (새 학생이 나오면)
 
 필요한 것: git, Pillow(webp 지원). 새 캐릭터가 나오면 SOURCE_COMMIT·STARRAIL_EXTRA_COMMIT·WUWA_*_COMMIT을 최신 커밋으로
 바꾸고 다시 실행하면 된다.
@@ -23,7 +27,10 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 from PIL import Image
@@ -216,6 +223,47 @@ def collect_wuwa(data: Path, text: Path, images: Path) -> list[dict]:
     return items
 
 
+BLUEARCHIVE_SITE = "https://schaledb.com"
+
+
+def download(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": "warpluck-icons (github.com/mb8019/devops)"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read()
+
+
+def collect_bluearchive(folder: Path) -> list[dict]:
+    """블루 아카이브 학생 전부 (일본 서버에만 있는 학생 포함: 미래시에 나온다). 그림을 못 받은 학생은 뺀다"""
+    folder.mkdir(parents=True, exist_ok=True)
+    students = json.loads(download(f"{BLUEARCHIVE_SITE}/data/kr/students.min.json"))
+    if isinstance(students, dict):
+        students = list(students.values())
+    items = []
+    for student in students:
+        item_id = str(student["Id"])
+        path = folder / f"{item_id}.webp"
+        if not path.exists():
+            try:
+                path.write_bytes(download(f"{BLUEARCHIVE_SITE}/images/student/collection/{item_id}.webp"))
+            except urllib.error.HTTPError as error:
+                print(f"bluearchive: no image for {item_id} {student.get('Name')} ({error.code})", file=sys.stderr)
+                continue
+            # 사이트에 부담을 주지 않게 천천히 받는다
+            time.sleep(0.1)
+        items.append({"id": item_id, "names": [student["Name"]], "image": path, "portrait": True})
+    return items
+
+
+def portrait(path: Path) -> Image.Image:
+    """세로로 긴 초상화(블루 아카이브 200×226)를 얼굴이 가운데 오도록 위쪽에서 정사각형으로 자른다"""
+    with Image.open(path) as opened:
+        image = opened.convert("RGBA")
+    side = min(image.size)
+    left = (image.width - side) // 2
+    top = (image.height - side) // 3
+    return image.crop((left, top, left + side, top + side)).resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+
+
 def square(path: Path) -> Image.Image:
     with Image.open(path) as opened:
         image = opened.convert("RGBA")
@@ -241,7 +289,8 @@ def write(game: str, items: list[dict], sources: list[str]) -> None:
     # 이름이 같은 아이템(체험용 캐릭터, 퀘스트용 복제 무기, 개척 퀘스트판 캐릭터 등)은 id가 가장 작은 원래 아이템으로 찾는다.
     # 기록에 item_id가 있으면 그걸로 먼저 찾으므로 이름은 원신 API처럼 item_id가 빈 기록에만 쓰인다
     for item in sorted(items, key=lambda i: int(i["id"])):
-        square(item["image"]).save(folder / f"{item['id']}.webp", "WEBP", quality=QUALITY, method=6)
+        icon = portrait(item["image"]) if item.get("portrait") else square(item["image"])
+        icon.save(folder / f"{item['id']}.webp", "WEBP", quality=QUALITY, method=6)
         ids.append(item["id"])
         for name in item["names"]:
             key = normalize(name)
@@ -260,7 +309,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--source", type=Path, help="이미 받아 둔 genshin-optimizer 저장소")
     parser.add_argument("--starrail-source", type=Path, help="이미 받아 둔 StarRailRes 저장소")
-    parser.add_argument("--games", default="genshin,starrail,zzz,wuwa", help="만들 게임 (쉼표로 구분)")
+    parser.add_argument("--games", default="genshin,starrail,zzz,wuwa,bluearchive", help="만들 게임 (쉼표로 구분)")
     args = parser.parse_args()
     games = set(args.games.split(","))
     with tempfile.TemporaryDirectory() as temp:
@@ -285,6 +334,9 @@ def main() -> None:
                   [f"{repo}/tree/{commit}" for repo, commit in ((WUWA_IMAGE_REPO, WUWA_IMAGE_COMMIT),
                                                                 (WUWA_DATA_REPO, WUWA_DATA_COMMIT),
                                                                 (WUWA_TEXT_REPO, WUWA_TEXT_COMMIT))])
+        if "bluearchive" in games:
+            write("bluearchive", collect_bluearchive(Path(temp) / "bluearchive"),
+                  [f"{BLUEARCHIVE_SITE} ({time.strftime('%Y-%m-%d')})"])
 
 
 def build(source: Path, starrail: Path, games: set[str]) -> None:

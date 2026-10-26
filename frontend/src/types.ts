@@ -2,6 +2,9 @@
 
 export type GameSlug = 'genshin' | 'starrail' | 'zzz' | 'wuwa'
 
+/** 사이트의 게임 탭. 블루 아카이브는 기록 API가 없어서 기록을 불러오는 게임(GameSlug)과 따로 다룬다 */
+export type SiteGame = GameSlug | 'bluearchive'
+
 export type Outcome = 'WON' | 'LOST' | 'GUARANTEED' | 'UNKNOWN' | 'NONE'
 
 export interface BannerInfo {
@@ -162,10 +165,69 @@ export type ResultSource =
 
 /** 리딤코드 목록. checkedAt이 null이면 아직 받아 오지 못한 것 */
 export interface RedeemCodes {
-  game: GameSlug
+  game: SiteGame
   supported: boolean
-  /** redeemUrl: 공식 교환 페이지 (명조는 게임 안에서만 교환해서 null), expiresAt: 목록이 만료일을 알려 줄 때만 */
-  codes: { code: string; rewards: string[]; redeemUrl: string | null; expiresAt: string | null }[]
+  /**
+   * redeemUrl: 공식 교환 페이지 (명조는 게임 안에서만 교환해서 null), expiresAt: 목록이 만료일을 알려 줄 때만,
+   * noticeUrl: 코드를 알린 공식 공지 (블루 아카이브만)
+   */
+  codes: { code: string; rewards: string[]; redeemUrl: string | null; expiresAt: string | null; noticeUrl: string | null }[]
   checkedAt: string | null
   stale: boolean
+}
+
+/** 블루 아카이브 미래시의 모집 하나 */
+export interface FutureRecruitment {
+  /** usual(상시 학생 픽업), limited(한정), fes(페스), given(배포), recollect(리콜렉트) 등 */
+  type: string
+  pickup: boolean
+  rerun: boolean
+  student: string
+  /** 게임 안 학생 번호 (아이콘을 찾는다). 한국 서버에 아직 없는 학생은 null일 수 있다 */
+  studentId: string | null
+  since: string | null
+  until: string | null
+}
+
+/** 블루 아카이브 미래시의 일정 하나 (이벤트·모집·총력전 등) */
+export interface FutureContent {
+  id: string
+  name: string
+  type: string
+  raidType: string | null
+  runType: string
+  startAt: string
+  endAt: string | null
+  /** 한국 서버 공지로 확정됐는지 (아니면 일본 서버 일정으로 본 예상) */
+  confirmed: boolean
+  spoiler: boolean
+  tags: string[]
+  recruitments: FutureRecruitment[]
+}
+
+export interface FutureSchedule {
+  contents: FutureContent[]
+  checkedAt: string | null
+  stale: boolean
+}
+
+export type StackKind = 'NORMAL' | 'SPECIAL'
+
+/** 블루 아카이브 모집 스택 하나의 운 */
+export interface RecruitmentStack {
+  kind: StackKind
+  label: string
+  pickups: number
+  current: number
+  luck: LuckScore | null
+  /** 100번째 모집의 50% 결과 (닿은 적이 없으면 null) */
+  halfPity: FiftyFifty | null
+}
+
+export interface RecruitmentLuck {
+  pickupRate: number
+  halfPity: number
+  hardPity: number
+  stacks: RecruitmentStack[]
+  overall: LuckScore | null
 }

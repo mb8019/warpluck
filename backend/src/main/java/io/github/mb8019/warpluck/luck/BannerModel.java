@@ -12,13 +12,21 @@ package io.github.mb8019.warpluck.luck;
  * @param softPityStep  소프트 천장 구간에서 한 번마다 오르는 확률
  * @param hardPity      5성이 확정되는 순번
  * @param featuredRate  5성이 나왔을 때 픽업 대상일 확률 (확정 상태가 아닐 때)
+ * @param halfPity      이 순번 한 번만 확률이 halfPityRate로 오른다 (블루 아카이브 모집 스택 100). 없으면 0
+ * @param halfPityRate  halfPity 순번의 확률
  */
 public record BannerModel(
         double baseRate,
         int softPityStart,
         double softPityStep,
         int hardPity,
-        double featuredRate) {
+        double featuredRate,
+        int halfPity,
+        double halfPityRate) {
+
+    public BannerModel(double baseRate, int softPityStart, double softPityStep, int hardPity, double featuredRate) {
+        this(baseRate, softPityStart, softPityStep, hardPity, featuredRate, 0, 0.0);
+    }
 
     /** 캐릭터 이벤트 워프 / 정규 워프 */
     public static final BannerModel CHARACTER = new BannerModel(0.006, 74, 0.06, 90, 0.5);
@@ -33,6 +41,9 @@ public record BannerModel(
     public double rate(int n) {
         if (n >= hardPity) {
             return 1.0;
+        }
+        if (n == halfPity) {
+            return Math.max(baseRate, halfPityRate);
         }
         if (n < softPityStart) {
             return baseRate;

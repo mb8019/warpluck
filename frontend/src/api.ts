@@ -1,4 +1,17 @@
-import type { AnalysisReport, GameInfo, GameSlug, GeneratedComment, JobView, LuckSummary, PlayerView, RedeemCodes } from './types'
+import type {
+  AnalysisReport,
+  FutureSchedule,
+  GameInfo,
+  GameSlug,
+  GeneratedComment,
+  JobView,
+  LuckSummary,
+  PlayerView,
+  RecruitmentLuck,
+  RedeemCodes,
+  SiteGame,
+  StackKind,
+} from './types'
 
 /** 서버(nginx 포함)가 받는 파일 크기 상한 */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -67,7 +80,14 @@ export const fetchDemo = (game: GameSlug) =>
 
 export const fetchComment = (summary: LuckSummary) => request<GeneratedComment>('/api/comment', json(summary))
 
-export const fetchCodes = (game: GameSlug) => request<RedeemCodes>(`/api/games/${game}/codes`)
+export const fetchCodes = (game: SiteGame) =>
+  request<RedeemCodes>(game === 'bluearchive' ? '/api/bluearchive/codes' : `/api/games/${game}/codes`)
+
+export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures')
+
+/** 블루 아카이브 모집 스택 기록의 운. 학생 이름은 보내지 않는다 */
+export const calculateRecruitmentLuck = (stacks: { kind: StackKind; pickups: number[]; current: number }[], signal?: AbortSignal) =>
+  request<RecruitmentLuck>('/api/bluearchive/luck', { ...json({ stacks }), signal })
 
 /** 서버가 잠깐 응답하지 못한 경우 (연결 끊김, 5xx) */
 class TransientError extends Error {}

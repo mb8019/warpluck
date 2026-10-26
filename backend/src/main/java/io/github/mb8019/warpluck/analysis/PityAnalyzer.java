@@ -168,9 +168,12 @@ public class PityAnalyzer {
 
     private static LuckScore luckOf(BannerModel model, List<FiveStarPull> fiveStars, int currentPity) {
         List<FiveStarPull> counted = fiveStars.stream().filter(FiveStarPull::counted).toList();
-        int count = counted.size();
         int completedPulls = counted.stream().mapToInt(FiveStarPull::pity).sum();
-        int pulls = completedPulls + currentPity;
+        return luckOf(model, counted.size(), completedPulls, completedPulls + currentPity);
+    }
+
+    /** 최고 등급 count개를 completedPulls회 만에 얻고 모두 pulls회 뽑았을 때의 운. 뽑은 적이 없으면 null */
+    public static LuckScore luckOf(BannerModel model, int count, int completedPulls, int pulls) {
         if (pulls == 0) {
             return null;
         }
@@ -192,7 +195,7 @@ public class PityAnalyzer {
     }
 
     /** 화면에 "상위 0.0%"·"상위 100.0%"가 나오지 않도록 0.1~99.9로 자른다 (합칠 때는 원래 값을 쓴다) */
-    static double displayPercent(double percent) {
+    public static double displayPercent(double percent) {
         return round1(Math.min(99.9, Math.max(0.1, percent)));
     }
 }

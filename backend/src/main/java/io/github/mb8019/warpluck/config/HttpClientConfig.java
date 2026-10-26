@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+import io.github.mb8019.warpluck.bluearchive.BlueArchiveProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
 
 @Configuration
@@ -39,6 +40,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (redeem code list; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 블루 아카이브 쿠폰 공지(넥슨 포럼)와 미래시(몰루로그) */
+    @Bean
+    RestClient blueArchiveRestClient(BlueArchiveProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (coupon list, future schedule; github.com/mb8019/devops)")
                 .build();
     }
 

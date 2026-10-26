@@ -12,6 +12,8 @@
                                                                           ├─ db: PostgreSQL (컨테이너, 볼륨 warpluck_db-data)
                                                                           ├─ 호요버스 뽑기 기록 API (기록 URL로 직접 조회)
                                                                           ├─ Enka.Network (UID 공개 프로필)
+                                                                          ├─ 리딤코드 목록 (커뮤니티 API·wuwa-today)
+                                                                          ├─ 넥슨 포럼 (블루 아카이브 쿠폰 공지)·몰루로그 (미래시)
                                                                           └─ Anthropic API (AI 해설, 키가 있을 때만)
 ```
 
@@ -51,6 +53,7 @@
 | `store` | UID로 저장한 기록 (PostgreSQL), 저장한 계정 분석 결과 캐시 |
 | `profile` | Enka.Network 공개 프로필 |
 | `codes` | 리딤코드 목록 (호요버스는 커뮤니티 API 두 곳, 명조는 wuwa-today 목록을 30분마다 받음, 실패하면 예전 목록) |
+| `bluearchive` | 블루 아카이브: 모집 스택 운 계산(직접 입력), 공식 공지에서 쿠폰 읽기(30분), 몰루로그 미래시(1시간) |
 | `ai` | AI 해설 생성과 캐시, 기본 해설 |
 | `config` | 설정 값, 요청 제한(IP당 분당 횟수), 오류 메시지 |
 
@@ -107,6 +110,8 @@
 | `warpluck.hoyo.page-delay` | 300ms | 호요버스 페이지 사이 간격 (너무 줄이면 호요버스가 막아요) |
 | `warpluck.ai.requests-per-minute` | 10 | IP당 분당 AI 해설 새로 만들기 횟수 |
 | (코드 고정) | 30 / 10 | IP당 분당 UID 조회 / 파일 가져오기 횟수 |
+| (코드 고정) | 60 | IP당 분당 블루 아카이브 운 계산 횟수 (입력을 고칠 때마다 다시 계산해서 넉넉히) |
+| `warpluck.bluearchive.enabled` | true | 블루 아카이브 쿠폰·미래시를 받을지 (`WARPLUCK_BLUEARCHIVE_ENABLED`). 서버가 `forum.nexon.com`·`mollulog.net`에 나갈 수 있어야 해요 |
 
 ## 친구 서버에 배포하기
 

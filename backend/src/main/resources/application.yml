@@ -128,6 +128,19 @@ warpluck:
     refresh: 30m
     retry-after: 5m
     timeout: 6s
+  # 블루 아카이브(한국 서버): 쿠폰은 공식 커뮤니티 공지에서 읽고, 미래시는 몰루로그(mollulog.net)에서 받는다.
+  # 요청이 올 때 간격마다 다시 받는다 (공지 본문은 새로 올라온 것만 읽는다)
+  bluearchive:
+    enabled: ${WARPLUCK_BLUEARCHIVE_ENABLED:true}
+    forum-url: https://forum.nexon.com
+    coupon-boards: ["1039", "1018"]
+    coupon-lookback: 60d
+    undated-lifetime: 30d
+    futures-url: https://mollulog.net/futures.data
+    refresh: 30m
+    futures-refresh: 1h
+    retry-after: 5m
+    timeout: 8s
   enka:
     enabled: ${WARPLUCK_ENKA_ENABLED:true}
     base-url: https://enka.network
