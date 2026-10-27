@@ -12,7 +12,7 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, GAME_ORDER, isExtraGame, isGameSlug, isSiteGame, type ExtraGame } from './games'
+import { BLUE_ARCHIVE, GAME_ORDER, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
@@ -465,6 +465,8 @@ export default function App() {
   }
 
   const scoredPools = report?.pools.filter((pool) => pool.totalPulls > 0) ?? []
+  // 리딤코드·쿠폰 화면의 게임 탭에는 코드가 있는 게임만 둔다 (길티기어는 빠진다). 사이드바 드롭다운은 늘 모든 게임
+  const tabGames = page === 'codes' ? SITE_GAME_ORDER.filter((game) => hasPage(game, 'codes')) : SITE_GAME_ORDER
 
   return (
     <div className="shell">
@@ -476,7 +478,7 @@ export default function App() {
             뽑기 운 기록부
           </span>
         </a>
-        <GameSelect games={games} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
+        <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
         <PageNav game={shown} current={page} className="site-nav" />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어</p>
@@ -532,7 +534,7 @@ export default function App() {
             </div>
           )}
 
-          <GameSwitcher games={games} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
+          <GameSwitcher games={games} order={tabGames} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
 
           {extra === 'ggst' ? (
             <GgstPanel />

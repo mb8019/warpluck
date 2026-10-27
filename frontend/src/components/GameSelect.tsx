@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { extraGame, GUIDES, SITE_GAME_ORDER } from '../games'
+import { extraGame, GUIDES } from '../games'
 import type { GameInfo, GameSlug, SiteGame } from '../types'
 
 interface Props {
   games: GameInfo[]
+  /** 고를 수 있는 게임 (순서대로) */
+  order: SiteGame[]
   selected: SiteGame
   disabled: boolean
   onSelect: (game: SiteGame) => void
@@ -28,7 +30,7 @@ function usePhone(): boolean {
  * 사이드바의 게임 고르기. 본문 위 게임 탭과 같은 동작이라, 어느 쪽으로 바꿔도 사이드바 메뉴와 탭이 함께 바뀐다
  * (블루 아카이브를 고르면 메뉴가 운 분석·미래시·쿠폰으로, 길티기어를 고르면 전적 검색으로)
  */
-export function GameSelect({ games, selected, disabled, onSelect }: Props) {
+export function GameSelect({ games, order, selected, disabled, onSelect }: Props) {
   const phone = usePhone()
   const label = (slug: SiteGame) => {
     const extra = extraGame(slug)
@@ -40,7 +42,7 @@ export function GameSelect({ games, selected, disabled, onSelect }: Props) {
     <label className="game-select">
       <span className="game-select-label">게임</span>
       <select value={selected} disabled={disabled} onChange={(event) => onSelect(event.target.value as SiteGame)}>
-        {SITE_GAME_ORDER.map((slug) => (
+        {order.map((slug) => (
           <option key={slug} value={slug}>
             {label(slug)}
           </option>
