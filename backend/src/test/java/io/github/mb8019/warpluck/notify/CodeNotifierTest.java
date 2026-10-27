@@ -64,7 +64,9 @@ class CodeNotifierTest {
                 "jdbc:h2:mem:notify-" + UUID.randomUUID() + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", "sa", "");
         JdbcClient jdbc = JdbcClient.create(dataSource);
         // 실제 마이그레이션 SQL로 표를 만든다
-        jdbc.sql(Files.readString(Path.of("src/main/resources/db/migration/V6__notified_code.sql"), StandardCharsets.UTF_8)).update();
+        for (String migration : new String[] {"V6__notified_code.sql", "V7__notified_code_reminded.sql"}) {
+            jdbc.sql(Files.readString(Path.of("src/main/resources/db/migration", migration), StandardCharsets.UTF_8)).update();
+        }
         notified = new NotifiedCodes(jdbc);
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
@@ -86,6 +88,13 @@ class CodeNotifierTest {
     private CodeNotifier notifier(String webhook, String roles, String cron, String zone, Duration pause) {
         return new CodeNotifier(redeemCodes, coupons, notified, restClient,
                 new CodeNotifyProperties(webhook, roles, "https://warpluck.example.com/", cron, zone, Duration.ofSeconds(1)), clock, pause);
+    }
+
+    /** 그 시각(UTC)에 도는 알림 */
+    private CodeNotifier notifierAt(String now, String roles) {
+        return new CodeNotifier(redeemCodes, coupons, notified, restClient,
+                new CodeNotifyProperties(WEBHOOK, roles, "https://warpluck.example.com/", "0 0 9 * * *", "Asia/Seoul", Duration.ofSeconds(1)),
+                Clock.fixed(Instant.parse(now), ZoneOffset.UTC), Duration.ZERO);
     }
 
     private static RedeemCodes list(String game, List<RedeemCodes.Code> codes) {
@@ -124,9 +133,9 @@ class CodeNotifierTest {
     void sendsNothingWithoutAWebhook() {
         someCodes();
 
-        assertThat(notifier("").notifyNewCodes()).isZero();
-        assertThat(notifier(null).notifyNewCodes()).isZero();
-        assertThat(notifier("not a url").notifyNewCodes()).isZero();
+        assertThat(notifier("").notifyCodes()).isZero();
+        assertThat(notifier(null).notifyCodes()).isZero();
+        assertThat(notifier("not a url").notifyCodes()).isZero();
         server.verify();
     }
 
@@ -135,7 +144,7 @@ class CodeNotifierTest {
         someCodes();
         expectPosts(4);
 
-        assertThat(notifier(WEBHOOK).notifyNewCodes()).isEqualTo(4);
+        assertThat(notifier(WEBHOOK).notifyCodes()).isEqualTo(4);
 
         server.verify();
         List<JsonNode> sent = bodies.stream().map(CodeNotifierTest::json).toList();
@@ -169,7 +178,7 @@ class CodeNotifierTest {
 
         // 다음 날: 같은 코드는 다시 알리지 않는다 (새 코드가 없으면 아무것도 보내지 않는다)
         server.reset();
-        assertThat(notifier(WEBHOOK).notifyNewCodes()).isZero();
+        assertThat(notifier(WEBHOOK).notifyCodes()).isZero();
         server.verify();
     }
 
@@ -180,7 +189,7 @@ class CodeNotifierTest {
 
         // 명조는 번호, 블아는 디스코드에서 복사한 멘션 글, 원신은 잘못된 값, 모르는 게임과 웹후크 주소는 무시
         int count = notifier(WEBHOOK, " WUWA = 111111111111111111 ; bluearchive=<@&222222222222222222>,\n"
-                + "genshin=abc, mars=333333333333333333, " + WEBHOOK).notifyNewCodes();
+                + "genshin=abc, mars=333333333333333333, " + WEBHOOK).notifyCodes();
 
         assertThat(count).isEqualTo(4);
         List<JsonNode> sent = bodies.stream().map(CodeNotifierTest::json).toList();
@@ -216,7 +225,7 @@ class CodeNotifierTest {
     void sendsOnlyCodesThatAreNew() {
         someCodes();
         expectPosts(4);
-        notifier(WEBHOOK).notifyNewCodes();
+        notifier(WEBHOOK).notifyCodes();
         server.reset();
         bodies.clear();
 
@@ -228,7 +237,7 @@ class CodeNotifierTest {
                 new RedeemCodes.Code("STARRAIL1", List.of("성옥 60개"), "https://hsr.hoyoverse.com/gift?code=STARRAIL1", null))));
         expectPosts(2);
 
-        assertThat(notifier(WEBHOOK).notifyNewCodes()).isEqualTo(2);
+        assertThat(notifier(WEBHOOK).notifyCodes()).isEqualTo(2);
 
         server.verify();
         assertThat(json(bodies.get(0)).path("embeds").get(0).path("title").asString()).isEqualTo("붕괴: 스타레일 리딤코드");
@@ -243,13 +252,13 @@ class CodeNotifierTest {
         server.expect(requestTo(WEBHOOK)).andRespond(withServerError());
 
         // 원신은 보냈고, 젠레스에서 실패하면 그 뒤도 보내지 않는다
-        assertThat(notifier(WEBHOOK).notifyNewCodes()).isEqualTo(1);
+        assertThat(notifier(WEBHOOK).notifyCodes()).isEqualTo(1);
         server.verify();
         server.reset();
         bodies.clear();
 
         expectPosts(3);
-        assertThat(notifier(WEBHOOK).notifyNewCodes()).isEqualTo(3);
+        assertThat(notifier(WEBHOOK).notifyCodes()).isEqualTo(3);
         server.verify();
         assertThat(bodies).noneMatch(body -> body.contains("GENSHINGIFT"));
     }
@@ -260,7 +269,7 @@ class CodeNotifierTest {
         expectPosts(4);
 
         long started = System.nanoTime();
-        notifier(WEBHOOK, null, "0 0 9 * * *", "Asia/Seoul", Duration.ofMillis(40)).notifyNewCodes();
+        notifier(WEBHOOK, null, "0 0 9 * * *", "Asia/Seoul", Duration.ofMillis(40)).notifyCodes();
 
         // 메시지 4개 사이 3번 쉰다 (디스코드 속도 제한)
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isGreaterThanOrEqualTo(Duration.ofMillis(120));
@@ -272,17 +281,17 @@ class CodeNotifierTest {
         someCodes();
         server.expect(requestTo(WEBHOOK)).andRespond(withServerError());
 
-        assertThat(notifier(WEBHOOK).notifyNewCodes()).isZero();
+        assertThat(notifier(WEBHOOK).notifyCodes()).isZero();
         server.verify();
         server.reset();
         server.expect(requestTo(WEBHOOK)).andRespond(withException(new IOException("connect to " + WEBHOOK + " failed")));
-        assertThat(notifier(WEBHOOK).notifyNewCodes()).isZero();
+        assertThat(notifier(WEBHOOK).notifyCodes()).isZero();
         server.verify();
         server.reset();
 
         // 보내지 못한 코드는 알린 것으로 치지 않아서 다음에 모두 다시 보낸다
         expectPosts(4);
-        assertThat(notifier(WEBHOOK).notifyNewCodes()).isEqualTo(4);
+        assertThat(notifier(WEBHOOK).notifyCodes()).isEqualTo(4);
         server.verify();
         assertThat(output.getAll()).contains("discord webhook refused the notification: 500")
                 .doesNotContain("SECRET-TOKEN").doesNotContain("discord.test");
@@ -304,7 +313,7 @@ class CodeNotifierTest {
                         "https://genshin.hoyoverse.com/en/gift?code=TRICKY1", null))));
         expectPosts(1);
 
-        notifier(WEBHOOK, "genshin=111111111111111111").notifyNewCodes();
+        notifier(WEBHOOK, "genshin=111111111111111111").notifyCodes();
 
         JsonNode body = json(bodies.getFirst());
         String description = body.path("embeds").get(0).path("description").asString();
@@ -330,7 +339,7 @@ class CodeNotifierTest {
                 .andExpect(request -> bodies.add(((MockClientHttpRequest) request).getBodyAsString()))
                 .andRespond(withNoContent());
 
-        assertThat(notifier(WEBHOOK, "zzz=111111111111111111").notifyNewCodes()).isEqualTo(160);
+        assertThat(notifier(WEBHOOK, "zzz=111111111111111111").notifyCodes()).isEqualTo(160);
 
         assertThat(bodies.size()).isGreaterThan(4);
         List<String> seen = new ArrayList<>();
@@ -373,15 +382,137 @@ class CodeNotifierTest {
         notifier(WEBHOOK, null, "0 30 8 * * *", "Asia/Seoul", Duration.ZERO).configureTasks(on);
         assertThat(on.getCronTaskList()).singleElement().satisfies(task -> assertThat(task.getExpression()).isEqualTo("0 30 8 * * *"));
 
-        // 잘못 넣은 시각·시간대로 서버가 멈추지 않는다: 오전 9시, 한국 시간
+        // 잘못 넣은 시각·시간대로 서버가 멈추지 않는다: 오전 9시부터 밤 11시까지 매시, 한국 시간
         for (String wrong : new String[] {"", "매일 9시", "0 0 25 * * *", null}) {
             ScheduledTaskRegistrar registrar = new ScheduledTaskRegistrar();
             CodeNotifier notifier = notifier(WEBHOOK, null, wrong, "Mars/Base", Duration.ZERO);
             notifier.configureTasks(registrar);
             assertThat(registrar.getCronTaskList()).singleElement()
-                    .satisfies(task -> assertThat(task.getExpression()).isEqualTo("0 0 9 * * *"));
+                    .satisfies(task -> assertThat(task.getExpression()).isEqualTo("0 0 9-23 * * *"));
             assertThat(notifier.zone()).isEqualTo(java.time.ZoneId.of("Asia/Seoul"));
         }
+    }
+
+    @Test
+    void remindsOnceOnTheDayBeforeACodeEnds() {
+        // 블아 쿠폰: 11월 9일 오후 11:59(한국 시간)까지. 원신은 기한을 모른다
+        RedeemCodes.Code coupon = new RedeemCodes.Code("HANAWOTADOTTE", List.of("청휘석 600개"), "https://mcoupon.nexon.com/bluearchive",
+                Instant.parse("2026-11-09T15:00:00Z"), "https://forum.nexon.com/bluearchive/board_view?board=1039&thread=3563998");
+        RedeemCodes.Code genshin = new RedeemCodes.Code("GENSHINGIFT", List.of("원석 60개"), "https://genshin.hoyoverse.com/en/gift?code=GENSHINGIFT", null);
+        when(coupons.codes()).thenReturn(list("bluearchive", List.of(coupon)));
+        when(redeemCodes.codes(Game.GENSHIN)).thenReturn(list("genshin", List.of(genshin)));
+        expectPosts(2);
+        assertThat(notifierAt("2026-11-01T00:00:00Z", "bluearchive=222222222222222222").notifyCodes()).isEqualTo(2);
+        server.verify();
+        server.reset();
+        bodies.clear();
+
+        // 이틀 전(11월 7일)에는 아직 보내지 않는다
+        assertThat(notifierAt("2026-11-07T00:00:00Z", "bluearchive=222222222222222222").notifyCodes()).isZero();
+        server.verify();
+
+        // 하루 전(11월 8일) 아침 9시: 마감 알림 한 번, 그 게임 역할을 부른다
+        expectPosts(1);
+        assertThat(notifierAt("2026-11-08T00:00:00Z", "bluearchive=222222222222222222").notifyCodes()).isEqualTo(1);
+        server.verify();
+        JsonNode body = json(bodies.getFirst());
+        assertThat(body.path("content").asString()).isEqualTo("<@&222222222222222222> 블루 아카이브 쿠폰이 곧 끝나요 (11월 8일)");
+        assertThat(body.path("allowed_mentions").path("roles")).singleElement()
+                .satisfies(role -> assertThat(role.asString()).isEqualTo("222222222222222222"));
+        JsonNode embed = body.path("embeds").get(0);
+        assertThat(embed.path("title").asString()).isEqualTo("블루 아카이브 쿠폰 마감 임박");
+        assertThat(embed.path("url").asString()).isEqualTo("https://warpluck.example.com/#bluearchive/codes");
+        assertThat(embed.path("description").asString()).startsWith("**`HANAWOTADOTTE`**").contains("11월 9일 오후 11:59까지");
+        server.reset();
+
+        // 같은 날 다음 확인, 마지막 날, 끝난 뒤에도 다시 보내지 않는다
+        for (String at : new String[] {"2026-11-08T01:00:00Z", "2026-11-09T00:00:00Z", "2026-11-09T16:00:00Z"}) {
+            assertThat(notifierAt(at, null).notifyCodes()).isZero();
+        }
+        server.verify();
+    }
+
+    @Test
+    void remindsOnTheLastDayWhenTheDayBeforeWasMissedButNotAfterTheEnd() {
+        // 명조 목록은 날짜만 안다: 10월 29일까지 (UTC 10월 30일 0시로 받는다). 다른 하나는 이미 끝났는데 목록에 남아 있다
+        RedeemCodes.Code wuwa = new RedeemCodes.Code("WUWALAST", List.of("별의 소리 50개"), null, Instant.parse("2026-10-30T00:00:00Z"));
+        RedeemCodes.Code over = new RedeemCodes.Code("WUWAOVER", List.of(), null, Instant.parse("2026-10-28T23:00:00Z"));
+        when(redeemCodes.codes(Game.WUTHERING_WAVES)).thenReturn(list("wuwa", List.of(wuwa, over)));
+        notified.add("wuwa", List.of("WUWALAST", "WUWAOVER"), Instant.parse("2026-10-20T00:00:00Z"));
+        // 하루 전에 서버가 꺼져 있었다: 마지막 날(10월 29일) 첫 확인 때 보낸다
+        expectPosts(1);
+
+        assertThat(notifierAt("2026-10-29T00:00:00Z", "wuwa=111111111111111111").notifyCodes()).isEqualTo(1);
+
+        server.verify();
+        JsonNode body = json(bodies.getFirst());
+        assertThat(body.path("content").asString()).isEqualTo("<@&111111111111111111> 명조 리딤코드가 곧 끝나요 (10월 29일)");
+        assertThat(body.path("embeds").get(0).path("description").asString())
+                .isEqualTo("**`WUWALAST`**\n별의 소리 50개\n10월 29일까지 · 게임 안에서 입력");
+    }
+
+    @Test
+    void sendsNewCodesFirstAndRetriesAFailedReminder() {
+        RedeemCodes.Code wuwa = new RedeemCodes.Code("WUWASOON", List.of(), null, Instant.parse("2026-10-30T00:00:00Z"));
+        when(redeemCodes.codes(Game.WUTHERING_WAVES)).thenReturn(list("wuwa", List.of(wuwa)));
+        notified.add("wuwa", List.of("WUWASOON"), Instant.parse("2026-10-20T00:00:00Z"));
+        when(redeemCodes.codes(Game.ZZZ)).thenReturn(list("zzz", List.of(
+                new RedeemCodes.Code("ZZZNEW", List.of(), "https://zenless.hoyoverse.com/redemption?code=ZZZNEW", null))));
+        expectPosts(1);
+        server.expect(requestTo(WEBHOOK)).andRespond(withServerError());
+
+        // 새 코드(젠레스)를 먼저 보내고, 마감 알림(명조)은 실패
+        assertThat(notifier(WEBHOOK).notifyCodes()).isEqualTo(1);
+        server.verify();
+        assertThat(json(bodies.getFirst()).path("content").asString()).isEqualTo("젠레스 존 제로 새 리딤코드가 나왔어요 (10월 28일)");
+        server.reset();
+        bodies.clear();
+
+        // 보내지 못한 마감 알림만 다음 확인 때 다시 보낸다
+        expectPosts(1);
+        assertThat(notifier(WEBHOOK).notifyCodes()).isEqualTo(1);
+        server.verify();
+        assertThat(json(bodies.getFirst()).path("content").asString()).isEqualTo("명조 리딤코드가 곧 끝나요 (10월 28일)");
+    }
+
+    @Test
+    void aNewCodeThatEndsSoonIsNotRemindedAgain() {
+        // 밤에 나와서 다음 날 밤까지만 쓰는 코드 (방송 코드처럼): 새 코드 알림에 기한이 적혀 있으니 마감 알림을 따로 보내지 않는다
+        when(redeemCodes.codes(Game.STAR_RAIL)).thenReturn(list("starrail", List.of(
+                new RedeemCodes.Code("LIVESTREAM1", List.of("성옥 100개"), "https://hsr.hoyoverse.com/gift?code=LIVESTREAM1",
+                        Instant.parse("2026-10-29T14:59:00Z")))));
+        expectPosts(1);
+
+        assertThat(notifierAt("2026-10-28T12:00:00Z", "starrail=555555555555555555").notifyCodes()).isEqualTo(1);
+
+        server.verify();
+        JsonNode body = json(bodies.getFirst());
+        assertThat(body.path("content").asString()).isEqualTo("<@&555555555555555555> 붕괴: 스타레일 새 리딤코드가 나왔어요 (10월 28일)");
+        assertThat(body.path("embeds").get(0).path("description").asString()).contains("10월 29일 오후 11:58까지");
+        server.reset();
+        // 다음 날 아침에도 보내지 않는다
+        assertThat(notifierAt("2026-10-29T00:00:00Z", "starrail=555555555555555555").notifyCodes()).isZero();
+        server.verify();
+    }
+
+    @Test
+    void findsTheLastDayLikeTheSite() {
+        java.time.LocalDate oct29 = java.time.LocalDate.of(2026, 10, 29);
+        // 날짜만 아는 목록: UTC 0시 → 전날
+        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-30T00:00:00Z"))).isEqualTo(oct29);
+        // 시각이 있는 기한: 한국 시간으로 (자정에 끝나면 전날)
+        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-29T15:00:00Z"))).isEqualTo(oct29);
+        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-29T14:59:00Z"))).isEqualTo(oct29);
+        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-28T15:01:00Z"))).isEqualTo(oct29);
+        Instant now = Instant.parse("2026-10-28T00:00:00Z");
+        RedeemCodes.Code noExpiry = new RedeemCodes.Code("A", List.of(), null, null);
+        RedeemCodes.Code twoDays = new RedeemCodes.Code("B", List.of(), null, Instant.parse("2026-10-30T15:00:00Z"));
+        RedeemCodes.Code tomorrow = new RedeemCodes.Code("C", List.of(), null, Instant.parse("2026-10-29T15:00:00Z"));
+        RedeemCodes.Code ended = new RedeemCodes.Code("D", List.of(), null, now);
+        assertThat(CodeNotifier.endsBy(noExpiry, oct29, now)).isFalse();
+        assertThat(CodeNotifier.endsBy(twoDays, oct29, now)).isFalse();
+        assertThat(CodeNotifier.endsBy(tomorrow, oct29, now)).isTrue();
+        assertThat(CodeNotifier.endsBy(ended, oct29, now)).isFalse();
     }
 
     @Test

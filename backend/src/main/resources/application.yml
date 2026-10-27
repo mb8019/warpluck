@@ -141,13 +141,13 @@ warpluck:
     futures-refresh: 1h
     retry-after: 5m
     timeout: 8s
-  # 매일 아침 새 리딤코드·쿠폰을 디스코드 채널에 알린다. 웹후크 주소(비밀값)를 넣어야 켜진다.
-  # cron은 "초 분 시 일 월 요일" (기본 매일 오전 9시, zone 기준)
+  # 새 리딤코드·쿠폰(나온 날)과 만료 하루 전 마감 임박을 디스코드 채널에 알린다. 웹후크 주소(비밀값)를 넣어야 켜진다.
+  # cron은 확인하는 때 "초 분 시 일 월 요일" (기본 오전 9시부터 밤 11시까지 매시 정각, zone 기준)
   notify:
     discord-webhook-url: ${WARPLUCK_DISCORD_WEBHOOK_URL:}
     discord-roles: ${WARPLUCK_DISCORD_ROLES:}
     site-url: ${WARPLUCK_SITE_URL:}
-    cron: ${WARPLUCK_NOTIFY_CRON:0 0 9 * * *}
+    cron: ${WARPLUCK_NOTIFY_CRON:0 0 9-23 * * *}
     zone: Asia/Seoul
     timeout: 10s
   enka:

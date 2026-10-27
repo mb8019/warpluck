@@ -33,7 +33,7 @@ services:
       WARPLUCK_DISCORD_WEBHOOK_URL: ${WARPLUCK_DISCORD_WEBHOOK_URL:-}
       WARPLUCK_DISCORD_ROLES: ${WARPLUCK_DISCORD_ROLES:-}
       WARPLUCK_SITE_URL: ${WARPLUCK_SITE_URL:-}
-      WARPLUCK_NOTIFY_CRON: ${WARPLUCK_NOTIFY_CRON:-0 0 9 * * *}
+      WARPLUCK_NOTIFY_CRON: ${WARPLUCK_NOTIFY_CRON:-0 0 9-23 * * *}
     depends_on:
       db: {condition: service_healthy}
     healthcheck:

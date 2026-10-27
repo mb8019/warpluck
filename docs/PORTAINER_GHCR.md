@@ -21,7 +21,7 @@ A failed build does not change the deployment branch. A superseded source commit
 - Compose path: `deploy/portainer/docker-compose.yml`.
 - Enable GitOps polling every 5 minutes. Force redeployment and forced image re-pull are unnecessary: each release has new immutable tags and a new Git commit.
 - Preserve the current Stack variables, especially `POSTGRES_PASSWORD` and `ANTHROPIC_API_KEY`.
-- Optional: set `WARPLUCK_DISCORD_WEBHOOK_URL` (a Discord channel webhook, treat it as a secret) to post new redeem codes and Blue Archive coupons every morning. `WARPLUCK_DISCORD_ROLES` (for example `wuwa=123…,bluearchive=456…`; games: genshin, starrail, zzz, wuwa, bluearchive) mentions a Discord role in each game's message, `WARPLUCK_SITE_URL` adds links to the site, and `WARPLUCK_NOTIFY_CRON` (default `0 0 9 * * *`, Korea time) changes the time.
+- Optional: set `WARPLUCK_DISCORD_WEBHOOK_URL` (a Discord channel webhook, treat it as a secret) to post new redeem codes and Blue Archive coupons on the day they appear, and again the day before they expire. `WARPLUCK_DISCORD_ROLES` (for example `wuwa=123…,bluearchive=456…`; games: genshin, starrail, zzz, wuwa, bluearchive) mentions a Discord role in each game's message, `WARPLUCK_SITE_URL` adds links to the site, and `WARPLUCK_NOTIFY_CRON` (default `0 0 9-23 * * *`: every hour from 9:00 to 23:00, Korea time) changes when it checks.
 - Keep frontend container name `warpluck` for the existing reverse proxy route.
 - Reuse external database volume `warpluck_db-data` and external network `proxy`.
 

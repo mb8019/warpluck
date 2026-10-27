@@ -31,11 +31,11 @@ services:
       WARPLUCK_AI_REFUSAL_FALLBACK: ${WARPLUCK_AI_REFUSAL_FALLBACK:-true}
       # UID 조회 때 Enka.Network에서 공개 프로필(닉네임·레벨)을 가져온다
       WARPLUCK_ENKA_ENABLED: ${WARPLUCK_ENKA_ENABLED:-true}
-      # 매일 아침 새 리딤코드·쿠폰을 알릴 디스코드 웹후크 주소 (비우면 알림 없음), 알림 링크용 사이트 주소, 알림 시각
+      # 새 리딤코드·쿠폰과 마감 임박을 알릴 디스코드 웹후크 주소 (비우면 알림 없음), 게임별 역할, 알림 링크용 사이트 주소, 확인 시각
       WARPLUCK_DISCORD_WEBHOOK_URL: ${WARPLUCK_DISCORD_WEBHOOK_URL:-}
       WARPLUCK_DISCORD_ROLES: ${WARPLUCK_DISCORD_ROLES:-}
       WARPLUCK_SITE_URL: ${WARPLUCK_SITE_URL:-}
-      WARPLUCK_NOTIFY_CRON: ${WARPLUCK_NOTIFY_CRON:-0 0 9 * * *}
+      WARPLUCK_NOTIFY_CRON: ${WARPLUCK_NOTIFY_CRON:-0 0 9-23 * * *}
     depends_on:
       db:
         condition: service_healthy

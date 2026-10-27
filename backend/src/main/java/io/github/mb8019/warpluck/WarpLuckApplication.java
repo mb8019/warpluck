@@ -7,7 +7,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
 @ConfigurationPropertiesScan
-// 매일 아침 새 리딤코드·쿠폰 디스코드 알림 (notify.CodeNotifier)
+// 새 리딤코드·쿠폰과 마감 임박 디스코드 알림 (notify.CodeNotifier)
 @EnableScheduling
 public class WarpLuckApplication {
 

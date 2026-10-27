@@ -4,10 +4,10 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,9 +42,14 @@ import io.github.mb8019.warpluck.game.Game;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 매일 정한 때(기본 오전 9시) 다섯 게임의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서, 알린 적 없는 코드만 디스코드 웹후크로 보낸다.
+ * 정한 때마다(기본 오전 9시부터 밤 11시까지 매시 정각) 다섯 게임의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서 디스코드 웹후크로 알린다.
+ * <ul>
+ * <li>새 코드: 알린 적 없는 코드를 나온 날 바로 알린다 (밤에 나온 코드는 아침 9시에)
+ * <li>마감 알림: 알린 코드가 내일(이나 오늘) 끝나면 한 번 더 알린다. 하루 전 첫 확인(아침 9시)에 보낸다.
+ * 새로 알릴 때 이미 내일 안에 끝나는 코드는 그 알림이 마감 알림을 겸한다
+ * </ul>
  * 게임마다 메시지를 따로 보내고, 그 게임에 정해 둔 역할이 있으면 메시지 앞에서 부른다 (예: "@명조 명조 새 리딤코드가 나왔어요").
- * 새 코드가 없으면 보내지 않는다. 보내지 못하면 알린 것으로 치지 않아서 다음 확인 때 다시 보낸다.
+ * 보낼 것이 없으면 보내지 않는다. 보내지 못하면 알린 것으로 치지 않아서 다음 확인 때 다시 보낸다.
  * 웹후크 주소는 비밀값이라 로그에 남기지 않는다 (오류도 상태 코드만 남긴다).
  */
 @Component
@@ -60,7 +64,7 @@ public class CodeNotifier implements SchedulingConfigurer {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN);
     private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("M월 d일 a h:mm", Locale.KOREAN);
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    static final String DEFAULT_CRON = "0 0 9 * * *";
+    static final String DEFAULT_CRON = "0 0 9-23 * * *";
     /** 디스코드 웹후크 속도 제한(몇 초에 몇 번)에 걸리지 않게 메시지 사이를 띄우는 시간 */
     static final Duration PAUSE = Duration.ofSeconds(1);
     /** 역할 설정 한 칸: "wuwa=123…". 디스코드에서 복사한 역할 멘션 글(<@&123…>)을 그대로 넣어도 받는다 */
@@ -75,7 +79,16 @@ public class CodeNotifier implements SchedulingConfigurer {
 
         /** "명조 새 리딤코드가 나왔어요", "블루 아카이브 새 쿠폰이 나왔어요" */
         String news() {
-            return name + " 새 " + kind + ("쿠폰".equals(kind) ? "이" : "가") + " 나왔어요";
+            return name + " 새 " + kind + subject() + " 나왔어요";
+        }
+
+        /** "명조 리딤코드가 곧 끝나요" */
+        String ending() {
+            return name + " " + kind + subject() + " 곧 끝나요";
+        }
+
+        private String subject() {
+            return "쿠폰".equals(kind) ? "이" : "가";
         }
     }
 
@@ -159,7 +172,7 @@ public class CodeNotifier implements SchedulingConfigurer {
     }
 
     /**
-     * 웹후크를 넣었을 때만 매일 확인을 건다. 시각·시간대를 잘못 넣어도 서버가 멈추지 않게, 그럴 때는 기본값(오전 9시, 한국 시간)을 쓴다
+     * 웹후크를 넣었을 때만 확인을 건다. 시각·시간대를 잘못 넣어도 서버가 멈추지 않게, 그럴 때는 기본값(오전 9시~밤 11시 매시, 한국 시간)을 쓴다
      * (@Scheduled에 설정을 그대로 넣으면 잘못된 값 하나로 서버가 켜지지 않는다)
      */
     @Override
@@ -188,45 +201,57 @@ public class CodeNotifier implements SchedulingConfigurer {
 
     void scheduled() {
         try {
-            notifyNewCodes();
+            notifyCodes();
         } catch (RuntimeException e) {
-            // 다음 날 다시 한다. 예외 메시지에 주소가 들어 있을 수 있어서 종류만 남긴다
+            // 다음 확인 때 다시 한다. 예외 메시지에 주소가 들어 있을 수 있어서 종류만 남긴다
             log.warn("discord code notification failed: {}", e.getClass().getSimpleName());
         }
     }
 
-    /** 알린 적 없는 코드를 보내고, 보낸 코드 수를 돌려준다 (꺼져 있거나 새 코드가 없으면 0) */
-    int notifyNewCodes() {
+    /** 새 코드와 곧 끝나는 코드를 알리고, 알린 코드 수를 돌려준다 (꺼져 있거나 보낼 것이 없으면 0) */
+    int notifyCodes() {
         if (!properties.enabled()) {
             return 0;
         }
-        Set<String> sent = notified.keys();
-        List<Section> sections = new ArrayList<>();
+        NotifiedCodes.Sent sent = notified.sent();
+        Instant now = clock.instant();
+        LocalDate tomorrow = now.atZone(KST).toLocalDate().plusDays(1);
+        List<Section> fresh = new ArrayList<>();
+        List<Section> ending = new ArrayList<>();
         for (Game game : Game.values()) {
             Target target = TARGETS.get(game);
             if (target != null) {
-                section(target, redeemCodes.codes(game), sent).ifPresent(sections::add);
+                sort(target, redeemCodes.codes(game), sent, tomorrow, now, fresh, ending);
             }
         }
-        section(BLUE_ARCHIVE, coupons.codes(), sent).ifPresent(sections::add);
-        int count = 0;
-        List<Message> messages = messages(sections);
+        sort(BLUE_ARCHIVE, coupons.codes(), sent, tomorrow, now, fresh, ending);
+        List<Message> messages = new ArrayList<>(messages(fresh, false));
+        messages.addAll(messages(ending, true));
+        int news = 0;
+        int reminded = 0;
         for (int i = 0; i < messages.size(); i++) {
             if ((i > 0 && !pause()) || !post(payload(messages.get(i)))) {
                 break;
             }
             Message message = messages.get(i);
-            List<String> codes = message.embeds().stream()
-                    .flatMap(embed -> embed.codes().stream())
-                    .map(RedeemCodes.Code::code)
-                    .toList();
-            notified.add(message.target().slug(), codes, clock.instant());
-            count += codes.size();
+            String slug = message.target().slug();
+            List<RedeemCodes.Code> codes = message.embeds().stream().flatMap(embed -> embed.codes().stream()).toList();
+            List<String> names = codes.stream().map(RedeemCodes.Code::code).toList();
+            Instant at = clock.instant();
+            if (message.ending()) {
+                notified.remind(slug, names, at);
+                reminded += codes.size();
+            } else {
+                notified.add(slug, names, at);
+                // 이미 내일 안에 끝나는 새 코드는 이 알림(기한이 적혀 있다)으로 마감 알림을 대신한다
+                notified.remind(slug, codes.stream().filter(code -> endsBy(code, tomorrow, now)).map(RedeemCodes.Code::code).toList(), at);
+                news += codes.size();
+            }
         }
-        if (count > 0) {
-            log.info("discord code notification sent: {} new codes", count);
+        if (news + reminded > 0) {
+            log.info("discord code notification sent: {} new codes, {} ending soon", news, reminded);
         }
-        return count;
+        return news + reminded;
     }
 
     /** 메시지 사이를 띄운다. 서버가 꺼지는 중이라 멈추라는 신호를 받으면 false (남은 코드는 다음에 보낸다) */
@@ -243,30 +268,64 @@ public class CodeNotifier implements SchedulingConfigurer {
         }
     }
 
-    /** 한 게임에서 알릴 코드 (목록을 받은 적이 없으면 건너뛴다: 다음에 받으면 그때 알린다) */
+    /** 한 게임에서 알릴 코드 */
     private record Section(Target target, List<RedeemCodes.Code> codes) {
     }
 
-    private static Optional<Section> section(Target target, RedeemCodes list, Set<String> sent) {
+    /**
+     * 한 게임의 목록을 새 코드와 마감 알림을 보낼 코드로 나눈다.
+     * 목록을 받은 적이 없으면 건너뛴다 (다음에 받으면 그때 알린다)
+     */
+    private static void sort(Target target, RedeemCodes list, NotifiedCodes.Sent sent, LocalDate tomorrow, Instant now,
+            List<Section> fresh, List<Section> ending) {
         if (list == null || list.checkedAt() == null) {
-            return Optional.empty();
+            return;
         }
-        List<RedeemCodes.Code> fresh = list.codes().stream()
-                .filter(code -> !sent.contains(NotifiedCodes.key(target.slug(), code.code())))
-                .toList();
-        return fresh.isEmpty() ? Optional.empty() : Optional.of(new Section(target, fresh));
+        List<RedeemCodes.Code> news = new ArrayList<>();
+        List<RedeemCodes.Code> soon = new ArrayList<>();
+        for (RedeemCodes.Code code : list.codes()) {
+            String key = NotifiedCodes.key(target.slug(), code.code());
+            if (!sent.notified().contains(key)) {
+                news.add(code);
+            } else if (!sent.reminded().contains(key) && endsBy(code, tomorrow, now)) {
+                soon.add(code);
+            }
+        }
+        if (!news.isEmpty()) {
+            fresh.add(new Section(target, List.copyOf(news)));
+        }
+        if (!soon.isEmpty()) {
+            ending.add(new Section(target, List.copyOf(soon)));
+        }
+    }
+
+    /** 아직 쓸 수 있고, 마지막 날(사이트·알림에 보이는 날짜)이 내일이나 그 전인지 */
+    static boolean endsBy(RedeemCodes.Code code, LocalDate tomorrow, Instant now) {
+        return code.expiresAt() != null && now.isBefore(code.expiresAt()) && !lastDay(code.expiresAt()).isAfter(tomorrow);
+    }
+
+    /** 마지막으로 쓸 수 있는 날 (expiry()가 보여 주는 날짜) */
+    static LocalDate lastDay(Instant expiresAt) {
+        Instant last = expiresAt.minusMillis(1);
+        return dateOnly(expiresAt) ? last.atOffset(ZoneOffset.UTC).toLocalDate() : last.atZone(KST).toLocalDate();
+    }
+
+    /** 날짜만 아는 목록의 기한 (그날 끝을 UTC 0시로 받은 값) */
+    private static boolean dateOnly(Instant expiresAt) {
+        return expiresAt.atOffset(ZoneOffset.UTC).toLocalTime().equals(LocalTime.MIDNIGHT);
     }
 
     /**
      * 디스코드 메시지 하나: 한 게임의 코드. 코드가 많으면 그 게임을 embed 여러 개, 메시지 여러 개로 나눈다
      *
-     * @param first 그 게임의 첫 메시지인지 (역할은 첫 메시지에서만 부른다)
+     * @param first  그 게임의 첫 메시지인지 (역할은 첫 메시지에서만 부른다)
+     * @param ending 마감 알림인지 (아니면 새 코드 알림)
      */
-    private record Message(Target target, List<Section> embeds, boolean first) {
+    private record Message(Target target, List<Section> embeds, boolean first, boolean ending) {
     }
 
     /** 게임마다 메시지를 따로 만든다. 디스코드 한도를 넘지 않게 embed 글과 메시지를 나눈다 */
-    private List<Message> messages(List<Section> sections) {
+    private List<Message> messages(List<Section> sections, boolean ending) {
         List<Message> messages = new ArrayList<>();
         for (Section section : sections) {
             List<Section> pieces = new ArrayList<>();
@@ -289,7 +348,7 @@ public class CodeNotifier implements SchedulingConfigurer {
             for (Section piece : pieces) {
                 int size = description(piece).length() + piece.target().title().length();
                 if (!current.isEmpty() && (current.size() == MAX_EMBEDS || length + size > MAX_MESSAGE)) {
-                    messages.add(new Message(section.target(), current, first));
+                    messages.add(new Message(section.target(), current, first, ending));
                     current = new ArrayList<>();
                     length = 0;
                     first = false;
@@ -297,7 +356,7 @@ public class CodeNotifier implements SchedulingConfigurer {
                 current.add(piece);
                 length += size;
             }
-            messages.add(new Message(section.target(), current, first));
+            messages.add(new Message(section.target(), current, first, ending));
         }
         return messages;
     }
@@ -306,14 +365,15 @@ public class CodeNotifier implements SchedulingConfigurer {
         List<Map<String, Object>> embeds = new ArrayList<>();
         for (Section section : message.embeds()) {
             Map<String, Object> embed = new LinkedHashMap<>();
-            embed.put("title", section.target().title());
+            embed.put("title", section.target().title() + (message.ending() ? " 마감 임박" : ""));
             siteLink(section.target()).ifPresent(url -> embed.put("url", url));
             embed.put("color", section.target().color());
             embed.put("description", description(section));
             embeds.add(embed);
         }
         String role = message.first() ? roles.ids().get(message.target().slug()) : null;
-        String content = message.target().news() + " (" + DAY.format(clock.instant().atZone(KST))
+        String content = (message.ending() ? message.target().ending() : message.target().news())
+                + " (" + DAY.format(clock.instant().atZone(KST))
                 + (message.first() ? ")" : ", 이어서)");
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("username", "워프럭");
@@ -371,12 +431,10 @@ public class CodeNotifier implements SchedulingConfigurer {
      * 사이트 화면과 같은 날짜가 되게 1ms 앞을 쓴다
      */
     static String expiry(Instant expiresAt) {
-        Instant last = expiresAt.minusMillis(1);
-        if (expiresAt.atOffset(ZoneOffset.UTC).toLocalTime().equals(LocalTime.MIDNIGHT)) {
-            return DAY.format(last.atOffset(ZoneOffset.UTC)) + "까지";
+        if (dateOnly(expiresAt)) {
+            return DAY.format(lastDay(expiresAt)) + "까지";
         }
-        ZonedDateTime local = last.atZone(KST);
-        return MINUTE.format(local) + "까지";
+        return MINUTE.format(expiresAt.minusMillis(1).atZone(KST)) + "까지";
     }
 
     /** 디스코드 글 꾸밈 기호를 그대로 보이게 한다 (보상 이름은 바깥 목록에서 온 글이다) */
