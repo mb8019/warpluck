@@ -1,0 +1,407 @@
+package io.github.mb8019.warpluck.notify;
+
+import java.net.URI;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.SchedulingConfigurer;
+import org.springframework.scheduling.config.CronTask;
+import org.springframework.scheduling.config.ScheduledTaskRegistrar;
+import org.springframework.scheduling.support.CronExpression;
+import org.springframework.scheduling.support.CronTrigger;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+
+import io.github.mb8019.warpluck.bluearchive.BlueArchiveCouponService;
+import io.github.mb8019.warpluck.codes.RedeemCodeService;
+import io.github.mb8019.warpluck.codes.RedeemCodes;
+import io.github.mb8019.warpluck.game.Game;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 매일 정한 때(기본 오전 9시) 다섯 게임의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서, 알린 적 없는 코드만 디스코드 웹후크로 보낸다.
+ * 게임마다 메시지를 따로 보내고, 그 게임에 정해 둔 역할이 있으면 메시지 앞에서 부른다 (예: "@명조 명조 새 리딤코드가 나왔어요").
+ * 새 코드가 없으면 보내지 않는다. 보내지 못하면 알린 것으로 치지 않아서 다음 확인 때 다시 보낸다.
+ * 웹후크 주소는 비밀값이라 로그에 남기지 않는다 (오류도 상태 코드만 남긴다).
+ */
+@Component
+public class CodeNotifier implements SchedulingConfigurer {
+
+    private static final Logger log = LoggerFactory.getLogger(CodeNotifier.class);
+    /** 디스코드 한도: 메시지 하나에 embed 10개, embed 글 4096자, 메시지 전체 6000자. 여유를 두고 자른다 */
+    static final int MAX_EMBEDS = 10;
+    static final int MAX_DESCRIPTION = 3800;
+    static final int MAX_MESSAGE = 5500;
+    static final int MAX_REWARDS = 300;
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN);
+    private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("M월 d일 a h:mm", Locale.KOREAN);
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    static final String DEFAULT_CRON = "0 0 9 * * *";
+    /** 디스코드 웹후크 속도 제한(몇 초에 몇 번)에 걸리지 않게 메시지 사이를 띄우는 시간 */
+    static final Duration PAUSE = Duration.ofSeconds(1);
+    /** 역할 설정 한 칸: "wuwa=123…". 디스코드에서 복사한 역할 멘션 글(<@&123…>)을 그대로 넣어도 받는다 */
+    private static final Pattern ROLE = Pattern.compile("([A-Za-z]+)\\s*[=:]\\s*(?:<@&)?(\\d{5,25})>?");
+
+    /** 알림에 쓰는 게임 이름·색 (사이트 어두운 화면의 강조색) */
+    private record Target(String slug, String name, String kind, int color) {
+
+        String title() {
+            return name + " " + kind;
+        }
+
+        /** "명조 새 리딤코드가 나왔어요", "블루 아카이브 새 쿠폰이 나왔어요" */
+        String news() {
+            return name + " 새 " + kind + ("쿠폰".equals(kind) ? "이" : "가") + " 나왔어요";
+        }
+    }
+
+    private static final Map<Game, Target> TARGETS = Map.of(
+            Game.GENSHIN, new Target("genshin", "원신", "리딤코드", 0xf1c96b),
+            Game.STAR_RAIL, new Target("starrail", "붕괴: 스타레일", "리딤코드", 0x9cc8f5),
+            Game.ZZZ, new Target("zzz", "젠레스 존 제로", "리딤코드", 0xd6ef4f),
+            Game.WUTHERING_WAVES, new Target("wuwa", "명조", "리딤코드", 0x6ad3c6));
+    private static final Target BLUE_ARCHIVE = new Target("bluearchive", "블루 아카이브", "쿠폰", 0x49c5ff);
+    /** 역할 설정에 쓰는 게임 이름 */
+    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive");
+
+    private final RedeemCodeService redeemCodes;
+    private final BlueArchiveCouponService coupons;
+    private final NotifiedCodes notified;
+    private final RestClient restClient;
+    private final CodeNotifyProperties properties;
+    private final Clock clock;
+    private final Duration pause;
+    private final Roles roles;
+
+    @Autowired
+    public CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, NotifiedCodes notified,
+            RestClient notifyRestClient, CodeNotifyProperties properties) {
+        this(redeemCodes, coupons, notified, notifyRestClient, properties, Clock.systemUTC(), PAUSE);
+    }
+
+    CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, NotifiedCodes notified,
+            RestClient restClient, CodeNotifyProperties properties, Clock clock, Duration pause) {
+        this.redeemCodes = redeemCodes;
+        this.coupons = coupons;
+        this.notified = notified;
+        this.restClient = restClient;
+        this.properties = properties;
+        this.clock = clock;
+        this.pause = pause;
+        this.roles = roles(properties.discordRoles());
+    }
+
+    /** 켜져 있는지 시작할 때 한 번 알린다 (설정을 넣은 사람이 확인할 수 있게. 주소는 남기지 않는다) */
+    @EventListener(ApplicationReadyEvent.class)
+    void announce() {
+        if (properties.enabled()) {
+            log.info("discord code notifications on ({} {}, roles for {})", cron(), zone(),
+                    roles.ids().isEmpty() ? "no game" : String.join(", ", roles.ids().keySet().stream().sorted().toList()));
+        } else if (properties.discordWebhookUrl() != null && !properties.discordWebhookUrl().isBlank()) {
+            log.warn("discord code notifications off: the webhook setting is not an http(s) address");
+        }
+        if (roles.ignored() > 0) {
+            // 잘못 넣은 글 자체는 남기지 않는다 (웹후크 주소를 잘못 붙여 넣었을 수도 있다)
+            log.warn("discord role setting: {} entries ignored (write game=role id separated by commas, games: {})",
+                    roles.ignored(), String.join(", ", SLUGS));
+        }
+    }
+
+    /**
+     * 게임별 역할 번호와 알아듣지 못해 뺀 칸 수
+     *
+     * @param ids 게임(slug) → 디스코드 역할 번호
+     */
+    record Roles(Map<String, String> ids, int ignored) {
+    }
+
+    /** "wuwa=123…, bluearchive=<@&456…>" (쉼표·세미콜론·줄바꿈으로 나눔, 게임 이름은 대소문자 무시) */
+    static Roles roles(String setting) {
+        Map<String, String> ids = new HashMap<>();
+        int ignored = 0;
+        for (String entry : (setting == null ? "" : setting).split("[,;\\r\\n]+")) {
+            if (entry.isBlank()) {
+                continue;
+            }
+            Matcher matcher = ROLE.matcher(entry.strip());
+            String slug = matcher.matches() ? matcher.group(1).toLowerCase(Locale.ROOT) : null;
+            if (slug != null && SLUGS.contains(slug)) {
+                ids.put(slug, matcher.group(2));
+            } else {
+                ignored++;
+            }
+        }
+        return new Roles(Map.copyOf(ids), ignored);
+    }
+
+    /**
+     * 웹후크를 넣었을 때만 매일 확인을 건다. 시각·시간대를 잘못 넣어도 서버가 멈추지 않게, 그럴 때는 기본값(오전 9시, 한국 시간)을 쓴다
+     * (@Scheduled에 설정을 그대로 넣으면 잘못된 값 하나로 서버가 켜지지 않는다)
+     */
+    @Override
+    public void configureTasks(ScheduledTaskRegistrar registrar) {
+        if (properties.enabled()) {
+            registrar.addCronTask(new CronTask(this::scheduled, new CronTrigger(cron(), zone())));
+        }
+    }
+
+    String cron() {
+        String cron = properties.cron() == null ? "" : properties.cron().strip();
+        if (CronExpression.isValidExpression(cron)) {
+            return cron;
+        }
+        log.warn("discord code notifications: invalid time setting, using {}", DEFAULT_CRON);
+        return DEFAULT_CRON;
+    }
+
+    ZoneId zone() {
+        try {
+            return ZoneId.of(properties.zone() == null ? "" : properties.zone().strip());
+        } catch (java.time.DateTimeException e) {
+            return KST;
+        }
+    }
+
+    void scheduled() {
+        try {
+            notifyNewCodes();
+        } catch (RuntimeException e) {
+            // 다음 날 다시 한다. 예외 메시지에 주소가 들어 있을 수 있어서 종류만 남긴다
+            log.warn("discord code notification failed: {}", e.getClass().getSimpleName());
+        }
+    }
+
+    /** 알린 적 없는 코드를 보내고, 보낸 코드 수를 돌려준다 (꺼져 있거나 새 코드가 없으면 0) */
+    int notifyNewCodes() {
+        if (!properties.enabled()) {
+            return 0;
+        }
+        Set<String> sent = notified.keys();
+        List<Section> sections = new ArrayList<>();
+        for (Game game : Game.values()) {
+            Target target = TARGETS.get(game);
+            if (target != null) {
+                section(target, redeemCodes.codes(game), sent).ifPresent(sections::add);
+            }
+        }
+        section(BLUE_ARCHIVE, coupons.codes(), sent).ifPresent(sections::add);
+        int count = 0;
+        List<Message> messages = messages(sections);
+        for (int i = 0; i < messages.size(); i++) {
+            if ((i > 0 && !pause()) || !post(payload(messages.get(i)))) {
+                break;
+            }
+            Message message = messages.get(i);
+            List<String> codes = message.embeds().stream()
+                    .flatMap(embed -> embed.codes().stream())
+                    .map(RedeemCodes.Code::code)
+                    .toList();
+            notified.add(message.target().slug(), codes, clock.instant());
+            count += codes.size();
+        }
+        if (count > 0) {
+            log.info("discord code notification sent: {} new codes", count);
+        }
+        return count;
+    }
+
+    /** 메시지 사이를 띄운다. 서버가 꺼지는 중이라 멈추라는 신호를 받으면 false (남은 코드는 다음에 보낸다) */
+    private boolean pause() {
+        if (pause.isZero()) {
+            return true;
+        }
+        try {
+            Thread.sleep(pause);
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
+    /** 한 게임에서 알릴 코드 (목록을 받은 적이 없으면 건너뛴다: 다음에 받으면 그때 알린다) */
+    private record Section(Target target, List<RedeemCodes.Code> codes) {
+    }
+
+    private static Optional<Section> section(Target target, RedeemCodes list, Set<String> sent) {
+        if (list == null || list.checkedAt() == null) {
+            return Optional.empty();
+        }
+        List<RedeemCodes.Code> fresh = list.codes().stream()
+                .filter(code -> !sent.contains(NotifiedCodes.key(target.slug(), code.code())))
+                .toList();
+        return fresh.isEmpty() ? Optional.empty() : Optional.of(new Section(target, fresh));
+    }
+
+    /**
+     * 디스코드 메시지 하나: 한 게임의 코드. 코드가 많으면 그 게임을 embed 여러 개, 메시지 여러 개로 나눈다
+     *
+     * @param first 그 게임의 첫 메시지인지 (역할은 첫 메시지에서만 부른다)
+     */
+    private record Message(Target target, List<Section> embeds, boolean first) {
+    }
+
+    /** 게임마다 메시지를 따로 만든다. 디스코드 한도를 넘지 않게 embed 글과 메시지를 나눈다 */
+    private List<Message> messages(List<Section> sections) {
+        List<Message> messages = new ArrayList<>();
+        for (Section section : sections) {
+            List<Section> pieces = new ArrayList<>();
+            List<RedeemCodes.Code> part = new ArrayList<>();
+            int length = 0;
+            for (RedeemCodes.Code code : section.codes()) {
+                int entry = entry(section.target(), code).length() + 2;
+                if (!part.isEmpty() && length + entry > MAX_DESCRIPTION) {
+                    pieces.add(new Section(section.target(), List.copyOf(part)));
+                    part.clear();
+                    length = 0;
+                }
+                part.add(code);
+                length += entry;
+            }
+            pieces.add(new Section(section.target(), List.copyOf(part)));
+            List<Section> current = new ArrayList<>();
+            length = 0;
+            boolean first = true;
+            for (Section piece : pieces) {
+                int size = description(piece).length() + piece.target().title().length();
+                if (!current.isEmpty() && (current.size() == MAX_EMBEDS || length + size > MAX_MESSAGE)) {
+                    messages.add(new Message(section.target(), current, first));
+                    current = new ArrayList<>();
+                    length = 0;
+                    first = false;
+                }
+                current.add(piece);
+                length += size;
+            }
+            messages.add(new Message(section.target(), current, first));
+        }
+        return messages;
+    }
+
+    private Map<String, Object> payload(Message message) {
+        List<Map<String, Object>> embeds = new ArrayList<>();
+        for (Section section : message.embeds()) {
+            Map<String, Object> embed = new LinkedHashMap<>();
+            embed.put("title", section.target().title());
+            siteLink(section.target()).ifPresent(url -> embed.put("url", url));
+            embed.put("color", section.target().color());
+            embed.put("description", description(section));
+            embeds.add(embed);
+        }
+        String role = message.first() ? roles.ids().get(message.target().slug()) : null;
+        String content = message.target().news() + " (" + DAY.format(clock.instant().atZone(KST))
+                + (message.first() ? ")" : ", 이어서)");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("username", "워프럭");
+        payload.put("content", role == null ? content : "<@&" + role + "> " + content);
+        payload.put("embeds", embeds);
+        // 정해 둔 역할만 부른다. 보상 글에 @everyone 같은 글자가 있어도 아무도 부르지 않는다
+        payload.put("allowed_mentions", role == null
+                ? Map.of("parse", List.of())
+                : Map.of("parse", List.of(), "roles", List.of(role)));
+        return payload;
+    }
+
+    private Optional<String> siteLink(Target target) {
+        String site = properties.siteUrl() == null ? "" : properties.siteUrl().strip();
+        if (!site.matches("https?://[^\\s#]+")) {
+            return Optional.empty();
+        }
+        return Optional.of(site.replaceAll("/+$", "") + "/#" + target.slug() + "/codes");
+    }
+
+    private static String description(Section section) {
+        return String.join("\n\n", section.codes().stream().map(code -> entry(section.target(), code)).toList());
+    }
+
+    /** 코드 하나: 코드, 보상, 기한과 교환 방법 */
+    static String entry(Target target, RedeemCodes.Code code) {
+        StringBuilder out = new StringBuilder("**`").append(code.code()).append("`**");
+        if (!code.rewards().isEmpty()) {
+            String rewards = String.join(" · ", code.rewards());
+            // 보상 글이 아주 길어도 한 코드가 embed 한도를 넘지 않게 자른다
+            out.append('\n').append(escape(rewards.length() > MAX_REWARDS ? rewards.substring(0, MAX_REWARDS) + "…" : rewards));
+        }
+        List<String> tail = new ArrayList<>();
+        if (code.expiresAt() != null) {
+            tail.add(expiry(code.expiresAt()));
+        }
+        if ("bluearchive".equals(target.slug())) {
+            if (code.redeemUrl() != null) {
+                tail.add("[쿠폰 등록](" + code.redeemUrl() + ")");
+            }
+            if (code.noticeUrl() != null) {
+                tail.add("[공지](" + code.noticeUrl() + ")");
+            }
+        } else if (code.redeemUrl() != null) {
+            tail.add("[교환하기](" + code.redeemUrl() + ")");
+        } else {
+            tail.add("게임 안에서 입력");
+        }
+        out.append('\n').append(String.join(" · ", tail));
+        return out.toString();
+    }
+
+    /**
+     * "11월 9일 오후 11:59까지" (한국 시간). 날짜만 아는 목록(그날 끝 UTC 0시로 받은 값)은 "10월 13일까지"로,
+     * 사이트 화면과 같은 날짜가 되게 1ms 앞을 쓴다
+     */
+    static String expiry(Instant expiresAt) {
+        Instant last = expiresAt.minusMillis(1);
+        if (expiresAt.atOffset(ZoneOffset.UTC).toLocalTime().equals(LocalTime.MIDNIGHT)) {
+            return DAY.format(last.atOffset(ZoneOffset.UTC)) + "까지";
+        }
+        ZonedDateTime local = last.atZone(KST);
+        return MINUTE.format(local) + "까지";
+    }
+
+    /** 디스코드 글 꾸밈 기호를 그대로 보이게 한다 (보상 이름은 바깥 목록에서 온 글이다) */
+    static String escape(String text) {
+        return text.replaceAll("[\\r\\n]+", " ").replaceAll("([\\\\*_~`|>\\[\\]()#])", "\\\\$1");
+    }
+
+    private boolean post(Map<String, Object> payload) {
+        try {
+            // 길이를 정해서 한 번에 보낸다: 객체를 그대로 넘기면 JDK HTTP 클라이언트가 길이 없이(chunked) 보내서
+            // 받는 쪽에 따라 빈 본문으로 읽힌다
+            byte[] json = JsonMapper.shared().writeValueAsBytes(payload);
+            restClient.post()
+                    .uri(URI.create(properties.discordWebhookUrl().strip()))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .contentLength(json.length)
+                    .body(json)
+                    .retrieve()
+                    .toBodilessEntity();
+            return true;
+        } catch (RestClientResponseException e) {
+            log.warn("discord webhook refused the notification: {}", e.getStatusCode().value());
+        } catch (RestClientException | IllegalArgumentException e) {
+            log.warn("discord webhook unavailable: {}", e.getClass().getSimpleName());
+        }
+        return false;
+    }
+}

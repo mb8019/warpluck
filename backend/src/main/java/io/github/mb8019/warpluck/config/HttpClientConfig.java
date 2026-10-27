@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
+import io.github.mb8019.warpluck.notify.CodeNotifyProperties;
 
 @Configuration
 public class HttpClientConfig {
@@ -49,6 +50,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (coupon list, future schedule; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 새 코드 디스코드 알림 (웹후크) */
+    @Bean
+    RestClient notifyRestClient(CodeNotifyProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (new code notifications; github.com/mb8019/devops)")
                 .build();
     }
 

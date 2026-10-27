@@ -14,6 +14,7 @@
                                                                           ├─ Enka.Network (UID 공개 프로필)
                                                                           ├─ 리딤코드 목록 (커뮤니티 API·wuwa-today)
                                                                           ├─ 넥슨 포럼 (블루 아카이브 쿠폰 공지)·몰루로그 (미래시)
+                                                                          ├─ 디스코드 웹후크 (새 코드 알림, 설정했을 때만)
                                                                           └─ Anthropic API (AI 해설, 키가 있을 때만)
 ```
 
@@ -54,6 +55,7 @@
 | `profile` | Enka.Network 공개 프로필 |
 | `codes` | 리딤코드 목록 (호요버스는 커뮤니티 API 두 곳, 명조는 wuwa-today 목록을 30분마다 받음, 실패하면 예전 목록) |
 | `bluearchive` | 블루 아카이브: 모집 스택 운 계산(직접 입력), 공식 공지에서 쿠폰 읽기(30분), 몰루로그 미래시(1시간) |
+| `notify` | 매일 아침 새 리딤코드·쿠폰 디스코드 알림 (게임별 메시지와 역할 멘션, 알린 코드는 DB에 적어 두어 다시 알리지 않음) |
 | `ai` | AI 해설 생성과 캐시, 기본 해설 |
 | `config` | 설정 값, 요청 제한(IP당 분당 횟수), 오류 메시지 |
 
@@ -101,6 +103,10 @@
 | `WARPLUCK_AI_MODEL` | `.env.example`의 값 | AI 해설 모델 |
 | `WARPLUCK_AI_REFUSAL_FALLBACK` | `true` | 거절 폴백을 지원하지 않는 모델을 쓰면 `false` (`.env.example` 설명 참고) |
 | `WARPLUCK_ENKA_ENABLED` | `true` | UID 조회 때 Enka 공개 프로필을 쓸지 |
+| `WARPLUCK_DISCORD_WEBHOOK_URL` | 비움 | 매일 아침 새 리딤코드·쿠폰을 알릴 디스코드 웹후크 주소 (비밀값, 비우면 알림 없음) |
+| `WARPLUCK_DISCORD_ROLES` | 비움 | 게임별로 부를 디스코드 역할 번호 (예: `wuwa=123…,bluearchive=456…`, 비우면 아무도 부르지 않음) |
+| `WARPLUCK_SITE_URL` | 비움 | 알림의 게임 이름에 걸 사이트 주소 (예: `https://warpluck.example.com`) |
+| `WARPLUCK_NOTIFY_CRON` | `0 0 9 * * *` | 알림 시각 (초 분 시 일 월 요일, 한국 시간) |
 
 그 밖의 값은 `backend/src/main/resources/application.yml`의 `warpluck.*`이고, 환경 변수로 바꿀 수 있어요 (예: `warpluck.hoyo.page-delay` → `WARPLUCK_HOYO_PAGE_DELAY`). 바꾸려면 `docker-compose.override.yml`(아래 5번)의 `backend.environment`에 더하면 돼요.
 
