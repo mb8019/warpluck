@@ -2,8 +2,14 @@ import type { SiteGame } from '../types'
 
 export type Page = 'luck' | 'records' | 'codes' | 'futures'
 
-/** 게임마다 있는 화면. 블루 아카이브는 기록을 불러올 수 없어서 가챠 기록 대신 미래시가 있고, 코드는 "쿠폰"이라 부른다 */
+/**
+ * 게임마다 있는 화면. 블루 아카이브는 기록을 불러올 수 없어서 가챠 기록 대신 미래시가 있고, 코드는 "쿠폰"이라 부른다.
+ * 길티기어는 뽑기가 없어서 첫 화면(#ggst)이 전적 검색이다
+ */
 export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
+  if (game === 'ggst') {
+    return [{ page: 'luck', label: '전적 검색' }]
+  }
   if (game === 'bluearchive') {
     return [
       { page: 'luck', label: '운 분석' },

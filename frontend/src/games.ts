@@ -124,9 +124,22 @@ export function isGameSlug(value: string): value is GameSlug {
 /** 블루 아카이브: 기록 API가 없어서 서버의 게임 목록(/api/games)에 없고 이름도 여기서 정한다 */
 export const BLUE_ARCHIVE = { slug: 'bluearchive', label: '블루 아카이브', short: '블아' } as const
 
-/** 게임 탭 순서: 기록을 불러오는 게임 다음에 블루 아카이브 */
-export const SITE_GAME_ORDER: SiteGame[] = [...GAME_ORDER, BLUE_ARCHIVE.slug]
+/** 길티기어 -Strive-: 뽑기가 없는 대전 게임이라 전적 검색만 있다 */
+export const GUILTY_GEAR = { slug: 'ggst', label: '길티기어 -Strive-', short: '길티기어' } as const
+
+/** 기록을 불러오는 게임이 아닌 게임 (서버의 게임 목록에 없고, 화면을 따로 그린다) */
+export const EXTRA_GAMES = [BLUE_ARCHIVE, GUILTY_GEAR] as const
+export type ExtraGame = (typeof EXTRA_GAMES)[number]['slug']
+
+export const extraGame = (slug: SiteGame) => EXTRA_GAMES.find((game) => game.slug === slug) ?? null
+
+export function isExtraGame(value: string): value is ExtraGame {
+  return EXTRA_GAMES.some((game) => game.slug === value)
+}
+
+/** 게임 탭 순서: 기록을 불러오는 게임 다음에 블루 아카이브, 길티기어 */
+export const SITE_GAME_ORDER: SiteGame[] = [...GAME_ORDER, ...EXTRA_GAMES.map((game) => game.slug)]
 
 export function isSiteGame(value: string): value is SiteGame {
-  return value === BLUE_ARCHIVE.slug || isGameSlug(value)
+  return isExtraGame(value) || isGameSlug(value)
 }

@@ -1,5 +1,6 @@
-import { BLUE_ARCHIVE, GUIDES, SITE_GAME_ORDER } from '../games'
-import type { GameInfo, SiteGame } from '../types'
+import { useEffect, useRef } from 'react'
+import { extraGame, GUIDES, SITE_GAME_ORDER } from '../games'
+import type { GameInfo, GameSlug, SiteGame } from '../types'
 
 interface Props {
   games: GameInfo[]
@@ -9,11 +10,22 @@ interface Props {
 }
 
 export function GameSwitcher({ games, selected, disabled, onSelect }: Props) {
+  const nav = useRef<HTMLElement>(null)
+  // 휴대폰처럼 탭이 다 안 들어가면 가로로 밀리는데, 고른 게임 탭이 잘려 보이지 않게 그 탭까지 민다 (세로 스크롤은 건드리지 않는다)
+  useEffect(() => {
+    const view = nav.current
+    const tab = view?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!view || !tab) return
+    const left = tab.getBoundingClientRect().left - view.getBoundingClientRect().left + view.scrollLeft
+    if (left < view.scrollLeft) view.scrollLeft = left
+    else if (left + tab.offsetWidth > view.scrollLeft + view.clientWidth) view.scrollLeft = left + tab.offsetWidth - view.clientWidth
+  }, [selected])
   return (
-    <nav className="game-switcher" aria-label="게임 선택">
+    <nav className="game-switcher" aria-label="게임 선택" ref={nav}>
       {SITE_GAME_ORDER.map((slug) => {
-        const short = slug === BLUE_ARCHIVE.slug ? BLUE_ARCHIVE.short : GUIDES[slug].short
-        const label = slug === BLUE_ARCHIVE.slug ? BLUE_ARCHIVE.label : (games.find((game) => game.slug === slug)?.label ?? short)
+        const extra = extraGame(slug)
+        const short = extra ? extra.short : GUIDES[slug as GameSlug].short
+        const label = extra ? extra.label : (games.find((game) => game.slug === slug)?.label ?? short)
         return (
           <button
             key={slug}

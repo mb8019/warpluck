@@ -141,6 +141,17 @@ warpluck:
     futures-refresh: 1h
     retry-after: 5m
     timeout: 8s
+  # 길티기어 -Strive- 전적: puddle.farm(커뮤니티 프로젝트)이 랭크 매치 리플레이로 모은 레이팅·전적을 받아 온다.
+  # 같은 검색어·플레이어는 cache-for 동안 다시 받지 않고, puddle.farm에 보내는 요청은 서버 전체 분당 upstream-per-minute 안으로 묶는다
+  ggst:
+    enabled: ${WARPLUCK_GGST_ENABLED:true}
+    api-url: https://puddle.farm/ggst/api
+    cache-for: 5m
+    matchup-weeks: 12
+    recent-matches: 10
+    detail-characters: 6
+    upstream-per-minute: 120
+    timeout: 8s
   # 새 리딤코드·쿠폰(나온 날)과 만료 하루 전 마감 임박을 디스코드 채널에 알린다. 웹후크 주소(비밀값)를 넣어야 켜진다.
   # cron은 확인하는 때 "초 분 시 일 월 요일" (기본 오전 9시부터 밤 11시까지 매시 정각, zone 기준)
   notify:

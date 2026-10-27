@@ -14,6 +14,7 @@
                                                                           ├─ Enka.Network (UID 공개 프로필)
                                                                           ├─ 리딤코드 목록 (커뮤니티 API·wuwa-today)
                                                                           ├─ 넥슨 포럼 (블루 아카이브 쿠폰 공지)·몰루로그 (미래시)
+                                                                          ├─ puddle.farm (길티기어 전적)
                                                                           ├─ 디스코드 웹후크 (새 코드 알림, 설정했을 때만)
                                                                           └─ Anthropic API (AI 해설, 키가 있을 때만)
 ```
@@ -55,6 +56,7 @@
 | `profile` | Enka.Network 공개 프로필 |
 | `codes` | 리딤코드 목록 (호요버스는 커뮤니티 API 두 곳, 명조는 wuwa-today 목록을 30분마다 받음, 실패하면 예전 목록) |
 | `bluearchive` | 블루 아카이브: 모집 스택 운 계산(직접 입력), 공식 공지에서 쿠폰 읽기(30분), 몰루로그 미래시(1시간) |
+| `ggst` | 길티기어 -Strive- 닉네임 검색과 전적 (puddle.farm API, 5분 캐시, 서버 전체 분당 요청 상한) |
 | `notify` | 새 리딤코드·쿠폰(나온 날)과 만료 하루 전 마감 임박 디스코드 알림 (게임별 메시지와 역할 멘션, 알린 코드는 DB에 적어 두어 다시 알리지 않음) |
 | `ai` | AI 해설 생성과 캐시, 기본 해설 |
 | `config` | 설정 값, 요청 제한(IP당 분당 횟수), 오류 메시지 |
@@ -118,6 +120,8 @@
 | (코드 고정) | 30 / 10 | IP당 분당 UID 조회 / 파일 가져오기 횟수 |
 | (코드 고정) | 60 | IP당 분당 블루 아카이브 운 계산 횟수 (입력을 고칠 때마다 다시 계산해서 넉넉히) |
 | `warpluck.bluearchive.enabled` | true | 블루 아카이브 쿠폰·미래시를 받을지 (`WARPLUCK_BLUEARCHIVE_ENABLED`). 서버가 `forum.nexon.com`·`mollulog.net`에 나갈 수 있어야 해요 |
+| `warpluck.ggst.enabled` | true | 길티기어 전적 검색을 켤지 (`WARPLUCK_GGST_ENABLED`). 서버가 `puddle.farm`에 나갈 수 있어야 해요 |
+| `warpluck.ggst.upstream-per-minute` | 120 | puddle.farm에 보내는 서버 전체 분당 요청 상한 (IP당 검색·조회는 분당 30번, 코드 고정) |
 
 ## 친구 서버에 배포하기
 

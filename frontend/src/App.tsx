@@ -12,7 +12,7 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, GAME_ORDER, isGameSlug, isSiteGame } from './games'
+import { BLUE_ARCHIVE, GAME_ORDER, isExtraGame, isGameSlug, isSiteGame, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
@@ -23,6 +23,7 @@ import { HistoryPanel } from './components/HistoryPanel'
 import { hasPage, PageNav, pageHash, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
 import { FuturesPanel } from './components/FuturesPanel'
+import { GgstPanel } from './components/GgstPanel'
 import { InputPanel } from './components/InputPanel'
 import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
@@ -45,9 +46,9 @@ import type {
   SiteGame,
 } from './types'
 
-/** 마지막으로 본 게임 탭 (블루 아카이브 포함) */
+/** 마지막으로 본 게임 탭 (블루 아카이브·길티기어 포함) */
 const STORAGE_KEY = 'warpluck.game'
-/** 마지막으로 본 기록을 불러오는 게임 (블루 아카이브에서 다른 게임으로 돌아갈 때 쓴다) */
+/** 마지막으로 본 기록을 불러오는 게임 (블루 아카이브·길티기어에서 다른 게임으로 돌아갈 때 쓴다) */
 const RECORD_GAME_KEY = 'warpluck.recordGame'
 
 /** 주소의 #게임, #게임/records, #게임/codes, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
@@ -74,9 +75,9 @@ function initialSite(): SiteGame {
   return saved && isSiteGame(saved) ? saved : 'genshin'
 }
 
-/** 기록을 불러오는 게임: 블루 아카이브로 시작하면 마지막으로 본 기록 게임 */
+/** 기록을 불러오는 게임: 블루 아카이브·길티기어로 시작하면 마지막으로 본 기록 게임 */
 function initialRecordGame(site: SiteGame): GameSlug {
-  if (site !== BLUE_ARCHIVE.slug) return site
+  if (!isExtraGame(site)) return site
   const saved = stored(RECORD_GAME_KEY)
   return saved && isGameSlug(saved) ? saved : 'genshin'
 }
@@ -85,11 +86,12 @@ export default function App() {
   const [games, setGames] = useState<GameInfo[]>([])
   const [gamesError, setGamesError] = useState<string | null>(null)
   const [startSite] = useState(initialSite)
-  /** 기록을 불러오는 게임. 블루 아카이브를 보는 동안에도 마지막 게임을 기억해 둔다 */
+  /** 기록을 불러오는 게임. 블루 아카이브·길티기어를 보는 동안에도 마지막 게임을 기억해 둔다 */
   const [slug, setSlug] = useState<GameSlug>(() => initialRecordGame(startSite))
-  /** 블루 아카이브는 기록 API가 없어서 기록 화면과 따로 그린다 */
-  const [blueArchive, setBlueArchive] = useState(startSite === BLUE_ARCHIVE.slug)
-  const shown: SiteGame = blueArchive ? BLUE_ARCHIVE.slug : slug
+  /** 블루 아카이브·길티기어는 기록 API가 없어서 기록 화면과 따로 그린다. 기록을 불러오는 게임을 보는 중이면 null */
+  const [extra, setExtra] = useState<ExtraGame | null>(isExtraGame(startSite) ? startSite : null)
+  const blueArchive = extra === BLUE_ARCHIVE.slug
+  const shown: SiteGame = extra ?? slug
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<FetchProgress | null>(null)
   const [fetching, setFetching] = useState(false)
@@ -144,7 +146,7 @@ export default function App() {
 
   const game = games.find((candidate) => candidate.slug === slug)
   // 아이콘 목록은 분석을 시작하거나 결과가 있을 때만 받는다 (결과를 기다리는 동안 미리 받아 둔다)
-  const icons = useIconIndex(slug, !blueArchive && (busy || report !== null))
+  const icons = useIconIndex(slug, extra === null && (busy || report !== null))
 
   // 주소가 바뀌면 (메뉴 링크, 뒤로 가기) 그 게임·화면으로 바꾼다
   const selectSiteRef = useRef<(next: SiteGame) => void>(() => {})
@@ -180,7 +182,7 @@ export default function App() {
     setCommentLoading(false)
   }
 
-  /** force: 블루 아카이브에서 돌아올 때는 같은 게임이어도 받아 둔 결과를 다시 보여 준다 */
+  /** force: 블루 아카이브·길티기어에서 돌아올 때는 같은 게임이어도 받아 둔 결과를 다시 보여 준다 */
   const selectGame = (next: GameSlug, force = false) => {
     if (next === slug && !force) return
     // 주소의 #게임 이 바뀌면 불러오는 중에도 여기로 온다
@@ -195,19 +197,19 @@ export default function App() {
     }
   }
 
-  /** 게임 탭: 블루 아카이브와 기록을 불러오는 게임 사이를 오간다. 그 게임에 없는 화면이면 운 분석으로 */
+  /** 게임 탭: 블루 아카이브·길티기어와 기록을 불러오는 게임 사이를 오간다. 그 게임에 없는 화면이면 첫 화면으로 */
   const selectSite = (next: SiteGame) => {
     const keepPage = (current: Page) => (hasPage(next, current) ? current : 'luck')
-    if (next === BLUE_ARCHIVE.slug) {
-      if (blueArchive) return
+    if (isExtraGame(next)) {
+      if (extra === next) return
       clearResults()
-      setBlueArchive(true)
+      setExtra(next)
       setPage(keepPage)
       return
     }
     setPage(keepPage)
-    if (blueArchive) {
-      setBlueArchive(false)
+    if (extra) {
+      setExtra(null)
       selectGame(next, true)
       return
     }
@@ -477,25 +479,25 @@ export default function App() {
         <GameSelect games={games} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
         <PageNav game={shown} current={page} className="site-nav" />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
-        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브</p>
+        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어</p>
       </aside>
 
       <div className="main-col">
 
         <main className="page">
-          {!blueArchive && page === 'luck' && (
+          {extra === null && page === 'luck' && (
             <div className="intro">
               <h1>뽑기 운 분석</h1>
               <p className="lead">같은 횟수를 뽑은 사람들 사이에서 내 최고 등급 운이 상위 몇 %인지 계산해요.</p>
             </div>
           )}
-          {!blueArchive && page === 'records' && (
+          {extra === null && page === 'records' && (
             <div className="intro">
               <h1>가챠 기록</h1>
               <p className="lead">배너별 최고 등급과 그 아래 등급을 게임 안 기록처럼 최신순으로 보여줘요.</p>
             </div>
           )}
-          {!blueArchive && page === 'codes' && (
+          {extra === null && page === 'codes' && (
             <div className="intro">
               <h1>리딤코드</h1>
               <p className="lead">지금 쓸 수 있는 코드만 모았어요. 새 코드는 자동으로 들어오고, 만료된 코드는 목록에서 빠져요.</p>
@@ -523,10 +525,18 @@ export default function App() {
               <p className="lead">공식 공지에 올라온 쿠폰 중 지금 쓸 수 있는 것만 모았어요. 새 쿠폰은 자동으로 들어오고, 기한이 지나면 빠져요.</p>
             </div>
           )}
+          {extra === 'ggst' && (
+            <div className="intro">
+              <h1>전적 검색</h1>
+              <p className="lead">닉네임으로 찾으면 캐릭터별 랭크, 최근 승률과 상성, 최근 경기를 한 화면에 모아 보여 줘요.</p>
+            </div>
+          )}
 
           <GameSwitcher games={games} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
 
-          {blueArchive ? (
+          {extra === 'ggst' ? (
+            <GgstPanel />
+          ) : blueArchive ? (
             <>
               {page === 'luck' && <RecruitmentCalculator />}
               {page === 'futures' && <FuturesPanel />}
@@ -657,7 +667,21 @@ export default function App() {
           )}
 
           <footer className="footer">
-            {blueArchive ? (
+            {extra === 'ggst' ? (
+              <>
+                <p>
+                  랭크는 게임의 공식 랭크(RP, 뱅퀴셔는 DR) 기준이에요. 승률과 상성은 최근 기간의 랭크 매치만 세고, 레이팅이 높은 캐릭터 몇
+                  개만 자세히 보여 줘요.
+                </p>
+                <p>
+                  비공식 팬 사이트이며 Arc System Works와 관련이 없어요. 전적은 커뮤니티 프로젝트{' '}
+                  <a href="https://puddle.farm/ggst/" target="_blank" rel="noreferrer">
+                    puddle.farm
+                  </a>
+                  이 공개 리플레이로 모은 자료를 받아서 보여 줘요. puddle.farm에서 프로필을 숨긴 플레이어는 새 기록이 모이지 않아요.
+                </p>
+              </>
+            ) : blueArchive ? (
               <>
                 <p>
                   블루 아카이브 운은 모집 1회에 픽업 학생이 나올 확률을 0.7%로 보고, 한국 서버 11월 10일 모집 개편 공지의 구조(100스택 ★3

@@ -11,6 +11,7 @@ import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
+import io.github.mb8019.warpluck.ggst.GgstProperties;
 import io.github.mb8019.warpluck.notify.CodeNotifyProperties;
 
 @Configuration
@@ -50,6 +51,16 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (coupon list, future schedule; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 길티기어 전적 (puddle.farm API) */
+    @Bean
+    RestClient ggstRestClient(GgstProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .baseUrl(properties.apiUrl())
+                .defaultHeader("User-Agent", "warpluck/0.2 (guilty gear player stats; github.com/mb8019/devops)")
                 .build();
     }
 

@@ -2,6 +2,8 @@ import type {
   AnalysisReport,
   FutureSchedule,
   GameInfo,
+  GgstProfile,
+  GgstSearch,
   GameSlug,
   GeneratedComment,
   JobView,
@@ -84,6 +86,14 @@ export const fetchCodes = (game: SiteGame) =>
   request<RedeemCodes>(game === 'bluearchive' ? '/api/bluearchive/codes' : `/api/games/${game}/codes`)
 
 export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures')
+
+/** 길티기어 닉네임 검색 (puddle.farm 자료) */
+export const searchGgst = (name: string, signal?: AbortSignal) =>
+  request<GgstSearch>(`/api/ggst/search?name=${encodeURIComponent(name)}`, { signal })
+
+/** 길티기어 플레이어 전적 */
+export const fetchGgstPlayer = (id: string, signal?: AbortSignal) =>
+  request<GgstProfile>(`/api/ggst/players/${encodeURIComponent(id)}`, { signal })
 
 /** 블루 아카이브 모집 스택 기록의 운. 학생 이름은 보내지 않는다 */
 export const calculateRecruitmentLuck = (stacks: { kind: StackKind; pickups: number[]; current: number }[], signal?: AbortSignal) =>

@@ -3,7 +3,7 @@
 export type GameSlug = 'genshin' | 'starrail' | 'zzz' | 'wuwa'
 
 /** 사이트의 게임 탭. 블루 아카이브는 기록 API가 없어서 기록을 불러오는 게임(GameSlug)과 따로 다룬다 */
-export type SiteGame = GameSlug | 'bluearchive'
+export type SiteGame = GameSlug | 'bluearchive' | 'ggst'
 
 export type Outcome = 'WON' | 'LOST' | 'GUARANTEED' | 'UNKNOWN' | 'NONE'
 
@@ -230,4 +230,68 @@ export interface RecruitmentLuck {
   hardPity: number
   stacks: RecruitmentStack[]
   overall: LuckScore | null
+}
+
+/** 길티기어 -Strive- 공식 랭크 (레이팅 1,000만 이상은 뱅퀴셔, 그 위 값이 DR) */
+export interface GgstRank {
+  /** 게임과 같은 영어 이름 (예: "Platinum 3", "Vanquisher II Virtus") */
+  name: string
+  family: 'unranked' | 'iron' | 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'vanquisher'
+  points: number
+  unit: 'RP' | 'DR'
+}
+
+export interface GgstSearchCharacter {
+  code: string
+  name: string
+  rank: GgstRank
+}
+
+export interface GgstSearch {
+  query: string
+  players: { id: string; name: string; characters: GgstSearchCharacter[] }[]
+}
+
+export interface GgstMatchup {
+  code: string
+  name: string
+  wins: number
+  games: number
+}
+
+export interface GgstMatch {
+  at: string | null
+  win: boolean
+  opponentId: string | null
+  opponentName: string
+  opponentPlatform: string | null
+  opponentCode: string | null
+  opponentCharacter: string
+  opponentRank: GgstRank
+  opponentLegend: boolean
+}
+
+export interface GgstCharacterStats {
+  code: string
+  name: string
+  rank: GgstRank
+  legend: boolean
+  characterRank: number | null
+  /** 레이팅 높은 몇 캐릭터만 받는다 (나머지는 null) */
+  detail: { wins: number; games: number; matchups: GgstMatchup[]; recent: GgstMatch[] } | null
+  detailFailed: boolean
+}
+
+export interface GgstProfile {
+  id: string
+  name: string
+  platform: string | null
+  status: string | null
+  globalRank: number | null
+  tags: string[]
+  weeks: number
+  wins: number
+  games: number
+  characters: GgstCharacterStats[]
+  checkedAt: string
 }
