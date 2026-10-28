@@ -11,7 +11,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +24,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.config.UserFacingException;
@@ -239,6 +245,114 @@ class GgstServiceTest {
 
         assertThatThrownBy(() -> service(false, 2, 100).search("x")).hasMessage(GgstService.DISABLED);
         assertThatThrownBy(() -> service(false, 2, 100).profile("1")).hasMessage(GgstService.DISABLED);
+        server.verify();
+    }
+
+    @Test
+    void keepsOneRowPerCharacterWhenPuddleFarmRepeatsIt() {
+        expect("/player/search?search_string=dup&exact=false", """
+                {"results":[
+                  {"id":"555","name":"Dup","rating":20000,"char_short":"SO","char_long":"Sol"},
+                  {"id":"555","name":"Dup","rating":24400,"char_short":"SO","char_long":"Sol"},
+                  {"id":"555","name":"Dup","rating":100,"char_short":"KY","char_long":"Ky"}
+                ]}""");
+        expect("/player/556", """
+                {"id":"556","name":"Dup","ratings":[
+                  {"rating":20000,"char_short":"SO","character":"Sol"},
+                  {"rating":24400,"char_short":"SO","character":"Sol"},
+                  {"rating":100,"char_short":"KY","character":"Ky"}
+                ]}""");
+        GgstService service = service(true, 0, 100);
+
+        GgstSearch.Player player = service.search("dup").players().getFirst();
+        GgstProfile profile = service.profile("556");
+
+        // 화면은 캐릭터 코드로 줄을 구분해서, 같은 코드가 두 번이면 한 줄이 사라지거나 겹친다
+        assertThat(player.characters()).extracting(GgstSearch.Character::code).containsExactly("SO", "KY");
+        assertThat(player.characters().getFirst().rank().points()).isEqualTo(24_400);
+        assertThat(profile.characters()).extracting(GgstProfile.CharacterStats::code).containsExactly("SO", "KY");
+        assertThat(profile.characters().getFirst().rank().points()).isEqualTo(24_400);
+    }
+
+    /** 응답을 늦게 주는 가짜 puddle.farm (그 사이 다른 요청이 같은 것을 묻는다) */
+    private static ResponseCreator slowly(String json) {
+        return request -> {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return withSuccess(json, MediaType.APPLICATION_JSON).createResponse(request);
+        };
+    }
+
+    private static <T> List<Object> together(int count, Supplier<T> call) throws Exception {
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Object>> futures = new ArrayList<>();
+            for (int i = 0; i < count; i++) {
+                futures.add(executor.submit(() -> {
+                    start.await();
+                    try {
+                        return (Object) call.get();
+                    } catch (RuntimeException e) {
+                        return e;
+                    }
+                }));
+            }
+            start.countDown();
+            List<Object> out = new ArrayList<>();
+            for (var future : futures) {
+                out.add(future.get());
+            }
+            return out;
+        }
+    }
+
+    @Test
+    void asksPuddleFarmOnceWhenManyOpenTheSamePlayerTogether() throws Exception {
+        // 플레이어 정보·상성·최근 경기를 한 번씩만 기대한다 (두 번 묻으면 실패)
+        server.expect(ExpectedCount.once(), requestTo(API + "/player/42")).andRespond(slowly("""
+                {"id":"42","name":"Popular","ratings":[{"rating":20000,"char_short":"SO","character":"Sol"}]}"""));
+        server.expect(ExpectedCount.once(), requestTo(API + "/matchups/42/SO/12")).andRespond(withSuccess("{\"matchups\":[]}", MediaType.APPLICATION_JSON));
+        server.expect(ExpectedCount.once(), requestTo(API + "/player/42/SO/history?count=3&offset=0"))
+                .andRespond(withSuccess("{\"history\":[]}", MediaType.APPLICATION_JSON));
+        server.expect(ExpectedCount.once(), requestTo(API + "/player/search?search_string=Popular&exact=false"))
+                .andRespond(slowly("{\"results\":[{\"id\":\"42\",\"name\":\"Popular\",\"rating\":20000,\"char_short\":\"SO\",\"char_long\":\"Sol\"}]}"));
+        GgstService service = service();
+
+        List<Object> profiles = together(12, () -> service.profile("42"));
+        List<Object> searches = together(12, () -> service.search("Popular"));
+
+        server.verify();
+        assertThat(profiles).allSatisfy(result -> assertThat(result).isInstanceOf(GgstProfile.class));
+        assertThat(profiles.stream().distinct()).hasSize(1);
+        assertThat(searches).allSatisfy(result -> assertThat(result).isInstanceOf(GgstSearch.class));
+        assertThat(searches.stream().distinct()).hasSize(1);
+    }
+
+    @Test
+    void sharesAFailureWithEveryoneWaitingAndTriesAgainLater() throws Exception {
+        server.expect(ExpectedCount.once(), requestTo(API + "/player/search?search_string=down&exact=false"))
+                .andRespond(request -> {
+                    try {
+                        Thread.sleep(300);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    return withServerError().createResponse(request);
+                });
+        GgstService service = service();
+
+        List<Object> results = together(8, () -> service.search("down"));
+
+        server.verify();
+        assertThat(results).allSatisfy(result -> assertThat(result).isInstanceOfSatisfying(UserFacingException.class,
+                e -> assertThat(e.getMessage()).isEqualTo(PuddleFarmClient.UNAVAILABLE)));
+        // 실패는 담아 두지 않는다: 다음 요청은 다시 묻는다
+        server.reset();
+        expect("/player/search?search_string=down&exact=false", "{\"results\":[]}");
+        assertThat(service.search("down").players()).isEmpty();
         server.verify();
     }
 

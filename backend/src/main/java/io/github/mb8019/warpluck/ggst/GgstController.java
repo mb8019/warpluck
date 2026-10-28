@@ -40,11 +40,21 @@ public class GgstController {
 
     @GetMapping("/players/{id}")
     public GgstProfile player(@PathVariable("id") String id, HttpServletRequest request) {
-        if (!id.matches("\\d{1,19}")) {
+        if (!id.matches("\\d{1,19}") || !fitsLong(id)) {
             throw new UserFacingException(HttpStatus.BAD_REQUEST, "플레이어 번호가 올바르지 않아요.");
         }
         limit(request);
         return service.profile(id);
+    }
+
+    /** puddle.farm의 플레이어 번호는 64비트 정수다 (그보다 크면 puddle.farm이 거절해서 "받지 못했어요"로 보이므로 미리 막는다) */
+    private static boolean fitsLong(String id) {
+        try {
+            Long.parseLong(id);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     private void limit(HttpServletRequest request) {

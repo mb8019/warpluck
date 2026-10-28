@@ -9,6 +9,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withNoContent;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.http.client.MockClientHttpRequest;
@@ -496,30 +498,64 @@ class CodeNotifierTest {
     }
 
     @Test
+    void doesNotCountARedirectAsSent() {
+        someCodes();
+        // 웹후크 주소가 옮겨졌다고 답하면(리다이렉트는 따라가지 않는다) 디스코드는 글을 받지 못한 것이다
+        server.expect(ExpectedCount.manyTimes(), requestTo(WEBHOOK))
+                .andRespond(withStatus(HttpStatus.MOVED_PERMANENTLY).header("Location", "https://discord.com/api/webhooks/123/SECRET-TOKEN-xyz"));
+
+        assertThat(notifier(WEBHOOK).notifyCodes()).isZero();
+        assertThat(notified.sent().notified()).isEmpty();
+    }
+
+    @Test
+    void showsBlueArchiveDeadlinesToTheMinuteEvenAtUtcMidnight() {
+        // 블아 쿠폰은 늘 분까지 아는 기한: 한국 시간 11월 9일 오전 8시 59분까지 (= UTC 11월 9일 0시)
+        RedeemCodes.Code coupon = new RedeemCodes.Code("MORNINGCOUPON", List.of("청휘석 100개"), "https://mcoupon.nexon.com/bluearchive",
+                Instant.parse("2026-11-09T00:00:00Z"), "https://forum.nexon.com/bluearchive/board_view?board=1039&thread=1");
+        when(coupons.codes()).thenReturn(list("bluearchive", List.of(coupon)));
+        expectPosts(1);
+        notifierAt("2026-11-01T00:00:00Z", null).notifyCodes();
+        server.verify();
+        assertThat(json(bodies.getFirst()).path("embeds").get(0).path("description").asString()).contains("11월 9일 오전 8:59까지");
+        server.reset();
+
+        // 마감 알림은 하루 전(11월 8일)에: 이틀 전(11월 7일)에는 보내지 않는다
+        assertThat(notifierAt("2026-11-07T00:00:00Z", null).notifyCodes()).isZero();
+        server.verify();
+        expectPosts(1);
+        assertThat(notifierAt("2026-11-08T00:00:00Z", null).notifyCodes()).isEqualTo(1);
+        server.verify();
+    }
+
+    @Test
     void findsTheLastDayLikeTheSite() {
         java.time.LocalDate oct29 = java.time.LocalDate.of(2026, 10, 29);
         // 날짜만 아는 목록: UTC 0시 → 전날
-        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-30T00:00:00Z"))).isEqualTo(oct29);
+        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-30T00:00:00Z"), false)).isEqualTo(oct29);
         // 시각이 있는 기한: 한국 시간으로 (자정에 끝나면 전날)
-        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-29T15:00:00Z"))).isEqualTo(oct29);
-        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-29T14:59:00Z"))).isEqualTo(oct29);
-        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-28T15:01:00Z"))).isEqualTo(oct29);
+        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-29T15:00:00Z"), false)).isEqualTo(oct29);
+        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-29T14:59:00Z"), false)).isEqualTo(oct29);
+        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-28T15:01:00Z"), false)).isEqualTo(oct29);
         Instant now = Instant.parse("2026-10-28T00:00:00Z");
         RedeemCodes.Code noExpiry = new RedeemCodes.Code("A", List.of(), null, null);
         RedeemCodes.Code twoDays = new RedeemCodes.Code("B", List.of(), null, Instant.parse("2026-10-30T15:00:00Z"));
         RedeemCodes.Code tomorrow = new RedeemCodes.Code("C", List.of(), null, Instant.parse("2026-10-29T15:00:00Z"));
         RedeemCodes.Code ended = new RedeemCodes.Code("D", List.of(), null, now);
-        assertThat(CodeNotifier.endsBy(noExpiry, oct29, now)).isFalse();
-        assertThat(CodeNotifier.endsBy(twoDays, oct29, now)).isFalse();
-        assertThat(CodeNotifier.endsBy(tomorrow, oct29, now)).isTrue();
-        assertThat(CodeNotifier.endsBy(ended, oct29, now)).isFalse();
+        assertThat(CodeNotifier.endsBy(noExpiry, false, oct29, now)).isFalse();
+        assertThat(CodeNotifier.endsBy(twoDays, false, oct29, now)).isFalse();
+        assertThat(CodeNotifier.endsBy(tomorrow, false, oct29, now)).isTrue();
+        assertThat(CodeNotifier.endsBy(ended, false, oct29, now)).isFalse();
     }
 
     @Test
     void formatsExpiryLikeTheSite() {
-        assertThat(CodeNotifier.expiry(Instant.parse("2026-11-09T15:00:00Z"))).isEqualTo("11월 9일 오후 11:59까지");
-        assertThat(CodeNotifier.expiry(Instant.parse("2026-03-24T02:00:00Z"))).isEqualTo("3월 24일 오전 10:59까지");
+        assertThat(CodeNotifier.expiry(Instant.parse("2026-11-09T15:00:00Z"), false)).isEqualTo("11월 9일 오후 11:59까지");
+        assertThat(CodeNotifier.expiry(Instant.parse("2026-03-24T02:00:00Z"), false)).isEqualTo("3월 24일 오전 10:59까지");
         // 날짜만 아는 목록(그날 끝 UTC 0시)은 그 날짜
-        assertThat(CodeNotifier.expiry(Instant.parse("2026-10-14T00:00:00Z"))).isEqualTo("10월 13일까지");
+        assertThat(CodeNotifier.expiry(Instant.parse("2026-10-14T00:00:00Z"), false)).isEqualTo("10월 13일까지");
+        // 블아 쿠폰처럼 분까지 아는 기한은 UTC 0시여도 시각까지
+        assertThat(CodeNotifier.expiry(Instant.parse("2026-10-14T00:00:00Z"), true)).isEqualTo("10월 14일 오전 8:59까지");
+        assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-14T00:00:00Z"), true)).isEqualTo(java.time.LocalDate.of(2026, 10, 14));
     }
 }

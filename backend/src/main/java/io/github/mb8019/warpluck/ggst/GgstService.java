@@ -12,11 +12,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -31,6 +35,7 @@ import tools.jackson.databind.JsonNode;
 /**
  * 길티기어 -Strive- 닉네임 검색과 전적. puddle.farm에서 받은 캐릭터별 레이팅, 최근 몇 주 상성, 최근 경기를 한 화면 분량으로 묶는다.
  * 같은 검색어·플레이어는 cacheFor 동안 다시 받지 않는다 (일부 캐릭터를 받지 못한 결과는 담아 두지 않는다).
+ * 같은 검색어·플레이어를 여러 명이 동시에 열면 puddle.farm에는 한 번만 묻고 그 결과를 같이 쓴다.
  */
 @Component
 public class GgstService {
@@ -52,6 +57,8 @@ public class GgstService {
     private final Clock clock;
     private final Cache<String, GgstSearch> searches;
     private final Cache<String, GgstProfile> profiles;
+    /** 지금 받는 중인 검색·플레이어 (같은 요청이 오면 이 결과를 같이 기다린다) */
+    private final Map<String, CompletableFuture<Object>> loading = new ConcurrentHashMap<>();
 
     @Autowired
     public GgstService(PuddleFarmClient client, GgstProperties properties) {
@@ -74,8 +81,17 @@ public class GgstService {
         if (cached != null) {
             return cached;
         }
+        return once("search:" + key, () -> {
+            GgstSearch result = load(query);
+            searches.put(key, result);
+            return result;
+        });
+    }
+
+    private GgstSearch load(String query) {
         JsonNode body = client.search(query);
-        Map<String, List<GgstSearch.Character>> characters = new LinkedHashMap<>();
+        // 플레이어 → 캐릭터 코드 → 캐릭터. 같은 줄이 두 번 오면 레이팅 높은 쪽 하나만 둔다
+        Map<String, Map<String, GgstSearch.Character>> characters = new LinkedHashMap<>();
         Map<String, String> names = new LinkedHashMap<>();
         if (body != null) {
             for (JsonNode row : body.path("results")) {
@@ -85,21 +101,20 @@ public class GgstService {
                     continue;
                 }
                 names.putIfAbsent(id, text(row.path("name")));
-                characters.computeIfAbsent(id, ignored -> new ArrayList<>())
-                        .add(new GgstSearch.Character(code, text(row.path("char_long")), GgstRank.of(row.path("rating").asLong(0))));
+                characters.computeIfAbsent(id, ignored -> new LinkedHashMap<>())
+                        .merge(code, new GgstSearch.Character(code, text(row.path("char_long")), GgstRank.of(row.path("rating").asLong(0))),
+                                (a, b) -> sortKey(a) <= sortKey(b) ? a : b);
             }
         }
         List<GgstSearch.Player> players = new ArrayList<>();
-        characters.forEach((id, list) -> {
-            List<GgstSearch.Character> sorted = list.stream().sorted(Comparator.comparing(GgstService::sortKey)).toList();
+        characters.forEach((id, byCode) -> {
+            List<GgstSearch.Character> sorted = byCode.values().stream().sorted(Comparator.comparing(GgstService::sortKey)).toList();
             players.add(new GgstSearch.Player(id, names.get(id), sorted));
         });
         // 이름이 검색어와 똑같은 플레이어 먼저, 그다음 가장 높은 캐릭터 레이팅 순
         players.sort(Comparator.<GgstSearch.Player, Boolean>comparing(player -> !player.name().equalsIgnoreCase(query))
                 .thenComparing(player -> sortKey(player.characters().getFirst())));
-        GgstSearch result = new GgstSearch(query, List.copyOf(players.subList(0, Math.min(players.size(), MAX_PLAYERS))));
-        searches.put(key, result);
-        return result;
+        return new GgstSearch(query, List.copyOf(players.subList(0, Math.min(players.size(), MAX_PLAYERS))));
     }
 
     /** 플레이어 한 명의 전적. id는 숫자만 (컨트롤러가 확인한다) */
@@ -109,20 +124,27 @@ public class GgstService {
         if (cached != null) {
             return cached;
         }
+        return once("player:" + id, () -> loadProfile(id));
+    }
+
+    private GgstProfile loadProfile(String id) {
         JsonNode player = client.player(id);
         if (player == null || id(player.path("id")) == null) {
             throw new UserFacingException(HttpStatus.NOT_FOUND, NOT_FOUND);
         }
         record Rated(String code, String name, long rating, boolean legend, Integer characterRank) {
         }
-        List<Rated> rated = new ArrayList<>();
+        // 같은 캐릭터가 두 번 오면 레이팅 높은 쪽 하나만 둔다 (화면에서 캐릭터 코드로 카드를 구분한다)
+        Map<String, Rated> byCode = new LinkedHashMap<>();
         for (JsonNode row : player.path("ratings")) {
             String code = code(row.path("char_short"));
             if (code != null) {
-                rated.add(new Rated(code, text(row.path("character")), row.path("rating").asLong(0),
-                        row.path("is_legend").asBoolean(false), positive(row.path("top_char").asInt(0))));
+                byCode.merge(code, new Rated(code, text(row.path("character")), row.path("rating").asLong(0),
+                        row.path("is_legend").asBoolean(false), positive(row.path("top_char").asInt(0))),
+                        (a, b) -> a.rating() >= b.rating() ? a : b);
             }
         }
+        List<Rated> rated = new ArrayList<>(byCode.values());
         rated.sort(Comparator.comparingLong(Rated::rating).reversed());
         List<Rated> detailed = rated.subList(0, Math.min(rated.size(), properties.detailCharacters()));
         Map<String, Future<GgstProfile.Detail>> details = new LinkedHashMap<>();
@@ -215,6 +237,36 @@ public class GgstService {
             }
         }
         return new GgstProfile.Detail(wins, games, List.copyOf(rows), List.copyOf(recent));
+    }
+
+    /**
+     * 같은 열쇠를 다른 요청이 지금 받고 있으면 그 결과(또는 오류)를 같이 쓴다. 아니면 직접 받는다.
+     * 끝나면 열쇠를 지우므로, 그 뒤 요청은 캐시나 새로 받기로 간다
+     */
+    @SuppressWarnings("unchecked")
+    private <T> T once(String key, Supplier<T> load) {
+        CompletableFuture<Object> mine = new CompletableFuture<>();
+        CompletableFuture<Object> running = loading.putIfAbsent(key, mine);
+        if (running != null) {
+            try {
+                return (T) running.join();
+            } catch (CompletionException e) {
+                if (e.getCause() instanceof RuntimeException cause) {
+                    throw cause;
+                }
+                throw e;
+            }
+        }
+        try {
+            T value = load.get();
+            mine.complete(value);
+            return value;
+        } catch (RuntimeException e) {
+            mine.completeExceptionally(e);
+            throw e;
+        } finally {
+            loading.remove(key, mine);
+        }
     }
 
     private void requireEnabled() {

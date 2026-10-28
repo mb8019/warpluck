@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.CronTask;
@@ -244,7 +245,7 @@ public class CodeNotifier implements SchedulingConfigurer {
             } else {
                 notified.add(slug, names, at);
                 // 이미 내일 안에 끝나는 새 코드는 이 알림(기한이 적혀 있다)으로 마감 알림을 대신한다
-                notified.remind(slug, codes.stream().filter(code -> endsBy(code, tomorrow, now)).map(RedeemCodes.Code::code).toList(), at);
+                notified.remind(slug, codes.stream().filter(code -> endsBy(code, precise(message.target()), tomorrow, now)).map(RedeemCodes.Code::code).toList(), at);
                 news += codes.size();
             }
         }
@@ -287,7 +288,7 @@ public class CodeNotifier implements SchedulingConfigurer {
             String key = NotifiedCodes.key(target.slug(), code.code());
             if (!sent.notified().contains(key)) {
                 news.add(code);
-            } else if (!sent.reminded().contains(key) && endsBy(code, tomorrow, now)) {
+            } else if (!sent.reminded().contains(key) && endsBy(code, precise(target), tomorrow, now)) {
                 soon.add(code);
             }
         }
@@ -300,19 +301,27 @@ public class CodeNotifier implements SchedulingConfigurer {
     }
 
     /** 아직 쓸 수 있고, 마지막 날(사이트·알림에 보이는 날짜)이 내일이나 그 전인지 */
-    static boolean endsBy(RedeemCodes.Code code, LocalDate tomorrow, Instant now) {
-        return code.expiresAt() != null && now.isBefore(code.expiresAt()) && !lastDay(code.expiresAt()).isAfter(tomorrow);
+    static boolean endsBy(RedeemCodes.Code code, boolean precise, LocalDate tomorrow, Instant now) {
+        return code.expiresAt() != null && now.isBefore(code.expiresAt()) && !lastDay(code.expiresAt(), precise).isAfter(tomorrow);
     }
 
     /** 마지막으로 쓸 수 있는 날 (expiry()가 보여 주는 날짜) */
-    static LocalDate lastDay(Instant expiresAt) {
+    static LocalDate lastDay(Instant expiresAt, boolean precise) {
         Instant last = expiresAt.minusMillis(1);
-        return dateOnly(expiresAt) ? last.atOffset(ZoneOffset.UTC).toLocalDate() : last.atZone(KST).toLocalDate();
+        return dateOnly(expiresAt, precise) ? last.atOffset(ZoneOffset.UTC).toLocalDate() : last.atZone(KST).toLocalDate();
     }
 
-    /** 날짜만 아는 목록의 기한 (그날 끝을 UTC 0시로 받은 값) */
-    private static boolean dateOnly(Instant expiresAt) {
-        return expiresAt.atOffset(ZoneOffset.UTC).toLocalTime().equals(LocalTime.MIDNIGHT);
+    /**
+     * 날짜만 아는 목록의 기한 (그날 끝을 UTC 0시로 받은 값). 블루 아카이브 쿠폰은 공지에서 늘 분까지 읽어서
+     * UTC 0시(한국 시간 오전 9시)에 끝나도 날짜만 아는 값으로 보지 않는다 (사이트 쿠폰 화면과 같다)
+     */
+    private static boolean dateOnly(Instant expiresAt, boolean precise) {
+        return !precise && expiresAt.atOffset(ZoneOffset.UTC).toLocalTime().equals(LocalTime.MIDNIGHT);
+    }
+
+    /** 기한을 늘 분까지 아는 목록인지 */
+    private static boolean precise(Target target) {
+        return BLUE_ARCHIVE.equals(target);
     }
 
     /**
@@ -408,7 +417,7 @@ public class CodeNotifier implements SchedulingConfigurer {
         }
         List<String> tail = new ArrayList<>();
         if (code.expiresAt() != null) {
-            tail.add(expiry(code.expiresAt()));
+            tail.add(expiry(code.expiresAt(), precise(target)));
         }
         if ("bluearchive".equals(target.slug())) {
             if (code.redeemUrl() != null) {
@@ -430,9 +439,9 @@ public class CodeNotifier implements SchedulingConfigurer {
      * "11월 9일 오후 11:59까지" (한국 시간). 날짜만 아는 목록(그날 끝 UTC 0시로 받은 값)은 "10월 13일까지"로,
      * 사이트 화면과 같은 날짜가 되게 1ms 앞을 쓴다
      */
-    static String expiry(Instant expiresAt) {
-        if (dateOnly(expiresAt)) {
-            return DAY.format(lastDay(expiresAt)) + "까지";
+    static String expiry(Instant expiresAt, boolean precise) {
+        if (dateOnly(expiresAt, precise)) {
+            return DAY.format(lastDay(expiresAt, precise)) + "까지";
         }
         return MINUTE.format(expiresAt.minusMillis(1).atZone(KST)) + "까지";
     }
@@ -447,13 +456,19 @@ public class CodeNotifier implements SchedulingConfigurer {
             // 길이를 정해서 한 번에 보낸다: 객체를 그대로 넘기면 JDK HTTP 클라이언트가 길이 없이(chunked) 보내서
             // 받는 쪽에 따라 빈 본문으로 읽힌다
             byte[] json = JsonMapper.shared().writeValueAsBytes(payload);
-            restClient.post()
+            HttpStatusCode status = restClient.post()
                     .uri(URI.create(properties.discordWebhookUrl().strip()))
                     .contentType(MediaType.APPLICATION_JSON)
                     .contentLength(json.length)
                     .body(json)
                     .retrieve()
-                    .toBodilessEntity();
+                    .toBodilessEntity()
+                    .getStatusCode();
+            // 리다이렉트(3xx)는 따라가지 않으므로 디스코드가 글을 받지 못한 것이다: 보낸 것으로 치지 않는다
+            if (!status.is2xxSuccessful()) {
+                log.warn("discord webhook refused the notification: {}", status.value());
+                return false;
+            }
             return true;
         } catch (RestClientResponseException e) {
             log.warn("discord webhook refused the notification: {}", e.getStatusCode().value());

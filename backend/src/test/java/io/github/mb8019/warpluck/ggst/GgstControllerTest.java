@@ -31,7 +31,8 @@ class GgstControllerTest {
         mockMvc.perform(get("/api/ggst/search"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("요청 값이 올바르지 않아요."));
-        for (String bad : new String[] {"abc", "12345678901234567890", "-1", "1e5"}) {
+        // 64비트 정수보다 큰 번호도 잘못된 번호 (puddle.farm이 거절해서 "받지 못했어요"로 보이지 않게)
+        for (String bad : new String[] {"abc", "12345678901234567890", "9223372036854775808", "-1", "1e5"}) {
             mockMvc.perform(get("/api/ggst/players/" + bad))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.detail").value("플레이어 번호가 올바르지 않아요."));
@@ -44,6 +45,8 @@ class GgstControllerTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.detail").value("지금은 길티기어 전적을 볼 수 없어요."));
         mockMvc.perform(get("/api/ggst/players/210806220014717141"))
+                .andExpect(status().isServiceUnavailable());
+        mockMvc.perform(get("/api/ggst/players/9223372036854775807"))
                 .andExpect(status().isServiceUnavailable());
     }
 }
