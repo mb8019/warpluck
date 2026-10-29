@@ -465,8 +465,9 @@ export default function App() {
   }
 
   const scoredPools = report?.pools.filter((pool) => pool.totalPulls > 0) ?? []
-  // 리딤코드·쿠폰 화면의 게임 탭에는 코드가 있는 게임만 둔다 (길티기어는 빠진다). 사이드바 드롭다운은 늘 모든 게임
-  const tabGames = page === 'codes' ? SITE_GAME_ORDER.filter((game) => hasPage(game, 'codes')) : SITE_GAME_ORDER
+  // 리딤코드·쿠폰과 가챠 기록 화면의 게임 탭에는 그 화면이 있는 게임만 둔다 (리딤코드에서는 길티기어, 가챠 기록에서는 블아·길티기어가 빠진다).
+  // 사이드바 드롭다운은 늘 모든 게임
+  const tabGames = page === 'codes' || page === 'records' ? SITE_GAME_ORDER.filter((game) => hasPage(game, page)) : SITE_GAME_ORDER
 
   return (
     <div className="shell">
