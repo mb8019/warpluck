@@ -216,6 +216,9 @@ class CodeNotifierTest {
         assertThat(CodeNotifier.roles("genshin=12345678901234567,starrail:12345678901234568\nzzz=<@&12345678901234569>,,wuwa=1"))
                 .isEqualTo(new CodeNotifier.Roles(java.util.Map.of(
                         "genshin", "12345678901234567", "starrail", "12345678901234568", "zzz", "12345678901234569"), 1));
+        // 림버스(유튜브 영상 알림) 역할도 같은 설정에 넣는다
+        assertThat(CodeNotifier.roles("limbus=<@&1489852486943506533>, LIMBUS = 1489852486943506534").ids())
+                .isEqualTo(java.util.Map.of("limbus", "1489852486943506534"));
 
         notifier(WEBHOOK, "wuwa=111111111111111111, " + WEBHOOK).announce();
 

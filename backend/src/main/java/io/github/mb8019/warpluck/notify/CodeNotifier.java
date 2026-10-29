@@ -1,6 +1,5 @@
 package io.github.mb8019.warpluck.notify;
 
-import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,8 +23,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.http.HttpStatusCode;
-import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
@@ -33,14 +30,11 @@ import org.springframework.scheduling.support.CronExpression;
 import org.springframework.scheduling.support.CronTrigger;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
 
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveCouponService;
 import io.github.mb8019.warpluck.codes.RedeemCodeService;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.game.Game;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 정한 때마다(기본 오전 9시부터 밤 11시까지 매시 정각) 다섯 게임의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서 디스코드 웹후크로 알린다.
@@ -99,13 +93,13 @@ public class CodeNotifier implements SchedulingConfigurer {
             Game.ZZZ, new Target("zzz", "젠레스 존 제로", "리딤코드", 0xd6ef4f),
             Game.WUTHERING_WAVES, new Target("wuwa", "명조", "리딤코드", 0x6ad3c6));
     private static final Target BLUE_ARCHIVE = new Target("bluearchive", "블루 아카이브", "쿠폰", 0x49c5ff);
-    /** 역할 설정에 쓰는 게임 이름 */
-    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive");
+    /** 역할 설정에 쓰는 게임 이름 (limbus는 유튜브 영상 알림이 쓴다) */
+    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "limbus");
 
     private final RedeemCodeService redeemCodes;
     private final BlueArchiveCouponService coupons;
     private final NotifiedCodes notified;
-    private final RestClient restClient;
+    private final DiscordWebhook webhook;
     private final CodeNotifyProperties properties;
     private final Clock clock;
     private final Duration pause;
@@ -122,7 +116,7 @@ public class CodeNotifier implements SchedulingConfigurer {
         this.redeemCodes = redeemCodes;
         this.coupons = coupons;
         this.notified = notified;
-        this.restClient = restClient;
+        this.webhook = new DiscordWebhook(restClient, properties.discordWebhookUrl());
         this.properties = properties;
         this.clock = clock;
         this.pause = pause;
@@ -193,8 +187,13 @@ public class CodeNotifier implements SchedulingConfigurer {
     }
 
     ZoneId zone() {
+        return zoneOf(properties.zone());
+    }
+
+    /** 시간대 설정. 잘못된 값이면 한국 시간 */
+    static ZoneId zoneOf(String setting) {
         try {
-            return ZoneId.of(properties.zone() == null ? "" : properties.zone().strip());
+            return ZoneId.of(setting == null ? "" : setting.strip());
         } catch (java.time.DateTimeException e) {
             return KST;
         }
@@ -231,7 +230,7 @@ public class CodeNotifier implements SchedulingConfigurer {
         int news = 0;
         int reminded = 0;
         for (int i = 0; i < messages.size(); i++) {
-            if ((i > 0 && !pause()) || !post(payload(messages.get(i)))) {
+            if ((i > 0 && !DiscordWebhook.pause(pause)) || !webhook.post(payload(messages.get(i)))) {
                 break;
             }
             Message message = messages.get(i);
@@ -253,20 +252,6 @@ public class CodeNotifier implements SchedulingConfigurer {
             log.info("discord code notification sent: {} new codes, {} ending soon", news, reminded);
         }
         return news + reminded;
-    }
-
-    /** 메시지 사이를 띄운다. 서버가 꺼지는 중이라 멈추라는 신호를 받으면 false (남은 코드는 다음에 보낸다) */
-    private boolean pause() {
-        if (pause.isZero()) {
-            return true;
-        }
-        try {
-            Thread.sleep(pause);
-            return true;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
     }
 
     /** 한 게임에서 알릴 코드 */
@@ -449,32 +434,5 @@ public class CodeNotifier implements SchedulingConfigurer {
     /** 디스코드 글 꾸밈 기호를 그대로 보이게 한다 (보상 이름은 바깥 목록에서 온 글이다) */
     static String escape(String text) {
         return text.replaceAll("[\\r\\n]+", " ").replaceAll("([\\\\*_~`|>\\[\\]()#])", "\\\\$1");
-    }
-
-    private boolean post(Map<String, Object> payload) {
-        try {
-            // 길이를 정해서 한 번에 보낸다: 객체를 그대로 넘기면 JDK HTTP 클라이언트가 길이 없이(chunked) 보내서
-            // 받는 쪽에 따라 빈 본문으로 읽힌다
-            byte[] json = JsonMapper.shared().writeValueAsBytes(payload);
-            HttpStatusCode status = restClient.post()
-                    .uri(URI.create(properties.discordWebhookUrl().strip()))
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .contentLength(json.length)
-                    .body(json)
-                    .retrieve()
-                    .toBodilessEntity()
-                    .getStatusCode();
-            // 리다이렉트(3xx)는 따라가지 않으므로 디스코드가 글을 받지 못한 것이다: 보낸 것으로 치지 않는다
-            if (!status.is2xxSuccessful()) {
-                log.warn("discord webhook refused the notification: {}", status.value());
-                return false;
-            }
-            return true;
-        } catch (RestClientResponseException e) {
-            log.warn("discord webhook refused the notification: {}", e.getStatusCode().value());
-        } catch (RestClientException | IllegalArgumentException e) {
-            log.warn("discord webhook unavailable: {}", e.getClass().getSimpleName());
-        }
-        return false;
     }
 }

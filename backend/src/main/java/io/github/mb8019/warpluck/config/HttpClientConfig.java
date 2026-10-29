@@ -13,6 +13,7 @@ import io.github.mb8019.warpluck.bluearchive.BlueArchiveProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
 import io.github.mb8019.warpluck.ggst.GgstProperties;
 import io.github.mb8019.warpluck.notify.CodeNotifyProperties;
+import io.github.mb8019.warpluck.notify.YoutubeNotifyProperties;
 
 @Configuration
 public class HttpClientConfig {
@@ -70,6 +71,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (new code notifications; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 림버스 컴퍼니 새 유튜브 영상 (채널 RSS) */
+    @Bean
+    RestClient youtubeRestClient(YoutubeNotifyProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (new video notifications; github.com/mb8019/devops)")
                 .build();
     }
 

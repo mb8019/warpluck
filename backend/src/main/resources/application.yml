@@ -161,6 +161,16 @@ warpluck:
     cron: ${WARPLUCK_NOTIFY_CRON:0 0 9-23 * * *}
     zone: Asia/Seoul
     timeout: 10s
+    # 림버스 컴퍼니 새 유튜브 영상(프로젝트문 공식 채널, 제목에 Limbus·림버스가 들어간 영상)도 같은 웹후크로 알린다.
+    # 역할은 discord-roles의 limbus=… 를 부른다. 기본 오전 9시부터 밤 11시까지 10분마다 확인
+    youtube:
+      enabled: ${WARPLUCK_LIMBUS_VIDEOS_ENABLED:true}
+      channel-id: UCpqyr6h4RCXCEswHlkSjykA
+      keywords: limbus,림버스
+      cron: ${WARPLUCK_LIMBUS_VIDEOS_CRON:0 */10 9-23 * * *}
+      feed-url: https://www.youtube.com/feeds/videos.xml
+      max-age: 3d
+      timeout: 10s
   enka:
     enabled: ${WARPLUCK_ENKA_ENABLED:true}
     base-url: https://enka.network
