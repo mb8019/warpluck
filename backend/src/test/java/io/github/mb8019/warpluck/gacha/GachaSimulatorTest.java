@@ -26,7 +26,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 샘플 기록이 실제 아이템을 쓰면서도 픽업 판정이 어긋나지 않는지, 그 아이템의 아이콘이 있는지 */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false"})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {"warpluck.ai.api-key=", "warpluck.limbus.enabled=false",
+        "warpluck.enka.enabled=false"})
 class GachaSimulatorTest {
 
     @Autowired

@@ -152,6 +152,18 @@ warpluck:
     detail-characters: 6
     upstream-per-minute: 120
     timeout: 8s
+  # 림버스 컴퍼니 소식 화면: 스팀 공지(제목·날짜)와 공식 유튜브(notify.youtube의 채널) 영상 설명의 일정을 30분마다 받아 둔다.
+  # 새 발푸르기스의 밤 공지는 디스코드(notify의 웹후크)로 한 번 알린다
+  limbus:
+    enabled: ${WARPLUCK_LIMBUS_ENABLED:true}
+    walpurgis-alerts: ${WARPLUCK_WALPURGIS_ALERTS_ENABLED:true}
+    steam-news-url: https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/
+    steam-image-url: https://clan.akamai.steamstatic.com/images/
+    app-id: 1973530
+    posts: 100
+    refresh: 30m
+    check-every: 5m
+    timeout: 10s
   # 새 리딤코드·쿠폰(나온 날)과 만료 하루 전 마감 임박을 디스코드 채널에 알린다. 웹후크 주소(비밀값)를 넣어야 켜진다.
   # cron은 확인하는 때 "초 분 시 일 월 요일" (기본 오전 9시부터 밤 11시까지 매시 정각, zone 기준)
   notify:

@@ -71,6 +71,13 @@
   --on-accent: #2a0606;
 }
 
+/* 림버스 컴퍼니: 버스 불빛 같은 호박색. 원신(옅은 금색)·길티기어(빨강)와 구분된다 */
+:root[data-game='limbus'] {
+  --accent: #f39a3d;
+  --accent-strong: #ec8516;
+  --on-accent: #2a1404;
+}
+
 /* 밝은 화면: html[data-theme]은 index.html·theme.ts가 OS 설정이나 오른쪽 위 버튼으로 정한다 */
 :root[data-theme='light'] {
   --bg: #f3efe5;
@@ -125,6 +132,12 @@
 :root[data-theme='light'][data-game='ggst'] {
   --accent: #b3202d;
   --accent-strong: #961a25;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='light'][data-game='limbus'] {
+  --accent: #9a4a00;
+  --accent-strong: #823e00;
   --on-accent: #ffffff;
 }
 
@@ -1261,8 +1274,9 @@ button.more {
   display: none;
 }
 
-/* 휴대폰: 게임 탭 네 개가 한 줄에 들어가게 줄임 이름을 쓴다 (붕괴: 스타레일 → 스타레일) */
-@media (max-width: 560px) {
+/* 휴대폰·태블릿: 게임 탭 일곱 개가 한 줄에 들어가게 줄임 이름을 쓴다 (붕괴: 스타레일 → 스타레일).
+   넓은 화면(1001px~)에서만 전체 이름을 쓴다 */
+@media (max-width: 1000px) {
   .name-full {
     display: none;
   }
@@ -1271,16 +1285,28 @@ button.more {
     display: inline;
     white-space: nowrap;
   }
+}
 
-  /* 게임 탭 여섯 개가 휴대폰 한 줄에 들어가게 좌우 여백을 줄인다 */
+@media (max-width: 560px) {
+  /* 게임 탭 일곱 개가 휴대폰 한 줄에 들어가게 탭 사이·좌우 여백과 글자를 줄인다 */
+  .game-switcher {
+    gap: 2px;
+  }
+
   .game-switcher .game-tab {
-    padding: 10px 7px;
+    padding: 10px 4px;
+    font-size: 1rem;
   }
 }
 
 @media (max-width: 380px) {
+  .game-switcher {
+    gap: 0;
+  }
+
   .game-switcher .game-tab {
-    padding: 10px 4px;
+    padding: 10px 3px;
+    font-size: 0.95rem;
   }
 
   .tab {
@@ -1291,8 +1317,8 @@ button.more {
 
 @media (max-width: 340px) {
   .game-switcher .game-tab {
-    padding: 10px 3px;
-    font-size: 0.95rem;
+    padding: 10px 2px;
+    font-size: 0.88rem;
   }
 }
 
@@ -2478,4 +2504,172 @@ button.small {
   .ggst-search-row .text-input {
     max-width: none;
   }
+}
+
+/* 림버스 컴퍼니: 최신 소식(공지·영상)과 발푸밤·일정 */
+.limbus {
+  display: grid;
+  gap: 16px;
+}
+
+.limbus .card h2 {
+  margin: 0 0 10px;
+}
+
+.limbus-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.limbus-item {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.limbus-item:first-child {
+  border-top: 0;
+}
+
+.limbus-item p {
+  margin: 0;
+}
+
+.limbus-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.limbus-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.limbus-tag.walpurgis {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.limbus-title {
+  display: block;
+  margin-top: 4px;
+  color: var(--text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+a.limbus-title:hover {
+  color: var(--accent);
+}
+
+.limbus-names {
+  margin: 6px 0 0;
+  padding-left: 1.1em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.limbus-subhead {
+  margin: 12px 0 0;
+  font-size: 0.95rem;
+}
+
+.limbus-videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.limbus-video {
+  display: grid;
+  gap: 4px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.limbus-video img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+.limbus-video-title {
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.limbus-video:hover .limbus-video-title {
+  color: var(--accent);
+}
+
+.limbus-video-date {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.walpurgis-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+  border-left: 4px solid var(--accent);
+}
+
+.walpurgis-banner:hover .walpurgis-banner-text {
+  color: var(--accent);
+}
+
+.walpurgis-when {
+  margin: 0;
+  font-weight: 700;
+}
+
+.walpurgis-image {
+  display: block;
+  margin-top: 14px;
+}
+
+.walpurgis-image img {
+  display: block;
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+.walpurgis-last {
+  margin: 10px 0 0;
+  font-weight: 700;
+}
+
+.walpurgis-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 12px 0 0;
+}
+
+.walpurgis-links a {
+  font-weight: 700;
 }

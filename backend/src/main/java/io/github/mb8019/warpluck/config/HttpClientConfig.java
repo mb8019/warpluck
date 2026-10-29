@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
 import io.github.mb8019.warpluck.ggst.GgstProperties;
+import io.github.mb8019.warpluck.limbus.LimbusProperties;
 import io.github.mb8019.warpluck.notify.CodeNotifyProperties;
 import io.github.mb8019.warpluck.notify.YoutubeNotifyProperties;
 
@@ -80,6 +81,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (new video notifications; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 림버스 컴퍼니 스팀 공지 (스팀 뉴스 API) */
+    @Bean
+    RestClient steamRestClient(LimbusProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (limbus company news; github.com/mb8019/devops)")
                 .build();
     }
 

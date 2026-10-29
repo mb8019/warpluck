@@ -38,8 +38,10 @@ public class YoutubeFeed {
 
     private static final String ATOM = "http://www.w3.org/2005/Atom";
     private static final String YT = "http://www.youtube.com/xml/schemas/2015";
+    private static final String MEDIA = "http://search.yahoo.com/mrss/";
     private static final Pattern VIDEO_ID = Pattern.compile("[A-Za-z0-9_-]{11}");
     static final int MAX_TITLE = 200;
+    static final int MAX_DESCRIPTION = 2000;
     static final int ATTEMPTS = 3;
     /** 다시 묻기 전에 기다리는 시간 */
     static final Duration RETRY_PAUSE = Duration.ofSeconds(3);
@@ -47,12 +49,18 @@ public class YoutubeFeed {
     /**
      * 영상 하나
      *
-     * @param shorts 쇼츠인지 (같은 영상을 일반 영상과 쇼츠로 같이 올리기도 한다)
+     * @param shorts      쇼츠인지 (같은 영상을 일반 영상과 쇼츠로 같이 올리기도 한다)
+     * @param description 영상 설명 (림버스 인격 영상은 첫 줄에 "2026.10.29 (KST) 신규 인격 특정 추출"처럼 날짜가 있다)
      */
-    record Video(String id, String title, Instant published, boolean shorts) {
+    public record Video(String id, String title, Instant published, boolean shorts, String description) {
 
-        String url() {
+        public String url() {
             return shorts ? "https://www.youtube.com/shorts/" + id : "https://www.youtube.com/watch?v=" + id;
+        }
+
+        /** 유튜브 썸네일 (영상 번호는 확인한 값이라 그대로 넣는다) */
+        public String thumbnail() {
+            return "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
         }
     }
 
@@ -72,7 +80,7 @@ public class YoutubeFeed {
     }
 
     /** 최근 영상 (최신 먼저). 몇 번 물어도 받지 못하면 비어 있다 (빈 목록과 다르다) */
-    Optional<List<Video>> videos(String channelId) {
+    public Optional<List<Video>> videos(String channelId) {
         URI uri = UriComponentsBuilder.fromUriString(properties.feedUrl().strip())
                 .queryParam("channel_id", channelId)
                 .build()
@@ -118,7 +126,7 @@ public class YoutubeFeed {
             if (title.length() > MAX_TITLE) {
                 title = title.substring(0, MAX_TITLE) + "…";
             }
-            videos.add(new Video(id, title, instant(text(entry, ATOM, "published")), shorts(entry)));
+            videos.add(new Video(id, title, instant(text(entry, ATOM, "published")), shorts(entry), description(entry)));
         }
         return List.copyOf(videos);
     }
@@ -141,6 +149,20 @@ public class YoutubeFeed {
         } catch (ParserConfigurationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** media:group 안의 영상 설명 (줄바꿈은 그대로, 너무 길면 자른다) */
+    private static String description(Element entry) {
+        for (Node child = entry.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element group && MEDIA.equals(group.getNamespaceURI()) && "group".equals(group.getLocalName())) {
+                String text = text(group, MEDIA, "description");
+                if (text != null) {
+                    String normalized = text.replace("\r\n", "\n").replace('\r', '\n');
+                    return normalized.length() > MAX_DESCRIPTION ? normalized.substring(0, MAX_DESCRIPTION) : normalized;
+                }
+            }
+        }
+        return "";
     }
 
     /** 바로 아래 자식의 글 (entry 안의 media:group 등 더 깊은 곳은 보지 않는다) */

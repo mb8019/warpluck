@@ -204,7 +204,17 @@ public class VideoNotifier implements SchedulingConfigurer {
     }
 
     private boolean matches(String normalizedTitle) {
+        return matches(normalizedTitle, keywords);
+    }
+
+    /** 제목(띄어쓰기를 뺀 소문자)에 낱말 하나라도 들어 있는지. 낱말이 없으면 모든 영상 */
+    static boolean matches(String normalizedTitle, List<String> keywords) {
         return keywords.isEmpty() || keywords.stream().anyMatch(normalizedTitle::contains);
+    }
+
+    /** 제목 비교용: 띄어쓰기를 빼고 소문자로 */
+    public static boolean titleMatches(String title, List<String> keywords) {
+        return matches(normalize(title), keywords);
     }
 
     /** 올라온 때를 모르면 알린다 (처음 켤 때 기억한 영상과 이미 알린 영상은 이미 빠졌다) */
@@ -214,7 +224,7 @@ public class VideoNotifier implements SchedulingConfigurer {
     }
 
     /** "limbus, 림버스" → [limbus, 림버스] (대소문자·띄어쓰기 무시) */
-    static List<String> keywords(String setting) {
+    public static List<String> keywords(String setting) {
         List<String> out = new ArrayList<>();
         for (String keyword : (setting == null ? "" : setting).split(",")) {
             String key = normalize(keyword);
@@ -225,7 +235,7 @@ public class VideoNotifier implements SchedulingConfigurer {
         return List.copyOf(out);
     }
 
-    private static String normalize(String text) {
+    public static String normalize(String text) {
         return text == null ? "" : text.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
     }
 

@@ -3,7 +3,7 @@
 export type GameSlug = 'genshin' | 'starrail' | 'zzz' | 'wuwa'
 
 /** 사이트의 게임 탭. 블루 아카이브는 기록 API가 없어서 기록을 불러오는 게임(GameSlug)과 따로 다룬다 */
-export type SiteGame = GameSlug | 'bluearchive' | 'ggst'
+export type SiteGame = GameSlug | 'bluearchive' | 'ggst' | 'limbus'
 
 export type Outcome = 'WON' | 'LOST' | 'GUARANTEED' | 'UNKNOWN' | 'NONE'
 
@@ -294,4 +294,58 @@ export interface GgstProfile {
   games: number
   characters: GgstCharacterStats[]
   checkedAt: string
+}
+
+/** 림버스 컴퍼니 소식 (스팀 공지 제목·날짜와 공식 유튜브 영상 설명에서 모은 것) */
+export type LimbusAnnouncementKind = 'walpurgis' | 'extraction' | 'update' | 'fix' | 'event' | 'video' | 'notice'
+
+export interface LimbusAnnouncement {
+  id: string
+  title: string
+  kind: LimbusAnnouncementKind
+  publishedAt: string
+  url: string
+  image: string | null
+}
+
+export interface LimbusVideo {
+  id: string
+  title: string
+  url: string
+  publishedAt: string | null
+  thumbnail: string
+}
+
+export type LimbusScheduleKind = 'walpurgis' | 'season' | 'identity' | 'ego' | 'extraction' | 'update' | 'event'
+
+export interface LimbusSchedule {
+  /** 한국 시간 날짜 (YYYY-MM-DD) */
+  date: string
+  /** 끝나는 때를 아는 경우 */
+  until: string | null
+  kind: LimbusScheduleKind
+  title: string
+  names: string[]
+  url: string
+}
+
+export interface LimbusWalpurgis {
+  number: number | null
+  /** 한국 시간 시작일 (YYYY-MM-DD). 끝나는 날은 공지 이미지에만 있어서 모른다 */
+  startDate: string | null
+  title: string
+  announcedAt: string | null
+  url: string | null
+  image: string | null
+  pv: string | null
+  names: string[]
+}
+
+export interface LimbusNews {
+  announcements: LimbusAnnouncement[]
+  videos: LimbusVideo[]
+  schedule: LimbusSchedule[]
+  walpurgis: LimbusWalpurgis | null
+  checkedAt: string | null
+  stale: boolean
 }

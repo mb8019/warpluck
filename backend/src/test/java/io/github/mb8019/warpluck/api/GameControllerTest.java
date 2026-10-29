@@ -50,7 +50,7 @@ import tools.jackson.databind.ObjectMapper;
 
 // API 키가 환경 변수에 있어도 테스트에서 실제 Claude를 부르지 않게 비운다.
 // 한 테스트에서 같은 계정을 여러 번 불러오므로 IP당 불러오기 제한은 넉넉히 둔다
-@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false", "warpluck.hoyo.requests-per-minute=100",
+@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.limbus.enabled=false", "warpluck.enka.enabled=false", "warpluck.hoyo.requests-per-minute=100",
         "warpluck.ai.requests-per-minute=100", "warpluck.codes.enabled=false"})
 @AutoConfigureMockMvc
 class GameControllerTest {

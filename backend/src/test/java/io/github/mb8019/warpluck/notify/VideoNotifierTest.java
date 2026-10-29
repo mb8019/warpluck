@@ -343,7 +343,8 @@ class VideoNotifierTest {
 
         assertThat(videos).extracting(YoutubeFeed.Video::id).containsExactly("jWYcZpYtdls", "Pj5pABr8u14", "LongTitle01");
         assertThat(videos.get(0)).isEqualTo(new YoutubeFeed.Video("jWYcZpYtdls", "LimbusCompany [000] 오트쿠튀르",
-                Instant.parse("2026-10-23T09:00:25Z"), false));
+                Instant.parse("2026-10-23T09:00:25Z"), false, "2026.10.29 (KST) 신규 인격 특정 추출"));
+        assertThat(videos.get(0).thumbnail()).isEqualTo("https://i.ytimg.com/vi/jWYcZpYtdls/hqdefault.jpg");
         assertThat(videos.get(0).url()).isEqualTo("https://www.youtube.com/watch?v=jWYcZpYtdls");
         assertThat(videos.get(1).shorts()).isTrue();
         assertThat(videos.get(1).published()).isNull();

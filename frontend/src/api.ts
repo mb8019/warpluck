@@ -7,6 +7,7 @@ import type {
   GameSlug,
   GeneratedComment,
   JobView,
+  LimbusNews,
   LuckSummary,
   PlayerView,
   RecruitmentLuck,
@@ -86,6 +87,9 @@ export const fetchCodes = (game: SiteGame) =>
   request<RedeemCodes>(game === 'bluearchive' ? '/api/bluearchive/codes' : `/api/games/${game}/codes`)
 
 export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures')
+
+/** 림버스 컴퍼니 소식 (서버가 30분마다 받아 둔 것) */
+export const fetchLimbusNews = (signal?: AbortSignal) => request<LimbusNews>('/api/limbus/news', { signal })
 
 /** 길티기어 닉네임 검색 (puddle.farm 자료) */
 export const searchGgst = (name: string, signal?: AbortSignal) =>

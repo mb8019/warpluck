@@ -12,7 +12,8 @@ import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.game.StandardPool.Match;
 
 /** application.yml의 상시 목록이 날짜·판정 불가 표시까지 제대로 읽히는지 */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false"})
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {"warpluck.ai.api-key=", "warpluck.limbus.enabled=false",
+        "warpluck.enka.enabled=false"})
 class ConfiguredGameDataTest {
 
     @Autowired

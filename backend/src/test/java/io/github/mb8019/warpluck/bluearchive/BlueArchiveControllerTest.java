@@ -13,7 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 // 쿠폰·미래시는 끄고(바깥 서버에 묻지 않는다) 응답 모양만 본다
-@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false", "warpluck.codes.enabled=false",
+@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.limbus.enabled=false", "warpluck.enka.enabled=false", "warpluck.codes.enabled=false",
         "warpluck.bluearchive.enabled=false"})
 @AutoConfigureMockMvc
 class BlueArchiveControllerTest {

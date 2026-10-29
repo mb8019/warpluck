@@ -11,7 +11,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
 // 전적 받기를 끄고(바깥 서버에 묻지 않는다) 입력 확인과 오류 문장만 본다
-@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false", "warpluck.codes.enabled=false",
+@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.limbus.enabled=false", "warpluck.enka.enabled=false", "warpluck.codes.enabled=false",
         "warpluck.bluearchive.enabled=false", "warpluck.ggst.enabled=false"})
 @AutoConfigureMockMvc
 class GgstControllerTest {

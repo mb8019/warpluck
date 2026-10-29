@@ -24,6 +24,7 @@ import { hasPage, PageNav, pageHash, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
 import { FuturesPanel } from './components/FuturesPanel'
 import { GgstPanel } from './components/GgstPanel'
+import { LimbusPanel } from './components/LimbusPanel'
 import { InputPanel } from './components/InputPanel'
 import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
@@ -482,7 +483,7 @@ export default function App() {
         <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
         <PageNav game={shown} current={page} className="site-nav" />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
-        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어</p>
+        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스</p>
       </aside>
 
       <div className="main-col">
@@ -534,11 +535,25 @@ export default function App() {
               <p className="lead">닉네임으로 찾으면 캐릭터별 랭크, 최근 승률과 상성, 최근 경기를 한 화면에 모아 보여 줘요.</p>
             </div>
           )}
+          {extra === 'limbus' && page === 'luck' && (
+            <div className="intro">
+              <h1>최신 소식</h1>
+              <p className="lead">림버스 컴퍼니 공식 공지와 공식 유튜브의 새 영상을 모았어요.</p>
+            </div>
+          )}
+          {extra === 'limbus' && page === 'futures' && (
+            <div className="intro">
+              <h1>발푸밤·일정</h1>
+              <p className="lead">발푸르기스의 밤 소식과 다가오는 신규 인격·E.G.O, 업데이트 날짜를 모았어요.</p>
+            </div>
+          )}
 
           <GameSwitcher games={games} order={tabGames} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
 
           {extra === 'ggst' ? (
             <GgstPanel />
+          ) : extra === 'limbus' ? (
+            <LimbusPanel page={page} />
           ) : blueArchive ? (
             <>
               {page === 'luck' && <RecruitmentCalculator />}
@@ -684,6 +699,11 @@ export default function App() {
                   이 공개 리플레이로 모은 자료를 받아서 보여 줘요. puddle.farm에서 프로필을 숨긴 플레이어는 새 기록이 모이지 않아요.
                 </p>
               </>
+            ) : extra === 'limbus' ? (
+              <p>
+                비공식 팬 사이트이며 Project Moon과 관련이 없어요. 공지는 스팀 뉴스에서, 영상과 신규 인격 일정은 공식 유튜브 채널에서
+                가져와요. 공지 이미지와 영상 썸네일의 저작권은 Project Moon에 있어요.
+              </p>
             ) : blueArchive ? (
               <>
                 <p>

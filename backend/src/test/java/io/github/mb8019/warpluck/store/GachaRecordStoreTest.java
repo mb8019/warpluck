@@ -18,7 +18,7 @@ import io.github.mb8019.warpluck.config.UserFacingException;
 import io.github.mb8019.warpluck.gacha.GachaRecord;
 import io.github.mb8019.warpluck.game.Game;
 
-@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.enka.enabled=false"})
+@SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.limbus.enabled=false", "warpluck.enka.enabled=false"})
 class GachaRecordStoreTest {
 
     @Autowired
