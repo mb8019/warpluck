@@ -283,7 +283,7 @@ UID만으로는 호요버스가 뽑기 기록을 주지 않아요. 그래서 저
 - 서버 설정 `WARPLUCK_DISCORD_WEBHOOK_URL`에 디스코드 웹후크 주소를 넣으면 켜져요 (디스코드 채널 설정 → 연동 → 웹후크 → 새 웹후크 → 주소 복사). 비우면 꺼져 있어요.
   - 웹후크 주소는 그 채널에 글을 쓸 수 있는 비밀값이라 `.env`나 Portainer 변수에만 넣고 커밋하지 않아요. 서버는 이 주소를 로그에 남기지 않아요 (오류도 상태 코드만).
   - `WARPLUCK_SITE_URL`을 넣으면 게임 이름이 사이트의 리딤코드 화면 링크가 돼요. 확인 시각은 `WARPLUCK_NOTIFY_CRON`("초 분 시 일 월 요일")으로 바꿔요. 아침에 한 번만 받으려면 `0 0 9 * * *`이에요 (그러면 새 코드는 다음 날 아침에 와요). 형식이 틀리면 서버는 그대로 켜지고 기본값을 써요.
-  - 켜졌는지는 백엔드 로그의 `discord code notifications on (...)` 한 줄로 확인할 수 있어요.
+  - 켜졌는지는 백엔드 로그(웹 서버 `warpluck`이 아니라 `backend` 컨테이너)의 `discord code notifications on (...)` 한 줄로 확인할 수 있어요. 대신 `discord notifications off: WARPLUCK_DISCORD_WEBHOOK_URL is not set`이 보이면 주소가 서버까지 오지 않은 거예요: Portainer 스택의 환경 변수에 넣고 다시 배포해요.
 - **게임별 역할 부르기**: `WARPLUCK_DISCORD_ROLES`에 게임마다 디스코드 역할 번호를 넣으면 그 게임 메시지 앞에서 역할을 불러요 (예: "@명조 명조 새 리딤코드가 나왔어요"). 역할을 받은 사람만 알림이 울려요.
   - 형식: `wuwa=123456789012345678,bluearchive=234567890123456789` (게임: `genshin`, `starrail`, `zzz`, `wuwa`, `bluearchive`, `limbus`(아래 유튜브 영상 알림)). 넣지 않은 게임은 부르지 않고 메시지만 보내요.
   - 역할 번호 찾기 (번호는 비밀값이 아니에요):

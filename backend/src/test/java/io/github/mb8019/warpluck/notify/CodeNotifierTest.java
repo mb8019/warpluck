@@ -227,6 +227,21 @@ class CodeNotifierTest {
     }
 
     @Test
+    void saysSoWhenTheWebhookIsNotSet(CapturedOutput output) {
+        notifier("").announce();
+        notifier(null).announce();
+
+        assertThat(output.getAll().split("discord notifications off: WARPLUCK_DISCORD_WEBHOOK_URL is not set", -1)).hasSize(3);
+
+        notifier(WEBHOOK).announce();
+        notifier("ftp://discord.test/x").announce();
+
+        // 웹후크를 넣었으면 (잘못 넣었어도) 빠졌다고 하지 않는다
+        assertThat(output.getAll().split("WARPLUCK_DISCORD_WEBHOOK_URL is not set", -1)).hasSize(3);
+        assertThat(output.getAll()).contains("discord code notifications on").contains("not an http(s) address");
+    }
+
+    @Test
     void sendsOnlyCodesThatAreNew() {
         someCodes();
         expectPosts(4);
