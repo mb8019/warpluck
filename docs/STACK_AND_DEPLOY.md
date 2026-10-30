@@ -167,6 +167,14 @@ HTTPS 없이 밖에서 바로 접속하면 기록 URL(authkey)이 그대로 오�
 sed -i "s|^WARPLUCK_PORT=.*|WARPLUCK_PORT=127.0.0.1:8000|" .env
 ```
 
+HTTPS 프록시가 **다른 기계**에 있으면(예: 친구의 Nginx Proxy Manager가 VM으로 보낼 때) 그 기계가 들어올 수 있게 8000번을 열어요. 프록시는 `http://<서버 IP>:8000`으로 보내면 돼요.
+
+```bash
+sed -i "s|^WARPLUCK_PORT=.*|WARPLUCK_PORT=8000|" .env
+```
+
+이때도 공유기에서 8000번을 인터넷에 바로 열지는 마세요. 인터넷에서는 HTTPS 프록시(443)로만 들어오게 해요.
+
 ### 5. 실제 접속 IP 전달 (`docker-compose.override.yml`)
 
 앞에 HTTPS 프록시를 두면, 그대로 두었을 때 모든 사용자가 프록시 IP 하나로 보여요. 그러면 요청 제한(IP당 분당 횟수)을 모두가 같이 써서 금방 막혀요.
@@ -177,8 +185,11 @@ cp deploy/docker-compose.override.example.yml docker-compose.override.yml
 ```
 
 - `docker compose`는 `docker-compose.override.yml`을 `docker-compose.yml`과 함께 자동으로 읽어요.
-- `deploy/nginx-realip.conf`는 Docker 네트워크 대역(`172.16.0.0/12`)과 `127.0.0.1`에서 온 `X-Forwarded-For`만 믿어요. 호스트의 프록시가 `127.0.0.1:8000`으로 보내면 nginx에는 Docker 게이트웨이 IP로 보이거든요.
-- 4번에서 8000번을 서버 안에서만 열었으니, 밖에서 이 헤더를 위조해 보낼 수는 없어요.
+- `deploy/nginx-realip.conf`는 사설 대역에서 온 `X-Forwarded-For`만 믿어요.
+  - Docker 네트워크(`172.16.0.0/12`)와 `127.0.0.1`: 같은 서버의 프록시가 `127.0.0.1:8000`으로 보내면 nginx에는 Docker 게이트웨이 IP로 보이거든요.
+  - 같은 네트워크(`10.0.0.0/8`, `192.168.0.0/16`)와 Tailscale 같은 사설 VPN(`100.64.0.0/10`): 다른 기계의 프록시가 보낼 때예요.
+- 인터넷에서 바로 온 요청은 공인 IP라서 이 헤더로 IP를 속일 수 없어요. 그래도 8000번은 인터넷에 열지 말고 프록시만 거치게 해요.
+- 이 파일이 바뀐 업데이트 뒤에는 `docker compose restart frontend`로 nginx가 다시 읽게 해요.
 - 백엔드 설정(환경 변수)이나 메모리 제한도 이 파일에 더하면 돼요 (10번 참고).
 
 ### 6. 실행
