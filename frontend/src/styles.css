@@ -476,6 +476,16 @@ pre {
   color: var(--text);
 }
 
+/* 입력 방법 탭의 줄임 이름 (휴대폰에서만 보인다) */
+.tab-short {
+  display: none;
+}
+
+/* 밝기 버튼의 해·달 그림 (휴대폰 머리글에서만 보인다) */
+.theme-icon {
+  display: none;
+}
+
 .tab.active {
   border-bottom-color: var(--text);
   color: var(--text);
@@ -1274,8 +1284,8 @@ button.more {
   display: none;
 }
 
-/* 휴대폰·태블릿: 게임 탭 일곱 개가 한 줄에 들어가게 줄임 이름을 쓴다 (붕괴: 스타레일 → 스타레일).
-   넓은 화면(1001px~)에서만 전체 이름을 쓴다 */
+/* 태블릿: 게임 탭 일곱 개가 한 줄에 들어가게 줄임 이름을 쓴다 (붕괴: 스타레일 → 스타레일).
+   넓은 화면(1001px~)에서만 전체 이름을 쓰고, 휴대폰(~560px)에서는 게임 탭 대신 머리글의 고르기 칸만 쓴다 */
 @media (max-width: 1000px) {
   .name-full {
     display: none;
@@ -1287,38 +1297,9 @@ button.more {
   }
 }
 
-@media (max-width: 560px) {
-  /* 게임 탭 일곱 개가 휴대폰 한 줄에 들어가게 탭 사이·좌우 여백과 글자를 줄인다 */
-  .game-switcher {
-    gap: 2px;
-  }
-
-  .game-switcher .game-tab {
-    padding: 10px 4px;
-    font-size: 1rem;
-  }
-}
-
 @media (max-width: 380px) {
-  .game-switcher {
-    gap: 0;
-  }
-
-  .game-switcher .game-tab {
-    padding: 10px 3px;
-    font-size: 0.95rem;
-  }
-
   .tab {
-    padding: 8px 9px;
     font-size: 0.9rem;
-  }
-}
-
-@media (max-width: 340px) {
-  .game-switcher .game-tab {
-    padding: 10px 2px;
-    font-size: 0.88rem;
   }
 }
 
@@ -1707,6 +1688,100 @@ button.more {
     order: 3;
     flex-basis: 100%;
     margin-left: 0;
+  }
+}
+
+/* 휴대폰 정리: 위쪽에 고르는 줄(메뉴·게임 탭·입력 탭)과 굵기가 다른 선이 겹겹이 쌓여 어수선해서 덜어 낸다.
+   - 게임은 머리글의 고르기 칸 하나로만 고른다 (본문 게임 탭은 숨긴다. 태블릿·PC에서는 그대로)
+   - 머리글 아래 겹줄과 칸 윗선을 가는 선 하나로, 밝기 버튼은 그림만
+   - 제목·설명·여백을 줄이고, 입력 방법 탭은 줄임 이름으로 한 줄에 다 보이게
+   - PC에서 쓰는 PowerShell 명령은 한 줄로 줄여 보인다 (복사는 명령 복사 버튼으로) */
+@media (max-width: 560px) {
+  .page {
+    padding-top: 16px;
+    gap: 16px;
+  }
+
+  .main-col .game-switcher {
+    display: none;
+  }
+
+  .sidebar {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .game-select select {
+    padding: 5px 8px;
+    font-size: 1rem;
+  }
+
+  .theme-toggle {
+    padding: 7px;
+    border-color: transparent;
+    line-height: 0;
+  }
+
+  .theme-icon {
+    display: block;
+  }
+
+  .theme-text,
+  .tab-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .intro {
+    padding-top: 0;
+  }
+
+  .intro h1 {
+    font-size: 1.5rem;
+  }
+
+  .lead {
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+
+  .card:not(.save-panel) {
+    border-top-width: 1px;
+  }
+
+  /* 탭을 같은 폭으로 나눠 한 줄에 (옆으로 밀리며 잘리지 않게) */
+  .tabs {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .tab {
+    position: relative;
+    padding: 9px 4px;
+    text-align: center;
+  }
+
+  .tab-short {
+    display: inline;
+  }
+
+  .command {
+    border-style: solid;
+    border-color: var(--border);
+  }
+
+  /* 옆으로 미는 칸은 키보드로 닿지 않아서, 한 줄로 자르고 … 로 끝낸다 (화면 낭독기에는 전체가 읽힌다) */
+  .command code {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    overflow-wrap: normal;
+    word-break: normal;
   }
 }
 
@@ -2633,6 +2708,7 @@ a.limbus-title:hover {
   font-weight: 700;
   text-decoration: none;
   border-left: 4px solid var(--accent);
+  padding-left: 12px;
 }
 
 .walpurgis-banner:hover .walpurgis-banner-text {

@@ -27,11 +27,12 @@ function storedAllHoyo(): boolean {
   }
 }
 
-const TABS: [Mode, string][] = [
-  ['url', 'URL로 불러오기'],
-  ['uid', 'UID로 보기'],
-  ['file', '파일 가져오기'],
-  ['demo', '샘플 체험'],
+/** [방법, 이름, 휴대폰에서 보이는 줄임 이름] */
+const TABS: [Mode, string, string][] = [
+  ['url', 'URL로 불러오기', 'URL'],
+  ['uid', 'UID로 보기', 'UID'],
+  ['file', '파일 가져오기', '파일'],
+  ['demo', '샘플 체험', '샘플'],
 ]
 
 export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLabel }: Props) {
@@ -96,7 +97,7 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
   return (
     <section className="card input-panel">
       <div className="tabs" role="tablist" aria-label="불러오는 방법">
-        {tabs.map(([value, label]) => (
+        {tabs.map(([value, label, short]) => (
           <button
             key={value}
             id={`tab-${value}`}
@@ -110,7 +111,11 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
               if (value !== 'file') setFile(null)
             }}
           >
-            {label}
+            {/* 휴대폰에서는 줄임 이름만 보인다. 전체 이름은 화면 밖에 두어 탭 이름(화면 낭독기)으로 남긴다 */}
+            <span className="tab-full">{label}</span>
+            <span className="tab-short" aria-hidden="true">
+              {short}
+            </span>
           </button>
         ))}
       </div>
