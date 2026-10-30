@@ -90,7 +90,8 @@ public class VideoNotifier implements SchedulingConfigurer {
     @EventListener(ApplicationReadyEvent.class)
     void announce() {
         if (enabled()) {
-            log.info("discord youtube notifications on ({} {}, {} role {})", cron(), zone(), SLUG, role == null ? "not set" : "set");
+            log.info("discord youtube notifications on ({} {}, {} role {}, {})", cron(), zone(), SLUG, role == null ? "not set" : "set",
+                    feed.usesApi() ? "youtube api" : "rss feed, no youtube api key");
         } else if (notify.enabled() && properties.enabled()) {
             log.warn("discord youtube notifications off: the channel id is not a youtube channel id");
         }

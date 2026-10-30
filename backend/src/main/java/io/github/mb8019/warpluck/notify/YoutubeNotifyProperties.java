@@ -15,6 +15,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param feedUrl   유튜브 채널 새 영상 목록(RSS) 주소. 여기에 ?channel_id=를 붙인다
  * @param maxAge    올라온 지 이보다 오래된 영상은 알리지 않는다 (서버가 오래 꺼져 있다 켜졌을 때 지난 영상을 몰아 보내지 않게)
  * @param timeout   목록 요청 제한 시간
+ * @param apiKey    YouTube Data API v3 키 (무료). 넣으면 RSS 대신 공식 API로 목록을 받는다 (RSS는 몇 시간씩 404를 주기도 한다).
+ *                  API가 실패하면 RSS로 한 번 더 해 본다. 비밀값이라 로그에 남기지 않는다
+ * @param apiUrl    YouTube Data API 주소 (시험용으로 바꿀 수 있다)
  */
 @ConfigurationProperties("warpluck.notify.youtube")
 public record YoutubeNotifyProperties(
@@ -24,5 +27,20 @@ public record YoutubeNotifyProperties(
         String cron,
         String feedUrl,
         Duration maxAge,
-        Duration timeout) {
+        Duration timeout,
+        String apiKey,
+        String apiUrl) {
+
+    /** 넣은 API 키 (앞뒤 공백 없이). 없으면 null */
+    String key() {
+        return apiKey == null || apiKey.isBlank() ? null : apiKey.strip();
+    }
+
+    /** 설정을 통째로 찍어도 API 키는 나오지 않게 한다 */
+    @Override
+    public String toString() {
+        return "YoutubeNotifyProperties[enabled=" + enabled + ", channelId=" + channelId + ", keywords=" + keywords + ", cron=" + cron
+                + ", feedUrl=" + feedUrl + ", maxAge=" + maxAge + ", timeout=" + timeout + ", apiKey=" + (key() == null ? "not set" : "set")
+                + ", apiUrl=" + apiUrl + "]";
+    }
 }

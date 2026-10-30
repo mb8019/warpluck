@@ -62,7 +62,7 @@ class LimbusNewsServiceTest {
 
     private LimbusNewsService service(Instant now, LimbusProperties properties) {
         YoutubeNotifyProperties youtubeProperties = new YoutubeNotifyProperties(true, CHANNEL, "limbus,림버스", null,
-                "https://youtube.test/feeds/videos.xml", Duration.ofDays(3), Duration.ofSeconds(1));
+                "https://youtube.test/feeds/videos.xml", Duration.ofDays(3), Duration.ofSeconds(1), null, null);
         return new LimbusNewsService(steamClient, youtube, youtubeProperties, properties, walpurgis, Clock.fixed(now, ZoneOffset.UTC));
     }
 
@@ -210,7 +210,7 @@ class LimbusNewsServiceTest {
 
     private LimbusNewsService service(Clock clock) {
         YoutubeNotifyProperties youtubeProperties = new YoutubeNotifyProperties(true, CHANNEL, "limbus,림버스", null,
-                "https://youtube.test/feeds/videos.xml", Duration.ofDays(3), Duration.ofSeconds(1));
+                "https://youtube.test/feeds/videos.xml", Duration.ofDays(3), Duration.ofSeconds(1), null, null);
         return new LimbusNewsService(steamClient, youtube, youtubeProperties, properties(true, true), walpurgis, clock);
     }
 

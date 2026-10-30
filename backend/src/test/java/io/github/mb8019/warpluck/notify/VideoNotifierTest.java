@@ -76,7 +76,7 @@ class VideoNotifierTest {
 
     private static YoutubeNotifyProperties properties(boolean enabled, String channel, String keywords, String cron) {
         return new YoutubeNotifyProperties(enabled, channel, keywords, cron, "https://youtube.test/feeds/videos.xml", Duration.ofDays(3),
-                Duration.ofSeconds(1));
+                Duration.ofSeconds(1), null, null);
     }
 
     private VideoNotifier notifier() {
@@ -423,7 +423,7 @@ class VideoNotifierTest {
         assertThat(notifier.cron()).isEqualTo(VideoNotifier.DEFAULT_CRON);
         assertThat(notifier.zone()).isEqualTo(ZoneId.of("Asia/Seoul"));
         notifier.announce();
-        assertThat(output.getAll()).contains("discord youtube notifications on (0 */10 9-23 * * * Asia/Seoul, limbus role set)");
+        assertThat(output.getAll()).contains("discord youtube notifications on (0 */10 9-23 * * * Asia/Seoul, limbus role set, rss feed, no youtube api key)");
 
         // 디스코드가 거절해도 주소는 남기지 않는다
         expectFeed(feed(OLD2));

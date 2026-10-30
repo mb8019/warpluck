@@ -39,6 +39,8 @@ services:
       # 림버스 컴퍼니 새 유튜브 영상도 같은 웹후크로 알린다 (역할은 WARPLUCK_DISCORD_ROLES의 limbus=…). 끄려면 false
       WARPLUCK_LIMBUS_VIDEOS_ENABLED: ${WARPLUCK_LIMBUS_VIDEOS_ENABLED:-true}
       WARPLUCK_LIMBUS_VIDEOS_CRON: ${WARPLUCK_LIMBUS_VIDEOS_CRON:-0 */10 9-23 * * *}
+      # 유튜브 영상 목록을 공식 API로 받을 때의 키 (비우면 RSS)
+      WARPLUCK_YOUTUBE_API_KEY: ${WARPLUCK_YOUTUBE_API_KEY:-}
       # 림버스 컴퍼니 소식 화면(스팀 공지·공식 유튜브)과 새 발푸르기스의 밤 디스코드 알림. 끄려면 false
       WARPLUCK_LIMBUS_ENABLED: ${WARPLUCK_LIMBUS_ENABLED:-true}
       WARPLUCK_WALPURGIS_ALERTS_ENABLED: ${WARPLUCK_WALPURGIS_ALERTS_ENABLED:-true}

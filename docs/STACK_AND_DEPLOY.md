@@ -111,6 +111,7 @@
 | `WARPLUCK_NOTIFY_CRON` | `0 0 9-23 * * *` | 확인 시각 (초 분 시 일 월 요일, 한국 시간). 기본은 오전 9시~밤 11시 매시 |
 | `WARPLUCK_LIMBUS_VIDEOS_ENABLED` | `true` | 림버스 컴퍼니 새 유튜브 영상을 같은 웹후크로 알릴지 (웹후크가 있어야 켜짐) |
 | `WARPLUCK_LIMBUS_VIDEOS_CRON` | `0 */10 9-23 * * *` | 유튜브 영상 확인 시각. 기본은 오전 9시~밤 11시 10분마다 |
+| `WARPLUCK_YOUTUBE_API_KEY` | (비어 있음) | YouTube Data API v3 키 (무료, 비밀값). 넣으면 영상 목록을 공식 API로 받고, 없거나 실패하면 RSS로 받아요. RSS는 몇 시간씩 404를 주기도 해서 권장해요 (README 참고) |
 | `WARPLUCK_LIMBUS_ENABLED` | `true` | 림버스 컴퍼니 소식 화면(스팀 공지·공식 유튜브를 30분마다 받아 둠) |
 | `WARPLUCK_WALPURGIS_ALERTS_ENABLED` | `true` | 새 발푸르기스의 밤 공지를 같은 웹후크로 한 번 알릴지 |
 
