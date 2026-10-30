@@ -58,6 +58,13 @@ main() {
         if ! git diff --quiet "$before" "$target" -- .env.example deploy/docker-compose.override.example.yml; then
             log "설정 예시(.env.example 또는 deploy/docker-compose.override.example.yml)가 바뀌었어요. 서버의 .env, docker-compose.override.yml에 더할 값이 있는지 확인해 주세요"
         fi
+        # 이 스크립트도 바뀌었으면 새 스크립트로 이어서 한다 (지금 도는 것은 받기 전 내용이라, 고친 검사·되돌리기를 쓰지 못한다).
+        # 잠금은 새 스크립트가 다시 잡는다
+        if ! git diff --quiet "$before" "$target" -- deploy/auto-update.sh; then
+            log "자동 업데이트 스크립트가 바뀌어서 새 스크립트로 이어서 해요"
+            exec 9>&-
+            exec "$repo/deploy/auto-update.sh"
+        fi
     else
         log "빌드 시작: $(git log -1 --format='%h %s' "$target")"
     fi
@@ -103,10 +110,12 @@ fail() {
     log "$3"
 }
 
-# 백엔드 health와 nginx 첫 화면이 모두 응답하면 정상
+# 백엔드 health와 nginx 첫 화면이 모두 응답하면 정상.
+# localhost가 아니라 127.0.0.1로 묻는다: IPv6를 켠 Docker에서는 컨테이너 안 localhost가 ::1로 풀리는데,
+# nginx는 IPv4(listen 80)만 듣고 busybox wget은 다른 주소로 다시 시도하지 않아서 늘 실패한다
 probe() {
-    docker compose exec -T backend curl -sf localhost:8080/actuator/health > /dev/null 2>&1 \
-        && docker compose exec -T frontend wget -qO /dev/null http://localhost/ > /dev/null 2>&1
+    docker compose exec -T backend curl -sf http://127.0.0.1:8080/actuator/health > /dev/null 2>&1 \
+        && docker compose exec -T frontend wget -qO /dev/null http://127.0.0.1/ > /dev/null 2>&1
 }
 
 # 3분 동안 5초마다 확인한다
