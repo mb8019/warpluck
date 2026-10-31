@@ -27,7 +27,7 @@ class MollulogFutureServiceTest {
     private static final String URL = "https://mollulog.test/futures.data";
     static final BlueArchiveProperties PROPERTIES = new BlueArchiveProperties(true, "https://forum.test", List.of("1039", "1018"),
             Duration.ofDays(60), Duration.ofDays(30), URL, Duration.ofMinutes(30), Duration.ofHours(1), Duration.ofMinutes(5),
-            Duration.ofSeconds(1));
+            Duration.ofSeconds(1), "https://images.test/students/collection/");
 
     /**
      * 몰루로그 미래시 데이터와 같은 모양(turbo-stream)의 작은 예 (test/resources/bluearchive/futures.data):

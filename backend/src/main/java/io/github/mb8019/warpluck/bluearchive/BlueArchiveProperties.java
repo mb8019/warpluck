@@ -18,6 +18,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param futuresRefresh  미래시를 다시 받는 간격
  * @param retryAfter      받지 못했을 때 다시 시도하기까지 기다리는 시간
  * @param timeout         요청 제한 시간
+ * @param studentImageUrl 함께 배포하는 아이콘에 아직 없는 새 학생의 그림을 받는 곳 (몰루로그가 미래시에 쓰는 학생 그림). 뒤에 "{번호}.webp"를 붙인다
  */
 @ConfigurationProperties("warpluck.bluearchive")
 public record BlueArchiveProperties(
@@ -30,5 +31,6 @@ public record BlueArchiveProperties(
         Duration refresh,
         Duration futuresRefresh,
         Duration retryAfter,
-        Duration timeout) {
+        Duration timeout,
+        String studentImageUrl) {
 }

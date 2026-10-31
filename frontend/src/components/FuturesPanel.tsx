@@ -186,6 +186,16 @@ interface ItemProps {
   icons: IconIndex | null
 }
 
+/**
+ * 학생 그림: 함께 배포하는 아이콘에 있으면 그것, 없는 새 학생이면 서버가 몰루로그에서 받아 둔 그림.
+ * 아이콘 목록을 받기 전에는 아무것도 묻지 않는다 (받고 나서 두 번 그리지 않게)
+ */
+function studentIcon(icons: IconIndex | null, studentId: string | null, student: string): string | null {
+  const bundled = iconUrl(icons, 'bluearchive', studentId, student)
+  if (bundled || !icons || !studentId || !/^\d{4,6}$/.test(studentId)) return bundled
+  return `/api/bluearchive/students/${studentId}.webp`
+}
+
 function FutureItem({ content, started, hidden, onReveal, icons }: ItemProps) {
   const type = (content.raidType && TYPE_LABEL[content.raidType]) || TYPE_LABEL[content.type] || '일정'
   const run = RUN_LABEL[content.runType]
@@ -218,7 +228,7 @@ function FutureItem({ content, started, hidden, onReveal, icons }: ItemProps) {
         <ul className="future-students" aria-label="픽업 학생">
           {pickups.map((r) => (
             <li key={`${r.type}-${r.student}`}>
-              <ItemIcon src={iconUrl(icons, 'bluearchive', r.studentId, r.student)} name={r.student} rarity="top" />
+              <ItemIcon src={studentIcon(icons, r.studentId, r.student)} name={r.student} rarity="top" />
               <span className="student-text">
                 <span className="student-name">{r.student}</span>
                 <span className={`recruit-type ${r.type}`}>{recruitmentLabel(r)}</span>
