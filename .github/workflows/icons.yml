@@ -1,0 +1,59 @@
+name: Icons
+
+# 화·목요일마다 캐릭터·무기 아이콘을 각 자료 저장소의 최신 커밋으로 다시 만들고(tools/icons/build_icons.py --latest),
+# 새 아이콘이나 그림 변경이 있을 때만 main에 넣는다. 자료 저장소에 다른 커밋만 생긴 경우는 넣지 않는다.
+# 아이콘이 사라지면(자료가 깨졌을 수 있다) 넣지 않고 실패한다.
+# 이 워크플로가 올린 커밋은 CI를 저절로 부르지 않아서 CI를 직접 돌린다 (그래야 이미지가 새로 나간다).
+# 서버의 자동 업데이트(deploy/auto-update.sh)는 main을 5분마다 보므로 따로 할 일이 없다.
+on:
+  schedule:
+    # 화·목 12:17 (한국 시간). GitHub 시간은 UTC
+    - cron: "17 3 * * 2,4"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: icons
+  cancel-in-progress: false
+
+jobs:
+  icons:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      # 지금 아이콘을 만든 것과 같은 Pillow라야 같은 그림이 같은 파일로 나온다 (버전이 다르면 모든 파일이 바뀐 것처럼 보인다)
+      - run: pip install --disable-pip-version-check pillow==12.3.0
+      - name: Rebuild icons from the latest sources
+        run: python3 tools/icons/build_icons.py --latest
+      - name: Check what changed
+        id: changes
+        run: python3 tools/icons/icon_changes.py
+      - name: Commit to main
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          SUMMARY: ${{ steps.changes.outputs.summary }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/public/icons
+          git commit -q -m "아이콘 자동 업데이트: ${SUMMARY}"
+          # 그사이 main이 바뀌었으면 그 위에 얹는다 (아이콘 폴더만 바꾸므로 부딪히지 않는다)
+          for attempt in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Run CI for the new commit
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref main

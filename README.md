@@ -19,7 +19,11 @@
 - 아이콘은 `frontend/public/icons/{게임}/{item_id}.webp`(128px)에 저장돼 있어요. 원신 API는 item_id를 비워 주므로 `index.json`의 이름표(한국어·영어, 띄어쓰기·대소문자 무시)로 찾아요.
 - 아이콘은 [genshin-optimizer](https://github.com/frzyc/genshin-optimizer)의 자료를 `tools/icons/build_icons.py`로 줄여서 만들어요. 이미지의 저작권은 HoYoverse에 있어요.
   - 스타레일은 genshin-optimizer 자료가 3.2(미미)에서 멈춰 있어요. 그래서 그 뒤 캐릭터·광추(히아킨, 파이논, 콜라보 캐릭터 등)는 [StarRailRes](https://github.com/Mar-7th/StarRailRes)의 아이콘으로 채워요.
-  - 새 캐릭터가 나오면 스크립트의 `SOURCE_COMMIT`·`STARRAIL_EXTRA_COMMIT`을 최신으로 바꾸고 `python3 tools/icons/build_icons.py`를 다시 실행하면 돼요 (git, Pillow 필요).
+  - **자동 업데이트:** GitHub Actions(`.github/workflows/icons.yml`)가 화·목요일 12:17(한국 시간)마다 모든 게임 아이콘을 각 자료 저장소의 최신 커밋으로 다시 만들어요(`build_icons.py --latest`).
+    - 새 아이콘이나 그림 변경이 있을 때만 main에 넣고("아이콘 자동 업데이트: 원신 +2" 같은 커밋), CI를 돌려 이미지도 새로 만들어요. 서버는 5분 안에 받아요.
+    - 자료 저장소에 다른 커밋만 생겼으면 아무것도 넣지 않아요. 아이콘이 사라지면 자료가 깨졌을 수 있어서 넣지 않고 실패해요(GitHub이 저장소 주인에게 메일로 알려요).
+    - Actions 탭의 Icons에서 "Run workflow"로 바로 돌릴 수도 있어요. 자료 저장소에 새 캐릭터가 아직 없으면 바뀌는 것도 없어요.
+  - 직접 만들 때는 `python3 tools/icons/build_icons.py --latest`(최신) 또는 `python3 tools/icons/build_icons.py`(스크립트에 적어 둔 커밋)를 실행해요 (git, Pillow 12.3.0 필요). `python3 tools/icons/icon_changes.py`가 무엇이 바뀌었는지 알려 줘요.
 - 명조 아이콘은 [wuthering-waves-assets](https://github.com/ryanbenson/wuthering-waves-assets)의 그림을 쓰고, id와 이름은 [WutheringWaves_Data](https://github.com/Arikatsu/WutheringWaves_Data)·[WutheringData](https://github.com/Dimbreath/WutheringData)의 게임 데이터로 맞춰요 (`python3 tools/icons/build_icons.py --games wuwa`). 이미지의 저작권은 Kuro Games에 있어요.
   - 3.x 신규 공명자 12명은 한국어·영어 이름 자료가 없어서 그림 파일 이름으로 직접 짝지어 뒀어요 (`WUWA_NEW_ROLES`).
   - 가장 최근 5성 무기 12개는 그림 자료가 아직 없어서 이름 첫 글자로 보여줘요.

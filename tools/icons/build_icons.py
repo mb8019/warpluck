@@ -16,9 +16,11 @@ WutheringWaves_Data(3.7), 한국어·영어 이름은 WutheringData(3.1까지)�
     python3 tools/icons/build_icons.py --source DIR --starrail-source DIR  # 이미 받아 둔 저장소를 쓴다
     python3 tools/icons/build_icons.py --games wuwa  # 명조만 다시 만든다
     python3 tools/icons/build_icons.py --games bluearchive  # 블루 아카이브만 다시 만든다 (새 학생이 나오면)
+    python3 tools/icons/build_icons.py --latest  # 적어 둔 커밋 대신 각 저장소의 최신 커밋으로 만든다
 
-필요한 것: git, Pillow(webp 지원). 새 캐릭터가 나오면 SOURCE_COMMIT·STARRAIL_EXTRA_COMMIT·WUWA_*_COMMIT을 최신 커밋으로
-바꾸고 다시 실행하면 된다.
+필요한 것: git, Pillow(webp 지원). 새 캐릭터가 나오면 --latest로 다시 실행하거나, SOURCE_COMMIT·STARRAIL_EXTRA_COMMIT·
+WUWA_*_COMMIT을 최신 커밋으로 바꾸고 다시 실행하면 된다. GitHub Actions(.github/workflows/icons.yml)가 화·목요일마다
+--latest로 다시 만들어서, 새 아이콘이 생겼을 때만 main에 넣는다.
 """
 from __future__ import annotations
 
@@ -104,10 +106,26 @@ def normalize(name: str) -> str:
     return "".join(ch for ch in text if unicodedata.category(ch)[0] in "LN")
 
 
+# --latest면 적어 둔 커밋 대신 각 저장소의 지금 HEAD를 쓴다 (한 번 실행하는 동안은 같은 커밋)
+LATEST = False
+_heads: dict[str, str] = {}
+
+
+def commit_of(repo: str, pinned: str) -> str:
+    if not LATEST:
+        return pinned
+    if repo not in _heads:
+        output = subprocess.run(["git", "ls-remote", repo, "HEAD"], check=True, capture_output=True, text=True).stdout.split()
+        if not output or len(output[0]) != 40:
+            raise SystemExit(f"{repo}: HEAD 커밋을 알 수 없어요")
+        _heads[repo] = output[0]
+    return _heads[repo]
+
+
 def checkout(repo: str, commit: str, sparse: list[str], target: Path) -> None:
     subprocess.run(["git", "clone", "--filter=blob:none", "--no-checkout", repo, str(target)], check=True)
     subprocess.run(["git", "-C", str(target), "sparse-checkout", "set", "--no-cone", *sparse], check=True)
-    subprocess.run(["git", "-C", str(target), "checkout", commit], check=True)
+    subprocess.run(["git", "-C", str(target), "-c", "advice.detachedHead=false", "checkout", commit], check=True)
 
 
 def load(path: Path) -> dict:
@@ -310,18 +328,21 @@ def main() -> None:
     parser.add_argument("--source", type=Path, help="이미 받아 둔 genshin-optimizer 저장소")
     parser.add_argument("--starrail-source", type=Path, help="이미 받아 둔 StarRailRes 저장소")
     parser.add_argument("--games", default="genshin,starrail,zzz,wuwa,bluearchive", help="만들 게임 (쉼표로 구분)")
+    parser.add_argument("--latest", action="store_true", help="적어 둔 커밋 대신 각 저장소의 최신 커밋을 쓴다")
     args = parser.parse_args()
+    global LATEST
+    LATEST = args.latest
     games = set(args.games.split(","))
     with tempfile.TemporaryDirectory() as temp:
         if games & {"genshin", "starrail", "zzz"}:
             source = args.source
             if not source:
                 source = Path(temp) / "genshin-optimizer"
-                checkout(SOURCE_REPO, SOURCE_COMMIT, SPARSE, source)
+                checkout(SOURCE_REPO, commit_of(SOURCE_REPO, SOURCE_COMMIT), SPARSE, source)
             starrail = args.starrail_source
             if not starrail:
                 starrail = Path(temp) / "StarRailRes"
-                checkout(STARRAIL_EXTRA_REPO, STARRAIL_EXTRA_COMMIT, STARRAIL_EXTRA_SPARSE, starrail)
+                checkout(STARRAIL_EXTRA_REPO, commit_of(STARRAIL_EXTRA_REPO, STARRAIL_EXTRA_COMMIT), STARRAIL_EXTRA_SPARSE, starrail)
             build(source, starrail, games)
         if "wuwa" in games:
             folders = {}
@@ -329,18 +350,18 @@ def main() -> None:
                                                ("text", WUWA_TEXT_REPO, WUWA_TEXT_COMMIT, WUWA_TEXT_SPARSE),
                                                ("images", WUWA_IMAGE_REPO, WUWA_IMAGE_COMMIT, WUWA_IMAGE_SPARSE)):
                 folders[name] = Path(temp) / f"wuwa-{name}"
-                checkout(repo, commit, sparse, folders[name])
+                checkout(repo, commit_of(repo, commit), sparse, folders[name])
             write("wuwa", collect_wuwa(folders["data"], folders["text"], folders["images"]),
-                  [f"{repo}/tree/{commit}" for repo, commit in ((WUWA_IMAGE_REPO, WUWA_IMAGE_COMMIT),
-                                                                (WUWA_DATA_REPO, WUWA_DATA_COMMIT),
-                                                                (WUWA_TEXT_REPO, WUWA_TEXT_COMMIT))])
+                  [f"{repo}/tree/{commit_of(repo, commit)}" for repo, commit in ((WUWA_IMAGE_REPO, WUWA_IMAGE_COMMIT),
+                                                                                 (WUWA_DATA_REPO, WUWA_DATA_COMMIT),
+                                                                                 (WUWA_TEXT_REPO, WUWA_TEXT_COMMIT))])
         if "bluearchive" in games:
-            write("bluearchive", collect_bluearchive(Path(temp) / "bluearchive"),
-                  [f"{BLUEARCHIVE_SITE} ({time.strftime('%Y-%m-%d')})"])
+            # 출처에 날짜를 넣지 않는다: 같은 학생 목록이면 index.json이 그대로라서 자동 업데이트가 헛커밋을 만들지 않는다
+            write("bluearchive", collect_bluearchive(Path(temp) / "bluearchive"), [f"{BLUEARCHIVE_SITE}/data/kr/students.min.json"])
 
 
 def build(source: Path, starrail: Path, games: set[str]) -> None:
-    main_source = f"{SOURCE_REPO}/tree/{SOURCE_COMMIT}"
+    main_source = f"{SOURCE_REPO}/tree/{commit_of(SOURCE_REPO, SOURCE_COMMIT)}"
     for game, items in collect(source).items():
         if game not in games:
             continue
@@ -349,7 +370,7 @@ def build(source: Path, starrail: Path, games: set[str]) -> None:
             extra = collect_starrail_extra(starrail, {item["id"] for item in items})
             print(f"starrail: {len(extra)} icons added from StarRailRes", file=sys.stderr)
             items = items + extra
-            sources.append(f"{STARRAIL_EXTRA_REPO}/tree/{STARRAIL_EXTRA_COMMIT}")
+            sources.append(f"{STARRAIL_EXTRA_REPO}/tree/{commit_of(STARRAIL_EXTRA_REPO, STARRAIL_EXTRA_COMMIT)}")
         write(game, items, sources)
 
 
