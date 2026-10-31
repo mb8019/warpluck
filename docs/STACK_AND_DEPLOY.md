@@ -276,6 +276,38 @@ docker compose start backend
 - 새 서버로 옮길 때는 6번까지 마친 뒤 복구하면 돼요. `.env`의 `POSTGRES_PASSWORD`는 새로 정해도 괜찮아요.
 - `docker compose down -v`는 볼륨까지 지우니 쓰지 마세요. 그냥 끌 때는 `docker compose down`이에요.
 
+#### 매일 자동 백업 (권장)
+
+`deploy/backup.sh`가 위 백업 명령을 돌려서 `~/warpluck-backups/warpluck-YYYY-MM-DD.sql.gz`를 만들고, 최근 14개만 남겨요.
+
+```bash
+cd warpluck
+./deploy/backup.sh               # 한 번 직접 돌려 보기: "백업 완료"가 나오면 정상
+# 매일 새벽 4시 17분(한국 시간)에 돌린다. 서버 시간대가 UTC면 19시 17분이다 (date 로 확인)
+(crontab -l 2>/dev/null; echo "17 19 * * * $PWD/deploy/backup.sh >> $HOME/warpluck-backup.log 2>&1") | crontab -
+```
+
+- 덤프가 끝까지 만들어졌는지 확인한 뒤에만 그날 파일을 바꿔요. 실패하면 예전 백업은 그대로 두고 `~/warpluck-backup.log`에 남겨요.
+- 저장한 UID 기록이 들어 있어서 백업 폴더와 파일은 그 계정만 읽을 수 있어요.
+- 보관 개수는 `WARPLUCK_BACKUP_KEEP`, 폴더는 `WARPLUCK_BACKUP_DIR`로 바꿔요.
+- 같은 서버 안에만 있으면 서버 디스크가 망가질 때 같이 사라져요. 가끔 다른 컴퓨터로 복사해 두면 더 안전해요 (`scp 계정@서버:~/warpluck-backups/warpluck-YYYY-MM-DD.sql.gz .`).
+
+#### 다른 서버에서 UID 기록만 옮겨 오기
+
+이미 돌고 있는 새 서버로 예전 서버(예: NAS)의 저장 기록을 합칠 때예요. 계정(`player`)과 기록(`gacha_record`)만 옮기고, 디스코드 알림 기록은 옮기지 않아요. 알림 기록까지 덮어쓰면 새 서버가 이미 보낸 코드를 다시 보내요.
+
+```bash
+# 예전 서버: db 컨테이너 이름은 docker ps 로 확인 (예: warpluck-db-1)
+docker exec warpluck-db-1 pg_dump --data-only --inserts --rows-per-insert=500 --on-conflict-do-nothing \
+  -t player -t gacha_record -U warpluck warpluck | gzip > warpluck-uids.sql.gz
+
+# 새 서버: 파일을 옮겨 온 뒤 한 번에(-1) 넣는다
+gunzip -c warpluck-uids.sql.gz | docker compose exec -T db psql -q -1 -U warpluck -d warpluck -v ON_ERROR_STOP=1
+```
+
+- 같은 계정이 양쪽에 있으면 새 서버의 계정 정보가 남고, 새 서버에 없는 예전 기록만 더해져요.
+- 두 번 넣어도 같은 기록이 겹치지 않아요.
+
 ### 10. 상태 확인과 로그
 
 ```bash
