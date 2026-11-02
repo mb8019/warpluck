@@ -196,7 +196,10 @@ class BroadcastServiceTest {
         BroadcastList genshin = service.list("genshin");
         assertThat(genshin.stale()).isTrue();
         assertThat(genshin.broadcasts()).extracting(Broadcast::id).containsExactly("genshin-7.2", "genshin-7.1");
-        assertThat(genshin.checkedAt()).isEqualTo(now);
+        // 확인 시각은 마지막으로 받은 때, 블아는 이번에 새로 받았다
+        assertThat(genshin.checkedAt()).isEqualTo(NOW);
+        assertThat(service.list("bluearchive").checkedAt()).isEqualTo(now);
+        assertThat(service.list("bluearchive").stale()).isFalse();
 
         // 5분 뒤에 다시 해 본다 (그 전에는 묻지 않는다)
         long before = count("hoyolab.test");
@@ -220,7 +223,11 @@ class BroadcastServiceTest {
         assertThat(ba.stale()).isTrue();
         assertThat(ba.broadcasts()).filteredOn(b -> "jp".equals(b.region())).hasSize(4);
         assertThat(ba.broadcasts()).filteredOn(b -> "kr".equals(b.region())).hasSize(2);
-        assertThat(service.list("genshin").stale()).isTrue();
+        // 블아 확인 시각은 한섭·일섭 중 오래된 쪽 (일섭은 처음 받은 때)
+        assertThat(ba.checkedAt()).isEqualTo(NOW);
+        // 다른 게임은 일섭 실패와 상관없다
+        assertThat(service.list("genshin").stale()).isFalse();
+        assertThat(service.list("genshin").checkedAt()).isEqualTo(now);
     }
 
     @Test
@@ -241,12 +248,27 @@ class BroadcastServiceTest {
 
     @Test
     void checksMoreOftenRightBeforeABroadcast() {
-        // 블아 5주년 1일차(11월 7일 03:00 UTC) 50분 전: 5분마다 다시 받는다 (연기 공지를 놓치지 않게)
+        // 블아 5주년 1일차(11월 7일 03:00 UTC) 50분 전: 그 방송의 출처(블아 한섭)만 5분마다 다시 받는다 (연기 공지를 놓치지 않게)
         now = Instant.parse("2026-11-07T02:10:00Z");
         BroadcastService service = service(true, true);
         service.tick();
         long lists = count("hoyolab.test/community/post/wapi/getNewsList");
+        long boards = count("forum.test/api/v1/board/");
+        long jp = count("yostar.test/");
+        now = Instant.parse("2026-11-07T02:14:00Z");
+        service.tick();
+        assertThat(count("forum.test/api/v1/board/")).isEqualTo(boards);
         now = Instant.parse("2026-11-07T02:15:00Z");
+        service.tick();
+        assertThat(count("forum.test/api/v1/board/")).isEqualTo(boards * 2);
+        // 일섭은 곧 할 방송이 없어서 다시 받지 않는다
+        assertThat(count("yostar.test/")).isEqualTo(jp);
+        // 원신·스타레일·젠레스는 30분 간격 그대로
+        assertThat(count("hoyolab.test/community/post/wapi/getNewsList")).isEqualTo(lists);
+        // 블아 확인 시각은 한섭·일섭 중 오래된 쪽 (일섭은 02:10에 받은 그대로)
+        assertThat(service.list("bluearchive").checkedAt()).isEqualTo(Instant.parse("2026-11-07T02:10:00Z"));
+        assertThat(service.list("genshin").checkedAt()).isEqualTo(Instant.parse("2026-11-07T02:10:00Z"));
+        now = Instant.parse("2026-11-07T02:40:00Z");
         service.tick();
         assertThat(count("hoyolab.test/community/post/wapi/getNewsList")).isEqualTo(lists * 2);
 

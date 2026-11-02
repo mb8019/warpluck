@@ -7,11 +7,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -58,8 +61,16 @@ public class BroadcastService implements SchedulingConfigurer {
     private static final String BA_KR = "bluearchive-kr";
     private static final String BA_JP = "bluearchive-jp";
 
-    /** 받아 둔 것. 통째로 바꿔 끼운다 */
-    private record State(Map<String, List<Broadcast>> byGame, Instant checkedAt, Instant attemptedAt, boolean stale) {
+    /**
+     * 받아 둔 것. 통째로 바꿔 끼운다. 열쇠(출처)는 genshin, starrail, zzz, bluearchive-kr, bluearchive-jp
+     *
+     * @param checked     출처마다 마지막으로 받은 때
+     * @param fullAt      모든 출처를 마지막으로 받아 본 때 (refresh 간격의 기준)
+     * @param attemptedAt 마지막으로 받아 본 때 (일부만 받은 것 포함, retryAfter의 기준)
+     * @param failed      최근에 받지 못한 출처 (retryAfter 뒤에 그 출처만 다시 받는다)
+     */
+    private record State(Map<String, List<Broadcast>> byGame, Map<String, Instant> checked, Instant fullAt, Instant attemptedAt,
+            Set<String> failed) {
     }
 
     /** 넥슨 포럼 목록의 공지 한 줄 */
@@ -70,7 +81,7 @@ public class BroadcastService implements SchedulingConfigurer {
     private final BroadcastProperties properties;
     private final BroadcastNotifier notifier;
     private final Clock clock;
-    private volatile State state = new State(Map.of(), null, null, false);
+    private volatile State state = new State(Map.of(), Map.of(), null, null, Set.of());
     /** HoYoLAB 공지 번호 → 본문에서 찾은 방송 주소 ("" = 찾지 못함) */
     private final Map<String, String> watchUrls = new ConcurrentHashMap<>();
     /** 넥슨 포럼 "공지 번호:고친 시각" → 읽은 방송 */
@@ -109,71 +120,94 @@ public class BroadcastService implements SchedulingConfigurer {
             return;
         }
         Instant now = clock.instant();
-        if (refreshDue(state, now)) {
-            refresh(now);
+        Set<String> due = dueSources(state, now);
+        if (!due.isEmpty()) {
+            refresh(now, due);
         }
         if (properties.alerts()) {
             notifier.announce(all(), properties.alertWindow());
         }
     }
 
-    private boolean refreshDue(State current, Instant now) {
-        if (current.attemptedAt() == null) {
-            return true;
+    /** 받는 출처 (일섭은 주소가 있을 때만) */
+    private List<String> sources() {
+        List<String> out = new ArrayList<>(List.of("genshin", "starrail", "zzz", BA_KR));
+        if (base(properties.yostarUrl()) != null) {
+            out.add(BA_JP);
         }
-        if (current.checkedAt() == null || current.stale()) {
-            return !now.isBefore(current.attemptedAt().plus(properties.retryAfter()));
-        }
-        boolean soon = current.byGame().values().stream().flatMap(List::stream)
-                .anyMatch(b -> b.startsAt() != null && b.startsAt().isAfter(now) && !b.startsAt().isAfter(now.plus(SOON)));
-        Duration every = soon ? properties.retryAfter() : properties.refresh();
-        return !now.isBefore(current.checkedAt().plus(every));
+        return out;
     }
 
-    void refresh(Instant now) {
+    /**
+     * 지금 받을 출처. refresh 간격마다 모두 받고, 그 사이에는 retryAfter마다 받지 못한 출처와
+     * 방송이 한 시간 안으로 다가온 출처만 받는다 (연기 공지를 놓치지 않게. 다른 게임까지 자주 받지 않는다)
+     */
+    private Set<String> dueSources(State current, Instant now) {
+        if (current.fullAt() == null || !now.isBefore(current.fullAt().plus(properties.refresh()))) {
+            // 처음, 또는 refresh 간격이 지났다. 아무것도 받지 못했으면 retryAfter 뒤에 다시
+            boolean nothingYet = current.checked().isEmpty() && current.attemptedAt() != null;
+            if (nothingYet && now.isBefore(current.attemptedAt().plus(properties.retryAfter()))) {
+                return Set.of();
+            }
+            return new LinkedHashSet<>(sources());
+        }
+        if (now.isBefore(current.attemptedAt().plus(properties.retryAfter()))) {
+            return Set.of();
+        }
+        Set<String> due = new LinkedHashSet<>(current.failed());
+        current.byGame().forEach((source, broadcasts) -> {
+            if (broadcasts.stream().anyMatch(b -> b.startsAt() != null && b.startsAt().isAfter(now) && !b.startsAt().isAfter(now.plus(SOON)))) {
+                due.add(source);
+            }
+        });
+        due.retainAll(sources());
+        return due;
+    }
+
+    /** 고른 출처를 받는다. 받지 못한 출처는 예전 것을 그대로 둔다 */
+    void refresh(Instant now, Set<String> which) {
         State current = state;
         Map<String, List<Broadcast>> next = new HashMap<>(current.byGame());
-        boolean failed = false;
-        boolean any = false;
-        for (String game : GIDS.keySet()) {
-            Optional<List<Broadcast>> got = hoyolab(game);
+        Map<String, Instant> checked = new HashMap<>(current.checked());
+        Set<String> failed = new HashSet<>(current.failed());
+        for (String source : which) {
+            Optional<List<Broadcast>> got = switch (source) {
+                case BA_KR -> forum(now);
+                case BA_JP -> yostar();
+                default -> GIDS.containsKey(source) ? hoyolab(source) : Optional.empty();
+            };
             if (got.isPresent()) {
-                next.put(game, got.get());
-                any = true;
+                next.put(source, got.get());
+                checked.put(source, now);
+                failed.remove(source);
             } else {
-                failed = true;
+                failed.add(source);
             }
         }
-        Optional<List<Broadcast>> forum = forum(now);
-        if (forum.isPresent()) {
-            next.put(BA_KR, forum.get());
-            any = true;
-        } else {
-            failed = true;
-        }
-        if (base(properties.yostarUrl()) != null) {
-            Optional<List<Broadcast>> jp = yostar();
-            if (jp.isPresent()) {
-                next.put(BA_JP, jp.get());
-                any = true;
-            } else {
-                failed = true;
-            }
-        }
-        state = new State(Map.copyOf(next), any ? now : current.checkedAt(), now, failed);
-        if (failed) {
-            log.info("broadcasts: some sources unavailable (hoyolab, nexon forum or bluearchive.jp), keeping what was fetched before");
+        boolean full = which.containsAll(sources());
+        state = new State(Map.copyOf(next), Map.copyOf(checked), full ? now : current.fullAt(), now, Set.copyOf(failed));
+        if (!failed.isEmpty()) {
+            log.info("broadcasts: {} unavailable, keeping what was fetched before", String.join(", ", failed.stream().sorted().toList()));
         }
     }
 
-    /** 한 게임의 특별방송 (받아 둔 것) */
+    /** 이 게임의 출처 (블루 아카이브는 한섭·일섭) */
+    private List<String> sourcesOf(String game) {
+        return "bluearchive".equals(game) ? List.of(BA_KR, BA_JP) : List.of(game);
+    }
+
+    /** 한 게임의 특별방송 (받아 둔 것). 확인 시각은 그 게임 출처를 마지막으로 받은 때 */
     public BroadcastList list(String game) {
         State current = state;
-        List<Broadcast> broadcasts = "bluearchive".equals(game)
-                ? Stream.concat(current.byGame().getOrDefault(BA_KR, List.of()).stream(),
-                        current.byGame().getOrDefault(BA_JP, List.of()).stream()).toList()
-                : current.byGame().getOrDefault(game, List.of());
-        return new BroadcastList(game, broadcasts, current.checkedAt(), current.stale());
+        List<String> mine = sourcesOf(game);
+        List<Broadcast> broadcasts = mine.stream().flatMap(source -> current.byGame().getOrDefault(source, List.of()).stream()).toList();
+        Instant checkedAt = mine.stream().map(current.checked()::get).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+        // 명조처럼 출처가 없는 게임은 다른 출처를 마지막으로 받은 때를 쓴다 (화면은 일정을 묻지 않는다)
+        if (checkedAt == null && !GIDS.containsKey(game) && !"bluearchive".equals(game)) {
+            checkedAt = current.checked().values().stream().max(Comparator.naturalOrder()).orElse(null);
+        }
+        boolean stale = mine.stream().anyMatch(current.failed()::contains) || (checkedAt == null && current.attemptedAt() != null);
+        return new BroadcastList(game, broadcasts, checkedAt, stale);
     }
 
     /** 받아 둔 모든 방송 */

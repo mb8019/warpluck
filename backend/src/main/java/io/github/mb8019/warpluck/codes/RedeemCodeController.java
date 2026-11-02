@@ -21,6 +21,6 @@ public class RedeemCodeController {
     @GetMapping("/api/games/{game}/codes")
     public RedeemCodes codes(@PathVariable("game") String slug) {
         Game game = Game.fromSlug(slug).orElseThrow(() -> new UserFacingException(HttpStatus.NOT_FOUND, "지원하지 않는 게임이에요."));
-        return service.codes(game);
+        return service.codesForPage(game);
     }
 }

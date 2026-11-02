@@ -63,6 +63,95 @@ class RedeemCodeServiceTest {
     }
 
     @Test
+    void servesTheSavedListToThePageAndRefreshesInTheBackground() {
+        java.util.Queue<Runnable> queued = new java.util.ArrayDeque<>();
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = new RedeemCodeService(builder.build(), PROPERTIES, clock, queued::add);
+        respond("genshin", """
+                {"codes":[{"id":1,"code":"FIRSTCODE1","status":"OK","game":"genshin","rewards":""}],"game":"genshin"}""",
+                "genshin", """
+                {"active":[],"inactive":[]}""");
+
+        // 처음에는 받을 때까지 기다린다
+        assertThat(service.codesForPage(Game.GENSHIN).codes()).extracting(RedeemCodes.Code::code).containsExactly("FIRSTCODE1");
+        assertThat(queued).isEmpty();
+        server.verify();
+
+        // 30분이 지나면 받아 둔 목록을 바로 주고, 새 목록은 뒤에서 받는다 (한 번만)
+        clock.now = clock.now.plus(Duration.ofMinutes(31));
+        server.reset();
+        respond("genshin", """
+                {"codes":[{"id":2,"code":"SECONDCODE2","status":"OK","game":"genshin","rewards":""},
+                          {"id":1,"code":"FIRSTCODE1","status":"OK","game":"genshin","rewards":""}],"game":"genshin"}""",
+                "genshin", """
+                {"active":[],"inactive":[]}""");
+        RedeemCodes old = service.codesForPage(Game.GENSHIN);
+        assertThat(old.codes()).extracting(RedeemCodes.Code::code).containsExactly("FIRSTCODE1");
+        assertThat(service.codesForPage(Game.GENSHIN).codes()).hasSize(1);
+        assertThat(queued).hasSize(1);
+
+        queued.poll().run();
+        server.verify();
+        RedeemCodes fresh = service.codesForPage(Game.GENSHIN);
+        assertThat(fresh.codes()).extracting(RedeemCodes.Code::code).containsExactly("SECONDCODE2", "FIRSTCODE1");
+        assertThat(fresh.checkedAt()).isEqualTo(clock.now);
+        assertThat(queued).isEmpty();
+    }
+
+    @Test
+    void warmsUpEveryGameInTheBackgroundOnStart() {
+        java.util.Queue<Runnable> queued = new java.util.ArrayDeque<>();
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = new RedeemCodeService(builder.build(), PROPERTIES, clock, queued::add);
+        service.warmUp();
+        // 게임마다 하나씩, 화면 요청을 기다리게 하지 않고 뒤에서 받는다
+        assertThat(queued).hasSize(Game.values().length);
+        respond("genshin", """
+                {"codes":[{"id":1,"code":"WARMCODE1","status":"OK","game":"genshin","rewards":""}],"game":"genshin"}""",
+                "genshin", """
+                {"active":[],"inactive":[]}""");
+        queued.poll().run();
+        server.verify();
+        // 미리 받아 둔 목록을 첫 화면 요청에 바로 준다 (다시 묻지 않는다)
+        assertThat(service.codesForPage(Game.GENSHIN).codes()).extracting(RedeemCodes.Code::code).containsExactly("WARMCODE1");
+        server.verify();
+
+        java.util.Queue<Runnable> off = new java.util.ArrayDeque<>();
+        new RedeemCodeService(builder.build(), new RedeemCodeProperties(false, HOYO, ENNEAD, WUWA, Duration.ofMinutes(30), Duration.ofMinutes(5),
+                Duration.ofSeconds(1)), clock, off::add).warmUp();
+        assertThat(off).isEmpty();
+    }
+
+    @Test
+    void keepsShowingTheSavedListWhenTheBackgroundRefreshFails() {
+        java.util.Queue<Runnable> queued = new java.util.ArrayDeque<>();
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = new RedeemCodeService(builder.build(), PROPERTIES, clock, queued::add);
+        respond("genshin", """
+                {"codes":[{"id":1,"code":"FIRSTCODE1","status":"OK","game":"genshin","rewards":""}],"game":"genshin"}""",
+                "genshin", """
+                {"active":[],"inactive":[]}""");
+        service.codesForPage(Game.GENSHIN);
+
+        clock.now = clock.now.plus(Duration.ofMinutes(31));
+        server.reset();
+        server.expect(requestTo(HOYO + "/codes?game=genshin")).andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withServerError());
+        server.expect(requestTo(ENNEAD + "/mihoyo/genshin/codes")).andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withServerError());
+        service.codesForPage(Game.GENSHIN);
+        queued.poll().run();
+        server.verify();
+
+        RedeemCodes after = service.codesForPage(Game.GENSHIN);
+        assertThat(after.codes()).extracting(RedeemCodes.Code::code).containsExactly("FIRSTCODE1");
+        assertThat(after.stale()).isTrue();
+        // 실패한 뒤 5분 동안은 다시 시작하지 않는다
+        assertThat(queued).isEmpty();
+    }
+
+    @Test
     void mergesBothSourcesNewestFirstAndDropsExpiredCodes() {
         respond("genshin", """
                 {"codes":[

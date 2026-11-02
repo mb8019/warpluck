@@ -81,7 +81,7 @@ public class StudentImages {
     }
 
     private boolean inFutures(String id) {
-        return futures.schedule().contents().stream()
+        return futures.scheduleForPage().contents().stream()
                 .flatMap(content -> content.recruitments().stream())
                 .anyMatch(recruitment -> id.equals(recruitment.studentId()));
     }

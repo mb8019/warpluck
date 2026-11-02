@@ -114,6 +114,42 @@ class MollulogFutureServiceTest {
     }
 
     @Test
+    void servesTheSavedScheduleToThePageAndRefreshesInTheBackground() throws IOException {
+        java.util.Queue<Runnable> queued = new java.util.ArrayDeque<>();
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = new MollulogFutureService(builder.build(), PROPERTIES, clock, queued::add);
+        respond();
+        assertThat(service.scheduleForPage().contents()).hasSize(3);
+        server.verify();
+
+        Instant first = clock.now;
+        clock.now = clock.now.plus(Duration.ofMinutes(61));
+        server.reset();
+        respond();
+        // 오래된 미래시를 바로 주고 뒤에서 받는다
+        assertThat(service.scheduleForPage().checkedAt()).isEqualTo(first);
+        assertThat(queued).hasSize(1);
+        queued.poll().run();
+        server.verify();
+        assertThat(service.scheduleForPage().checkedAt()).isEqualTo(clock.now);
+    }
+
+    @Test
+    void warmsUpInTheBackgroundOnStart() throws IOException {
+        java.util.Queue<Runnable> queued = new java.util.ArrayDeque<>();
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = new MollulogFutureService(builder.build(), PROPERTIES, clock, queued::add);
+        respond();
+        service.warmUp();
+        assertThat(queued).hasSize(1);
+        queued.poll().run();
+        server.verify();
+        assertThat(service.scheduleForPage().contents()).hasSize(3);
+    }
+
+    @Test
     void reusesTheScheduleUntilRefresh() throws IOException {
         respond();
         service.schedule();

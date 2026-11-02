@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -22,10 +23,13 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
+import io.github.mb8019.warpluck.config.BackgroundRefresh;
 import io.github.mb8019.warpluck.game.Game;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -42,7 +46,9 @@ import tools.jackson.databind.json.JsonMapper;
  *   </li>
  *   <li>명조: 공개 API가 없어서 wuwa-today 목록(사람이 두 곳 이상에서 확인한 코드만 올리고 만료일을 적는다)을 쓴다</li>
  * </ul>
- * 목록은 refresh 간격마다 다시 받고(요청이 올 때), 받지 못하면 예전에 받은 목록을 그대로 보여 준다.
+ * 목록은 refresh 간격마다 다시 받고, 받지 못하면 예전에 받은 목록을 그대로 보여 준다.
+ * 화면(codesForPage)은 받아 둔 목록을 바로 주고 오래됐으면 뒤에서 다시 받는다 (바깥 사이트를 기다리지 않는다).
+ * 디스코드 알림(codes)은 오래됐으면 새 목록을 받을 때까지 기다린다.
  * 만료일을 아는 코드는 그 시각이 지나면 다시 받기 전이라도 뺀다.
  */
 @Component
@@ -86,6 +92,7 @@ public class RedeemCodeService {
     private final RestClient restClient;
     private final RedeemCodeProperties properties;
     private final Clock clock;
+    private final Executor background;
     private final Map<Game, Entry> entries = new ConcurrentHashMap<>();
 
     @Autowired
@@ -94,38 +101,85 @@ public class RedeemCodeService {
     }
 
     RedeemCodeService(RestClient restClient, RedeemCodeProperties properties, Clock clock) {
+        this(restClient, properties, clock, null);
+    }
+
+    /** background: 뒤에서 다시 받을 때 쓰는 실행기 (null이면 가상 스레드) */
+    RedeemCodeService(RestClient restClient, RedeemCodeProperties properties, Clock clock, Executor background) {
         this.restClient = restClient;
         this.properties = properties;
         this.clock = clock;
+        this.background = background;
     }
 
-    /** 게임마다 받아 둔 목록. 한 게임은 한 번에 한 요청만 갱신한다 (가상 스레드라 synchronized 대신 락) */
-    private static final class Entry {
+    /**
+     * 게임마다 받아 둔 목록. 한 게임은 한 번에 한 요청만 갱신한다 (가상 스레드라 synchronized 대신 락).
+     * 화면은 락 없이 읽는다 (갱신하는 동안 기다리지 않게)
+     */
+    private final class Entry {
         final ReentrantLock lock = new ReentrantLock();
-        List<RedeemCodes.Code> codes = List.of();
-        Instant checkedAt;
-        Instant failedAt;
+        final BackgroundRefresh refresher = background == null ? new BackgroundRefresh() : new BackgroundRefresh(background);
+        volatile List<RedeemCodes.Code> codes = List.of();
+        volatile Instant checkedAt;
+        volatile Instant failedAt;
     }
 
+    /** 서버가 켜지면 뒤에서 미리 받아 둔다 (켜진 뒤 첫 방문자가 바깥 사이트를 기다리지 않게) */
+    @EventListener(ApplicationReadyEvent.class)
+    void warmUp() {
+        if (!properties.enabled()) {
+            return;
+        }
+        for (Game game : Game.values()) {
+            entries.computeIfAbsent(game, key -> new Entry()).refresher.start(() -> codes(game));
+        }
+    }
+
+    /** 다시 받을 때가 됐는지 (받지 못한 뒤에는 retryAfter 동안 기다린다) */
+    private boolean due(Entry entry, Instant now) {
+        boolean fresh = entry.checkedAt != null && now.isBefore(entry.checkedAt.plus(properties.refresh()));
+        boolean waiting = entry.failedAt != null && now.isBefore(entry.failedAt.plus(properties.retryAfter()));
+        return properties.enabled() && !fresh && !waiting;
+    }
+
+    /** 오래됐으면 새 목록을 받을 때까지 기다린다 (디스코드 알림이 쓴다) */
     public RedeemCodes codes(Game game) {
         Entry entry = entries.computeIfAbsent(game, key -> new Entry());
         entry.lock.lock();
         try {
             Instant now = clock.instant();
-            boolean fresh = entry.checkedAt != null && now.isBefore(entry.checkedAt.plus(properties.refresh()));
-            boolean waiting = entry.failedAt != null && now.isBefore(entry.failedAt.plus(properties.retryAfter()));
-            if (properties.enabled() && !fresh && !waiting) {
+            if (due(entry, now)) {
                 refresh(game, entry, now);
             }
-            boolean stale = entry.checkedAt != null && entry.failedAt != null;
-            // 만료일이 지난 코드는 목록을 다시 받기 전이라도 뺀다 (예전 목록을 보여 줄 때도)
-            List<RedeemCodes.Code> live = entry.codes.stream()
-                    .filter(code -> code.expiresAt() == null || now.isBefore(code.expiresAt()))
-                    .toList();
-            return new RedeemCodes(game.slug(), true, live, entry.checkedAt, stale);
+            return snapshot(game, entry, now);
         } finally {
             entry.lock.unlock();
         }
+    }
+
+    /**
+     * 화면용: 받아 둔 목록을 바로 주고, 오래됐으면 뒤에서 다시 받는다. 아직 한 번도 받아 보지 않았으면 받을 때까지 기다린다
+     */
+    public RedeemCodes codesForPage(Game game) {
+        Entry entry = entries.computeIfAbsent(game, key -> new Entry());
+        if (entry.checkedAt == null && entry.failedAt == null) {
+            return codes(game);
+        }
+        Instant now = clock.instant();
+        if (due(entry, now)) {
+            entry.refresher.start(() -> codes(game));
+        }
+        return snapshot(game, entry, clock.instant());
+    }
+
+    private RedeemCodes snapshot(Game game, Entry entry, Instant now) {
+        Instant checkedAt = entry.checkedAt;
+        boolean stale = checkedAt != null && entry.failedAt != null;
+        // 만료일이 지난 코드는 목록을 다시 받기 전이라도 뺀다 (예전 목록을 보여 줄 때도)
+        List<RedeemCodes.Code> live = entry.codes.stream()
+                .filter(code -> code.expiresAt() == null || now.isBefore(code.expiresAt()))
+                .toList();
+        return new RedeemCodes(game.slug(), true, live, checkedAt, stale);
     }
 
     private void refresh(Game game, Entry entry, Instant now) {
@@ -135,8 +189,8 @@ public class RedeemCodeService {
             return;
         }
         entry.codes = fetched.get();
-        entry.checkedAt = now;
         entry.failedAt = null;
+        entry.checkedAt = now;
         log.info("redeem codes for {}: {}", game.slug(), entry.codes.size());
     }
 

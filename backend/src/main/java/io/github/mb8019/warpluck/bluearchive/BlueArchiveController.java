@@ -43,13 +43,13 @@ public class BlueArchiveController {
     /** 지금 쓸 수 있는 쿠폰 (공식 공지에서 읽어 둔 목록) */
     @GetMapping("/codes")
     public RedeemCodes codes() {
-        return coupons.codes();
+        return coupons.codesForPage();
     }
 
     /** 미래시 (몰루로그에서 받아 둔 일정) */
     @GetMapping("/futures")
     public FutureSchedule futures() {
-        return futures.schedule();
+        return futures.scheduleForPage();
     }
 
     /** 함께 배포하는 아이콘에 아직 없는 미래시 새 학생의 그림. 없으면 404 (화면은 이름 첫 글자를 보여 준다) */

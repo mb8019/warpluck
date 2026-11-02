@@ -151,6 +151,46 @@ class BlueArchiveCouponServiceTest {
     }
 
     @Test
+    void warmsUpInTheBackgroundOnStart() {
+        java.util.Queue<Runnable> queued = new java.util.ArrayDeque<>();
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = new BlueArchiveCouponService(builder.build(), MollulogFutureServiceTest.PROPERTIES, clock, queued::add);
+        server.expect(requestTo(EVENTS)).andRespond(withSuccess(list(), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(NOTICES)).andRespond(withSuccess(list(), MediaType.APPLICATION_JSON));
+        service.warmUp();
+        assertThat(queued).hasSize(1);
+        queued.poll().run();
+        server.verify();
+        assertThat(service.codesForPage().checkedAt()).isEqualTo(clock.now);
+    }
+
+    @Test
+    void servesTheSavedCouponsToThePageAndChecksAgainInTheBackground() {
+        java.util.Queue<Runnable> queued = new java.util.ArrayDeque<>();
+        RestClient.Builder builder = RestClient.builder();
+        server = MockRestServiceServer.bindTo(builder).build();
+        service = new BlueArchiveCouponService(builder.build(), MollulogFutureServiceTest.PROPERTIES, clock, queued::add);
+        server.expect(requestTo(EVENTS)).andRespond(withServerError());
+        server.expect(requestTo(NOTICES)).andRespond(withServerError());
+        // 처음에는 확인이 끝날 때까지 기다린다 (실패해도 그 결과를 준다)
+        assertThat(service.codesForPage().checkedAt()).isNull();
+        assertThat(queued).isEmpty();
+        server.verify();
+
+        // 다시 해 볼 때가 되면 바로 답하고 뒤에서 확인한다
+        clock.now = clock.now.plus(Duration.ofMinutes(6));
+        server.reset();
+        server.expect(requestTo(EVENTS)).andRespond(withSuccess(list(), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(NOTICES)).andRespond(withSuccess(list(), MediaType.APPLICATION_JSON));
+        assertThat(service.codesForPage().checkedAt()).isNull();
+        assertThat(queued).hasSize(1);
+        queued.poll().run();
+        server.verify();
+        assertThat(service.codesForPage().checkedAt()).isEqualTo(clock.now);
+    }
+
+    @Test
     void reportsNothingWhenTheForumIsDown() {
         server.expect(requestTo(EVENTS)).andRespond(withServerError());
         server.expect(requestTo(NOTICES)).andRespond(withServerError());

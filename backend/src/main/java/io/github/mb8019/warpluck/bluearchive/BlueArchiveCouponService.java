@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
@@ -17,11 +18,14 @@ import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import io.github.mb8019.warpluck.codes.RedeemCodes;
+import io.github.mb8019.warpluck.config.BackgroundRefresh;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>목록은 refresh 간격마다 다시 확인하고, 공지 본문은 처음 보는 공지만 받는다 (이미 읽은 공지는 기억해 둔다).
  * 사용 기한이 지난 쿠폰은 다시 확인하기 전이라도 뺀다. 받지 못하면 예전에 읽은 목록을 그대로 보여 준다.
+ * 화면(codesForPage)은 읽어 둔 목록을 바로 주고 오래됐으면 뒤에서 다시 확인한다. 디스코드 알림(codes)은 확인이 끝날 때까지 기다린다.
  */
 @Component
 public class BlueArchiveCouponService {
@@ -48,9 +53,11 @@ public class BlueArchiveCouponService {
     private final ReentrantLock lock = new ReentrantLock();
     /** 읽은 공지 (threadId → 찾은 쿠폰). 목록에서 빠진 공지는 지운다 */
     private final Map<String, Notice> notices = new HashMap<>();
-    private List<RedeemCodes.Code> codes = List.of();
-    private Instant checkedAt;
-    private Instant failedAt;
+    /** 화면은 락 없이 읽는다 (확인하는 동안 기다리지 않게) */
+    private volatile List<RedeemCodes.Code> codes = List.of();
+    private volatile Instant checkedAt;
+    private volatile Instant failedAt;
+    private final BackgroundRefresh refresher;
 
     @Autowired
     public BlueArchiveCouponService(RestClient blueArchiveRestClient, BlueArchiveProperties properties) {
@@ -58,9 +65,15 @@ public class BlueArchiveCouponService {
     }
 
     BlueArchiveCouponService(RestClient restClient, BlueArchiveProperties properties, Clock clock) {
+        this(restClient, properties, clock, null);
+    }
+
+    /** background: 뒤에서 다시 확인할 때 쓰는 실행기 (null이면 가상 스레드) */
+    BlueArchiveCouponService(RestClient restClient, BlueArchiveProperties properties, Clock clock, Executor background) {
         this.restClient = restClient;
         this.properties = properties;
         this.clock = clock;
+        this.refresher = background == null ? new BackgroundRefresh() : new BackgroundRefresh(background);
     }
 
     /** 공지 한 편: 올린 시각, 주소, 그 안의 쿠폰 */
@@ -71,24 +84,53 @@ public class BlueArchiveCouponService {
     private record Listed(String threadId, String boardId, Instant postedAt) {
     }
 
+    /** 서버가 켜지면 뒤에서 미리 읽어 둔다 (켜진 뒤 첫 방문자가 공지 수십 개를 읽는 몇 초를 기다리지 않게) */
+    @EventListener(ApplicationReadyEvent.class)
+    void warmUp() {
+        if (properties.enabled()) {
+            refresher.start(this::codes);
+        }
+    }
+
+    /** 다시 확인할 때가 됐는지. 지난번에 일부 공지를 못 읽었으면 refresh까지 기다리지 않고 retryAfter 뒤에 그 공지만 다시 읽는다 */
+    private boolean due(Instant now) {
+        boolean fresh = checkedAt != null && failedAt == null && now.isBefore(checkedAt.plus(properties.refresh()));
+        boolean waiting = failedAt != null && now.isBefore(failedAt.plus(properties.retryAfter()));
+        return properties.enabled() && !fresh && !waiting;
+    }
+
+    /** 오래됐으면 다시 확인이 끝날 때까지 기다린다 (디스코드 알림이 쓴다) */
     public RedeemCodes codes() {
         lock.lock();
         try {
             Instant now = clock.instant();
-            // 지난번에 일부 공지를 못 읽었으면 refresh까지 기다리지 않고 retryAfter 뒤에 그 공지만 다시 읽는다
-            boolean fresh = checkedAt != null && failedAt == null && now.isBefore(checkedAt.plus(properties.refresh()));
-            boolean waiting = failedAt != null && now.isBefore(failedAt.plus(properties.retryAfter()));
-            if (properties.enabled() && !fresh && !waiting) {
+            if (due(now)) {
                 refresh(now);
             }
-            boolean stale = checkedAt != null && failedAt != null;
-            List<RedeemCodes.Code> live = codes.stream()
-                    .filter(code -> code.expiresAt() == null || now.isBefore(code.expiresAt()))
-                    .toList();
-            return new RedeemCodes(SLUG, true, live, checkedAt, stale);
+            return snapshot(now);
         } finally {
             lock.unlock();
         }
+    }
+
+    /** 화면용: 읽어 둔 목록을 바로 주고, 오래됐으면 뒤에서 다시 확인한다. 아직 한 번도 확인하지 않았으면 기다린다 */
+    public RedeemCodes codesForPage() {
+        if (checkedAt == null && failedAt == null) {
+            return codes();
+        }
+        if (due(clock.instant())) {
+            refresher.start(this::codes);
+        }
+        return snapshot(clock.instant());
+    }
+
+    private RedeemCodes snapshot(Instant now) {
+        Instant checked = checkedAt;
+        boolean stale = checked != null && failedAt != null;
+        List<RedeemCodes.Code> live = codes.stream()
+                .filter(code -> code.expiresAt() == null || now.isBefore(code.expiresAt()))
+                .toList();
+        return new RedeemCodes(SLUG, true, live, checked, stale);
     }
 
     private void refresh(Instant now) {

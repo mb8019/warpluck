@@ -7,14 +7,19 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.concurrent.locks.ReentrantLock;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+
+import io.github.mb8019.warpluck.config.BackgroundRefresh;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -35,9 +40,11 @@ public class MollulogFutureService {
     private final BlueArchiveProperties properties;
     private final Clock clock;
     private final ReentrantLock lock = new ReentrantLock();
-    private List<FutureSchedule.Content> contents = List.of();
-    private Instant checkedAt;
-    private Instant failedAt;
+    /** 화면은 락 없이 읽는다 (받는 동안 기다리지 않게) */
+    private volatile List<FutureSchedule.Content> contents = List.of();
+    private volatile Instant checkedAt;
+    private volatile Instant failedAt;
+    private final BackgroundRefresh refresher;
 
     @Autowired
     public MollulogFutureService(RestClient blueArchiveRestClient, BlueArchiveProperties properties) {
@@ -45,28 +52,63 @@ public class MollulogFutureService {
     }
 
     MollulogFutureService(RestClient restClient, BlueArchiveProperties properties, Clock clock) {
+        this(restClient, properties, clock, null);
+    }
+
+    /** background: 뒤에서 다시 받을 때 쓰는 실행기 (null이면 가상 스레드) */
+    MollulogFutureService(RestClient restClient, BlueArchiveProperties properties, Clock clock, Executor background) {
         this.restClient = restClient;
         this.properties = properties;
         this.clock = clock;
+        this.refresher = background == null ? new BackgroundRefresh() : new BackgroundRefresh(background);
     }
 
+    /** 서버가 켜지면 뒤에서 미리 받아 둔다 */
+    @EventListener(ApplicationReadyEvent.class)
+    void warmUp() {
+        if (properties.enabled()) {
+            refresher.start(this::schedule);
+        }
+    }
+
+    private boolean due(Instant now) {
+        boolean fresh = checkedAt != null && now.isBefore(checkedAt.plus(properties.futuresRefresh()));
+        boolean waiting = failedAt != null && now.isBefore(failedAt.plus(properties.retryAfter()));
+        return properties.enabled() && !fresh && !waiting;
+    }
+
+    /** 오래됐으면 새로 받을 때까지 기다린다 */
     public FutureSchedule schedule() {
         lock.lock();
         try {
             Instant now = clock.instant();
-            boolean fresh = checkedAt != null && now.isBefore(checkedAt.plus(properties.futuresRefresh()));
-            boolean waiting = failedAt != null && now.isBefore(failedAt.plus(properties.retryAfter()));
-            if (properties.enabled() && !fresh && !waiting) {
+            if (due(now)) {
                 refresh(now);
             }
-            // 몰루로그와 같은 기준: 끝나는 시각이 있으면 끝날 때까지, 없으면(상설 등) 시작할 때까지
-            List<FutureSchedule.Content> live = contents.stream()
-                    .filter(content -> now.isBefore(content.endAt() != null ? content.endAt() : content.startAt()))
-                    .toList();
-            return new FutureSchedule(live, checkedAt, checkedAt != null && failedAt != null);
+            return snapshot(now);
         } finally {
             lock.unlock();
         }
+    }
+
+    /** 화면용: 받아 둔 미래시를 바로 주고, 오래됐으면 뒤에서 다시 받는다. 아직 한 번도 받아 보지 않았으면 기다린다 */
+    public FutureSchedule scheduleForPage() {
+        if (checkedAt == null && failedAt == null) {
+            return schedule();
+        }
+        if (due(clock.instant())) {
+            refresher.start(this::schedule);
+        }
+        return snapshot(clock.instant());
+    }
+
+    private FutureSchedule snapshot(Instant now) {
+        Instant checked = checkedAt;
+        // 몰루로그와 같은 기준: 끝나는 시각이 있으면 끝날 때까지, 없으면(상설 등) 시작할 때까지
+        List<FutureSchedule.Content> live = contents.stream()
+                .filter(content -> now.isBefore(content.endAt() != null ? content.endAt() : content.startAt()))
+                .toList();
+        return new FutureSchedule(live, checked, checked != null && failedAt != null);
     }
 
     private void refresh(Instant now) {

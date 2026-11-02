@@ -119,7 +119,7 @@ warpluck:
     global-api: https://gmserver-api.aki-game2.net/gacha/record/query
     china-api: https://gmserver-api.aki-game2.com/gacha/record/query
   # 리딤코드 목록. 공식 목록이 없어서 호요버스 세 게임은 커뮤니티 API 두 곳을 합치고, 명조는 커뮤니티가 확인한 목록(wuwa-today)을 쓴다.
-  # 요청이 올 때 refresh마다 다시 받는다
+  # refresh마다 다시 받는다 (화면에는 받아 둔 목록을 바로 주고 오래됐으면 뒤에서 다시 받는다)
   codes:
     enabled: ${WARPLUCK_CODES_ENABLED:true}
     hoyo-codes-url: https://hoyo-codes.seria.moe
@@ -129,7 +129,7 @@ warpluck:
     retry-after: 5m
     timeout: 6s
   # 블루 아카이브(한국 서버): 쿠폰은 공식 커뮤니티 공지에서 읽고, 미래시는 몰루로그(mollulog.net)에서 받는다.
-  # 요청이 올 때 간격마다 다시 받는다 (공지 본문은 새로 올라온 것만 읽는다)
+  # 간격마다 다시 받는다 (화면에는 받아 둔 것을 바로 주고 오래됐으면 뒤에서 다시 받는다. 공지 본문은 새로 올라온 것만 읽는다)
   bluearchive:
     enabled: ${WARPLUCK_BLUEARCHIVE_ENABLED:true}
     forum-url: https://forum.nexon.com

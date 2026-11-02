@@ -55,7 +55,7 @@ class StudentImagesTest {
         server = MockRestServiceServer.bindTo(builder).build();
         client = builder.build();
         // 미래시에 새 학생 라나(26017)와 이미 아이콘이 있는 학생이 나온다
-        when(futures.schedule()).thenReturn(new FutureSchedule(List.of(new FutureSchedule.Content("1", "할로윈 이벤트", "event", null, "first",
+        when(futures.scheduleForPage()).thenReturn(new FutureSchedule(List.of(new FutureSchedule.Content("1", "할로윈 이벤트", "event", null, "first",
                 NOW, null, false, false, List.of(), List.of(
                         new FutureSchedule.Recruitment("limited", true, false, "라나", "26017", NOW, null),
                         new FutureSchedule.Recruitment("usual", true, false, "아직 번호 없는 학생", null, NOW, null),
