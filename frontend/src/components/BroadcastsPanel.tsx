@@ -18,6 +18,15 @@ const CHANNELS = {
   bluearchiveJp: 'https://www.youtube.com/@bluearchive_jp',
 } as const
 
+/** 카드 제목의 게임 이름 (서버 게임 목록을 기다리지 않아서 처음 열 때 이름이 바뀌어 보이지 않는다) */
+const NAMES: Partial<Record<SiteGame, string>> = {
+  genshin: '원신',
+  starrail: '붕괴: 스타레일',
+  zzz: '젠레스 존 제로',
+  wuwa: '명조',
+  bluearchive: '블루 아카이브',
+}
+
 /** 일정을 읽어 오는 곳 (화면 아래 안내) */
 const SOURCES: Partial<Record<SiteGame, { label: string; url: string }>> = {
   genshin: { label: 'HoYoLAB 원신 공식 소식', url: 'https://www.hoyolab.com/' },
@@ -160,14 +169,14 @@ function BroadcastSection({ title, broadcasts, now, empty }: { title?: string; b
 
 interface Props {
   game: SiteGame
-  label: string
 }
 
 /**
  * 게임별 특별방송. 원신·스타레일·젠레스는 HoYoLAB 공식 소식, 블루 아카이브 한섭은 공식 커뮤니티 공지,
  * 일섭은 공식 사이트 공지의 페스·주년 방송만 서버가 30분마다 모은다. 명조는 공식 공지에서 일정을 읽을 수 없어서 공식 채널 링크를 보여 준다
  */
-export function BroadcastsPanel({ game, label }: Props) {
+export function BroadcastsPanel({ game }: Props) {
+  const label = NAMES[game] ?? game
   const wuwa = game === 'wuwa'
   const blueArchive = game === 'bluearchive'
   const [data, setData] = useState<BroadcastList | null>(null)

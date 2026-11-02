@@ -12,7 +12,7 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, extraGame, GAME_ORDER, GUIDES, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
+import { BLUE_ARCHIVE, GAME_ORDER, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
@@ -474,7 +474,6 @@ export default function App() {
   // 리딤코드·특별방송은 불러오는 중에도 다른 게임으로 바꿀 수 있다 (분석 결과와 상관없는 화면)
   const lockGames = busy && page !== 'codes' && page !== 'broadcasts'
   const broadcasts = page === 'broadcasts'
-  const shownLabel = extraGame(shown)?.label ?? games.find((candidate) => candidate.slug === shown)?.label ?? GUIDES[shown as GameSlug]?.short ?? shown
 
   return (
     <div className="shell">
@@ -563,7 +562,7 @@ export default function App() {
           <GameSwitcher games={games} order={tabGames} selected={shown} disabled={lockGames} onSelect={selectSite} />
 
           {broadcasts ? (
-            <BroadcastsPanel game={shown} label={shownLabel} />
+            <BroadcastsPanel game={shown} />
           ) : extra === 'ggst' ? (
             <GgstPanel />
           ) : extra === 'limbus' ? (
