@@ -12,11 +12,12 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, GAME_ORDER, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
+import { BLUE_ARCHIVE, extraGame, GAME_ORDER, GUIDES, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
 import { BatchCard } from './components/BatchCard'
+import { BroadcastsPanel } from './components/BroadcastsPanel'
 import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
@@ -52,12 +53,12 @@ const STORAGE_KEY = 'warpluck.game'
 /** 마지막으로 본 기록을 불러오는 게임 (블루 아카이브·길티기어에서 다른 게임으로 돌아갈 때 쓴다) */
 const RECORD_GAME_KEY = 'warpluck.recordGame'
 
-/** 주소의 #게임, #게임/records, #게임/codes, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
+/** 주소의 #게임, #게임/records, #게임/codes, #게임/broadcasts, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
 function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: 'luck' }
-  return (page === 'records' || page === 'codes' || page === 'futures') && hasPage(game, page) ? { game, page } : null
+  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts') && hasPage(game, page) ? { game, page } : null
 }
 
 function stored(key: string): string | null {
@@ -466,9 +467,14 @@ export default function App() {
   }
 
   const scoredPools = report?.pools.filter((pool) => pool.totalPulls > 0) ?? []
-  // 리딤코드·쿠폰과 가챠 기록 화면의 게임 탭에는 그 화면이 있는 게임만 둔다 (리딤코드에서는 길티기어, 가챠 기록에서는 블아·길티기어가 빠진다).
-  // 사이드바 드롭다운은 늘 모든 게임
-  const tabGames = page === 'codes' || page === 'records' ? SITE_GAME_ORDER.filter((game) => hasPage(game, page)) : SITE_GAME_ORDER
+  // 리딤코드·쿠폰, 가챠 기록, 특별방송 화면의 게임 탭에는 그 화면이 있는 게임만 둔다 (리딤코드에서는 길티기어, 가챠 기록에서는 블아·길티기어,
+  // 특별방송에서는 길티기어·림버스가 빠진다). 사이드바 드롭다운은 늘 모든 게임
+  const tabGames =
+    page === 'codes' || page === 'records' || page === 'broadcasts' ? SITE_GAME_ORDER.filter((game) => hasPage(game, page)) : SITE_GAME_ORDER
+  // 리딤코드·특별방송은 불러오는 중에도 다른 게임으로 바꿀 수 있다 (분석 결과와 상관없는 화면)
+  const lockGames = busy && page !== 'codes' && page !== 'broadcasts'
+  const broadcasts = page === 'broadcasts'
+  const shownLabel = extraGame(shown)?.label ?? games.find((candidate) => candidate.slug === shown)?.label ?? GUIDES[shown as GameSlug]?.short ?? shown
 
   return (
     <div className="shell">
@@ -480,7 +486,7 @@ export default function App() {
             뽑기 운 기록부
           </span>
         </a>
-        <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
+        <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={lockGames} onSelect={selectSite} />
         <PageNav game={shown} current={page} className="site-nav" />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스</p>
@@ -529,6 +535,12 @@ export default function App() {
               <p className="lead">공식 공지에 올라온 쿠폰 중 지금 쓸 수 있는 것만 모았어요. 새 쿠폰은 자동으로 들어오고, 기한이 지나면 빠져요.</p>
             </div>
           )}
+          {broadcasts && (
+            <div className="intro">
+              <h1>특별방송</h1>
+              <p className="lead">버전 특별방송 일정을 공식 공지에서 모았어요. 방송이 시작되면 디스코드로도 알려 드려요.</p>
+            </div>
+          )}
           {extra === 'ggst' && (
             <div className="intro">
               <h1>전적 검색</h1>
@@ -548,9 +560,11 @@ export default function App() {
             </div>
           )}
 
-          <GameSwitcher games={games} order={tabGames} selected={shown} disabled={busy && page !== 'codes'} onSelect={selectSite} />
+          <GameSwitcher games={games} order={tabGames} selected={shown} disabled={lockGames} onSelect={selectSite} />
 
-          {extra === 'ggst' ? (
+          {broadcasts ? (
+            <BroadcastsPanel game={shown} label={shownLabel} />
+          ) : extra === 'ggst' ? (
             <GgstPanel />
           ) : extra === 'limbus' ? (
             <LimbusPanel page={page} />

@@ -132,8 +132,8 @@ public class CodeNotifier implements SchedulingConfigurer {
         } else if (properties.discordWebhookUrl() != null && !properties.discordWebhookUrl().isBlank()) {
             log.warn("discord code notifications off: the webhook setting is not an http(s) address");
         } else {
-            // 웹후크를 넣지 않으면 리딤코드·쿠폰·림버스 영상·발푸밤 알림이 모두 조용히 꺼진다. 설정이 빠진 것을 로그로 알 수 있게 한 줄 남긴다
-            log.info("discord notifications off: WARPLUCK_DISCORD_WEBHOOK_URL is not set (no redeem code, coupon, limbus video or walpurgis alerts)");
+            // 웹후크를 넣지 않으면 리딤코드·쿠폰·림버스 영상·발푸밤·특별방송 알림이 모두 조용히 꺼진다. 설정이 빠진 것을 로그로 알 수 있게 한 줄 남긴다
+            log.info("discord notifications off: WARPLUCK_DISCORD_WEBHOOK_URL is not set (no redeem code, coupon, limbus video, walpurgis or broadcast alerts)");
         }
         if (roles.ignored() > 0) {
             // 잘못 넣은 글 자체는 남기지 않는다 (웹후크 주소를 잘못 붙여 넣었을 수도 있다)

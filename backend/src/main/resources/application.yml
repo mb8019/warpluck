@@ -166,6 +166,23 @@ warpluck:
     refresh: 30m
     check-every: 5m
     timeout: 10s
+  # 게임별 특별방송: 원신·스타레일·젠레스는 HoYoLAB 공식 소식(한국어), 블루 아카이브 한섭은 공식 커뮤니티 방송 공지,
+  # 일섭은 공식 사이트 공지의 페스·주년 방송만 30분마다 읽는다.
+  # 방송이 시작되면 디스코드(notify의 웹후크)로 그 게임 역할(notify.discord-roles)을 불러 한 번 알린다 (시작하고 alert-window 안에만)
+  broadcasts:
+    enabled: ${WARPLUCK_BROADCASTS_ENABLED:true}
+    alerts: ${WARPLUCK_BROADCAST_ALERTS_ENABLED:true}
+    hoyolab-url: https://bbs-api-os.hoyolab.com
+    forum-url: https://forum.nexon.com
+    forum-boards: ["1039", "1018"]
+    # 블루 아카이브 일섭 공식 사이트(bluearchive.jp)의 공지 API: 페스·주년 방송만 고른다
+    yostar-url: https://api-web.bluearchive.jp
+    hoyolab-pages: 2
+    refresh: 30m
+    check-every: 1m
+    retry-after: 5m
+    alert-window: 30m
+    timeout: 10s
   # 새 리딤코드·쿠폰(나온 날)과 만료 하루 전 마감 임박을 디스코드 채널에 알린다. 웹후크 주소(비밀값)를 넣어야 켜진다.
   # cron은 확인하는 때 "초 분 시 일 월 요일" (기본 오전 9시부터 밤 11시까지 매시 정각, zone 기준)
   notify:

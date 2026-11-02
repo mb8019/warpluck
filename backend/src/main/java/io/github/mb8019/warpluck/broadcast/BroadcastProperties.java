@@ -1,0 +1,50 @@
+package io.github.mb8019.warpluck.broadcast;
+
+import java.time.Duration;
+import java.util.List;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/**
+ * 게임별 특별방송. 원신·스타레일·젠레스는 HoYoLAB 공식 소식(한국어), 블루 아카이브 한섭은 공식 커뮤니티(넥슨 포럼) 공지,
+ * 블루 아카이브 일섭은 공식 사이트(bluearchive.jp) 공지의 페스·주년 방송만 읽는다.
+ * 방송이 시작되면 디스코드(warpluck.notify의 웹후크)로 그 게임 역할을 불러 알린다.
+ *
+ * @param enabled      끄면 "지금은 볼 수 없어요"로 답하고 받으러 가지 않는다 (알림도 없다)
+ * @param alerts       방송이 시작될 때 디스코드로 알릴지
+ * @param hoyolabUrl   HoYoLAB 소식 API 주소
+ * @param forumUrl     블루 아카이브 공식 커뮤니티(넥슨 포럼) 주소
+ * @param forumBoards  방송 공지를 찾는 게시판 (진행 이벤트, 공지사항)
+ * @param yostarUrl    블루 아카이브 일섭 공식 사이트의 공지 API 주소 (비우면 일섭은 받지 않는다)
+ * @param hoyolabPages 게임마다 받는 HoYoLAB 소식 쪽수 (한 쪽에 50개. 지난 방송도 몇 개 보이게)
+ * @param refresh      공지를 다시 받는 간격 (방송이 한 시간 안으로 다가오면 retryAfter 간격으로 받는다: 연기 공지를 놓치지 않게)
+ * @param checkEvery   방송이 시작됐는지 보는 간격 (받아 둔 것으로 본다)
+ * @param retryAfter   받지 못했을 때 다시 해 보는 간격
+ * @param alertWindow  시작하고 이 시간 안에만 알린다 (서버가 오래 꺼져 있다 켜졌을 때 끝난 방송을 알리지 않게)
+ * @param timeout      요청 제한 시간
+ */
+@ConfigurationProperties("warpluck.broadcasts")
+public record BroadcastProperties(
+        boolean enabled,
+        boolean alerts,
+        String hoyolabUrl,
+        String forumUrl,
+        List<String> forumBoards,
+        String yostarUrl,
+        int hoyolabPages,
+        Duration refresh,
+        Duration checkEvery,
+        Duration retryAfter,
+        Duration alertWindow,
+        Duration timeout) {
+
+    public BroadcastProperties {
+        forumBoards = forumBoards == null ? List.of() : List.copyOf(forumBoards);
+        hoyolabPages = Math.max(1, Math.min(hoyolabPages, 4));
+        refresh = refresh == null ? Duration.ofMinutes(30) : refresh;
+        checkEvery = checkEvery == null ? Duration.ofMinutes(1) : checkEvery;
+        retryAfter = retryAfter == null ? Duration.ofMinutes(5) : retryAfter;
+        alertWindow = alertWindow == null ? Duration.ofMinutes(30) : alertWindow;
+        timeout = timeout == null ? Duration.ofSeconds(10) : timeout;
+    }
+}

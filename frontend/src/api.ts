@@ -1,5 +1,6 @@
 import type {
   AnalysisReport,
+  BroadcastList,
   FutureSchedule,
   GameInfo,
   GgstProfile,
@@ -87,6 +88,10 @@ export const fetchCodes = (game: SiteGame) =>
   request<RedeemCodes>(game === 'bluearchive' ? '/api/bluearchive/codes' : `/api/games/${game}/codes`)
 
 export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures')
+
+/** 게임별 특별방송 (서버가 30분마다 공식 공지에서 받아 둔 것) */
+export const fetchBroadcasts = (game: SiteGame, signal?: AbortSignal) =>
+  request<BroadcastList>(`/api/broadcasts/${encodeURIComponent(game)}`, { signal })
 
 /** 림버스 컴퍼니 소식 (서버가 30분마다 받아 둔 것) */
 export const fetchLimbusNews = (signal?: AbortSignal) => request<LimbusNews>('/api/limbus/news', { signal })

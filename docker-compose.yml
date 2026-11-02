@@ -44,6 +44,9 @@ services:
       # 림버스 컴퍼니 소식 화면(스팀 공지·공식 유튜브)과 새 발푸르기스의 밤 디스코드 알림. 끄려면 false
       WARPLUCK_LIMBUS_ENABLED: ${WARPLUCK_LIMBUS_ENABLED:-true}
       WARPLUCK_WALPURGIS_ALERTS_ENABLED: ${WARPLUCK_WALPURGIS_ALERTS_ENABLED:-true}
+      # 게임별 특별방송 화면(HoYoLAB 공식 소식·블아 한섭 공식 커뮤니티·일섭 공식 사이트 페스 방송)과 방송 시작 디스코드 알림(역할은 WARPLUCK_DISCORD_ROLES). 끄려면 false
+      WARPLUCK_BROADCASTS_ENABLED: ${WARPLUCK_BROADCASTS_ENABLED:-true}
+      WARPLUCK_BROADCAST_ALERTS_ENABLED: ${WARPLUCK_BROADCAST_ALERTS_ENABLED:-true}
     depends_on:
       db:
         condition: service_healthy

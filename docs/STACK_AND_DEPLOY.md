@@ -114,6 +114,8 @@
 | `WARPLUCK_YOUTUBE_API_KEY` | (비어 있음) | YouTube Data API v3 키 (무료, 비밀값). 넣으면 영상 목록을 공식 API로 받고, 없거나 실패하면 RSS로 받아요. RSS는 몇 시간씩 404를 주기도 해서 권장해요 (README 참고) |
 | `WARPLUCK_LIMBUS_ENABLED` | `true` | 림버스 컴퍼니 소식 화면(스팀 공지·공식 유튜브를 30분마다 받아 둠) |
 | `WARPLUCK_WALPURGIS_ALERTS_ENABLED` | `true` | 새 발푸르기스의 밤 공지를 같은 웹후크로 한 번 알릴지 |
+| `WARPLUCK_BROADCASTS_ENABLED` | `true` | 게임별 특별방송 화면(HoYoLAB 공식 소식·블아 한섭 공식 커뮤니티·일섭 공식 사이트 페스 방송을 30분마다 받아 둠) |
+| `WARPLUCK_BROADCAST_ALERTS_ENABLED` | `true` | 특별방송이 시작되면 같은 웹후크로 그 게임 역할을 불러 한 번 알릴지 |
 
 그 밖의 값은 `backend/src/main/resources/application.yml`의 `warpluck.*`이고, 환경 변수로 바꿀 수 있어요 (예: `warpluck.hoyo.page-delay` → `WARPLUCK_HOYO_PAGE_DELAY`). 바꾸려면 `docker-compose.override.yml`(아래 5번)의 `backend.environment`에 더하면 돼요.
 

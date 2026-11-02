@@ -176,6 +176,26 @@ export interface RedeemCodes {
   stale: boolean
 }
 
+/** 특별방송 하나 (startsAt: 공지에서 읽지 못했거나 연기돼서 모르면 null, region: 블루 아카이브 서버) */
+export interface Broadcast {
+  id: string
+  game: SiteGame
+  region: 'kr' | 'jp' | null
+  title: string
+  startsAt: string | null
+  watchUrl: string | null
+  noticeUrl: string | null
+  postedAt: string
+}
+
+/** 한 게임의 특별방송 (서버가 30분마다 공식 공지에서 받아 둔 것) */
+export interface BroadcastList {
+  game: SiteGame
+  broadcasts: Broadcast[]
+  checkedAt: string | null
+  stale: boolean
+}
+
 /** 블루 아카이브 미래시의 모집 하나 */
 export interface FutureRecruitment {
   /** usual(상시 학생 픽업), limited(한정), fes(페스), given(배포), recollect(리콜렉트) 등 */

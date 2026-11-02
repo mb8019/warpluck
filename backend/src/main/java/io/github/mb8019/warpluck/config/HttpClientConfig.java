@@ -10,6 +10,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveProperties;
+import io.github.mb8019.warpluck.broadcast.BroadcastProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
 import io.github.mb8019.warpluck.ggst.GgstProperties;
 import io.github.mb8019.warpluck.limbus.LimbusProperties;
@@ -53,6 +54,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (coupon list, future schedule; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 특별방송 공지 (HoYoLAB 소식, 넥슨 포럼) */
+    @Bean
+    RestClient broadcastRestClient(BroadcastProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (special broadcast schedule; github.com/mb8019/devops)")
                 .build();
     }
 
