@@ -18,6 +18,7 @@ import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
 import { BatchCard } from './components/BatchCard'
 import { BroadcastsPanel } from './components/BroadcastsPanel'
+import { ChangelogPanel } from './components/ChangelogPanel'
 import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
@@ -53,12 +54,14 @@ const STORAGE_KEY = 'warpluck.game'
 /** 마지막으로 본 기록을 불러오는 게임 (블루 아카이브·길티기어에서 다른 게임으로 돌아갈 때 쓴다) */
 const RECORD_GAME_KEY = 'warpluck.recordGame'
 
-/** 주소의 #게임, #게임/records, #게임/codes, #게임/broadcasts, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
+/** 주소의 #게임, #게임/records, #게임/codes, #게임/broadcasts, #게임/updates, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
 function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: 'luck' }
-  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts') && hasPage(game, page) ? { game, page } : null
+  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'updates') && hasPage(game, page)
+    ? { game, page }
+    : null
 }
 
 function stored(key: string): string | null {
@@ -472,8 +475,10 @@ export default function App() {
   const tabGames =
     page === 'codes' || page === 'records' || page === 'broadcasts' ? SITE_GAME_ORDER.filter((game) => hasPage(game, page)) : SITE_GAME_ORDER
   // 리딤코드·특별방송은 불러오는 중에도 다른 게임으로 바꿀 수 있다 (분석 결과와 상관없는 화면)
-  const lockGames = busy && page !== 'codes' && page !== 'broadcasts'
+  const lockGames = busy && page !== 'codes' && page !== 'broadcasts' && page !== 'updates'
   const broadcasts = page === 'broadcasts'
+  /** 업데이트 기록: 게임과 상관없는 화면이라 게임 탭·게임별 안내를 감춘다 */
+  const updates = page === 'updates'
 
   return (
     <div className="shell">
@@ -488,6 +493,9 @@ export default function App() {
         <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={lockGames} onSelect={selectSite} />
         <PageNav game={shown} current={page} className="site-nav" />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        <a className="sidebar-updates" href={pageHash(shown, 'updates')} aria-current={updates ? 'page' : undefined}>
+          업데이트 기록
+        </a>
         <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스</p>
       </aside>
 
@@ -534,13 +542,19 @@ export default function App() {
               <p className="lead">공식 공지에 올라온 쿠폰 중 지금 쓸 수 있는 것만 모았어요. 새 쿠폰은 자동으로 들어오고, 기한이 지나면 빠져요.</p>
             </div>
           )}
+          {updates && (
+            <div className="intro">
+              <h1>업데이트 기록</h1>
+              <p className="lead">워프럭에 그동안 무엇이 바뀌었는지 날짜별로 모았어요.</p>
+            </div>
+          )}
           {broadcasts && (
             <div className="intro">
               <h1>특별방송</h1>
               <p className="lead">버전 특별방송 일정을 공식 공지에서 모았어요. 방송이 시작되면 디스코드로도 알려 드려요.</p>
             </div>
           )}
-          {extra === 'ggst' && (
+          {extra === 'ggst' && !updates && (
             <div className="intro">
               <h1>전적 검색</h1>
               <p className="lead">닉네임으로 찾으면 캐릭터별 랭크, 최근 승률과 상성, 최근 경기를 한 화면에 모아 보여 줘요.</p>
@@ -559,9 +573,11 @@ export default function App() {
             </div>
           )}
 
-          <GameSwitcher games={games} order={tabGames} selected={shown} disabled={lockGames} onSelect={selectSite} />
+          {!updates && <GameSwitcher games={games} order={tabGames} selected={shown} disabled={lockGames} onSelect={selectSite} />}
 
-          {broadcasts ? (
+          {updates ? (
+            <ChangelogPanel />
+          ) : broadcasts ? (
             <BroadcastsPanel game={shown} />
           ) : extra === 'ggst' ? (
             <GgstPanel />
@@ -760,6 +776,12 @@ export default function App() {
                   프로젝트의 자료를 줄여서 썼어요.
                 </p>
               </>
+            )}
+            {/* 사이드바가 머리글로 접히는 폭에서는 사이드바 아래 링크가 없어서 맨 아래에 둔다 */}
+            {!updates && (
+              <p className="footer-updates">
+                <a href={pageHash(shown, 'updates')}>업데이트 기록</a>
+              </p>
             )}
           </footer>
         </main>

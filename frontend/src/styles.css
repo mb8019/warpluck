@@ -376,6 +376,100 @@ pre {
   color: var(--faint);
 }
 
+/* 사이드바 아래 "업데이트 기록": 메뉴와 같은 줄 모양으로, 게임 이름 줄 바로 위 */
+.sidebar-updates {
+  align-self: stretch;
+  margin-top: auto;
+  padding: 9px 0 9px 12px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.sidebar-updates:hover {
+  color: var(--text);
+}
+
+.sidebar-updates[aria-current='page'] {
+  color: var(--text);
+  font-weight: 800;
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.sidebar-updates + .sidebar-foot {
+  margin-top: -10px;
+}
+
+/* 넓은 화면에서는 사이드바에 있어서 맨 아래 링크는 감춘다 */
+.footer-updates {
+  display: none;
+}
+
+/* 업데이트 기록: 날짜마다 한 묶음, 항목 앞에 종류 꼬리표 */
+.changelog-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changelog-day {
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.changelog-day:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.changelog-date {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-items {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changelog-item {
+  display: grid;
+  grid-template-columns: 4.8em minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  line-height: 1.55;
+}
+
+.changelog-kind {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.changelog-kind.new {
+  color: var(--accent);
+}
+
+.changelog-kind.improve {
+  color: var(--good);
+}
+
+.changelog-text {
+  overflow-wrap: anywhere;
+}
+
 /* 글자 버튼 (밝게 보기·어둡게 보기) */
 .text-button {
   flex-shrink: 0;
@@ -1640,6 +1734,15 @@ button.more {
 
   .sidebar-foot {
     display: none;
+  }
+
+  /* 사이드바가 머리글로 접히면 업데이트 기록은 맨 아래 링크로 */
+  .sidebar-updates {
+    display: none;
+  }
+
+  .footer-updates {
+    display: block;
   }
 
   /* 머리글 한 줄: 이름표는 가리고(화면 낭독기에는 읽힌다) 고르기 칸만 */
