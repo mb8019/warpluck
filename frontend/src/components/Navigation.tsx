@@ -1,16 +1,19 @@
 import type { SiteGame } from '../types'
 
-export type Page = 'luck' | 'records' | 'codes' | 'futures' | 'broadcasts' | 'updates'
+export type Page = 'luck' | 'records' | 'codes' | 'futures' | 'broadcasts' | 'updates' | 'news'
 
 /**
  * 게임마다 있는 화면. 블루 아카이브는 기록을 불러올 수 없어서 가챠 기록 대신 미래시가 있고, 코드는 "쿠폰"이라 부른다.
- * 길티기어는 뽑기가 없어서 첫 화면(#ggst)이 전적 검색이다. 림버스 컴퍼니는 기록을 불러올 수 없어서
+ * 길티기어는 뽑기가 없어서 첫 화면(#ggst)이 전적 검색이고, 공식 공지를 모은 새소식(#ggst/news)이 있다. 림버스 컴퍼니는 기록을 불러올 수 없어서
  * 첫 화면(#limbus)이 최신 소식이고, 발푸르기스의 밤·다가오는 일정(#limbus/futures)이 있다.
  * 버전 특별방송이 있는 게임(원신·스타레일·젠레스·명조·블루 아카이브)은 특별방송(#게임/broadcasts)이 있다
  */
 export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
   if (game === 'ggst') {
-    return [{ page: 'luck', label: '전적 검색' }]
+    return [
+      { page: 'luck', label: '전적 검색' },
+      { page: 'news', label: '새소식' },
+    ]
   }
   if (game === 'limbus') {
     return [
@@ -37,7 +40,7 @@ export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
 /** 업데이트 기록(#게임/updates)은 게임과 상관없어서 모든 게임에 있다 (메뉴가 아니라 사이드바 아래 링크) */
 export const hasPage = (game: SiteGame, page: Page) => page === 'updates' || pagesOf(game).some((item) => item.page === page)
 
-/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/codes = 리딤코드, #게임/broadcasts = 특별방송, #게임/updates = 업데이트 기록, #bluearchive/futures = 미래시, #limbus/futures = 발푸밤·일정 */
+/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/codes = 리딤코드, #게임/broadcasts = 특별방송, #게임/updates = 업데이트 기록, #ggst/news = 길티기어 새소식, #bluearchive/futures = 미래시, #limbus/futures = 발푸밤·일정 */
 export const pageHash = (game: SiteGame, page: Page) => (page === 'luck' ? `#${game}` : `#${game}/${page}`)
 
 interface Props {

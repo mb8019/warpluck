@@ -154,6 +154,16 @@ warpluck:
     detail-characters: 6
     upstream-per-minute: 120
     timeout: 8s
+  # 길티기어 -Strive- 새소식 화면: 아크 시스템 웍스가 스팀에 올린 공식 공지(패치 노트, 새 캐릭터, 이벤트, 점검)를 30분마다 받아 둔다. 디스코드 알림은 없다
+  ggst-news:
+    enabled: ${WARPLUCK_GGST_NEWS_ENABLED:true}
+    steam-news-url: https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/
+    steam-image-url: https://clan.akamai.steamstatic.com/images/
+    app-id: 1384160
+    posts: 30
+    refresh: 30m
+    check-every: 5m
+    timeout: 10s
   # 림버스 컴퍼니 소식 화면: 스팀 공지(제목·날짜)와 공식 유튜브(notify.youtube의 채널) 영상 설명의 일정을 30분마다 받아 둔다.
   # 새 발푸르기스의 밤 공지는 디스코드(notify의 웹후크)로 한 번 알린다
   limbus:

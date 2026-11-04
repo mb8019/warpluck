@@ -85,4 +85,26 @@ class SteamNewsTest {
         assertThat(SteamNews.youtubeId("[previewyoutube=bad][/previewyoutube]")).isNull();
         assertThat(SteamNews.url(1973530, "1836506165575421")).isEqualTo("https://store.steampowered.com/news/app/1973530/view/1836506165575421");
     }
+
+    @Test
+    void readsImagesFromBothSteamEditors() {
+        String base = "https://clan.akamai.steamstatic.com/images/";
+        assertThat(SteamNews.firstImage("[p][img src=\"{STEAM_CLAN_IMAGE}/39827373/e0710df7ce94494a0f6f716e3841d10e5e9da8e5.png\"][/img][/p]", base))
+                .isEqualTo(base + "39827373/e0710df7ce94494a0f6f716e3841d10e5e9da8e5.png");
+        assertThat(SteamNews.firstImage("[img]{STEAM_CLAN_IMAGE}/43587230/5faf585e033d5242c054fb8a934c6a97c03d5f01.png[/img]", base))
+                .isEqualTo(base + "43587230/5faf585e033d5242c054fb8a934c6a97c03d5f01.png");
+        // 스팀 이미지 서버가 아닌 그림은 쓰지 않는다
+        assertThat(SteamNews.firstImage("[img src=\"https://evil.test/a.png\"][/img]", base)).isNull();
+    }
+
+    @Test
+    void summarisesTheBodyWithoutMarkup() {
+        String contents = "[p][img src=\"{STEAM_CLAN_IMAGE}/1/0123456789abcdef0123.png\"][/img][/p][p]Thank you to [i]all[/i] players!"
+                + "　[url=https://example.test]Read more[/url] https://example.test/x[/p][list][*]One[*]Two[/list]";
+        assertThat(SteamNews.summary(contents, 200)).isEqualTo("Thank you to all players! Read more One Two");
+        assertThat(SteamNews.summary("[p]" + "word ".repeat(100) + "[/p]", 30)).isEqualTo("word word word word word word…");
+        assertThat(SteamNews.summary("[p][/p][img src=\"x\"][/img]", 50)).isNull();
+        assertThat(SteamNews.summary(null, 50)).isNull();
+        assertThat(SteamNews.summary("", 50)).isNull();
+    }
 }

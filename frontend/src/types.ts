@@ -361,6 +361,24 @@ export interface LimbusWalpurgis {
   names: string[]
 }
 
+/** 길티기어 새소식 종류 (서버가 제목으로 나눈다) */
+export type GgstNewsKind = 'patch' | 'character' | 'event' | 'issue' | 'video' | 'column' | 'notice'
+
+/** 길티기어 새소식 (아크 시스템 웍스 스팀 공지, 최신 먼저). summary는 본문 앞부분(영어) */
+export interface GgstNews {
+  announcements: {
+    id: string
+    title: string
+    kind: GgstNewsKind
+    publishedAt: string
+    url: string | null
+    summary: string | null
+    image: string | null
+  }[]
+  checkedAt: string | null
+  stale: boolean
+}
+
 export interface LimbusNews {
   announcements: LimbusAnnouncement[]
   videos: LimbusVideo[]

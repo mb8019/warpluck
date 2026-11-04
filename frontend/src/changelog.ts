@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-04',
+    items: [
+      {
+        kind: 'new',
+        text: '길티기어 새소식: 아크 시스템 웍스가 스팀에 올리는 공식 공지(패치, 새 캐릭터, 이벤트, 점검)를 모았어요. 새 공지는 저절로 들어와요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-03',
     items: [{ kind: 'new', text: '사이드바 아래에 업데이트 기록을 추가했어요. 그동안 바뀐 것을 날짜별로 볼 수 있어요.' }],
   },

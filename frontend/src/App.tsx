@@ -25,6 +25,7 @@ import { HistoryPanel } from './components/HistoryPanel'
 import { hasPage, PageNav, pageHash, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
 import { FuturesPanel } from './components/FuturesPanel'
+import { GgstNewsPanel } from './components/GgstNewsPanel'
 import { GgstPanel } from './components/GgstPanel'
 import { LimbusPanel } from './components/LimbusPanel'
 import { InputPanel } from './components/InputPanel'
@@ -59,7 +60,8 @@ function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: 'luck' }
-  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'updates') && hasPage(game, page)
+  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'updates' || page === 'news') &&
+    hasPage(game, page)
     ? { game, page }
     : null
 }
@@ -554,7 +556,13 @@ export default function App() {
               <p className="lead">버전 특별방송 일정을 공식 공지에서 모았어요. 방송이 시작되면 디스코드로도 알려 드려요.</p>
             </div>
           )}
-          {extra === 'ggst' && !updates && (
+          {extra === 'ggst' && page === 'news' && (
+            <div className="intro">
+              <h1>새소식</h1>
+              <p className="lead">길티기어 -Strive- 공식 공지(패치, 새 캐릭터, 이벤트, 점검)를 모았어요. 새 공지가 올라오면 저절로 들어와요.</p>
+            </div>
+          )}
+          {extra === 'ggst' && page === 'luck' && (
             <div className="intro">
               <h1>전적 검색</h1>
               <p className="lead">닉네임으로 찾으면 캐릭터별 랭크, 최근 승률과 상성, 최근 경기를 한 화면에 모아 보여 줘요.</p>
@@ -580,7 +588,7 @@ export default function App() {
           ) : broadcasts ? (
             <BroadcastsPanel game={shown} />
           ) : extra === 'ggst' ? (
-            <GgstPanel />
+            page === 'news' ? <GgstNewsPanel /> : <GgstPanel />
           ) : extra === 'limbus' ? (
             <LimbusPanel page={page} />
           ) : blueArchive ? (
@@ -714,7 +722,12 @@ export default function App() {
           )}
 
           <footer className="footer">
-            {extra === 'ggst' ? (
+            {extra === 'ggst' && page === 'news' ? (
+              <p>
+                비공식 팬 사이트이며 Arc System Works와 관련이 없어요. 공지는 아크 시스템 웍스가 스팀에 올린 공식 공지를 가져와요. 공지
+                내용과 이미지의 저작권은 Arc System Works에 있어요.
+              </p>
+            ) : extra === 'ggst' ? (
               <>
                 <p>
                   랭크는 게임의 공식 랭크(RP, 뱅퀴셔는 DR) 기준이에요. 승률과 상성은 최근 기간의 랭크 매치만 세고, 레이팅이 높은 캐릭터 몇

@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveProperties;
 import io.github.mb8019.warpluck.broadcast.BroadcastProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
+import io.github.mb8019.warpluck.ggst.GgstNewsProperties;
 import io.github.mb8019.warpluck.ggst.GgstProperties;
 import io.github.mb8019.warpluck.limbus.LimbusProperties;
 import io.github.mb8019.warpluck.notify.CodeNotifyProperties;
@@ -73,6 +74,15 @@ public class HttpClientConfig {
                 .requestFactory(requestFactory(properties.timeout()))
                 .baseUrl(properties.apiUrl())
                 .defaultHeader("User-Agent", "warpluck/0.2 (guilty gear player stats; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 길티기어 -Strive- 새소식 (스팀 뉴스 API) */
+    @Bean
+    RestClient ggstNewsRestClient(GgstNewsProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (guilty gear strive news; github.com/mb8019/devops)")
                 .build();
     }
 

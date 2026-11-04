@@ -2,6 +2,7 @@ import type {
   AnalysisReport,
   BroadcastList,
   FutureSchedule,
+  GgstNews,
   GameInfo,
   GgstProfile,
   GgstSearch,
@@ -92,6 +93,9 @@ export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futu
 /** 게임별 특별방송 (서버가 30분마다 공식 공지에서 받아 둔 것) */
 export const fetchBroadcasts = (game: SiteGame, signal?: AbortSignal) =>
   request<BroadcastList>(`/api/broadcasts/${encodeURIComponent(game)}`, { signal })
+
+/** 길티기어 새소식 (서버가 30분마다 스팀 공식 공지를 받아 둔 것) */
+export const fetchGgstNews = (signal?: AbortSignal) => request<GgstNews>('/api/ggst/news', { signal })
 
 /** 림버스 컴퍼니 소식 (서버가 30분마다 받아 둔 것) */
 export const fetchLimbusNews = (signal?: AbortSignal) => request<LimbusNews>('/api/limbus/news', { signal })

@@ -2973,6 +2973,21 @@ a.limbus-title:hover {
   font-size: 0.85rem;
 }
 
+/* 길티기어 새소식: 림버스 공지 목록 모양에 본문 앞부분 한 줄 */
+.ggst-news-summary {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.limbus-tag.patch,
+.limbus-tag.character {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .walpurgis-banner {
   display: flex;
   flex-wrap: wrap;
