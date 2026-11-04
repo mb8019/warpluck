@@ -279,6 +279,24 @@ docker compose start backend
 - 새 서버로 옮길 때는 6번까지 마친 뒤 복구하면 돼요. `.env`의 `POSTGRES_PASSWORD`는 새로 정해도 괜찮아요.
 - `docker compose down -v`는 볼륨까지 지우니 쓰지 마세요. 그냥 끌 때는 `docker compose down`이에요.
 
+#### 저장한 UID가 사라진 것 같을 때
+
+저장한 UID는 PostgreSQL 볼륨(`warpluck_db-data`)에 있어서 백엔드·DB를 다시 켜거나, 컨테이너를 다시 만들거나(`docker compose down` → `up`, 자동 업데이트), 기계를 다시 켜도 남아요. 볼륨을 지우는 `docker compose down -v`만 지워요.
+백엔드는 켜질 때마다 저장된 UID 수를 로그에 남겨요: `saved uids: genshin 3, starrail 2 (postgresql)`.
+
+```bash
+cd ~/warpluck
+docker compose logs backend | grep "saved uids" | tail -5        # 켤 때마다 남은 UID 수 (postgresql이어야 해요)
+docker volume inspect warpluck_db-data --format '볼륨 만든 때: {{.CreatedAt}}'
+docker compose exec -T db psql -U warpluck -d warpluck -c "select game, count(*) from player group by game;"
+# 날짜별 백업에 들어 있던 UID 수 (언제부터 비었는지)
+for f in ~/warpluck-backups/warpluck-*.sql.gz; do printf '%s  저장된 UID %s개\n' "$(basename "$f")" "$(gunzip -c "$f" | awk '/^COPY public.player /{f=1;next} /^\\\./{f=0} f' | wc -l)"; done
+```
+
+- 로그에 `(h2-memory)`와 경고가 나오면 백엔드가 PostgreSQL이 아닌 메모리에 저장하고 있어요(`SPRING_DATASOURCE_URL`이 빠짐). 이 저장소의 `docker-compose.yml`로 켜면 자동으로 들어가요.
+- 볼륨 만든 때가 최근이면 볼륨이 새로 만들어진 거예요. 위 복구 명령으로 그 전 날짜 백업을 넣으면 돼요.
+- 다른 서버(예: 예전 서버)에 저장한 UID는 그 서버 DB에만 있어요. 아래 "다른 서버에서 UID 기록만 옮겨 오기"로 옮겨요.
+
 #### 매일 자동 백업 (권장)
 
 `deploy/backup.sh`가 위 백업 명령을 돌려서 `~/warpluck-backups/warpluck-YYYY-MM-DD.sql.gz`를 만들고, 최근 14개만 남겨요.
