@@ -19,10 +19,11 @@ import { BannerCard } from './components/BannerCard'
 import { BatchCard } from './components/BatchCard'
 import { BroadcastsPanel } from './components/BroadcastsPanel'
 import { ChangelogPanel } from './components/ChangelogPanel'
+import { PrivacyPanel } from './components/PrivacyPanel'
 import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
-import { hasPage, PageNav, pageHash, type Page } from './components/Navigation'
+import { hasPage, isGeneralPage, PageNav, pageHash, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
 import { FuturesPanel } from './components/FuturesPanel'
 import { GgstNewsPanel } from './components/GgstNewsPanel'
@@ -55,12 +56,12 @@ const STORAGE_KEY = 'warpluck.game'
 /** 마지막으로 본 기록을 불러오는 게임 (블루 아카이브·길티기어에서 다른 게임으로 돌아갈 때 쓴다) */
 const RECORD_GAME_KEY = 'warpluck.recordGame'
 
-/** 주소의 #게임, #게임/records, #게임/codes, #게임/broadcasts, #게임/updates, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
+/** 주소의 #게임, #게임/records, #게임/codes, #게임/broadcasts, #게임/updates, #게임/privacy, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
 function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: 'luck' }
-  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'updates' || page === 'news') &&
+  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'updates' || page === 'privacy' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -477,10 +478,12 @@ export default function App() {
   const tabGames =
     page === 'codes' || page === 'records' || page === 'broadcasts' ? SITE_GAME_ORDER.filter((game) => hasPage(game, page)) : SITE_GAME_ORDER
   // 리딤코드·특별방송은 불러오는 중에도 다른 게임으로 바꿀 수 있다 (분석 결과와 상관없는 화면)
-  const lockGames = busy && page !== 'codes' && page !== 'broadcasts' && page !== 'updates'
+  const lockGames = busy && page !== 'codes' && page !== 'broadcasts' && !isGeneralPage(page)
   const broadcasts = page === 'broadcasts'
-  /** 업데이트 기록: 게임과 상관없는 화면이라 게임 탭·게임별 안내를 감춘다 */
+  /** 업데이트 기록·개인정보 안내: 게임과 상관없는 화면이라 게임 탭을 감춘다 */
   const updates = page === 'updates'
+  const privacy = page === 'privacy'
+  const general = isGeneralPage(page)
 
   return (
     <div className="shell">
@@ -497,6 +500,9 @@ export default function App() {
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <a className="sidebar-updates" href={pageHash(shown, 'updates')} aria-current={updates ? 'page' : undefined}>
           업데이트 기록
+        </a>
+        <a className="sidebar-privacy" href={pageHash(shown, 'privacy')} aria-current={privacy ? 'page' : undefined}>
+          개인정보·안내
         </a>
         <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스</p>
       </aside>
@@ -550,6 +556,12 @@ export default function App() {
               <p className="lead">워프럭에 그동안 무엇이 바뀌었는지 날짜별로 모았어요.</p>
             </div>
           )}
+          {privacy && (
+            <div className="intro">
+              <h1>개인정보·안내</h1>
+              <p className="lead">워프럭이 무엇을 저장하는지, 어떻게 지우는지 모았어요.</p>
+            </div>
+          )}
           {broadcasts && (
             <div className="intro">
               <h1>특별방송</h1>
@@ -581,10 +593,12 @@ export default function App() {
             </div>
           )}
 
-          {!updates && <GameSwitcher games={games} order={tabGames} selected={shown} disabled={lockGames} onSelect={selectSite} />}
+          {!general && <GameSwitcher games={games} order={tabGames} selected={shown} disabled={lockGames} onSelect={selectSite} />}
 
           {updates ? (
             <ChangelogPanel />
+          ) : privacy ? (
+            <PrivacyPanel game={shown} />
           ) : broadcasts ? (
             <BroadcastsPanel game={shown} />
           ) : extra === 'ggst' ? (
@@ -722,7 +736,8 @@ export default function App() {
           )}
 
           <footer className="footer">
-            {extra === 'ggst' && page === 'news' ? (
+            {/* 업데이트 기록·개인정보 안내에서는 게임별 설명 대신 아래 공통 줄만 */}
+            {general ? null : extra === 'ggst' && page === 'news' ? (
               <p>
                 비공식 팬 사이트이며 Arc System Works와 관련이 없어요. 공지는 아크 시스템 웍스가 스팀에 올린 공식 공지를 가져와요. 공지
                 내용과 이미지의 저작권은 Arc System Works에 있어요.
@@ -794,6 +809,11 @@ export default function App() {
             {!updates && (
               <p className="footer-updates">
                 <a href={pageHash(shown, 'updates')}>업데이트 기록</a>
+              </p>
+            )}
+            {!privacy && (
+              <p className="footer-privacy">
+                비공식 팬 사이트예요. 저장하는 정보와 지우는 방법은 <a href={pageHash(shown, 'privacy')}>개인정보·안내</a>에 있어요.
               </p>
             )}
           </footer>

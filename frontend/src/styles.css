@@ -376,8 +376,9 @@ pre {
   color: var(--faint);
 }
 
-/* 사이드바 아래 "업데이트 기록": 메뉴와 같은 줄 모양으로, 게임 이름 줄 바로 위 */
-.sidebar-updates {
+/* 사이드바 아래 "업데이트 기록"과 "개인정보·안내": 메뉴와 같은 줄 모양으로, 게임 이름 줄 바로 위 */
+.sidebar-updates,
+.sidebar-privacy {
   align-self: stretch;
   margin-top: auto;
   padding: 9px 0 9px 12px;
@@ -389,23 +390,95 @@ pre {
   text-decoration: none;
 }
 
-.sidebar-updates:hover {
+.sidebar-updates:hover,
+.sidebar-privacy:hover {
   color: var(--text);
 }
 
-.sidebar-updates[aria-current='page'] {
+.sidebar-updates[aria-current='page'],
+.sidebar-privacy[aria-current='page'] {
   color: var(--text);
   font-weight: 800;
   box-shadow: inset 4px 0 0 var(--accent);
 }
 
-.sidebar-updates + .sidebar-foot {
+/* 업데이트 기록 바로 아래에 이어 붙인다 (사이드바 칸 사이 간격 22px을 없앤다) */
+.sidebar-privacy {
+  margin-top: -22px;
+  border-top: 0;
+}
+
+.sidebar-privacy + .sidebar-foot {
   margin-top: -10px;
 }
 
 /* 넓은 화면에서는 사이드바에 있어서 맨 아래 링크는 감춘다 */
 .footer-updates {
   display: none;
+}
+
+/* 개인정보·안내 */
+.privacy {
+  display: grid;
+  gap: 16px;
+}
+
+.privacy-section h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.privacy-section p {
+  margin: 0 0 10px;
+  line-height: 1.6;
+}
+
+.privacy-section ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.2em;
+  line-height: 1.6;
+}
+
+.privacy-form {
+  display: grid;
+  gap: 10px;
+}
+
+.privacy-field {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.privacy-field select {
+  justify-self: start;
+  min-width: 10em;
+  padding: 6px 10px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.privacy-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.privacy-status:not(:empty) {
+  margin-top: 10px;
+}
+
+.privacy-status p {
+  margin: 0;
+}
+
+.privacy-done {
+  font-weight: 700;
+  color: var(--good);
 }
 
 /* 업데이트 기록: 날짜마다 한 묶음, 항목 앞에 종류 꼬리표 */
@@ -1736,8 +1809,9 @@ button.more {
     display: none;
   }
 
-  /* 사이드바가 머리글로 접히면 업데이트 기록은 맨 아래 링크로 */
-  .sidebar-updates {
+  /* 사이드바가 머리글로 접히면 업데이트 기록·개인정보 안내는 맨 아래 링크로 */
+  .sidebar-updates,
+  .sidebar-privacy {
     display: none;
   }
 

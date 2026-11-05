@@ -22,6 +22,9 @@ export function SavePanel({ game, source, busy, onSave, onDelete }: Props) {
           {source.player.updatedAt && <span className="muted"> 마지막 업데이트 {formatDate(source.player.updatedAt)}</span>}
         </p>
         <p className="hint">새 기록을 더하려면 기록 URL로 다시 불러오세요. 저장된 기록과 합쳐서 분석해요.</p>
+        <p className="hint">
+          저장한 기록은 계정 주인만 가진 기록 URL로 확인해야 지울 수 있어요: <a href={`#${game.slug}/privacy`}>개인정보·안내</a>
+        </p>
       </section>
     )
   }

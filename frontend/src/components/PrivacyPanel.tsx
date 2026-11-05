@@ -1,0 +1,249 @@
+import { useEffect, useRef, useState } from 'react'
+import { deleteSaved, startAnalysis, waitForJob } from '../api'
+import { HOYO_GAMES, hoyoLinksIn } from '../batch'
+import { GAME_ORDER, GUIDES } from '../games'
+import type { GameSlug, JobView, SiteGame } from '../types'
+
+/** 이 브라우저에 남기는 값은 모두 이 이름으로 시작한다 (고른 게임, 테마, 블루 아카이브 모집 기록, 길티기어 검색어 등) */
+const LOCAL_PREFIX = 'warpluck.'
+
+type Step =
+  | { kind: 'idle' }
+  | { kind: 'checking'; note: string }
+  | { kind: 'confirm'; job: JobView }
+  | { kind: 'deleting'; job: JobView }
+  | { kind: 'done'; message: string }
+  | { kind: 'error'; message: string }
+
+interface Props {
+  /** 지금 고른 게임 (뽑기 기록을 저장할 수 있는 게임이면 그 게임을 먼저 고른다) */
+  game: SiteGame
+}
+
+/** 뽑기 기록을 저장할 수 있는 게임이면 그 게임 (블루 아카이브·길티기어·림버스는 null) */
+const savable = (game: SiteGame): GameSlug | null => (GAME_ORDER.includes(game as GameSlug) ? (game as GameSlug) : null)
+
+/** 붙여넣은 글에서 고른 게임의 기록 URL (PowerShell 결과에 세 게임 URL이 같이 있어도 고른 게임 것만) */
+function linkFor(game: GameSlug, text: string): string {
+  if (!HOYO_GAMES.includes(game)) return text.trim()
+  return hoyoLinksIn(text).find((link) => link.game === game)?.url ?? text.trim()
+}
+
+/** 안내: 비공식 팬 사이트, 서버·브라우저에 남는 것, 지우는 방법 */
+export function PrivacyPanel({ game }: Props) {
+  const [target, setTarget] = useState<GameSlug>(() => savable(game) ?? 'genshin')
+  const [url, setUrl] = useState('')
+  const [step, setStep] = useState<Step>({ kind: 'idle' })
+  const [localCleared, setLocalCleared] = useState<'idle' | 'confirm' | 'done'>('idle')
+  const alive = useRef(true)
+
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+
+  // 사이드바에서 기록을 저장할 수 있는 게임으로 바꾸면 지우기 칸도 그 게임으로 (확인 중일 때는 그대로)
+  const busy = step.kind === 'checking' || step.kind === 'deleting'
+  const followed = savable(game)
+  useEffect(() => {
+    if (followed && !busy) {
+      setTarget(followed)
+      setStep((current) => (current.kind === 'confirm' ? { kind: 'idle' } : current))
+    }
+    // 확인이 끝날 때가 아니라 게임을 바꿀 때만 따라간다 (busy는 일부러 빼 둔다)
+  }, [followed])
+
+  const guide = GUIDES[target]
+
+  /** 기록 URL로 계정 주인인지 확인한다 (운 분석과 같은 작업. 저장한 계정이면 작업이 저장 상태를 알려 준다) */
+  const check = async () => {
+    const link = linkFor(target, url)
+    if (!link) return
+    setStep({ kind: 'checking', note: '기록 URL을 확인하는 중이에요…' })
+    try {
+      const started = await startAnalysis(target, link, false)
+      const job = await waitForJob(
+        started.id,
+        (latest) => {
+          if (alive.current && latest.progress) setStep({ kind: 'checking', note: `기록 URL을 확인하는 중이에요… (${latest.progress.bannerLabel})` })
+        },
+        () => alive.current,
+      )
+      if (!alive.current) return
+      if (job.status === 'FAILED' || !job.report) throw new Error(job.error?.detail ?? '기록 URL을 확인하지 못했어요.')
+      if (!job.saved) {
+        setStep({ kind: 'done', message: `${guide.short} UID ${job.report.uid ?? ''}로 저장된 기록이 없어요. 지울 것이 없어요.` })
+        return
+      }
+      setStep({ kind: 'confirm', job })
+    } catch (e) {
+      if (alive.current) setStep({ kind: 'error', message: (e as Error).message })
+    }
+  }
+
+  const remove = async (job: JobView) => {
+    setStep({ kind: 'deleting', job })
+    try {
+      await deleteSaved(job.id)
+      if (!alive.current) return
+      setUrl('')
+      setStep({
+        kind: 'done',
+        message: `${GUIDES[job.game].short} UID ${job.report?.uid ?? ''}의 저장 기록 ${(job.saved?.storedRecords ?? 0).toLocaleString()}개를 지웠어요.`,
+      })
+    } catch (e) {
+      if (alive.current) setStep({ kind: 'error', message: (e as Error).message })
+    }
+  }
+
+  const clearLocal = () => {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(LOCAL_PREFIX)) localStorage.removeItem(key)
+      }
+    } catch {
+      // 저장소를 쓸 수 없는 브라우저면 남은 것도 없다
+    }
+    setLocalCleared('done')
+  }
+
+  return (
+    <div className="privacy">
+      <section className="card privacy-section" aria-labelledby="privacy-about">
+        <h2 id="privacy-about">이 사이트</h2>
+        <ul>
+          <li>
+            워프럭은 개인이 만든 <b>비공식 팬 사이트</b>예요. HoYoverse, Kuro Games, NEXON Games, Yostar, Arc System Works, Project Moon과
+            관계없어요.
+          </li>
+          <li>게임 이름과 캐릭터·무기·학생 그림, 공지 이미지 같은 게임 자료의 권리는 각 회사에 있어요.</li>
+          <li>광고나 유료 기능은 없어요.</li>
+        </ul>
+      </section>
+
+      <section className="card privacy-section" aria-labelledby="privacy-stored">
+        <h2 id="privacy-stored">서버에 남는 것</h2>
+        <ul>
+          <li>
+            <b>"UID로 저장하기"를 누른 계정만</b> 게임, UID, 뽑기 기록(이름, 등급, 배너, 뽑은 시각), 마지막으로 불러온 때, 같이 연결한
+            계정을 저장해요. 저장한 UID를 아는 사람은 누구나 그 분석 결과를 볼 수 있어요.
+          </li>
+          <li>
+            기록 URL(authkey)과 게임 계정의 비밀번호·로그인 정보는 저장하지 않아요. 저장하지 않은 분석 결과는 서버 메모리에 30분만 있다가
+            사라져요.
+          </li>
+          <li>블루 아카이브 모집 기록은 서버에 저장하지 않아요. 운을 계산할 때는 학생 이름 없이 스택 숫자만 보내요.</li>
+          <li>접속한 IP 주소, 연 주소, 시각이 서버 로그에 잠깐 남아요. 오류를 찾을 때만 봐요.</li>
+          <li>서버는 매일 백업하고 최근 14개만 남겨요. 그래서 지운 기록도 백업에는 최대 14일 남았다가 사라져요.</li>
+        </ul>
+      </section>
+
+      <section className="card privacy-section" aria-labelledby="privacy-delete">
+        <h2 id="privacy-delete">저장한 기록 지우기</h2>
+        <p>
+          남이 지우지 못하게, 계정 주인만 가진 <b>기록 URL</b>로 확인한 뒤 지워요. 운 분석에 붙여넣는 것과 같은 URL이에요(얻는 방법은{' '}
+          <a href={`#${target}`}>운 분석</a> 화면에 있어요). 연결해 둔 다른 게임 계정은 게임마다 따로 지워 주세요. 지우면 연결도 풀려요.
+        </p>
+        <form
+          className="privacy-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!busy) void check()
+          }}
+        >
+          <label className="privacy-field">
+            <span>게임</span>
+            <select
+              value={target}
+              disabled={busy}
+              onChange={(event) => {
+                setTarget(event.target.value as GameSlug)
+                setStep({ kind: 'idle' })
+              }}
+            >
+              {GAME_ORDER.map((slug) => (
+                <option key={slug} value={slug}>
+                  {GUIDES[slug].short}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="privacy-field">
+            <span>기록 URL</span>
+            <textarea
+              rows={3}
+              value={url}
+              disabled={busy}
+              placeholder={guide.urlExample}
+              spellCheck={false}
+              autoComplete="off"
+              onChange={(event) => setUrl(event.target.value)}
+            />
+          </label>
+          <div className="privacy-actions">
+            <button type="submit" className="primary" disabled={busy || !url.trim() || step.kind === 'confirm'}>
+              확인하고 지우기
+            </button>
+          </div>
+        </form>
+        <div className="privacy-status" aria-live="polite">
+          {step.kind === 'checking' && <p className="muted">{step.note}</p>}
+          {step.kind === 'deleting' && <p className="muted">지우는 중이에요…</p>}
+          {step.kind === 'done' && <p className="privacy-done">{step.message}</p>}
+          {step.kind === 'error' && (
+            <p className="error" role="alert">
+              {step.message}
+            </p>
+          )}
+          {step.kind === 'confirm' && (
+            <div className="confirm">
+              <span>
+                {GUIDES[step.job.game].short} UID {step.job.report?.uid}의 저장 기록 {(step.job.saved?.storedRecords ?? 0).toLocaleString()}개를
+                모두 지울까요?
+              </span>
+              <button type="button" className="danger" onClick={() => void remove(step.job)}>
+                지우기
+              </button>
+              <button type="button" className="ghost" onClick={() => setStep({ kind: 'idle' })}>
+                취소
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="card privacy-section" aria-labelledby="privacy-local">
+        <h2 id="privacy-local">이 브라우저에 남은 것 지우기</h2>
+        <p>
+          고른 게임, 밝게·어둡게 보기, 블루 아카이브 모집 기록, 길티기어 마지막 검색어 같은 것은 서버가 아니라 이 브라우저에만 저장돼요.
+        </p>
+        {localCleared === 'done' ? (
+          <p className="privacy-done" aria-live="polite">
+            이 브라우저에 남은 워프럭 정보를 지웠어요. 새로 고치면 처음 상태로 열려요.
+          </p>
+        ) : localCleared === 'confirm' ? (
+          <div className="confirm">
+            <span>이 브라우저에 남은 워프럭 정보를 모두 지울까요?</span>
+            <button type="button" className="danger" onClick={clearLocal}>
+              지우기
+            </button>
+            <button type="button" className="ghost" onClick={() => setLocalCleared('idle')}>
+              취소
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="ghost" onClick={() => setLocalCleared('confirm')}>
+            이 브라우저에서 지우기
+          </button>
+        )}
+      </section>
+
+      <section className="card privacy-section" aria-labelledby="privacy-ask">
+        <h2 id="privacy-ask">문의</h2>
+        <p>궁금한 점이나 직접 지워 달라는 요청은 사이트 운영자에게 말해 주세요.</p>
+      </section>
+    </div>
+  )
+}
