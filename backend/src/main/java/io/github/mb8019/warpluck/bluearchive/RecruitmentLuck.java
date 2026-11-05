@@ -20,8 +20,8 @@ import io.github.mb8019.warpluck.luck.LuckCalculator;
  *
  * <p>공지 기준 구조: 모집 1회마다 스택이 1 쌓이고, 100번째에는 ★3이 확정이며 그중 50%로 픽업 학생,
  * 200번째에는 픽업 학생이 확정이다. 픽업 학생이 나오면 스택이 0으로 돌아간다. 그 밖의 모집에서 픽업 학생이 나올 확률은
- * 학생당 0.7%로 본다 (페스 모집은 ★3 전체 확률만 6%로 오르고 픽업 학생 확률은 같다). 일반 모집 스택과 특별 스택(특별·페스)은
- * 따로 쌓이지만 구조가 같아서 같은 모델로 계산하고, 종합은 다른 게임의 배너 종합과 같은 방법으로 합친다.
+ * 학생당 0.7%로 본다 (페스 모집은 ★3 전체 확률만 6%로 오르고 픽업 학생 확률은 같다). 일반 모집 스택(픽업 모집)과 한정 픽업 스택
+ * (공지의 특별 스택: 한정(특별) 픽업·페스 모집)은 따로 쌓이지만 구조가 같아서 같은 모델로 계산하고, 종합은 다른 게임의 배너 종합과 같은 방법으로 합친다.
  */
 public final class RecruitmentLuck {
 
@@ -67,7 +67,8 @@ public final class RecruitmentLuck {
     private static Stack stack(RecruitmentLuckRequest.StackInput input) {
         String label = switch (String.valueOf(input.kind())) {
             case "NORMAL" -> "일반 모집 스택";
-            case "SPECIAL" -> "특별 스택";
+            // 공지 이름은 "특별 스택": 한정(특별) 픽업 모집과 페스 모집이 같이 쓴다
+            case "SPECIAL" -> "한정 픽업";
             default -> throw invalid("모집 스택 종류가 올바르지 않아요.");
         };
         List<Integer> pickups = input.pickups() == null ? List.of() : input.pickups();

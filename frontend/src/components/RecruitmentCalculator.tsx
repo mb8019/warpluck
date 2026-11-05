@@ -18,7 +18,8 @@ import {
 import { grade, percent, plainLuck, toneOfPity } from '../format'
 import type { LuckScore, RecruitmentLuck, RecruitmentStack, StackKind } from '../types'
 
-const KINDS: StackKind[] = ['NORMAL', 'SPECIAL']
+/** 한정 픽업(공지의 특별 스택)을 먼저 */
+const KINDS: StackKind[] = ['SPECIAL', 'NORMAL']
 
 /** 스택 막대: 200칸을 10스택마다 끊어 그리고 100스택(★3 확정)에 눈금을 둔다 */
 function StackBar({ stack }: { stack: number }) {
@@ -63,7 +64,7 @@ function useStudentNames(): string[] {
  */
 export function RecruitmentCalculator() {
   const [record, setRecord] = useState<RecruitmentRecord>(loadRecord)
-  const [kind, setKind] = useState<StackKind>('NORMAL')
+  const [kind, setKind] = useState<StackKind>(KINDS[0])
   const [result, setResult] = useState<RecruitmentLuck | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -217,10 +218,7 @@ function StackEditor({ kind, stack, students, onChange }: EditorProps) {
 
   return (
     <div className="tab-body" id="stack-panel" role="tabpanel" aria-labelledby={`stack-tab-${kind}`}>
-      <p className="hint">
-        {STACK_NOTE[kind]}에서 쌓이는 스택이에요. {kind === 'NORMAL' ? '특별 스택과' : '일반 모집 스택과'} 따로 세고, 모집 기간이
-        끝나도 다음 모집으로 이어져요.
-      </p>
+      <p className="hint">{STACK_NOTE[kind]}</p>
 
       <label className="field-label" htmlFor="current-stack">
         지금 스택

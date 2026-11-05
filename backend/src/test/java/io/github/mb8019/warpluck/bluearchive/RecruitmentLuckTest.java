@@ -72,9 +72,10 @@ class RecruitmentLuckTest {
 
     @Test
     void combinesBothStacksAndSkipsEmptyOnes() {
-        RecruitmentLuck.Result result = calculate(stack("NORMAL", 57, 41, 100), stack("SPECIAL", 130, 12));
+        // 화면은 한정 픽업을 먼저 보낸다: 결과도 보낸 순서대로
+        RecruitmentLuck.Result result = calculate(stack("SPECIAL", 130, 12), stack("NORMAL", 57, 41, 100));
 
-        assertThat(result.stacks()).extracting(RecruitmentLuck.Stack::label).containsExactly("일반 모집 스택", "특별 스택");
+        assertThat(result.stacks()).extracting(RecruitmentLuck.Stack::label).containsExactly("한정 픽업", "일반 모집 스택");
         assertThat(result.overall().fiveStarCount()).isEqualTo(3);
         assertThat(result.overall().pulls()).isEqualTo(57 + 41 + 100 + 130 + 12);
         assertThat(result.pickupRate()).isEqualTo(0.007);

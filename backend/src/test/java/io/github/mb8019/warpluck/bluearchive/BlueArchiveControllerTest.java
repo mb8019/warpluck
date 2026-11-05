@@ -28,6 +28,7 @@ class BlueArchiveControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pickupRate").value(0.007))
                 .andExpect(jsonPath("$.stacks[0].label").value("일반 모집 스택"))
+                .andExpect(jsonPath("$.stacks[1].label").value("한정 픽업"))
                 .andExpect(jsonPath("$.stacks[0].luck.fiveStarCount").value(3))
                 .andExpect(jsonPath("$.stacks[0].luck.pulls").value(398))
                 .andExpect(jsonPath("$.stacks[0].halfPity.played").value(2))
