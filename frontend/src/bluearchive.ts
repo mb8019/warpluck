@@ -1,4 +1,4 @@
-import type { StackKind } from './types'
+import type { FutureSchedule, StackKind } from './types'
 
 /** 블루 아카이브 모집 스택(한국 서버 11/10 개편 뒤): 100번째는 ★3 확정(픽업 50%), 200번째는 픽업 확정 */
 export const HALF_PITY = 100
@@ -23,6 +23,39 @@ export const STACK_NOTE: Record<StackKind, string> = {
     '한정 학생 픽업(게임 안 이름: 특별 픽업 모집)과 페스 모집에서 같이 쌓이는 스택이에요(공지의 "특별 스택"). 일반 모집 스택과 따로 세고, 모집 기간이 끝나도 다음 한정 픽업·페스 모집으로 이어져요.',
   NORMAL:
     '상시 학생 픽업 모집에서 쌓이는 스택이에요(공지의 "모집 스택"). 한정 픽업과 따로 세고, 모집 기간이 끝나도 다음 픽업 모집으로 이어져요.',
+}
+
+/** 그 스택에 쌓이는 모집 (미래시의 모집 종류). 배포(given)·리콜렉트는 픽업 모집이 아니라 넣지 않는다 */
+export const STACK_TYPES: Record<StackKind, string[]> = {
+  SPECIAL: ['limited', 'fes'],
+  NORMAL: ['usual'],
+}
+
+/** 지금 진행 중인 픽업 학생 하나 */
+export interface CurrentPickup {
+  student: string
+  /** 픽업이 끝나는 때 (모르면 null) */
+  until: string | null
+}
+
+/**
+ * 지금 진행 중인 그 스택의 픽업 학생 (미래시 일정 기준, 한국 공지로 확정된 것만). 같은 학생이 둘이면 하나만.
+ * 픽업 기간은 모집마다 따로 있다 (이벤트는 2주인데 픽업은 1주씩 바뀌기도 한다)
+ */
+export function currentPickups(schedule: FutureSchedule, kind: StackKind, now: number): CurrentPickup[] {
+  const out: CurrentPickup[] = []
+  for (const content of schedule.contents) {
+    if (!content.confirmed) continue
+    for (const recruitment of content.recruitments) {
+      if (!recruitment.pickup || !STACK_TYPES[kind].includes(recruitment.type) || !recruitment.student) continue
+      const since = Date.parse(recruitment.since ?? content.startAt)
+      const untilText = recruitment.until ?? content.endAt
+      const until = untilText ? Date.parse(untilText) : Number.POSITIVE_INFINITY
+      if (!(since <= now && now < until)) continue
+      if (!out.some((pickup) => pickup.student === recruitment.student)) out.push({ student: recruitment.student, until: untilText })
+    }
+  }
+  return out
 }
 
 /** 픽업 학생 하나를 얻은 기록. 학생 이름은 비워도 된다 */

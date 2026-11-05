@@ -7,16 +7,18 @@ import {
   PYROXENE_PER_PULL,
   STACK_LABEL,
   STACK_NOTE,
+  currentPickups,
   loadRecord,
   newEntryId,
   paidPulls,
   saveRecord,
+  type CurrentPickup,
   type PickupEntry,
   type RecruitmentRecord,
   type StackRecord,
 } from '../bluearchive'
 import { grade, percent, plainLuck, toneOfPity } from '../format'
-import type { LuckScore, RecruitmentLuck, RecruitmentStack, StackKind } from '../types'
+import type { FutureSchedule, LuckScore, RecruitmentLuck, RecruitmentStack, StackKind } from '../types'
 
 /** 한정 픽업(공지의 특별 스택)을 먼저 */
 const KINDS: StackKind[] = ['SPECIAL', 'NORMAL']
@@ -39,24 +41,57 @@ function stackTag(stack: number): { label: string; tone: string } | null {
   return null
 }
 
-/** 미래시에 나온 픽업 학생 이름 (입력 칸 자동 완성용). 받지 못하면 빈 목록 */
-function useStudentNames(): string[] {
-  const [names, setNames] = useState<string[]>([])
+/** 미래시 일정을 다시 받는 간격 (서버는 1시간마다 받는다) */
+const SCHEDULE_REFRESH_MS = 30 * 60 * 1000
+/** 지금 진행 중인 픽업을 다시 고르는 간격 (픽업이 바뀌는 시각을 지나면 목록이 바뀐다) */
+const CLOCK_TICK_MS = 60 * 1000
+
+const NO_PICKUPS: CurrentPickup[] = []
+
+/** 학생 고르기 칸에 쓰는 현재 픽업 (loading: 받는 중, failed: 받지 못함) */
+type Pickups = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; list: CurrentPickup[] }
+
+/**
+ * 지금 진행 중인 스택별 픽업 학생. 미래시 일정을 받아 두고 1분마다 지금 시각으로 다시 고른다 (픽업이 바뀌면 목록도 바뀐다).
+ * 일정은 30분마다 다시 받는다. 다시 받지 못하면 예전에 받은 일정으로 계속 고른다
+ */
+function useCurrentPickups(): Record<StackKind, Pickups> {
+  const [schedule, setSchedule] = useState<FutureSchedule | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [now, setNow] = useState(() => Date.now())
+
   useEffect(() => {
-    let current = true
-    fetchFutures()
-      .then((schedule) => {
-        if (!current) return
-        const all = schedule.contents.flatMap((content) => content.recruitments.filter((r) => r.pickup).map((r) => r.student))
-        setNames([...new Set(all)].sort((a, b) => a.localeCompare(b, 'ko')))
-      })
-      .catch(() => undefined)
+    let alive = true
+    const load = () =>
+      fetchFutures()
+        .then((next) => {
+          if (!alive) return
+          setSchedule(next)
+          setFailed(false)
+        })
+        .catch(() => {
+          if (alive) setFailed(true)
+        })
+    void load()
+    const refresh = window.setInterval(() => void load(), SCHEDULE_REFRESH_MS)
+    const tick = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS)
     return () => {
-      current = false
+      alive = false
+      window.clearInterval(refresh)
+      window.clearInterval(tick)
     }
   }, [])
-  return names
+
+  return useMemo(() => {
+    const of = (kind: StackKind): Pickups =>
+      schedule ? { state: 'ready', list: currentPickups(schedule, kind, now) } : failed ? { state: 'failed' } : { state: 'loading' }
+    return { SPECIAL: of('SPECIAL'), NORMAL: of('NORMAL') }
+  }, [schedule, failed, now])
 }
+
+/** "11월 10일 (화) 오전 11:00" (한국 시간) */
+const untilLabel = (iso: string) =>
+  new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })
 
 /**
  * 블루 아카이브 모집 운 계산기. 기록 API가 없어서 픽업 학생이 나온 스택을 직접 적는다.
@@ -68,7 +103,7 @@ export function RecruitmentCalculator() {
   const [result, setResult] = useState<RecruitmentLuck | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const students = useStudentNames()
+  const pickups = useCurrentPickups()
 
   useEffect(() => saveRecord(record), [record])
 
@@ -137,7 +172,7 @@ export function RecruitmentCalculator() {
           key={kind}
           kind={kind}
           stack={record[kind]}
-          students={students}
+          pickups={pickups[kind]}
           onChange={(change) => updateStack(kind, change)}
         />
       </section>
@@ -177,13 +212,22 @@ export function RecruitmentCalculator() {
 interface EditorProps {
   kind: StackKind
   stack: StackRecord
-  students: string[]
+  /** 지금 진행 중인 이 스택의 픽업 학생 (학생 고르기 칸) */
+  pickups: Pickups
   onChange: (change: (stack: StackRecord) => StackRecord) => void
 }
 
 /** 한 스택의 지금 스택과 픽업 기록 */
-function StackEditor({ kind, stack, students, onChange }: EditorProps) {
+function StackEditor({ kind, stack, pickups, onChange }: EditorProps) {
   const [student, setStudent] = useState('')
+  const choices = pickups.state === 'ready' ? pickups.list : NO_PICKUPS
+  // 픽업이 바뀌어 고른 학생이 목록에서 빠지면 고르지 않은 것으로 되돌린다
+  useEffect(() => {
+    if (student && !choices.some((pickup) => pickup.student === student)) setStudent('')
+  }, [choices, student])
+  // 이번 픽업이 끝나는 때 (가장 먼저 끝나는 것)
+  const endsAt = choices.map((pickup) => pickup.until).filter((until): until is string => until !== null).sort()[0] ?? null
+  const pickupName = kind === 'SPECIAL' ? '한정 픽업' : '상시 픽업'
   const [count, setCount] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const countRef = useRef<HTMLInputElement>(null)
@@ -241,15 +285,20 @@ function StackEditor({ kind, stack, students, onChange }: EditorProps) {
         <div className="pickup-fields">
           <label className="pickup-field">
             <span className="field-label">학생 (선택)</span>
-            <input
+            <select
               className="text-input name-input"
-              type="text"
-              list="ba-students"
-              maxLength={40}
-              placeholder="예: 호시노"
               value={student}
+              disabled={choices.length === 0}
+              aria-describedby="pickup-choices"
               onChange={(event) => setStudent(event.target.value)}
-            />
+            >
+              <option value="">고르지 않음</option>
+              {choices.map((pickup) => (
+                <option key={pickup.student} value={pickup.student}>
+                  {pickup.student}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="pickup-field">
             <span className="field-label">나온 스택</span>
@@ -271,13 +320,15 @@ function StackEditor({ kind, stack, students, onChange }: EditorProps) {
             기록 추가
           </button>
         </div>
-        {students.length > 0 && (
-          <datalist id="ba-students">
-            {students.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        )}
+        <p id="pickup-choices" className="hint">
+          {pickups.state === 'loading'
+            ? '지금 진행 중인 픽업을 불러오는 중이에요…'
+            : pickups.state === 'failed'
+              ? '픽업 목록을 받지 못했어요. 학생은 고르지 않고 스택만 적을 수 있어요.'
+              : choices.length === 0
+                ? `지금 진행 중인 ${pickupName}이 없어요. 학생은 고르지 않고 스택만 적을 수 있어요.`
+                : `지금 진행 중인 ${pickupName} 학생만 고를 수 있어요${endsAt ? ` (${untilLabel(endsAt)}까지)` : ''}. 픽업이 바뀌면 목록도 바뀌어요.`}
+        </p>
         {formError && (
           <p id="pickup-error" className="error" role="alert">
             {formError}
