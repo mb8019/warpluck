@@ -18,6 +18,12 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-05',
+    items: [
+      { kind: 'new', text: '명조 특별방송: 공식 유튜브에 예약된 버전 특별방송 일정을 자동으로 모아요. 방송이 시작되면 디스코드에서 명조 역할을 불러 알려요.' },
+    ],
+  },
+  {
     date: '2026-11-04',
     items: [
       {

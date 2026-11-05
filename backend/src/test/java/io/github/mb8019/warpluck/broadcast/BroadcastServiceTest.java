@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -19,6 +21,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -30,10 +34,12 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.notify.BroadcastNotifier;
+import io.github.mb8019.warpluck.notify.YoutubeFeed;
 
 class BroadcastServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-02T06:00:00Z");
+    private static final String WUWA_CHANNEL = "UC0Bi5KMcECRVYis5Gb_ZYZQ";
 
     /** 받은 요청 (주소, x-rpc-language) */
     private final List<String> requests = new ArrayList<>();
@@ -104,8 +110,8 @@ class BroadcastServiceTest {
     }
 
     private BroadcastProperties properties(boolean enabled, boolean alerts) {
-        return new BroadcastProperties(enabled, alerts, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test", 2, Duration.ofMinutes(30),
-                Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofSeconds(1));
+        return new BroadcastProperties(enabled, alerts, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test", WUWA_CHANNEL,
+                "https://youtube.test/watch", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofSeconds(1));
     }
 
     private BroadcastService service(boolean enabled, boolean alerts) {
@@ -307,11 +313,13 @@ class BroadcastServiceTest {
 
     @Test
     void ignoresMisconfiguredAddresses() {
-        BroadcastService service = new BroadcastService(client, new BroadcastProperties(true, true, "ftp://hoyolab.test", " ", List.of("../x"), "javascript:x", 2,
-                null, null, null, null, null), notifier, clock);
+        YoutubeFeed youtube = mock(YoutubeFeed.class);
+        BroadcastService service = new BroadcastService(client, new BroadcastProperties(true, true, "ftp://hoyolab.test", " ", List.of("../x"), "javascript:x",
+                "UC0Bi5KMcECRVYis5Gb_ZYZQ/../x", "file:///etc/passwd", 2, null, null, null, null, null), notifier, youtube, clock);
         service.tick();
         assertThat(requests).isEmpty();
         assertThat(service.list("genshin").stale()).isTrue();
+        verifyNoInteractions(youtube);
     }
 
     @Test
@@ -321,5 +329,153 @@ class BroadcastServiceTest {
         service.scheduled();
         assertThat(service.list("starrail").broadcasts()).isEmpty();
         assertThat(service.list("starrail").checkedAt()).isNull();
+    }
+
+    // ---- 명조 (공식 유튜브)
+
+    private static final String ENDED = "{\"liveBroadcastDetails\":{\"isLiveNow\":false,\"startTimestamp\":\"2026-09-19T11:00:12+00:00\","
+            + "\"endTimestamp\":\"2026-09-19T12:13:40+00:00\"}}";
+
+    private final YoutubeFeed youtube = mock(YoutubeFeed.class);
+    /** 영상 번호 → 영상 페이지 (없으면 500) */
+    private final Map<String, String> watchPages = new HashMap<>();
+
+    private BroadcastService wuwaService() {
+        watchPages.put("Ic8dDOPKdlE", Fixtures.text("youtube-watch-Ic8dDOPKdlE.html"));
+        watchPages.put("nMa_e5ChL6w", ENDED);
+        responder = key -> key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(List.of(
+                new YoutubeFeed.Video("Ic8dDOPKdlE", "Wuthering Waves Version 3.8 Preview Special Broadcast", Instant.parse("2026-10-29T02:25:00Z"), false, null),
+                new YoutubeFeed.Video("aaaaaaaaaaa", "Character Showcase | Lynae", Instant.parse("2026-10-28T10:00:00Z"), false, null),
+                new YoutubeFeed.Video("nMa_e5ChL6w", "Wuthering Waves Version 3.7 Preview Special Broadcast", Instant.parse("2026-09-17T02:00:00Z"), false, null))));
+        return new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+    }
+
+    private long watchRequests(String videoId) {
+        return requests.stream().filter(("youtube.test/watch?v=" + videoId)::equals).count();
+    }
+
+    @Test
+    void wuwaBroadcastsFromOfficialChannel() {
+        BroadcastService service = wuwaService();
+        service.tick();
+
+        BroadcastList wuwa = service.list("wuwa");
+        assertThat(wuwa.stale()).isFalse();
+        assertThat(wuwa.checkedAt()).isEqualTo(NOW);
+        assertThat(wuwa.broadcasts()).extracting(Broadcast::id, Broadcast::game, Broadcast::title, Broadcast::startsAt, Broadcast::watchUrl)
+                .containsExactly(
+                        tuple("wuwa-3.8", "wuwa", "3.8 버전 프리뷰 특별 방송", Instant.parse("2026-11-06T11:00:00Z"), "https://www.youtube.com/watch?v=Ic8dDOPKdlE"),
+                        tuple("wuwa-3.7", "wuwa", "3.7 버전 프리뷰 특별 방송", Instant.parse("2026-09-19T11:00:12Z"), "https://www.youtube.com/watch?v=nMa_e5ChL6w"));
+        // 방송 영상만 열고, 다른 게임 목록에는 섞이지 않는다
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(1);
+        assertThat(watchRequests("nMa_e5ChL6w")).isEqualTo(1);
+        assertThat(watchRequests("aaaaaaaaaaa")).isZero();
+        assertThat(service.list("genshin").broadcasts()).noneMatch(b -> b.game().equals("wuwa"));
+    }
+
+    @Test
+    void wuwaWatchPagesAreOpenedRarely() {
+        BroadcastService service = wuwaService();
+        service.tick();
+        // 30분마다 RSS는 다시 받지만 영상 페이지는 다시 열지 않는다
+        for (int i = 1; i <= 11; i++) {
+            now = NOW.plus(Duration.ofMinutes(31L * i));
+            service.tick();
+        }
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(1);
+        // 6시간이 지나면 예약된 방송만 다시 본다 (미뤄졌는지). 끝난 방송은 다시 열지 않는다
+        now = NOW.plus(Duration.ofHours(6)).plus(Duration.ofMinutes(31));
+        service.tick();
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(2);
+        assertThat(watchRequests("nMa_e5ChL6w")).isEqualTo(1);
+    }
+
+    @Test
+    void wuwaLooksOnceMoreBeforeStartAndFollowsDelay() {
+        BroadcastService service = wuwaService();
+        now = Instant.parse("2026-11-06T06:00:00Z");
+        service.tick();
+        // 시작 30분 전쯤 한 번 더 본다. 미뤄졌으면 새 시각을 쓴다
+        watchPages.put("Ic8dDOPKdlE", "{\"liveBroadcastDetails\":{\"isLiveNow\":false,\"startTimestamp\":\"2026-11-06T12:00:00+00:00\"}}");
+        now = Instant.parse("2026-11-06T10:25:00Z");
+        service.tick();
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(1);
+        now = Instant.parse("2026-11-06T10:31:00Z");
+        service.tick();
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(2);
+        assertThat(service.list("wuwa").broadcasts().getFirst().startsAt()).isEqualTo(Instant.parse("2026-11-06T12:00:00Z"));
+    }
+
+    @Test
+    void wuwaKeepsKnownStartWhenWatchPageFails() {
+        BroadcastService service = wuwaService();
+        service.tick();
+        // 유튜브가 확인 페이지로 돌려보내면(여기서는 500) 예전에 읽은 시각을 그대로 쓰고 1시간 뒤에 다시 본다
+        watchPages.clear();
+        now = NOW.plus(Duration.ofHours(6)).plus(Duration.ofMinutes(1));
+        service.refresh(now, Set.of("wuwa"));
+        assertThat(service.list("wuwa").broadcasts().getFirst().startsAt()).isEqualTo(Instant.parse("2026-11-06T11:00:00Z"));
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(2);
+        now = now.plus(Duration.ofMinutes(59));
+        service.refresh(now, Set.of("wuwa"));
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(2);
+        now = now.plus(Duration.ofMinutes(1));
+        service.refresh(now, Set.of("wuwa"));
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(3);
+    }
+
+    @Test
+    void wuwaUnknownStartIsShownThenRetried() {
+        BroadcastService service = wuwaService();
+        watchPages.clear();
+        service.tick();
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::id, Broadcast::startsAt)
+                // 시각을 모르는 3.8은 "시간 미정"으로 보이고, 오래된 3.7(예약한 지 21일 넘음)은 뺀다
+                .containsExactly(tuple("wuwa-3.8", null));
+        watchPages.put("Ic8dDOPKdlE", Fixtures.text("youtube-watch-Ic8dDOPKdlE.html"));
+        now = NOW.plus(Duration.ofMinutes(31));
+        service.tick();
+        assertThat(service.list("wuwa").broadcasts().getFirst().startsAt()).isNull();
+        now = NOW.plus(Duration.ofMinutes(62));
+        service.tick();
+        assertThat(service.list("wuwa").broadcasts().getFirst().startsAt()).isEqualTo(Instant.parse("2026-11-06T11:00:00Z"));
+    }
+
+    @Test
+    void wuwaOpensAtMostTwoWatchPagesPerRefresh() {
+        responder = key -> key.startsWith("youtube.test/watch?v=") ? ENDED : realResponses(key);
+        List<YoutubeFeed.Video> videos = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            videos.add(new YoutubeFeed.Video("video00000" + i, "Wuthering Waves Version 3." + (8 - i) + " Preview Special Broadcast",
+                    NOW.minus(Duration.ofDays(i)), false, null));
+        }
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(videos));
+        BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+        service.tick();
+        assertThat(count("youtube.test/watch")).isEqualTo(2);
+        Instant ended = Instant.parse("2026-09-19T11:00:12Z");
+        // 최근 네 개만 보여 준다
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::startsAt).containsExactly(ended, ended, null, null);
+        // 나머지는 다음에 받을 때 두 개씩. 보여 주지 않는 다섯째 영상은 열지 않는다
+        now = NOW.plus(Duration.ofMinutes(31));
+        service.tick();
+        now = NOW.plus(Duration.ofMinutes(62));
+        service.tick();
+        assertThat(count("youtube.test/watch")).isEqualTo(4);
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::startsAt).containsExactly(ended, ended, ended, ended);
+    }
+
+    @Test
+    void wuwaKeepsPreviousListWhenFeedFails() {
+        BroadcastService service = wuwaService();
+        service.tick();
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.empty());
+        now = NOW.plus(Duration.ofMinutes(31));
+        service.tick();
+        BroadcastList wuwa = service.list("wuwa");
+        assertThat(wuwa.stale()).isTrue();
+        assertThat(wuwa.checkedAt()).isEqualTo(NOW);
+        assertThat(wuwa.broadcasts()).extracting(Broadcast::id).containsExactly("wuwa-3.8", "wuwa-3.7");
     }
 }

@@ -34,7 +34,8 @@ class BroadcastControllerTest {
     @Nested
     // 켜 두고 바깥 주소는 닿지 않는 곳으로: 아직 받은 것이 없을 때의 모양만 본다
     @SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.broadcasts.hoyolab-url=http://127.0.0.1:9",
-            "warpluck.broadcasts.forum-url=http://127.0.0.1:9", "warpluck.broadcasts.yostar-url=http://127.0.0.1:9", "warpluck.limbus.enabled=false", "warpluck.enka.enabled=false",
+            "warpluck.broadcasts.forum-url=http://127.0.0.1:9", "warpluck.broadcasts.yostar-url=http://127.0.0.1:9",
+            "warpluck.broadcasts.youtube-watch-url=http://127.0.0.1:9/watch", "warpluck.notify.youtube.feed-url=http://127.0.0.1:9/feeds/videos.xml", "warpluck.limbus.enabled=false", "warpluck.enka.enabled=false",
             "warpluck.codes.enabled=false", "warpluck.bluearchive.enabled=false", "warpluck.ggst.enabled=false"})
     @AutoConfigureMockMvc
     class TurnedOn {

@@ -8,7 +8,7 @@ const LIVE_MS = 2 * 60 * 60 * 1000
 /** 지난 방송은 최근 몇 개만 */
 const PAST_SHOWN = 3
 
-/** 공식 유튜브 채널 (명조처럼 일정을 모으지 못하는 곳, 일섭 안내) */
+/** 공식 유튜브 채널 (명조 일정 출처, 일섭 안내) */
 const CHANNELS = {
   genshin: 'https://www.youtube.com/@GenshinImpact_KR',
   starrail: 'https://www.youtube.com/@HonkaiStarRail_KR',
@@ -32,6 +32,7 @@ const SOURCES: Partial<Record<SiteGame, { label: string; url: string }>> = {
   genshin: { label: 'HoYoLAB 원신 공식 소식', url: 'https://www.hoyolab.com/' },
   starrail: { label: 'HoYoLAB 붕괴: 스타레일 공식 소식', url: 'https://www.hoyolab.com/' },
   zzz: { label: 'HoYoLAB 젠레스 존 제로 공식 소식', url: 'https://www.hoyolab.com/' },
+  wuwa: { label: '명조 공식 유튜브', url: CHANNELS.wuwa },
   bluearchive: { label: '블루 아카이브 공식 커뮤니티(한섭)와 공식 사이트(일섭)', url: 'https://forum.nexon.com/bluearchive' },
 }
 
@@ -173,18 +174,16 @@ interface Props {
 
 /**
  * 게임별 특별방송. 원신·스타레일·젠레스는 HoYoLAB 공식 소식, 블루 아카이브 한섭은 공식 커뮤니티 공지,
- * 일섭은 공식 사이트 공지의 페스·주년 방송만 서버가 30분마다 모은다. 명조는 공식 공지에서 일정을 읽을 수 없어서 공식 채널 링크를 보여 준다
+ * 일섭은 공식 사이트 공지의 페스·주년 방송만, 명조는 공식 유튜브에 예약된 버전 특별방송을 서버가 30분마다 모은다
  */
 export function BroadcastsPanel({ game }: Props) {
   const label = NAMES[game] ?? game
-  const wuwa = game === 'wuwa'
   const blueArchive = game === 'bluearchive'
   const [data, setData] = useState<BroadcastList | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
-    if (wuwa) return
     const controller = new AbortController()
     setData(null)
     setError(null)
@@ -194,7 +193,7 @@ export function BroadcastsPanel({ game }: Props) {
         if (!controller.signal.aborted) setError(e.message)
       })
     return () => controller.abort()
-  }, [game, wuwa])
+  }, [game])
 
   // 남은 시간·방송 중 표시를 30초마다 다시 그린다
   useEffect(() => {
@@ -212,54 +211,47 @@ export function BroadcastsPanel({ game }: Props) {
         {data?.checkedAt && <span className="badge subtle">{checkedLabel(data.checkedAt, now)}</span>}
       </div>
 
-      {wuwa ? (
-        <>
-          <p className="muted">
-            명조는 공식 공지에 특별방송 일정이 따로 올라오지 않아서 자동으로 모으지 못해요. 버전 특별방송은 공식 채널에서 볼 수 있어요.
-          </p>
-          <p className="broadcast-channels">
-            <a href={CHANNELS.wuwa} target="_blank" rel="noreferrer">
-              명조 공식 유튜브
-            </a>
-          </p>
-        </>
-      ) : (
-        <>
-          {!data && !error && <p className="muted">특별방송 일정을 불러오는 중이에요…</p>}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          {data && !data.checkedAt && <p className="muted">지금은 특별방송 일정을 받아 오지 못했어요. 잠시 후 다시 확인해 주세요.</p>}
-          {data?.checkedAt && data.stale && <p className="hint">최근 확인에 실패해서 예전에 받아 둔 일정을 보여 주고 있어요.</p>}
-          {data?.checkedAt &&
-            (blueArchive ? (
-              <>
-                <BroadcastSection
-                  title="한섭"
-                  broadcasts={broadcasts.filter((broadcast) => broadcast.region !== 'jp')}
-                  now={now}
-                  empty="공지된 한섭 방송이 없어요."
-                />
-                <BroadcastSection
-                  title="일섭 페스 방송"
-                  broadcasts={broadcasts.filter((broadcast) => broadcast.region === 'jp')}
-                  now={now}
-                  empty="공지된 일섭 페스 방송이 없어요. 페스·주년 방송은 보통 1월과 7월에 있어요."
-                />
-                <p className="hint broadcast-note">
-                  일섭은 방송이 많아서 페스 학생이 공개되는 페스·주년 방송만 모아요 (분기 방송·미니 방송은 빼요).{' '}
-                  <a href={CHANNELS.bluearchiveJp} target="_blank" rel="noreferrer">
-                    일섭 공식 유튜브
-                  </a>
-                </p>
-              </>
-            ) : (
-              <BroadcastSection broadcasts={broadcasts} now={now} empty="공지된 다음 버전 방송이 아직 없어요. 보통 새 버전 열흘쯤 전에 공지돼요." />
-            ))}
-        </>
+      {!data && !error && <p className="muted">특별방송 일정을 불러오는 중이에요…</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
       )}
+      {data && !data.checkedAt && <p className="muted">지금은 특별방송 일정을 받아 오지 못했어요. 잠시 후 다시 확인해 주세요.</p>}
+      {data?.checkedAt && data.stale && <p className="hint">최근 확인에 실패해서 예전에 받아 둔 일정을 보여 주고 있어요.</p>}
+      {data?.checkedAt &&
+        (blueArchive ? (
+          <>
+            <BroadcastSection
+              title="한섭"
+              broadcasts={broadcasts.filter((broadcast) => broadcast.region !== 'jp')}
+              now={now}
+              empty="공지된 한섭 방송이 없어요."
+            />
+            <BroadcastSection
+              title="일섭 페스 방송"
+              broadcasts={broadcasts.filter((broadcast) => broadcast.region === 'jp')}
+              now={now}
+              empty="공지된 일섭 페스 방송이 없어요. 페스·주년 방송은 보통 1월과 7월에 있어요."
+            />
+            <p className="hint broadcast-note">
+              일섭은 방송이 많아서 페스 학생이 공개되는 페스·주년 방송만 모아요 (분기 방송·미니 방송은 빼요).{' '}
+              <a href={CHANNELS.bluearchiveJp} target="_blank" rel="noreferrer">
+                일섭 공식 유튜브
+              </a>
+            </p>
+          </>
+        ) : (
+          <BroadcastSection
+            broadcasts={broadcasts}
+            now={now}
+            empty={
+              game === 'wuwa'
+                ? '예약된 다음 버전 방송이 아직 없어요. 보통 방송 열흘쯤 전에 공식 유튜브에 예약돼요.'
+                : '공지된 다음 버전 방송이 아직 없어요. 보통 새 버전 열흘쯤 전에 공지돼요.'
+            }
+          />
+        ))}
 
       <p className="hint">
         {source && (
@@ -271,7 +263,7 @@ export function BroadcastsPanel({ game }: Props) {
             에서 자동으로 모아요. 시각은 한국 시간이에요.{' '}
           </>
         )}
-        {!wuwa && '방송이 시작되면 디스코드에서 게임 역할을 불러 알려 드려요.'}
+        방송이 시작되면 디스코드에서 게임 역할을 불러 알려 드려요.
       </p>
     </section>
   )

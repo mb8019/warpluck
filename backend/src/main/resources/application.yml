@@ -187,6 +187,10 @@ warpluck:
     forum-boards: ["1039", "1018"]
     # 블루 아카이브 일섭 공식 사이트(bluearchive.jp)의 공지 API: 페스·주년 방송만 고른다
     yostar-url: https://api-web.bluearchive.jp
+    # 명조 공식 유튜브(@WutheringWaves): 예약된 "Version X.X Preview Special Broadcast" 라이브를 RSS에서 찾고,
+    # 시작 시각은 영상 페이지에서 읽는다 (영상마다 몇 시간에 한 번만 연다). 채널을 비우면 명조는 받지 않는다
+    wuwa-channel-id: ${WARPLUCK_WUWA_BROADCAST_CHANNEL:UC0Bi5KMcECRVYis5Gb_ZYZQ}
+    youtube-watch-url: https://www.youtube.com/watch
     hoyolab-pages: 2
     refresh: 30m
     check-every: 1m
