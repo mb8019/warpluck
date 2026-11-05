@@ -187,10 +187,16 @@ warpluck:
     forum-boards: ["1039", "1018"]
     # 블루 아카이브 일섭 공식 사이트(bluearchive.jp)의 공지 API: 페스·주년 방송만 고른다
     yostar-url: https://api-web.bluearchive.jp
-    # 명조 공식 유튜브(@WutheringWaves): 예약된 "Version X.X Preview Special Broadcast" 라이브를 RSS에서 찾고,
-    # 시작 시각은 영상 페이지에서 읽는다 (영상마다 몇 시간에 한 번만 연다). 채널을 비우면 명조는 받지 않는다
-    wuwa-channel-id: ${WARPLUCK_WUWA_BROADCAST_CHANNEL:UC0Bi5KMcECRVYis5Gb_ZYZQ}
-    youtube-watch-url: https://www.youtube.com/watch
+    # 공식 유튜브에 예약된 방송 라이브 (RSS에서 찾고 시작 시각은 영상 페이지에서 읽는다. 영상마다 몇 시간에 한 번만 연다).
+    # 공지의 보러 가는 곳을 그 영상으로 채우고 공지가 아직 없는 방송을 더한다. 명조는 공지에 일정이 없어서 이것만 본다
+    youtube-channels:
+      genshin: UCcum1rCJ5GJeQ_xv0xrohqg          # @GenshinImpact_KR
+      starrail: UCH33CJMcI0XZUpIhWRHiUuw         # @HonkaiStarRail_KR
+      zzz: UCmry1hfaRHI_iTfxUMhC8mA              # @ZZZ_KO
+      wuwa: UC0Bi5KMcECRVYis5Gb_ZYZQ             # @WutheringWaves
+      "[bluearchive-kr]": UCj0iColXMAjPA92rH-AXVGQ  # @bluearchive_kr
+      "[bluearchive-jp]": UCmgf8DJrAXFnU7j3u0kklUQ  # @bluearchive_jp
+    youtube-url: https://www.youtube.com
     hoyolab-pages: 2
     refresh: 30m
     check-every: 1m

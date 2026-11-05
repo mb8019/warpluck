@@ -41,7 +41,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <li>원신·스타레일·젠레스: HoYoLAB 공식 소식. 고른 공지만 본문을 한 번 받아서 방송 주소를 찾는다
  * <li>블루 아카이브 한섭: 공식 커뮤니티의 방송 공지 (본문은 새 공지·고친 공지만 다시 읽는다)
  * <li>블루 아카이브 일섭: 공식 사이트 공지 중 페스·주년 방송만 (분기 방송·미니 방송은 뺀다)
- * <li>명조: 공식 유튜브 채널 RSS의 "Version X.X Preview Special Broadcast" 라이브. 시작 시각은 영상 페이지에서 한 번 읽어 기억한다
+ * <li>명조: 공식 유튜브 채널 RSS의 "Version X.X Preview Special Broadcast" 라이브. 시작 시각은 영상 페이지에서 읽어 기억한다
+ * <li>모든 게임: 공식 유튜브에 예약된 방송 라이브로 보러 가는 곳을 그 영상으로 채우고, 공지가 아직 없는 방송을 더한다
  * </ul>
  * 한 곳을 받지 못하면 그곳은 예전 것을 그대로 두고 retryAfter 뒤에 다시 해 본다.
  */
@@ -85,21 +86,32 @@ public class BroadcastService implements SchedulingConfigurer {
     private final BroadcastNotifier notifier;
     private final YoutubeFeed youtube;
     private final Clock clock;
-    /** 명조 방송 영상 페이지에서 읽은 시작 시각 (null = 아직 읽지 못함)과 다음에 다시 확인할 때 */
+    /** 유튜브 방송 영상 페이지에서 읽은 시작 시각 (null = 아직 읽지 못함)과 다음에 다시 확인할 때 */
     private record WatchCheck(Instant start, Instant nextCheck) {
     }
 
-    private final Map<String, WatchCheck> wuwaStarts = new ConcurrentHashMap<>();
-    /** 명조: 시작 시각을 읽지 못했으면 이만큼 뒤에 다시, 예약된 방송은 이만큼마다 다시 확인한다 (유튜브에 자주 묻지 않게) */
+    /** 영상 번호 → 시작 시각 */
+    private final Map<String, WatchCheck> videoStarts = new ConcurrentHashMap<>();
+    /** 출처 → 마지막으로 받은 채널 영상 목록 (RSS가 잠깐 안 될 때 이것으로 맞춘다) */
+    private final Map<String, List<YoutubeFeed.Video>> lastVideos = new ConcurrentHashMap<>();
+    /** 출처 → 채널 라이브 탭 페이지를 마지막으로 연 때 (RSS가 안 될 때만, 한 시간에 한 번) */
+    private final Map<String, Instant> streamsAt = new ConcurrentHashMap<>();
+    private static final Duration STREAMS_EVERY = Duration.ofHours(1);
+    /** 유튜브가 확인 페이지로 돌려보내면 이만큼 유튜브 페이지(영상·라이브 탭)를 열지 않는다. RSS는 계속 본다 */
+    private static final Duration YOUTUBE_PAUSE = Duration.ofHours(6);
+    private volatile Instant youtubePausedUntil;
+    /** 시작 시각을 읽지 못했으면 이만큼 뒤에 다시, 예약된 방송은 이만큼마다 다시 확인한다 (유튜브에 자주 묻지 않게) */
     private static final Duration WATCH_RETRY = Duration.ofHours(1);
     private static final Duration WATCH_RECHECK = Duration.ofHours(6);
     private static final Duration WATCH_LAST_LOOK = Duration.ofMinutes(30);
-    /** 한 번 받을 때 영상 페이지를 여는 최대 수 */
-    private static final int WATCH_PER_REFRESH = 2;
+    /** 한 번 받을 때 영상 페이지를 여는 최대 수 (모든 게임을 합쳐서) */
+    static final int WATCH_PER_REFRESH = 3;
     /** 영상 페이지는 이만큼만 읽는다 (시작 시각은 앞쪽에 있다) */
     private static final int WATCH_PAGE_MAX = 4 * 1024 * 1024;
-    /** 시작 시각을 아직 모르는 명조 방송은 예약한 지 이만큼 안에만 보여 준다 */
-    private static final Duration WUWA_UNKNOWN_SHOWN = Duration.ofDays(21);
+    /** 공지 없이 유튜브에만 있는 방송은 시작 시각을 모르면 예약한 지 이만큼 안에만 보여 준다 */
+    private static final Duration UNKNOWN_SHOWN = Duration.ofDays(21);
+    /** 블루 아카이브 유튜브 방송과 공지는 시작 시각이 이만큼 안이면 같은 방송으로 본다 */
+    private static final Duration SAME_BROADCAST = Duration.ofHours(3);
     private volatile State state = new State(Map.of(), Map.of(), null, null, Set.of());
     /** HoYoLAB 공지 번호 → 본문에서 찾은 방송 주소 ("" = 찾지 못함) */
     private final Map<String, String> watchUrls = new ConcurrentHashMap<>();
@@ -153,14 +165,15 @@ public class BroadcastService implements SchedulingConfigurer {
         }
     }
 
-    /** 받는 출처 (일섭은 주소가 있을 때만) */
+    /** 받는 출처 (명조는 유튜브 채널, 일섭은 주소가 있을 때만. 영상 페이지를 열 몫을 공지가 없는 명조가 먼저 쓰게 맨 앞에 둔다) */
     private List<String> sources() {
-        List<String> out = new ArrayList<>(List.of("genshin", "starrail", "zzz", BA_KR));
+        List<String> out = new ArrayList<>();
+        if (channel(WUWA) != null) {
+            out.add(WUWA);
+        }
+        out.addAll(List.of("genshin", "starrail", "zzz", BA_KR));
         if (base(properties.yostarUrl()) != null) {
             out.add(BA_JP);
-        }
-        if (wuwaChannel() != null && youtube != null && base(properties.youtubeWatchUrl()) != null) {
-            out.add(WUWA);
         }
         return out;
     }
@@ -197,13 +210,18 @@ public class BroadcastService implements SchedulingConfigurer {
         Map<String, List<Broadcast>> next = new HashMap<>(current.byGame());
         Map<String, Instant> checked = new HashMap<>(current.checked());
         Set<String> failed = new HashSet<>(current.failed());
+        int[] watchBudget = {WATCH_PER_REFRESH};
         for (String source : which) {
             Optional<List<Broadcast>> got = switch (source) {
                 case BA_KR -> forum(now);
                 case BA_JP -> yostar();
-                case WUWA -> wuwa(now);
+                // 명조는 공식 공지에 일정이 없어서 유튜브만 본다
+                case WUWA -> Optional.of(List.<Broadcast>of());
                 default -> GIDS.containsKey(source) ? hoyolab(source) : Optional.empty();
             };
+            if (got.isPresent() && channel(source) != null) {
+                got = withYoutube(source, got.get(), now, watchBudget);
+            }
             if (got.isPresent()) {
                 next.put(source, got.get());
                 checked.put(source, now);
@@ -231,7 +249,7 @@ public class BroadcastService implements SchedulingConfigurer {
         List<Broadcast> broadcasts = mine.stream().flatMap(source -> current.byGame().getOrDefault(source, List.of()).stream()).toList();
         Instant checkedAt = mine.stream().map(current.checked()::get).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
         // 명조 채널을 꺼 두면 다른 출처를 마지막으로 받은 때를 쓴다 (빈 목록이 "받는 중"으로 보이지 않게)
-        if (checkedAt == null && WUWA.equals(game) && !sources().contains(WUWA)) {
+        if (checkedAt == null && WUWA.equals(game) && channel(WUWA) == null) {
             checkedAt = current.checked().values().stream().max(Comparator.naturalOrder()).orElse(null);
         }
         boolean stale = mine.stream().anyMatch(current.failed()::contains) || (checkedAt == null && current.attemptedAt() != null);
@@ -378,46 +396,141 @@ public class BroadcastService implements SchedulingConfigurer {
         return parsed;
     }
 
-    // ---- 명조 (공식 유튜브 예약 라이브)
+    // ---- 공식 유튜브 예약 라이브 (명조는 이것만, 다른 게임은 공지를 채운다)
 
-    private String wuwaChannel() {
-        String id = properties.wuwaChannelId() == null ? "" : properties.wuwaChannelId().strip();
+    /** 출처의 공식 유튜브 채널 (설정이 이상하거나 영상 페이지 주소가 없으면 null) */
+    private String channel(String source) {
+        if (youtube == null || !YoutubeBroadcasts.supports(source) || base(properties.youtubeUrl()) == null) {
+            return null;
+        }
+        String id = properties.youtubeChannels().getOrDefault(source, "").strip();
         return id.matches("UC[A-Za-z0-9_-]{22}") ? id : null;
     }
 
-    private Optional<List<Broadcast>> wuwa(Instant now) {
-        Optional<List<YoutubeFeed.Video>> videos = youtube.videos(wuwaChannel());
-        if (videos.isEmpty()) {
-            return Optional.empty();
+    /**
+     * 공지로 찾은 방송에 공식 유튜브의 예약 라이브를 더한다.
+     * <ul>
+     * <li>원신·스타레일·젠레스는 버전으로 맞춘다. 공지가 있으면 공지의 시각을 그대로 쓰고(연기 안내를 믿는다) 보러 가는 곳만 그 영상으로 바꾼다.
+     * 공지가 아직 없는 버전은 유튜브 예약 시각으로 보여 준다
+     * <li>블루 아카이브는 버전이 없어서 시작 시각이 3시간 안인 공지와 맞추고, 맞는 공지가 없으면 유튜브 방송으로 더한다
+     * </ul>
+     * RSS를 받지 못하면 채널의 라이브 탭 페이지(한 시간에 한 번)나 마지막으로 받은 목록으로 맞춘다
+     */
+    private Optional<List<Broadcast>> withYoutube(String source, List<Broadcast> notices, Instant now, int[] watchBudget) {
+        String channel = channel(source);
+        Optional<List<YoutubeFeed.Video>> feed = youtube.videos(channel);
+        if (feed.isEmpty()) {
+            feed = streamsPage(source, channel, now);
         }
-        List<WuwaBroadcasts.Candidate> candidates = WuwaBroadcasts.candidates(videos.get());
-        int opened = 0;
-        List<Broadcast> out = new ArrayList<>();
-        for (WuwaBroadcasts.Candidate candidate : candidates) {
-            if (out.size() >= HoyolabNews.KEEP) {
-                break;
-            }
-            WatchCheck known = wuwaStarts.get(candidate.videoId());
-            // 시작한 방송은 다시 보지 않는다. 예약된 방송은 6시간마다(미뤄졌는지), 읽지 못했으면 1시간 뒤에 다시 본다
-            boolean due = known == null
-                    || (known.start() == null || known.start().isAfter(now)) && !now.isBefore(known.nextCheck());
-            if (due && opened < WATCH_PER_REFRESH) {
-                opened++;
-                Instant read = watchStart(candidate.videoId());
-                Instant before = known == null ? null : known.start();
-                known = read != null ? new WatchCheck(read, recheckAt(read, now)) : new WatchCheck(before, now.plus(WATCH_RETRY));
-                wuwaStarts.put(candidate.videoId(), known);
-            }
-            Instant start = known == null ? null : known.start();
-            if (start == null && candidate.published().isBefore(now.minus(WUWA_UNKNOWN_SHOWN))) {
+        List<YoutubeFeed.Video> videos;
+        if (feed.isPresent()) {
+            videos = List.copyOf(feed.get());
+            lastVideos.put(source, videos);
+        } else if (lastVideos.containsKey(source)) {
+            videos = lastVideos.get(source);
+        } else if (WUWA.equals(source)) {
+            // 명조는 유튜브가 유일한 출처라 한 번도 받지 못했으면 받지 못한 것으로 둔다
+            return Optional.empty();
+        } else {
+            videos = List.of();
+        }
+        String game = source.startsWith("bluearchive") ? "bluearchive" : source;
+        String region = BA_KR.equals(source) ? "kr" : BA_JP.equals(source) ? "jp" : null;
+        List<Broadcast> merged = new ArrayList<>(notices);
+        // 공지에 있는 가장 새 버전 (그보다 옛 버전은 끝난 방송이라 유튜브에서 더하지 않는다)
+        String newestNotice = notices.stream().map(b -> b.id().substring(b.id().lastIndexOf('-') + 1)).filter(v -> v.matches("\\d{1,2}\\.\\d{1,2}"))
+                .max(BroadcastService::compareVersions).orElse(null);
+        // 보여 주는 만큼만 (오래된 방송 영상은 열지 않는다)
+        for (YoutubeBroadcasts.Candidate candidate : YoutubeBroadcasts.candidates(source, videos).stream().limit(HoyolabNews.KEEP).toList()) {
+            if (YoutubeBroadcasts.versioned(source)) {
+                String id = game + "-" + candidate.version();
+                int index = indexOf(merged, b -> b.id().equals(id));
+                if (index >= 0) {
+                    merged.set(index, withVideo(merged.get(index), candidate));
+                    continue;
+                }
+                if (newestNotice != null && compareVersions(candidate.version(), newestNotice) <= 0) {
+                    continue;
+                }
+                Instant start = youtubeStart(candidate.videoId(), now, watchBudget);
+                if (start != null || !candidate.published().isBefore(now.minus(UNKNOWN_SHOWN))) {
+                    merged.add(new Broadcast(id, game, null, candidate.title(), start, candidate.watchUrl(), null, postedAt(candidate, start)));
+                }
                 continue;
             }
-            out.add(new Broadcast("wuwa-" + candidate.version(), WUWA, null, WuwaBroadcasts.title(candidate.version()), start,
-                    WuwaBroadcasts.watchUrl(candidate.videoId()), null, candidate.published()));
+            // 블루 아카이브: 시각을 알아야 공지와 맞출 수 있다
+            Instant start = youtubeStart(candidate.videoId(), now, watchBudget);
+            if (start == null) {
+                continue;
+            }
+            int index = indexOf(merged, b -> b.startsAt() != null && Duration.between(b.startsAt(), start).abs().compareTo(SAME_BROADCAST) <= 0);
+            if (index >= 0) {
+                merged.set(index, withVideo(merged.get(index), candidate));
+            } else {
+                merged.add(new Broadcast(source + "-yt-" + candidate.videoId(), game, region, candidate.title(), start, candidate.watchUrl(), null,
+                        postedAt(candidate, start)));
+            }
         }
-        // 목록에서 빠진 영상은 잊는다
-        wuwaStarts.keySet().retainAll(candidates.stream().map(WuwaBroadcasts.Candidate::videoId).toList());
-        return Optional.of(List.copyOf(out));
+        // 어느 채널 목록에도 없는 영상은 잊는다
+        Set<String> listed = new HashSet<>();
+        lastVideos.values().forEach(list -> list.forEach(video -> listed.add(video.id())));
+        videoStarts.keySet().retainAll(listed);
+        return Optional.of(merged.stream().sorted(Comparator.comparing(Broadcast::postedAt).reversed()).limit(HoyolabNews.KEEP).toList());
+    }
+
+    /**
+     * 유튜브에만 있는 방송의 "올린 때" (최근 몇 개를 고르는 데 쓴다). RSS의 예약한 때를 쓰되, 라이브 탭에서 읽어 올린 때를 모르면
+     * 끝난 방송은 시작 시각으로 둔다 (오래된 방송이 공지보다 앞에 오지 않게)
+     */
+    private static Instant postedAt(YoutubeBroadcasts.Candidate candidate, Instant start) {
+        if (start != null && (candidate.published().equals(YoutubeBroadcasts.UNKNOWN_PUBLISHED) || start.isBefore(candidate.published()))) {
+            return start;
+        }
+        return candidate.published();
+    }
+
+    /** "3.10" > "3.9" */
+    static int compareVersions(String a, String b) {
+        String[] x = a.split("\\.");
+        String[] y = b.split("\\.");
+        int major = Integer.compare(Integer.parseInt(x[0]), Integer.parseInt(y[0]));
+        return major != 0 ? major : Integer.compare(Integer.parseInt(x[1]), Integer.parseInt(y[1]));
+    }
+
+    /** 공지의 보러 가는 곳이 없거나 채널이면 유튜브 영상으로 */
+    private static Broadcast withVideo(Broadcast notice, YoutubeBroadcasts.Candidate candidate) {
+        if (!YoutubeBroadcasts.needsVideo(notice.watchUrl())) {
+            return notice;
+        }
+        return new Broadcast(notice.id(), notice.game(), notice.region(), notice.title(), notice.startsAt(), candidate.watchUrl(), notice.noticeUrl(),
+                notice.postedAt());
+    }
+
+    private static int indexOf(List<Broadcast> broadcasts, java.util.function.Predicate<Broadcast> match) {
+        for (int i = 0; i < broadcasts.size(); i++) {
+            if (match.test(broadcasts.get(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * 영상의 방송 시작 시각. 시작한 방송은 다시 보지 않고, 예약된 방송은 6시간마다(미뤄졌는지)와 시작 30분 전에,
+     * 읽지 못했으면 1시간 뒤에 다시 본다. 한 번 받을 때 모든 게임을 합쳐 WATCH_PER_REFRESH개까지만 연다
+     */
+    private Instant youtubeStart(String videoId, Instant now, int[] watchBudget) {
+        WatchCheck known = videoStarts.get(videoId);
+        boolean due = known == null || (known.start() == null || known.start().isAfter(now)) && !now.isBefore(known.nextCheck());
+        if (due && watchBudget[0] > 0 && !youtubePaused(now)) {
+            watchBudget[0]--;
+            Instant read = watchStart(videoId, now);
+            Instant before = known == null ? null : known.start();
+            // 읽지 못하면 예전에 읽은 시각을 그대로 쓴다
+            known = read != null ? new WatchCheck(read, recheckAt(read, now)) : new WatchCheck(before, now.plus(WATCH_RETRY));
+            videoStarts.put(videoId, known);
+        }
+        return known == null ? null : known.start();
     }
 
     /** 예약된 방송을 다시 볼 때: 6시간 뒤, 그 전에 시작 30분 전이 오면 그때 한 번 더 (막판에 미뤄졌는지) */
@@ -428,10 +541,56 @@ public class BroadcastService implements SchedulingConfigurer {
     }
 
     /** 영상 페이지의 방송 시작 시각. 받지 못하거나(유튜브가 확인 페이지로 돌리는 경우 포함) 없으면 null */
-    private Instant watchStart(String videoId) {
+    private Instant watchStart(String videoId, Instant now) {
+        URI uri = UriComponentsBuilder.fromUriString(base(properties.youtubeUrl()) + "/watch").queryParam("v", videoId).build().toUri();
+        return YoutubeBroadcasts.startOf(page(uri, null, now));
+    }
+
+    /** 유튜브가 확인 페이지로 돌려보냈으면 YOUTUBE_PAUSE 동안 유튜브 페이지를 열지 않는다 (우회하지 않고 기다린다) */
+    private boolean youtubePaused(Instant now) {
+        Instant until = youtubePausedUntil;
+        return until != null && now.isBefore(until);
+    }
+
+    /**
+     * RSS를 받지 못했을 때 채널 "라이브" 탭 페이지의 라이브. 채널마다 한 시간에 한 번만 연다 (그 사이에는 마지막으로 받은 목록을 쓴다)
+     */
+    private Optional<List<YoutubeFeed.Video>> streamsPage(String source, String channel, Instant now) {
+        Instant last = streamsAt.get(source);
+        if (last != null && now.isBefore(last.plus(STREAMS_EVERY)) || youtubePaused(now)) {
+            return Optional.empty();
+        }
+        streamsAt.put(source, now);
+        URI uri = URI.create(base(properties.youtubeUrl()) + "/channel/" + channel + "/streams");
+        List<YoutubeFeed.Video> videos = YoutubeBroadcasts.streamsPage(page(uri, YoutubeBroadcasts.LANGUAGES.get(source), now), now);
+        if (videos.isEmpty()) {
+            return Optional.empty();
+        }
+        log.info("broadcasts: youtube rss unavailable for {}, read the channel's live tab instead", source);
+        return Optional.of(videos);
+    }
+
+    /**
+     * 유튜브 페이지 (앞쪽 WATCH_PAGE_MAX만). 받지 못하면 null. 확인 페이지로 돌려보내거나(3xx) 너무 자주 묻는다고 하면(429)
+     * YOUTUBE_PAUSE 동안 유튜브 페이지를 열지 않는다
+     *
+     * @param language 받을 언어 (Accept-Language). null이면 보내지 않는다
+     */
+    private String page(URI uri, String language, Instant now) {
         try {
-            URI uri = UriComponentsBuilder.fromUriString(base(properties.youtubeWatchUrl())).queryParam("v", videoId).build().toUri();
-            String html = restClient.get().uri(uri).exchange((request, response) -> {
+            RestClient.RequestHeadersSpec<?> request = restClient.get().uri(uri);
+            if (language != null) {
+                request = request.header("Accept-Language", language);
+            }
+            return request.exchange((req, response) -> {
+                int status = response.getStatusCode().value();
+                if (response.getStatusCode().is3xxRedirection() || status == 429) {
+                    if (!youtubePaused(now)) {
+                        log.info("broadcasts: youtube asked to verify ({}), not opening youtube pages for {}h", status, YOUTUBE_PAUSE.toHours());
+                    }
+                    youtubePausedUntil = now.plus(YOUTUBE_PAUSE);
+                    return null;
+                }
                 if (!response.getStatusCode().is2xxSuccessful()) {
                     return null;
                 }
@@ -439,9 +598,8 @@ public class BroadcastService implements SchedulingConfigurer {
                     return new String(in.readNBytes(WATCH_PAGE_MAX), StandardCharsets.UTF_8);
                 }
             });
-            return WuwaBroadcasts.startOf(html);
         } catch (RestClientException | IllegalArgumentException e) {
-            log.debug("youtube watch page unavailable: {}", e.getClass().getSimpleName());
+            log.debug("youtube page unavailable: {}", e.getClass().getSimpleName());
             return null;
         }
     }

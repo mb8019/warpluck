@@ -28,12 +28,12 @@ const NAMES: Partial<Record<SiteGame, string>> = {
 }
 
 /** 일정을 읽어 오는 곳 (화면 아래 안내) */
-const SOURCES: Partial<Record<SiteGame, { label: string; url: string }>> = {
-  genshin: { label: 'HoYoLAB 원신 공식 소식', url: 'https://www.hoyolab.com/' },
-  starrail: { label: 'HoYoLAB 붕괴: 스타레일 공식 소식', url: 'https://www.hoyolab.com/' },
-  zzz: { label: 'HoYoLAB 젠레스 존 제로 공식 소식', url: 'https://www.hoyolab.com/' },
+const SOURCES: Partial<Record<SiteGame, { label: string; url: string; youtube?: string }>> = {
+  genshin: { label: 'HoYoLAB 원신 공식 소식', url: 'https://www.hoyolab.com/', youtube: CHANNELS.genshin },
+  starrail: { label: 'HoYoLAB 붕괴: 스타레일 공식 소식', url: 'https://www.hoyolab.com/', youtube: CHANNELS.starrail },
+  zzz: { label: 'HoYoLAB 젠레스 존 제로 공식 소식', url: 'https://www.hoyolab.com/', youtube: CHANNELS.zzz },
   wuwa: { label: '명조 공식 유튜브', url: CHANNELS.wuwa },
-  bluearchive: { label: '블루 아카이브 공식 커뮤니티(한섭)와 공식 사이트(일섭)', url: 'https://forum.nexon.com/bluearchive' },
+  bluearchive: { label: '블루 아카이브 공식 커뮤니티(한섭)와 공식 사이트(일섭)', url: 'https://forum.nexon.com/bluearchive', youtube: CHANNELS.bluearchiveKr },
 }
 
 /** 바깥 링크는 https만 (서버가 고른 주소지만 한 번 더 막는다) */
@@ -174,7 +174,8 @@ interface Props {
 
 /**
  * 게임별 특별방송. 원신·스타레일·젠레스는 HoYoLAB 공식 소식, 블루 아카이브 한섭은 공식 커뮤니티 공지,
- * 일섭은 공식 사이트 공지의 페스·주년 방송만, 명조는 공식 유튜브에 예약된 버전 특별방송을 서버가 30분마다 모은다
+ * 일섭은 공식 사이트 공지의 페스·주년 방송만, 명조는 공식 유튜브에 예약된 버전 특별방송을 서버가 30분마다 모은다.
+ * 다른 게임도 공식 유튜브에 예약된 방송 라이브로 보러 가는 곳을 채우고, 공지가 아직 없는 방송을 더한다
  */
 export function BroadcastsPanel({ game }: Props) {
   const label = NAMES[game] ?? game
@@ -260,6 +261,15 @@ export function BroadcastsPanel({ game }: Props) {
             <a href={source.url} target="_blank" rel="noreferrer">
               {source.label}
             </a>
+            {source.youtube && (
+              <>
+                {', '}
+                <a href={source.youtube} target="_blank" rel="noreferrer">
+                  공식 유튜브
+                </a>
+                에 예약된 방송
+              </>
+            )}
             에서 자동으로 모아요. 시각은 한국 시간이에요.{' '}
           </>
         )}

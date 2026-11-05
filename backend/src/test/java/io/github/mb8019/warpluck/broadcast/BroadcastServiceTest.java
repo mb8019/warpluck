@@ -40,6 +40,11 @@ class BroadcastServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-02T06:00:00Z");
     private static final String WUWA_CHANNEL = "UC0Bi5KMcECRVYis5Gb_ZYZQ";
+    /** 이 답이면 302 (유튜브 확인 페이지로 돌려보내기) */
+    private static final String SORRY = "@302";
+    private static final Map<String, String> CHANNELS = Map.of("genshin", "UCcum1rCJ5GJeQ_xv0xrohqg", "starrail", "UCH33CJMcI0XZUpIhWRHiUuw",
+            "zzz", "UCmry1hfaRHI_iTfxUMhC8mA", "wuwa", WUWA_CHANNEL, "bluearchive-kr", "UCj0iColXMAjPA92rH-AXVGQ",
+            "bluearchive-jp", "UCmgf8DJrAXFnU7j3u0kklUQ");
 
     /** 받은 요청 (주소, x-rpc-language) */
     private final List<String> requests = new ArrayList<>();
@@ -78,6 +83,9 @@ class BroadcastServiceTest {
                     requests.add(key);
                     languages.put(key, getHeaders().getFirst("x-rpc-language"));
                     String body = responder.apply(key);
+                    if (SORRY.equals(body)) {
+                        return new MockClientHttpResponse(new byte[0], HttpStatus.FOUND);
+                    }
                     return body == null ? new MockClientHttpResponse(new byte[0], HttpStatus.INTERNAL_SERVER_ERROR)
                             : new MockClientHttpResponse(body.getBytes(StandardCharsets.UTF_8), HttpStatus.OK);
                 }
@@ -110,8 +118,8 @@ class BroadcastServiceTest {
     }
 
     private BroadcastProperties properties(boolean enabled, boolean alerts) {
-        return new BroadcastProperties(enabled, alerts, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test", WUWA_CHANNEL,
-                "https://youtube.test/watch", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofSeconds(1));
+        return new BroadcastProperties(enabled, alerts, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test", CHANNELS,
+                "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofSeconds(1));
     }
 
     private BroadcastService service(boolean enabled, boolean alerts) {
@@ -315,7 +323,7 @@ class BroadcastServiceTest {
     void ignoresMisconfiguredAddresses() {
         YoutubeFeed youtube = mock(YoutubeFeed.class);
         BroadcastService service = new BroadcastService(client, new BroadcastProperties(true, true, "ftp://hoyolab.test", " ", List.of("../x"), "javascript:x",
-                "UC0Bi5KMcECRVYis5Gb_ZYZQ/../x", "file:///etc/passwd", 2, null, null, null, null, null), notifier, youtube, clock);
+                Map.of("wuwa", "UC0Bi5KMcECRVYis5Gb_ZYZQ/../x", "genshin", "UCcum1rCJ5GJeQ_xv0xrohqg"), "file:///etc/passwd", 2, null, null, null, null, null), notifier, youtube, clock);
         service.tick();
         assertThat(requests).isEmpty();
         assertThat(service.list("genshin").stale()).isTrue();
@@ -443,8 +451,11 @@ class BroadcastServiceTest {
     }
 
     @Test
-    void wuwaOpensAtMostTwoWatchPagesPerRefresh() {
-        responder = key -> key.startsWith("youtube.test/watch?v=") ? ENDED : realResponses(key);
+    void wuwaOpensFewWatchPagesPerRefresh() {
+        // 영상마다 예약하고 12시간 뒤에 방송 (첫 영상만 아직 시작 전)
+        responder = key -> key.startsWith("youtube.test/watch?v=video00000")
+                ? live(NOW.minus(Duration.ofDays(key.charAt(key.length() - 1) - '0')).plus(Duration.ofHours(12)).toString())
+                : realResponses(key);
         List<YoutubeFeed.Video> videos = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             videos.add(new YoutubeFeed.Video("video00000" + i, "Wuthering Waves Version 3." + (8 - i) + " Preview Special Broadcast",
@@ -453,29 +464,201 @@ class BroadcastServiceTest {
         when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(videos));
         BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
         service.tick();
-        assertThat(count("youtube.test/watch")).isEqualTo(2);
-        Instant ended = Instant.parse("2026-09-19T11:00:12Z");
+        assertThat(count("youtube.test/watch")).isEqualTo(BroadcastService.WATCH_PER_REFRESH);
+        Instant first = NOW.plus(Duration.ofHours(12));
+        Instant second = first.minus(Duration.ofDays(1));
+        Instant third = first.minus(Duration.ofDays(2));
+        Instant fourth = first.minus(Duration.ofDays(3));
         // 최근 네 개만 보여 준다
-        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::startsAt).containsExactly(ended, ended, null, null);
-        // 나머지는 다음에 받을 때 두 개씩. 보여 주지 않는 다섯째 영상은 열지 않는다
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::startsAt).containsExactly(first, second, third, null);
+        // 나머지는 다음에 받을 때. 보여 주지 않는 다섯째 영상은 열지 않는다
         now = NOW.plus(Duration.ofMinutes(31));
         service.tick();
         now = NOW.plus(Duration.ofMinutes(62));
         service.tick();
         assertThat(count("youtube.test/watch")).isEqualTo(4);
-        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::startsAt).containsExactly(ended, ended, ended, ended);
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::startsAt).containsExactly(first, second, third, fourth);
     }
 
     @Test
     void wuwaKeepsPreviousListWhenFeedFails() {
         BroadcastService service = wuwaService();
         service.tick();
+        // RSS도 라이브 탭도 받지 못하면 마지막으로 받은 목록으로 (라이브 탭은 한 시간에 한 번만)
         when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.empty());
         now = NOW.plus(Duration.ofMinutes(31));
         service.tick();
+        now = NOW.plus(Duration.ofMinutes(62));
+        service.tick();
         BroadcastList wuwa = service.list("wuwa");
-        assertThat(wuwa.stale()).isTrue();
-        assertThat(wuwa.checkedAt()).isEqualTo(NOW);
+        assertThat(wuwa.stale()).isFalse();
         assertThat(wuwa.broadcasts()).extracting(Broadcast::id).containsExactly("wuwa-3.8", "wuwa-3.7");
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(1);
+    }
+
+    @Test
+    void stopsOpeningYoutubePagesWhenAskedToVerify() {
+        // 유튜브가 확인 페이지로 돌려보내면 우회하지 않고 6시간 동안 영상 페이지·라이브 탭을 열지 않는다 (RSS는 계속 본다)
+        responder = key -> key.startsWith("youtube.test/") ? SORRY : realResponses(key);
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(List.of(
+                new YoutubeFeed.Video("Ic8dDOPKdlE", "Wuthering Waves Version 3.8 Preview Special Broadcast", Instant.parse("2026-10-29T02:25:00Z"), false, null),
+                new YoutubeFeed.Video("nMa_e5ChL6w", "Wuthering Waves Version 3.7 Preview Special Broadcast", Instant.parse("2026-10-28T02:00:00Z"), false, null))));
+        BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+        service.tick();
+        assertThat(count("youtube.test/")).isEqualTo(1);
+        // 시각은 모르지만 방송과 보러 가는 곳은 보여 준다 (알림은 시각을 알 때만)
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::id, Broadcast::startsAt, Broadcast::watchUrl).containsExactly(
+                tuple("wuwa-3.8", null, "https://www.youtube.com/watch?v=Ic8dDOPKdlE"), tuple("wuwa-3.7", null, "https://www.youtube.com/watch?v=nMa_e5ChL6w"));
+        for (int i = 1; i <= 11; i++) {
+            now = NOW.plus(Duration.ofMinutes(31L * i));
+            service.tick();
+        }
+        assertThat(count("youtube.test/")).isEqualTo(1);
+        verify(youtube, org.mockito.Mockito.atLeast(12)).videos(WUWA_CHANNEL);
+        // 6시간이 지나면 다시 본다
+        responder = key -> key.startsWith("youtube.test/watch?v=Ic8dDOPKdlE") ? Fixtures.text("youtube-watch-Ic8dDOPKdlE.html") : realResponses(key);
+        now = NOW.plus(Duration.ofHours(6)).plus(Duration.ofMinutes(31));
+        service.tick();
+        assertThat(service.list("wuwa").broadcasts().getFirst().startsAt()).isEqualTo(Instant.parse("2026-11-06T11:00:00Z"));
+    }
+
+    @Test
+    void wuwaFailsWhenNothingWasEverFetched() {
+        BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+        service.tick();
+        assertThat(service.list("wuwa").stale()).isTrue();
+        assertThat(service.list("wuwa").checkedAt()).isNull();
+    }
+
+    @Test
+    void wuwaReadsTheChannelLiveTabWhenRssIsDown() {
+        // 유튜브 RSS가 몇 시간씩 404일 때: 채널 라이브 탭에서 방송 영상을 찾는다
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.empty());
+        watchPages.put("Ic8dDOPKdlE", Fixtures.text("youtube-watch-Ic8dDOPKdlE.html"));
+        watchPages.put("nMa_e5ChL6w", ENDED);
+        watchPages.put("URrFKyAoPw4", live("2026-08-08T11:00:00+00:00"));
+        responder = key -> key.equals("youtube.test/channel/" + WUWA_CHANNEL + "/streams") ? Fixtures.text("youtube-streams-wuwa.html")
+                : key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+        service.tick();
+        BroadcastList wuwa = service.list("wuwa");
+        assertThat(wuwa.stale()).isFalse();
+        assertThat(wuwa.broadcasts()).extracting(Broadcast::id, Broadcast::startsAt, Broadcast::watchUrl).containsExactly(
+                tuple("wuwa-3.8", Instant.parse("2026-11-06T11:00:00Z"), "https://www.youtube.com/watch?v=Ic8dDOPKdlE"),
+                tuple("wuwa-3.7", Instant.parse("2026-09-19T11:00:12Z"), "https://www.youtube.com/watch?v=nMa_e5ChL6w"),
+                tuple("wuwa-3.6", Instant.parse("2026-08-08T11:00:00Z"), "https://www.youtube.com/watch?v=URrFKyAoPw4"));
+        // 끝난 방송은 올린 때를 몰라서 시작 시각으로 둔다
+        assertThat(wuwa.broadcasts().get(1).postedAt()).isEqualTo(Instant.parse("2026-09-19T11:00:12Z"));
+        // 카운트다운 영상은 열지 않는다
+        assertThat(watchRequests("ZrlP-SqEKbE")).isZero();
+        // 라이브 탭은 한 시간에 한 번만 (그 사이에는 받아 둔 목록)
+        now = NOW.plus(Duration.ofMinutes(31));
+        service.tick();
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(1);
+        now = NOW.plus(Duration.ofMinutes(61));
+        service.tick();
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(2);
+    }
+
+    // ---- 다른 게임: 공식 유튜브 예약 라이브로 공지를 채운다
+
+    private static YoutubeFeed.Video yt(String id, String title, String published) {
+        return new YoutubeFeed.Video(id, title, Instant.parse(published), false, null);
+    }
+
+    private static String live(String start) {
+        return "{\"liveBroadcastDetails\":{\"isLiveNow\":false,\"startTimestamp\":\"" + start + "\"}}";
+    }
+
+    private BroadcastService youtubeService() {
+        responder = key -> key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        return new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+    }
+
+    @Test
+    void noticesGetTheLiveVideoInsteadOfTheChannel() {
+        // 공지 본문에서 방송 주소를 찾지 못해 채널로 둔 방송은 유튜브 영상으로 바꾼다. 공지에 있는 주소와 시각은 그대로
+        when(youtube.videos("UCcum1rCJ5GJeQ_xv0xrohqg")).thenReturn(Optional.of(List.of(
+                yt("gi72aaaaaaa", "원신｜7.2 버전 특별 방송", "2026-10-08T03:00:00Z"),
+                yt("gi71aaaaaaa", "원신｜7.1 버전 특별 방송", "2026-08-27T03:00:00Z"))));
+        when(youtube.videos("UCmry1hfaRHI_iTfxUMhC8mA")).thenReturn(Optional.of(List.of(
+                yt("zzzpvaaaaaa", "3.3 버전 PV 「다시 하늘을 향해」 | 젠레스 존 제로", "2026-10-20T03:00:00Z"),
+                yt("zzz33aaaaaa", "〈젠레스 존 제로〉 3.3 버전 「다시 하늘을 향해」 특별 방송", "2026-10-10T03:00:00Z"))));
+        BroadcastService service = youtubeService();
+        service.tick();
+
+        assertThat(service.list("genshin").broadcasts()).extracting(Broadcast::id, Broadcast::watchUrl).containsExactly(
+                tuple("genshin-7.2", "https://hoyo.link/ytTbjVVwf"), tuple("genshin-7.1", "https://www.youtube.com/watch?v=gi71aaaaaaa"));
+        assertThat(service.list("zzz").broadcasts()).extracting(Broadcast::id, Broadcast::watchUrl).containsExactly(
+                tuple("zzz-3.3", "https://www.youtube.com/watch?v=zzz33aaaaaa"), tuple("zzz-3.2", "https://www.youtube.com/@ZZZ_KO"));
+        // 공지가 있으면 영상 페이지는 열지 않는다 (공지 시각을 쓴다)
+        assertThat(count("youtube.test/watch")).isZero();
+        // 채널 RSS를 받지 못해도 마지막으로 받은 것으로 맞춘다
+        when(youtube.videos("UCcum1rCJ5GJeQ_xv0xrohqg")).thenReturn(Optional.empty());
+        now = NOW.plus(Duration.ofMinutes(31));
+        service.tick();
+        assertThat(service.list("genshin").broadcasts().get(1).watchUrl()).isEqualTo("https://www.youtube.com/watch?v=gi71aaaaaaa");
+        assertThat(service.list("genshin").stale()).isFalse();
+    }
+
+    @Test
+    void liveScheduledBeforeTheNoticeIsShown() {
+        // 공지가 아직 없는 7.3 방송: 유튜브 예약 시각으로 보여 준다 (나중에 공지가 오면 같은 id라 알림은 한 번)
+        watchPages.put("gi73aaaaaaa", live("2026-11-20T11:00:00+00:00"));
+        when(youtube.videos("UCcum1rCJ5GJeQ_xv0xrohqg")).thenReturn(Optional.of(List.of(
+                yt("gi73aaaaaaa", "원신｜7.3 버전 특별 방송", "2026-11-01T03:00:00Z"),
+                yt("gi72aaaaaaa", "원신｜7.2 버전 특별 방송", "2026-10-08T03:00:00Z"),
+                // 공지에 있는 버전보다 옛 버전은 끝난 방송이라 더하지 않는다
+                yt("gi70aaaaaaa", "원신｜7.0 버전 특별 방송", "2026-07-20T03:00:00Z"))));
+        BroadcastService service = youtubeService();
+        service.tick();
+        assertThat(service.list("genshin").broadcasts()).extracting(Broadcast::id, Broadcast::title, Broadcast::startsAt, Broadcast::watchUrl, Broadcast::noticeUrl)
+                .startsWith(tuple("genshin-7.3", "7.3 버전 특별 방송", Instant.parse("2026-11-20T11:00:00Z"), "https://www.youtube.com/watch?v=gi73aaaaaaa", null));
+        assertThat(watchRequests("gi73aaaaaaa")).isEqualTo(1);
+        assertThat(watchRequests("gi72aaaaaaa")).isZero();
+        assertThat(watchRequests("gi70aaaaaaa")).isZero();
+        assertThat(service.list("genshin").broadcasts()).noneMatch(b -> b.id().equals("genshin-7.0"));
+        assertThat(BroadcastService.compareVersions("3.10", "3.9")).isPositive();
+        assertThat(BroadcastService.compareVersions("7.2", "7.2")).isZero();
+    }
+
+    @Test
+    void blueArchiveLivesMatchNoticesByStartTime() {
+        // 일섭: 시작 시각이 같은 공지가 있으면 공지(방송 주소 포함)를 그대로, 공지가 아직 없는 페스 라이브는 더한다. 분기 방송(SP)은 보지 않는다
+        watchPages.put("bajpday1aaa", live("2026-01-17T01:00:05+00:00"));
+        watchPages.put("bajpspaaaaa", live("2026-10-25T10:00:00+00:00"));
+        watchPages.put("bajpnextaaa", live("2027-01-16T01:00:00+00:00"));
+        when(youtube.videos("UCmgf8DJrAXFnU7j3u0kklUQ")).thenReturn(Optional.of(List.of(
+                yt("bajpnextaaa", "ブルアカふぇす！～3つめのごー！～ スペシャルステージ Day1", "2026-11-01T03:00:00Z"),
+                yt("bajpspaaaaa", "ブルアカらいぶ！秋の夜長、いかがおすごしですか？SP", "2026-10-20T03:00:00Z"),
+                yt("bajpday1aaa", "ブルアカふぇす！～ごー！ごー！！先生♪～ スペシャルステージ Day1", "2026-01-10T03:00:00Z"))));
+        // 한섭: 공지에 있는 라이브는 그대로, 공지에 없는 라이브(4.5주년)는 유튜브 방송으로 더한다
+        watchPages.put("bakr5day1aa", live("2026-11-07T03:00:00+00:00"));
+        watchPages.put("bakr45aaaaa", live("2026-05-16T03:00:00+00:00"));
+        when(youtube.videos("UCj0iColXMAjPA92rH-AXVGQ")).thenReturn(Optional.of(List.of(
+                yt("bakr5day1aa", "[블루 아카이브] 키보토스 라이브 ~5주년 특별 생방송~ 1일차", "2026-10-30T03:00:00Z"),
+                yt("bakr45aaaaa", "[블루 아카이브] 키보토스 라이브 ~4.5주년 특별 생방송~", "2026-05-10T03:00:00Z"))));
+        BroadcastService service = youtubeService();
+        service.tick();
+        // 영상 페이지는 모든 게임을 합쳐 한 번에 몇 개만 연다 (나머지는 다음에)
+        assertThat(count("youtube.test/watch")).isEqualTo(BroadcastService.WATCH_PER_REFRESH);
+        now = NOW.plus(Duration.ofMinutes(31));
+        service.tick();
+
+        List<Broadcast> ba = service.list("bluearchive").broadcasts();
+        assertThat(ba).filteredOn(b -> "kr".equals(b.region())).extracting(Broadcast::id, Broadcast::title, Broadcast::watchUrl).containsExactly(
+                tuple("bluearchive-kr-3568646-2", "5주년 특별 생방송 (2일차)", "https://www.youtube.com/live/Xitk8QV_n_g"),
+                tuple("bluearchive-kr-3568646-1", "5주년 특별 생방송 (1일차)", "https://www.youtube.com/live/LHjOwvjrrVE"),
+                tuple("bluearchive-kr-yt-bakr45aaaaa", "키보토스 라이브 ~4.5주년 특별 생방송~", "https://www.youtube.com/watch?v=bakr45aaaaa"));
+        assertThat(ba).filteredOn(b -> "jp".equals(b.region())).extracting(Broadcast::id, Broadcast::title, Broadcast::startsAt, Broadcast::watchUrl)
+                .containsExactly(
+                        tuple("bluearchive-jp-yt-bajpnextaaa", "ブルアカふぇす！～3つめのごー！～ スペシャルステージ Day1", Instant.parse("2027-01-16T01:00:00Z"),
+                                "https://www.youtube.com/watch?v=bajpnextaaa"),
+                        tuple("bluearchive-jp-675", "ブルーアーカイブ5.5周年生放送 ～これが本当のごー！ごー！！です♪～", Instant.parse("2026-07-26T06:00:00Z"), "https://www.youtube.com/live/tQ4z_gAngHc"),
+                        tuple("bluearchive-jp-622", "ブルアカふぇす！～ごー！ごー！！先生♪～ スペシャルステージ Day2生中継", Instant.parse("2026-01-18T01:00:00Z"), "https://www.youtube.com/live/kgCwc2EHDgY"),
+                        // 시작 시각이 같은 라이브는 같은 방송으로 보고 따로 더하지 않는다
+                        tuple("bluearchive-jp-621", "ブルアカふぇす！～ごー！ごー！！先生♪～ スペシャルステージ Day1生中継", Instant.parse("2026-01-17T01:00:00Z"), "https://www.youtube.com/live/mdafTit0lTA"));
+        assertThat(watchRequests("bajpspaaaaa")).isZero();
+        assertThat(count("youtube.test/watch")).isEqualTo(4);
     }
 }

@@ -2,6 +2,7 @@ package io.github.mb8019.warpluck.broadcast;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -16,8 +17,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param forumUrl     블루 아카이브 공식 커뮤니티(넥슨 포럼) 주소
  * @param forumBoards  방송 공지를 찾는 게시판 (진행 이벤트, 공지사항)
  * @param yostarUrl    블루 아카이브 일섭 공식 사이트의 공지 API 주소 (비우면 일섭은 받지 않는다)
- * @param wuwaChannelId 명조 공식 유튜브 채널 (버전 특별방송 라이브를 예약해 둔다). 비우면 명조는 받지 않는다
- * @param youtubeWatchUrl 유튜브 영상 페이지 주소 (방송 시작 시각을 읽는다. 뒤에 ?v=영상번호를 붙인다)
+ * @param youtubeChannels 출처(genshin, starrail, zzz, wuwa, bluearchive-kr, bluearchive-jp) → 공식 유튜브 채널 (UC…). 방송 라이브를 미리 예약해 둔다.
+ *                     명조는 이것이 유일한 출처라 비우면 명조는 받지 않는다
+ * @param youtubeUrl  유튜브 주소. 영상 페이지(/watch?v=…)에서 방송 시작 시각을, RSS가 안 될 때는 채널 라이브 탭(/channel/UC…/streams)에서 방송을 읽는다.
+ *                     비우면 유튜브는 보지 않는다
  * @param hoyolabPages 게임마다 받는 HoYoLAB 소식 쪽수 (한 쪽에 50개. 지난 방송도 몇 개 보이게)
  * @param refresh      공지를 다시 받는 간격 (방송이 한 시간 안으로 다가오면 retryAfter 간격으로 받는다: 연기 공지를 놓치지 않게)
  * @param checkEvery   방송이 시작됐는지 보는 간격 (받아 둔 것으로 본다)
@@ -33,8 +36,8 @@ public record BroadcastProperties(
         String forumUrl,
         List<String> forumBoards,
         String yostarUrl,
-        String wuwaChannelId,
-        String youtubeWatchUrl,
+        Map<String, String> youtubeChannels,
+        String youtubeUrl,
         int hoyolabPages,
         Duration refresh,
         Duration checkEvery,
@@ -44,6 +47,7 @@ public record BroadcastProperties(
 
     public BroadcastProperties {
         forumBoards = forumBoards == null ? List.of() : List.copyOf(forumBoards);
+        youtubeChannels = youtubeChannels == null ? Map.of() : Map.copyOf(youtubeChannels);
         hoyolabPages = Math.max(1, Math.min(hoyolabPages, 4));
         refresh = refresh == null ? Duration.ofMinutes(30) : refresh;
         checkEvery = checkEvery == null ? Duration.ofMinutes(1) : checkEvery;
