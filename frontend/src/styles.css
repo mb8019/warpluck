@@ -376,7 +376,8 @@ pre {
   color: var(--faint);
 }
 
-/* 사이드바 아래 "업데이트 기록"과 "개인정보·안내": 메뉴와 같은 줄 모양으로, 게임 이름 줄 바로 위 */
+/* 사이드바 아래 "일퀘 체크"·"업데이트 기록"·"개인정보·안내": 메뉴와 같은 줄 모양으로, 게임 이름 줄 바로 위 */
+.sidebar-checklist,
 .sidebar-updates,
 .sidebar-privacy {
   align-self: stretch;
@@ -390,11 +391,13 @@ pre {
   text-decoration: none;
 }
 
+.sidebar-checklist:hover,
 .sidebar-updates:hover,
 .sidebar-privacy:hover {
   color: var(--text);
 }
 
+.sidebar-checklist[aria-current='page'],
 .sidebar-updates[aria-current='page'],
 .sidebar-privacy[aria-current='page'] {
   color: var(--text);
@@ -402,7 +405,8 @@ pre {
   box-shadow: inset 4px 0 0 var(--accent);
 }
 
-/* 업데이트 기록 바로 아래에 이어 붙인다 (사이드바 칸 사이 간격 22px을 없앤다) */
+/* 일퀘 체크 아래로 이어 붙인다 (사이드바 칸 사이 간격 22px을 없앤다) */
+.sidebar-updates,
 .sidebar-privacy {
   margin-top: -22px;
   border-top: 0;
@@ -415,6 +419,166 @@ pre {
 /* 넓은 화면에서는 사이드바에 있어서 맨 아래 링크는 감춘다 */
 .footer-updates {
   display: none;
+}
+
+/* 일퀘 체크 */
+.checklist {
+  display: grid;
+  gap: 16px;
+}
+
+.checklist-games h2,
+.checklist-game h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.checklist-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chip.on {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.chip input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent-strong);
+}
+
+.checklist-game .card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.checklist-edit {
+  margin-left: auto;
+}
+
+.checklist-section {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.card-head + .checklist-section {
+  border-top: 0;
+}
+
+.checklist-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.checklist-section-head .muted {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.checklist-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.checklist-items {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checklist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.checklist-item {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 0;
+  line-height: 1.45;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.checklist-item input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent-strong);
+}
+
+.checklist-item input:checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.checklist-note {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--faint);
+  text-decoration: none;
+}
+
+.checklist-empty {
+  margin: 0 0 6px;
+}
+
+.checklist-editor {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.checklist-add {
+  display: flex;
+  gap: 8px;
+}
+
+.text-input.checklist-input {
+  max-width: none;
+  font: inherit;
+  letter-spacing: 0;
+}
+
+.checklist-anchor {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.text-input.checklist-date {
+  max-width: 12em;
+  font: inherit;
+  letter-spacing: 0;
 }
 
 /* 개인정보·안내 */
@@ -1809,7 +1973,8 @@ button.more {
     display: none;
   }
 
-  /* 사이드바가 머리글로 접히면 업데이트 기록·개인정보 안내는 맨 아래 링크로 */
+  /* 사이드바가 머리글로 접히면 일퀘 체크·업데이트 기록·개인정보 안내는 맨 아래 링크로 */
+  .sidebar-checklist,
   .sidebar-updates,
   .sidebar-privacy {
     display: none;

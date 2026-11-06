@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-06',
+    items: [
+      {
+        kind: 'new',
+        text: '일퀘 체크: 사이드바 아래에서 게임마다 일일·주간·엔드게임 할 일을 체크해요. 일일은 매일, 주간은 월요일, 엔드게임은 2주마다(원신은 매달 1일·16일) 저절로 비워져요. 블루 아카이브는 총력전·대결전 기간에 시즌 항목이 생겨요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-05',
     items: [
       { kind: 'new', text: '명조 특별방송: 공식 유튜브에 예약된 버전 특별방송 일정을 자동으로 모아요. 방송이 시작되면 디스코드에서 명조 역할을 불러 알려요.' },

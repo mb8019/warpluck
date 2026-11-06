@@ -19,6 +19,7 @@ import { BannerCard } from './components/BannerCard'
 import { BatchCard } from './components/BatchCard'
 import { BroadcastsPanel } from './components/BroadcastsPanel'
 import { ChangelogPanel } from './components/ChangelogPanel'
+import { ChecklistPanel } from './components/ChecklistPanel'
 import { PrivacyPanel } from './components/PrivacyPanel'
 import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
@@ -56,12 +57,12 @@ const STORAGE_KEY = 'warpluck.game'
 /** 마지막으로 본 기록을 불러오는 게임 (블루 아카이브·길티기어에서 다른 게임으로 돌아갈 때 쓴다) */
 const RECORD_GAME_KEY = 'warpluck.recordGame'
 
-/** 주소의 #게임, #게임/records, #게임/codes, #게임/broadcasts, #게임/updates, #게임/privacy, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
+/** 주소의 #게임, #게임/records, #게임/codes, #게임/broadcasts, #게임/checklist, #게임/updates, #게임/privacy, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
 function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: 'luck' }
-  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'updates' || page === 'privacy' || page === 'news') &&
+  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -483,6 +484,7 @@ export default function App() {
   /** 업데이트 기록·개인정보 안내: 게임과 상관없는 화면이라 게임 탭을 감춘다 */
   const updates = page === 'updates'
   const privacy = page === 'privacy'
+  const checklist = page === 'checklist'
   const general = isGeneralPage(page)
 
   return (
@@ -498,6 +500,9 @@ export default function App() {
         <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={lockGames} onSelect={selectSite} />
         <PageNav game={shown} current={page} className="site-nav" />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        <a className="sidebar-checklist" href={pageHash(shown, 'checklist')} aria-current={checklist ? 'page' : undefined}>
+          일퀘 체크
+        </a>
         <a className="sidebar-updates" href={pageHash(shown, 'updates')} aria-current={updates ? 'page' : undefined}>
           업데이트 기록
         </a>
@@ -556,6 +561,12 @@ export default function App() {
               <p className="lead">워프럭에 그동안 무엇이 바뀌었는지 날짜별로 모았어요.</p>
             </div>
           )}
+          {checklist && (
+            <div className="intro">
+              <h1>일퀘 체크</h1>
+              <p className="lead">게임마다 오늘 할 일, 이번 주 할 일, 엔드게임을 체크해요. 초기화 시각이 되면 저절로 비워져요.</p>
+            </div>
+          )}
           {privacy && (
             <div className="intro">
               <h1>개인정보·안내</h1>
@@ -597,6 +608,8 @@ export default function App() {
 
           {updates ? (
             <ChangelogPanel />
+          ) : checklist ? (
+            <ChecklistPanel />
           ) : privacy ? (
             <PrivacyPanel game={shown} />
           ) : broadcasts ? (
@@ -806,11 +819,11 @@ export default function App() {
               </>
             )}
             {/* 사이드바가 머리글로 접히는 폭에서는 사이드바 아래 링크가 없어서 맨 아래에 둔다 */}
-            {!updates && (
-              <p className="footer-updates">
-                <a href={pageHash(shown, 'updates')}>업데이트 기록</a>
-              </p>
-            )}
+            <p className="footer-updates">
+              {!checklist && <a href={pageHash(shown, 'checklist')}>일퀘 체크</a>}
+              {!checklist && !updates && ' · '}
+              {!updates && <a href={pageHash(shown, 'updates')}>업데이트 기록</a>}
+            </p>
             {!privacy && (
               <p className="footer-privacy">
                 비공식 팬 사이트예요. 저장하는 정보와 지우는 방법은 <a href={pageHash(shown, 'privacy')}>개인정보·안내</a>에 있어요.

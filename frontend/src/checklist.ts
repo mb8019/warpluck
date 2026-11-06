@@ -1,0 +1,305 @@
+import type { FutureSchedule } from './types'
+
+/**
+ * 일퀘 체크리스트 (#게임/checklist). 게임마다 일일·주간·엔드게임 할 일을 체크하고, 초기화 시각이 되면 저절로 비워진다.
+ * 체크는 이 브라우저에만 저장한다 (서버에 보내지 않는다). 초기화는 모두 한국 시간 기준:
+ * 호요버스 게임·명조는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)는 04:00
+ */
+
+export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive'
+
+export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive']
+
+export const CHECKLIST_NAMES: Record<ChecklistGame, string> = {
+  genshin: '원신',
+  starrail: '붕괴: 스타레일',
+  zzz: '젠레스 존 제로',
+  wuwa: '명조',
+  bluearchive: '블루 아카이브',
+}
+
+/**
+ * 초기화 주기.
+ * - daily: 매일, weekly: 매주 월요일
+ * - biweekly: 2주마다 (anchor 날짜의 초기화 시각부터 14일씩. 화면에서 다음 초기화 날짜를 바꿀 수 있다)
+ * - semimonthly: 매달 정한 날 (원신: 1일 환상극장, 16일 나선 비경)
+ */
+export type Period =
+  | { kind: 'daily' }
+  | { kind: 'weekly' }
+  | { kind: 'biweekly'; anchor: string }
+  | { kind: 'semimonthly'; days: number[] }
+
+export type SectionId = 'daily' | 'weekly' | 'endgame'
+
+export interface ChecklistItem {
+  id: string
+  label: string
+}
+
+export interface SectionDef {
+  id: SectionId
+  title: string
+  period: Period
+  items: ChecklistItem[]
+}
+
+export interface GameDef {
+  game: ChecklistGame
+  /** 하루가 바뀌는 시각 (한국 시간, 시) */
+  resetHour: number
+  sections: SectionDef[]
+  /** 블루 아카이브: 미래시의 총력전·대결전 기간에 시즌 항목을 더한다 */
+  seasons?: boolean
+}
+
+const item = (id: string, label: string): ChecklistItem => ({ id, label })
+
+/**
+ * 기본 항목. 이름이 다르거나 할 일이 다르면 화면의 편집에서 더하거나 지울 수 있다.
+ * 스타레일 엔드게임(종말·허구·혼돈)은 2주마다 월요일 04:00(서버 시간)에 하나씩 바뀐다: 2026-01-05가 그런 월요일이다.
+ * 젠레스(시유 방어전·위험한 강습전, 격주 금요일)와 명조(역경의 탑, 2주)는 정확한 주를 확인하지 못해서 기준일을 두고
+ * 화면에서 다음 초기화 날짜를 맞출 수 있게 한다
+ */
+export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
+  genshin: {
+    game: 'genshin',
+    resetHour: 5,
+    sections: [
+      { id: 'daily', title: '일일', period: { kind: 'daily' }, items: [item('genshin.commission', '일일 의뢰 4개 + 보상 받기'), item('genshin.resin', '레진 쓰기')] },
+      { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('genshin.weekly-boss', '주간 보스 3번 (레진 할인)'), item('genshin.reputation', '평판 의뢰')] },
+      {
+        id: 'endgame',
+        title: '엔드게임',
+        period: { kind: 'semimonthly', days: [1, 16] },
+        items: [item('genshin.theater', '환상극장 (매달 1일)'), item('genshin.abyss', '나선 비경 (매달 16일)')],
+      },
+    ],
+  },
+  starrail: {
+    game: 'starrail',
+    resetHour: 5,
+    sections: [
+      { id: 'daily', title: '일일', period: { kind: 'daily' }, items: [item('starrail.training', '일일 훈련'), item('starrail.power', '개척력 쓰기')] },
+      {
+        id: 'weekly',
+        title: '주간',
+        period: { kind: 'weekly' },
+        items: [item('starrail.echo', '메아리 전쟁 (주간 보스) 3번'), item('starrail.su', '시뮬레이션 우주 주간 점수')],
+      },
+      {
+        id: 'endgame',
+        title: '엔드게임',
+        period: { kind: 'biweekly', anchor: '2026-01-05' },
+        items: [item('starrail.moc', '혼돈의 기억'), item('starrail.pf', '허구 이야기'), item('starrail.as', '종말의 환영')],
+      },
+    ],
+  },
+  zzz: {
+    game: 'zzz',
+    resetHour: 5,
+    sections: [
+      { id: 'daily', title: '일일', period: { kind: 'daily' }, items: [item('zzz.activity', '일일 활약도'), item('zzz.battery', '배터리 쓰기')] },
+      { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('zzz.weekly-boss', '주간 보스 3번'), item('zzz.hollow', '할로우 제로 주간 보상')] },
+      {
+        id: 'endgame',
+        title: '엔드게임',
+        period: { kind: 'biweekly', anchor: '2026-01-02' },
+        items: [item('zzz.shiyu', '시유 방어전'), item('zzz.assault', '위험한 강습전')],
+      },
+    ],
+  },
+  wuwa: {
+    game: 'wuwa',
+    resetHour: 5,
+    sections: [
+      { id: 'daily', title: '일일', period: { kind: 'daily' }, items: [item('wuwa.activity', '일일 활약도'), item('wuwa.stamina', '스태미나 쓰기')] },
+      { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('wuwa.weekly-boss', '주간 보스 3번')] },
+      { id: 'endgame', title: '엔드게임', period: { kind: 'biweekly', anchor: '2026-01-05' }, items: [item('wuwa.tower', '역경의 탑')] },
+    ],
+  },
+  bluearchive: {
+    game: 'bluearchive',
+    resetHour: 4,
+    seasons: true,
+    sections: [
+      {
+        id: 'daily',
+        title: '일일',
+        period: { kind: 'daily' },
+        items: [
+          item('ba.cafe', '카페 (학생 쓰다듬기·AP 받기)'),
+          item('ba.schedule', '스케줄'),
+          item('ba.arena', '전술 대항전'),
+          item('ba.tasks', '일일 과제 보상'),
+        ],
+      },
+    ],
+  },
+}
+
+// ---- 시간 계산 (한국 시간 = UTC+9, 서머타임 없음)
+
+const HOUR = 60 * 60 * 1000
+const DAY = 24 * HOUR
+const KST = 9 * HOUR
+
+/** 게임 날짜 번호: 초기화 시각 전이면 전날로 센다 (1970-01-01 = 0) */
+export const gameDay = (now: number, resetHour: number) => Math.floor((now + KST - resetHour * HOUR) / DAY)
+
+/** 게임 날짜 번호의 초기화 시각 (그날이 시작되는 때, ms) */
+const dayStart = (day: number, resetHour: number) => day * DAY - KST + resetHour * HOUR
+
+/** "2026-01-05" → 게임 날짜 번호 */
+export const dayOf = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / DAY)
+
+/** 게임 날짜 번호 → "2026-01-05" */
+export const dateOf = (day: number) => new Date(day * DAY).toISOString().slice(0, 10)
+
+/** 1970-01-05가 월요일 (게임 날짜 번호 4) */
+const MONDAY = 4
+
+/**
+ * 지금 주기의 열쇠와 다음 초기화 시각. 체크는 체크한 주기의 열쇠를 적어 두고, 열쇠가 바뀌면 비워진 것으로 본다
+ */
+export function cycle(period: Period, now: number, resetHour: number): { key: string; next: number } {
+  const day = gameDay(now, resetHour)
+  switch (period.kind) {
+    case 'daily':
+      return { key: `d${day}`, next: dayStart(day + 1, resetHour) }
+    case 'weekly': {
+      const week = Math.floor((day - MONDAY) / 7)
+      return { key: `w${week}`, next: dayStart(MONDAY + (week + 1) * 7, resetHour) }
+    }
+    case 'biweekly': {
+      const anchor = dayOf(period.anchor)
+      const n = Math.floor((day - anchor) / 14)
+      return { key: `b${anchor + n * 14}`, next: dayStart(anchor + (n + 1) * 14, resetHour) }
+    }
+    case 'semimonthly': {
+      const date = new Date(day * DAY)
+      const year = date.getUTCFullYear()
+      const month = date.getUTCMonth()
+      const days = [...period.days].sort((a, b) => a - b)
+      const today = date.getUTCDate()
+      // 지금 주기가 시작된 날: 오늘 이하에서 가장 큰 날 (없으면 지난달의 마지막 날)
+      const started = [...days].reverse().find((d) => d <= today)
+      const startKey = started !== undefined ? Date.UTC(year, month, started) : Date.UTC(year, month - 1, days[days.length - 1])
+      const upcoming = days.find((d) => d > today)
+      const nextDate = upcoming !== undefined ? Date.UTC(year, month, upcoming) : Date.UTC(year, month + 1, days[0])
+      return { key: `s${Math.floor(startKey / DAY)}`, next: dayStart(Math.floor(nextDate / DAY), resetHour) }
+    }
+  }
+}
+
+/** 블루 아카이브 시즌 항목: 지금 열려 있는 총력전·대결전 (한국 공지로 확정된 것만) */
+export interface SeasonItem {
+  id: string
+  label: string
+  /** 끝나는 때 */
+  until: string | null
+}
+
+const RAID_NAME: Record<string, string> = { total_assault: '총력전', elimination: '대결전' }
+
+export function currentSeasons(schedule: FutureSchedule | null, now: number): SeasonItem[] {
+  if (!schedule) return []
+  return schedule.contents
+    .filter((content) => content.type === 'raid' && content.confirmed && content.raidType && RAID_NAME[content.raidType])
+    .filter((content) => Date.parse(content.startAt) <= now && (!content.endAt || now < Date.parse(content.endAt)))
+    .map((content) => ({ id: `ba.season.${content.id}`, label: `${RAID_NAME[content.raidType as string]} · ${content.name}`, until: content.endAt }))
+    .slice(0, 2)
+}
+
+// ---- 저장 (이 브라우저에만)
+
+const STORAGE_KEY = 'warpluck.checklist.v1'
+const MAX_ITEMS = 30
+const MAX_LABEL = 40
+
+export interface GameState {
+  /** 고친 구역만 (없으면 기본 항목) */
+  sections?: Partial<Record<SectionId, ChecklistItem[]>>
+  /** 엔드게임 2주 기준일을 바꿨으면 그 날짜 */
+  anchor?: string
+  /** 항목 id → 체크한 주기의 열쇠 */
+  checks: Record<string, string>
+}
+
+export interface ChecklistState {
+  /** 화면에 보이는 게임 */
+  visible: ChecklistGame[]
+  games: Partial<Record<ChecklistGame, GameState>>
+}
+
+export const emptyChecklist = (): ChecklistState => ({ visible: [...CHECKLIST_GAMES], games: {} })
+
+const isGame = (value: unknown): value is ChecklistGame => typeof value === 'string' && (CHECKLIST_GAMES as string[]).includes(value)
+const isDate = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
+
+function readItems(raw: unknown): ChecklistItem[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  return raw
+    .flatMap((value) => {
+      const entry = (value ?? {}) as { id?: unknown; label?: unknown }
+      return typeof entry.id === 'string' && entry.id.length <= 60 && typeof entry.label === 'string' && entry.label.trim()
+        ? [{ id: entry.id, label: entry.label.trim().slice(0, MAX_LABEL) }]
+        : []
+    })
+    .slice(0, MAX_ITEMS)
+}
+
+/** 망가진 저장값이어도 열린다: 알아볼 수 있는 것만 읽는다 */
+export function loadChecklist(): ChecklistState {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as { visible?: unknown; games?: unknown } | null
+    if (!raw || typeof raw !== 'object') return emptyChecklist()
+    const visible = Array.isArray(raw.visible) ? CHECKLIST_GAMES.filter((game) => (raw.visible as unknown[]).includes(game)) : [...CHECKLIST_GAMES]
+    const games: ChecklistState['games'] = {}
+    if (raw.games && typeof raw.games === 'object') {
+      for (const [game, value] of Object.entries(raw.games as Record<string, unknown>)) {
+        if (!isGame(game) || !value || typeof value !== 'object') continue
+        const entry = value as { sections?: unknown; anchor?: unknown; checks?: unknown }
+        const sections: GameState['sections'] = {}
+        if (entry.sections && typeof entry.sections === 'object') {
+          for (const id of ['daily', 'weekly', 'endgame'] as SectionId[]) {
+            const items = readItems((entry.sections as Record<string, unknown>)[id])
+            if (items) sections[id] = items
+          }
+        }
+        const checks: Record<string, string> = {}
+        if (entry.checks && typeof entry.checks === 'object') {
+          for (const [id, key] of Object.entries(entry.checks as Record<string, unknown>).slice(0, 200)) {
+            if (typeof key === 'string' && key.length <= 40) checks[id] = key
+          }
+        }
+        games[game] = { sections, checks, ...(isDate(entry.anchor) ? { anchor: entry.anchor } : {}) }
+      }
+    }
+    return { visible, games }
+  } catch {
+    return emptyChecklist()
+  }
+}
+
+export function saveChecklist(state: ChecklistState) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+  } catch {
+    // 저장소를 쓸 수 없는 브라우저면 이번 화면에서만 기억한다
+  }
+}
+
+/** 화면에 쓰는 구역: 기본값에 고친 항목·기준일을 반영 */
+export function sectionsOf(game: ChecklistGame, state: GameState | undefined): SectionDef[] {
+  return GAME_DEFS[game].sections.map((section) => {
+    const items = state?.sections?.[section.id] ?? section.items
+    const period = section.period.kind === 'biweekly' && state?.anchor ? { kind: 'biweekly' as const, anchor: state.anchor } : section.period
+    return { ...section, items, period }
+  })
+}
+
+export const MAX_CHECKLIST_ITEMS = MAX_ITEMS
+export const MAX_CHECKLIST_LABEL = MAX_LABEL
+
+export const newItemId = () => `c-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`

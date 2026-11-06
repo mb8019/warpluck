@@ -1,0 +1,335 @@
+import { useEffect, useMemo, useState } from 'react'
+import { fetchFutures } from '../api'
+import {
+  CHECKLIST_GAMES,
+  CHECKLIST_NAMES,
+  GAME_DEFS,
+  MAX_CHECKLIST_ITEMS,
+  MAX_CHECKLIST_LABEL,
+  currentSeasons,
+  cycle,
+  dateOf,
+  gameDay,
+  loadChecklist,
+  newItemId,
+  saveChecklist,
+  sectionsOf,
+  type ChecklistGame,
+  type ChecklistItem,
+  type ChecklistState,
+  type GameState,
+  type SectionDef,
+  type SeasonItem,
+} from '../checklist'
+import type { FutureSchedule } from '../types'
+
+/** 초기화를 화면에 바로 반영하는 간격 */
+const TICK_MS = 30 * 1000
+
+/** "11월 9일 (월) 오전 5:00" (한국 시간) */
+const when = (ms: number) =>
+  new Date(ms).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })
+
+/** 다음 초기화 안내: 오늘·내일이면 시각만 */
+function resetLabel(next: number, now: number): string {
+  const time = new Date(next).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })
+  const days = gameDay(next, 0) - gameDay(now, 0)
+  if (days === 0) return `오늘 ${time} 초기화`
+  if (days === 1) return `내일 ${time} 초기화`
+  return `${when(next)} 초기화`
+}
+
+/** 블루 아카이브 시즌 항목에 쓰는 미래시 일정 (받지 못하면 시즌 항목 없이) */
+function useSchedule(): FutureSchedule | null {
+  const [schedule, setSchedule] = useState<FutureSchedule | null>(null)
+  useEffect(() => {
+    let alive = true
+    const load = () =>
+      fetchFutures()
+        .then((next) => {
+          if (alive) setSchedule(next)
+        })
+        .catch(() => undefined)
+    void load()
+    const timer = window.setInterval(() => void load(), 30 * 60 * 1000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
+  return schedule
+}
+
+/** 일퀘 체크리스트: 게임마다 일일·주간·엔드게임(블아는 시즌) 할 일. 이 브라우저에만 저장한다 */
+export function ChecklistPanel() {
+  const [state, setState] = useState<ChecklistState>(loadChecklist)
+  const [now, setNow] = useState(() => Date.now())
+  const schedule = useSchedule()
+
+  useEffect(() => saveChecklist(state), [state])
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), TICK_MS)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const updateGame = (game: ChecklistGame, change: (current: GameState) => GameState) =>
+    setState((all) => ({ ...all, games: { ...all.games, [game]: change(all.games[game] ?? { checks: {} }) } }))
+
+  const toggleVisible = (game: ChecklistGame) =>
+    setState((all) => ({
+      ...all,
+      visible: all.visible.includes(game) ? all.visible.filter((g) => g !== game) : CHECKLIST_GAMES.filter((g) => g === game || all.visible.includes(g)),
+    }))
+
+  const seasons = useMemo(() => currentSeasons(schedule, now), [schedule, now])
+
+  return (
+    <div className="checklist">
+      <section className="card checklist-games" aria-labelledby="checklist-games-title">
+        <h2 id="checklist-games-title">보는 게임</h2>
+        <div className="checklist-chips">
+          {CHECKLIST_GAMES.map((game) => (
+            <label key={game} className={state.visible.includes(game) ? 'chip on' : 'chip'}>
+              <input type="checkbox" checked={state.visible.includes(game)} onChange={() => toggleVisible(game)} />
+              {CHECKLIST_NAMES[game]}
+            </label>
+          ))}
+        </div>
+        <p className="hint">체크는 이 브라우저에만 저장돼요. 초기화 시각이 되면 저절로 비워져요 (호요버스 게임·명조는 오전 5시, 블루 아카이브는 오전 4시).</p>
+      </section>
+      {state.visible.length === 0 && <p className="card muted">위에서 볼 게임을 골라 주세요.</p>}
+      {state.visible.map((game) => (
+        <GameCard
+          key={game}
+          game={game}
+          state={state.games[game]}
+          now={now}
+          seasons={game === 'bluearchive' ? seasons : []}
+          onChange={(change) => updateGame(game, change)}
+        />
+      ))}
+    </div>
+  )
+}
+
+interface CardProps {
+  game: ChecklistGame
+  state: GameState | undefined
+  now: number
+  seasons: SeasonItem[]
+  onChange: (change: (current: GameState) => GameState) => void
+}
+
+function GameCard({ game, state, now, seasons, onChange }: CardProps) {
+  const [editing, setEditing] = useState(false)
+  const def = GAME_DEFS[game]
+  const sections = sectionsOf(game, state)
+  const checks = state?.checks ?? {}
+
+  const isChecked = (id: string, key: string) => checks[id] === key
+  const toggle = (id: string, key: string) =>
+    onChange((current) => {
+      const next = { ...current.checks }
+      if (next[id] === key) delete next[id]
+      else next[id] = key
+      return { ...current, checks: next }
+    })
+
+  // 시즌 항목: 끝난 시즌의 체크는 지운다 (시즌마다 새 항목이라 쌓이지 않게)
+  const toggleSeason = (id: string) =>
+    onChange((current) => {
+      const next = Object.fromEntries(
+        Object.entries(current.checks).filter(([other]) => !other.startsWith('ba.season.') || seasons.some((season) => season.id === other)),
+      )
+      if (next[id] === id) delete next[id]
+      else next[id] = id
+      return { ...current, checks: next }
+    })
+
+  // 진행: 지금 주기에 체크한 수 / 전체
+  let done = 0
+  let total = 0
+  for (const section of sections) {
+    const { key } = cycle(section.period, now, def.resetHour)
+    total += section.items.length
+    done += section.items.filter((entry) => isChecked(entry.id, key)).length
+  }
+  total += seasons.length
+  done += seasons.filter((season) => isChecked(season.id, season.id)).length
+
+  const titleId = `checklist-${game}`
+  return (
+    <section className="card checklist-game" aria-labelledby={titleId}>
+      <div className="card-head">
+        <h2 id={titleId}>{CHECKLIST_NAMES[game]}</h2>
+        <span className="badge subtle" aria-label={`${total}개 중 ${done}개 완료`}>
+          {done}/{total}
+        </span>
+        <button type="button" className="ghost small checklist-edit" aria-pressed={editing} onClick={() => setEditing((value) => !value)}>
+          {editing ? '편집 끝' : '편집'}
+        </button>
+      </div>
+      {sections.map((section) => (
+        <ChecklistSection
+          key={section.id}
+          game={game}
+          section={section}
+          now={now}
+          resetHour={def.resetHour}
+          editing={editing}
+          customized={Boolean(state?.sections?.[section.id]) || (section.period.kind === 'biweekly' && Boolean(state?.anchor))}
+          isChecked={isChecked}
+          onToggle={toggle}
+          onItems={(items) => onChange((current) => ({ ...current, sections: { ...current.sections, [section.id]: items } }))}
+          onAnchor={(anchor) => onChange((current) => ({ ...current, anchor }))}
+          onRestore={() =>
+            onChange((current) => {
+              const restSections = { ...current.sections }
+              delete restSections[section.id]
+              const next: GameState = { ...current, sections: restSections }
+              if (section.id === 'endgame') delete next.anchor
+              return next
+            })
+          }
+        />
+      ))}
+      {def.seasons && (
+        <div className="checklist-section">
+          <h3 className="checklist-section-head">
+            <span>시즌</span>
+            <span className="muted">총력전·대결전 기간에만</span>
+          </h3>
+          {seasons.length === 0 ? (
+            <p className="muted checklist-empty">지금 열린 총력전·대결전이 없어요.</p>
+          ) : (
+            <ul className="checklist-items">
+              {seasons.map((season) => (
+                <li key={season.id}>
+                  <label className="checklist-item">
+                    <input type="checkbox" checked={isChecked(season.id, season.id)} onChange={() => toggleSeason(season.id)} />
+                    <span>
+                      {season.label}
+                      {season.until && <span className="checklist-note">{when(Date.parse(season.until))}까지</span>}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+interface SectionProps {
+  game: ChecklistGame
+  section: SectionDef
+  now: number
+  resetHour: number
+  editing: boolean
+  customized: boolean
+  isChecked: (id: string, key: string) => boolean
+  onToggle: (id: string, key: string) => void
+  onItems: (items: ChecklistItem[]) => void
+  onAnchor: (anchor: string) => void
+  onRestore: () => void
+}
+
+function ChecklistSection({ game, section, now, resetHour, editing, customized, isChecked, onToggle, onItems, onAnchor, onRestore }: SectionProps) {
+  const [draft, setDraft] = useState('')
+  const { key, next } = cycle(section.period, now, resetHour)
+  const done = section.items.filter((entry) => isChecked(entry.id, key)).length
+  const periodNote =
+    section.period.kind === 'biweekly' ? '2주마다' : section.period.kind === 'semimonthly' ? `매달 ${section.period.days.join('·')}일` : null
+  const full = section.items.length >= MAX_CHECKLIST_ITEMS
+
+  const add = () => {
+    const label = draft.trim().slice(0, MAX_CHECKLIST_LABEL)
+    if (!label || full) return
+    onItems([...section.items, { id: newItemId(), label }])
+    setDraft('')
+  }
+
+  return (
+    <div className="checklist-section">
+      <h3 className="checklist-section-head">
+        <span>
+          {section.title} <span className="checklist-count">{done}/{section.items.length}</span>
+        </span>
+        <span className="muted">
+          {periodNote && `${periodNote} · `}
+          {resetLabel(next, now)}
+        </span>
+      </h3>
+      {section.items.length === 0 && <p className="muted checklist-empty">항목이 없어요. 편집에서 더할 수 있어요.</p>}
+      <ul className="checklist-items">
+        {section.items.map((entry) => (
+          <li key={entry.id} className="checklist-row">
+            <label className="checklist-item">
+              <input type="checkbox" checked={isChecked(entry.id, key)} onChange={() => onToggle(entry.id, key)} />
+              <span>{entry.label}</span>
+            </label>
+            {editing && (
+              <button
+                type="button"
+                className="ghost small"
+                aria-label={`${entry.label} 항목 지우기`}
+                onClick={() => onItems(section.items.filter((other) => other.id !== entry.id))}
+              >
+                지우기
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {editing && (
+        <div className="checklist-editor">
+          <form
+            className="checklist-add"
+            onSubmit={(event) => {
+              event.preventDefault()
+              add()
+            }}
+          >
+            <input
+              className="text-input checklist-input"
+              type="text"
+              value={draft}
+              maxLength={MAX_CHECKLIST_LABEL}
+              placeholder="할 일 더하기"
+              aria-label={`${section.title} 할 일 더하기`}
+              disabled={full}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <button type="submit" className="ghost small" disabled={!draft.trim() || full}>
+              더하기
+            </button>
+          </form>
+          {section.period.kind === 'biweekly' && (
+            <label className="checklist-anchor">
+              <span>다음 초기화 날짜</span>
+              <input
+                type="date"
+                className="text-input checklist-date"
+                value={dateOf(gameDay(next, resetHour))}
+                aria-describedby={`${game}-anchor-note`}
+                onChange={(event) => {
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) onAnchor(event.target.value)
+                }}
+              />
+              <span id={`${game}-anchor-note`} className="checklist-note">
+                게임 안의 다음 갱신일로 맞추면 그날부터 2주마다 비워져요.
+              </span>
+            </label>
+          )}
+          {customized && (
+            <button type="button" className="ghost small" onClick={onRestore}>
+              기본으로 되돌리기
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -217,7 +217,7 @@ export function PrivacyPanel({ game }: Props) {
       <section className="card privacy-section" aria-labelledby="privacy-local">
         <h2 id="privacy-local">이 브라우저에 남은 것 지우기</h2>
         <p>
-          고른 게임, 밝게·어둡게 보기, 블루 아카이브 모집 기록, 길티기어 마지막 검색어 같은 것은 서버가 아니라 이 브라우저에만 저장돼요.
+          고른 게임, 밝게·어둡게 보기, 일퀘 체크, 블루 아카이브 모집 기록, 길티기어 마지막 검색어 같은 것은 서버가 아니라 이 브라우저에만 저장돼요.
         </p>
         {localCleared === 'done' ? (
           <p className="privacy-done" aria-live="polite">
