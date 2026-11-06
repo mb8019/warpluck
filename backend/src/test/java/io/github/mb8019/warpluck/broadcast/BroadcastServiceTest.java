@@ -39,7 +39,7 @@ import io.github.mb8019.warpluck.notify.YoutubeFeed;
 class BroadcastServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-02T06:00:00Z");
-    private static final String WUWA_CHANNEL = "UC0Bi5KMcECRVYis5Gb_ZYZQ";
+    private static final String WUWA_CHANNEL = "UCKuq0c-RXYaulECSuu5hFug";
     /** 이 답이면 302 (유튜브 확인 페이지로 돌려보내기) */
     private static final String SORRY = "@302";
     private static final Map<String, String> CHANNELS = Map.of("genshin", "UCcum1rCJ5GJeQ_xv0xrohqg", "starrail", "UCH33CJMcI0XZUpIhWRHiUuw",
@@ -323,7 +323,7 @@ class BroadcastServiceTest {
     void ignoresMisconfiguredAddresses() {
         YoutubeFeed youtube = mock(YoutubeFeed.class);
         BroadcastService service = new BroadcastService(client, new BroadcastProperties(true, true, "ftp://hoyolab.test", " ", List.of("../x"), "javascript:x",
-                Map.of("wuwa", "UC0Bi5KMcECRVYis5Gb_ZYZQ/../x", "genshin", "UCcum1rCJ5GJeQ_xv0xrohqg"), "file:///etc/passwd", 2, null, null, null, null, null), notifier, youtube, clock);
+                Map.of("wuwa", "UCKuq0c-RXYaulECSuu5hFug/../x", "genshin", "UCcum1rCJ5GJeQ_xv0xrohqg"), "file:///etc/passwd", 2, null, null, null, null, null), notifier, youtube, clock);
         service.tick();
         assertThat(requests).isEmpty();
         assertThat(service.list("genshin").stale()).isTrue();
@@ -353,9 +353,9 @@ class BroadcastServiceTest {
         watchPages.put("nMa_e5ChL6w", ENDED);
         responder = key -> key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
         when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(List.of(
-                new YoutubeFeed.Video("Ic8dDOPKdlE", "Wuthering Waves Version 3.8 Preview Special Broadcast", Instant.parse("2026-10-29T02:25:00Z"), false, null),
-                new YoutubeFeed.Video("aaaaaaaaaaa", "Character Showcase | Lynae", Instant.parse("2026-10-28T10:00:00Z"), false, null),
-                new YoutubeFeed.Video("nMa_e5ChL6w", "Wuthering Waves Version 3.7 Preview Special Broadcast", Instant.parse("2026-09-17T02:00:00Z"), false, null))));
+                new YoutubeFeed.Video("Ic8dDOPKdlE", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송", Instant.parse("2026-10-29T02:25:00Z"), false, null),
+                new YoutubeFeed.Video("aaaaaaaaaaa", "｢여우를 소환하는 법｣ #명조 #명조워더링웨이브", Instant.parse("2026-10-28T10:00:00Z"), false, null),
+                new YoutubeFeed.Video("nMa_e5ChL6w", "『명조:워더링 웨이브』 3.7 버전 프리뷰 특별 방송", Instant.parse("2026-09-17T02:00:00Z"), false, null))));
         return new BroadcastService(client, properties(true, true), notifier, youtube, clock);
     }
 
@@ -458,7 +458,7 @@ class BroadcastServiceTest {
                 : realResponses(key);
         List<YoutubeFeed.Video> videos = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
-            videos.add(new YoutubeFeed.Video("video00000" + i, "Wuthering Waves Version 3." + (8 - i) + " Preview Special Broadcast",
+            videos.add(new YoutubeFeed.Video("video00000" + i, "『명조:워더링 웨이브』 3." + (8 - i) + " 버전 프리뷰 특별 방송",
                     NOW.minus(Duration.ofDays(i)), false, null));
         }
         when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(videos));
@@ -501,8 +501,8 @@ class BroadcastServiceTest {
         // 유튜브가 확인 페이지로 돌려보내면 우회하지 않고 6시간 동안 영상 페이지·라이브 탭을 열지 않는다 (RSS는 계속 본다)
         responder = key -> key.startsWith("youtube.test/") ? SORRY : realResponses(key);
         when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(List.of(
-                new YoutubeFeed.Video("Ic8dDOPKdlE", "Wuthering Waves Version 3.8 Preview Special Broadcast", Instant.parse("2026-10-29T02:25:00Z"), false, null),
-                new YoutubeFeed.Video("nMa_e5ChL6w", "Wuthering Waves Version 3.7 Preview Special Broadcast", Instant.parse("2026-10-28T02:00:00Z"), false, null))));
+                new YoutubeFeed.Video("Ic8dDOPKdlE", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송", Instant.parse("2026-10-29T02:25:00Z"), false, null),
+                new YoutubeFeed.Video("nMa_e5ChL6w", "『명조:워더링 웨이브』 3.7 버전 프리뷰 특별 방송", Instant.parse("2026-10-28T02:00:00Z"), false, null))));
         BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
         service.tick();
         assertThat(count("youtube.test/")).isEqualTo(1);

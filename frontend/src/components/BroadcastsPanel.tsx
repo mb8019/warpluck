@@ -13,7 +13,7 @@ const CHANNELS = {
   genshin: 'https://www.youtube.com/@GenshinImpact_KR',
   starrail: 'https://www.youtube.com/@HonkaiStarRail_KR',
   zzz: 'https://www.youtube.com/@ZZZ_KO',
-  wuwa: 'https://www.youtube.com/@WutheringWaves',
+  wuwa: 'https://www.youtube.com/@WW_KR_Official',
   bluearchiveKr: 'https://www.youtube.com/@bluearchive_kr',
   bluearchiveJp: 'https://www.youtube.com/@bluearchive_jp',
 } as const

@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
  * liveBroadcastDetails.startTimestamp에서 읽는다 (RSS에는 예약한 때만 있고 방송 시각은 없다).
  * <ul>
  * <li>원신 "원신｜7.2 버전 특별 방송", 스타레일 "〈붕괴: 스타레일〉 4.7 버전 「…」 프리뷰 스페셜 프로그램",
- * 젠레스 "〈젠레스 존 제로〉 3.3 버전 「…」 특별 방송", 명조 "Wuthering Waves Version 3.8 Preview Special Broadcast": 버전으로 공지와 맞춘다
+ * 젠레스 "〈젠레스 존 제로〉 3.3 버전 「…」 특별 방송", 명조 "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송": 버전으로 공지와 맞춘다
  * <li>블루 아카이브 한섭 "[블루 아카이브] 키보토스 라이브 ~4.5주년 특별 생방송~", 일섭은 페스·주년 방송만
  * ("ブルアカふぇす！… スペシャルステージ Day1", "ブルーアーカイブ5.5周年生放送"): 버전이 없어서 시작 시각으로 공지와 맞춘다
  * </ul>
@@ -39,9 +39,8 @@ final class YoutubeBroadcasts {
                     Pattern.compile("돌아보기|하이라이트|다시\\s*보기|요약|PV|예고"), "프리뷰 스페셜 프로그램"),
             "zzz", new Rule(Pattern.compile("젠레스\\s*존\\s*제로.*?(\\d{1,2}\\.\\d{1,2})\\s*버전.*?특별\\s*방송"),
                     Pattern.compile("하이라이트|다시\\s*보기|요약|PV|예고"), "특별 방송"),
-            "wuwa", new Rule(Pattern.compile("\\bversion\\s+(\\d{1,2}\\.\\d{1,2})\\s+(?:preview\\s+)?special\\s+(?:broadcast|program)\\b",
-                    Pattern.CASE_INSENSITIVE), Pattern.compile("countdown|coming soon|pre-live|replay|highlight", Pattern.CASE_INSENSITIVE),
-                    "프리뷰 특별 방송"),
+            "wuwa", new Rule(Pattern.compile("명조.*?(\\d{1,2}\\.\\d{1,2})\\s*버전\\s*(?:프리뷰\\s*)?특별\\s*방송"),
+                    Pattern.compile("카운트다운|하이라이트|다시\\s*보기|요약|PV|예고"), "프리뷰 특별 방송"),
             "bluearchive-kr", new Rule(Pattern.compile("블루\\s*아카이브.*생방송"),
                     Pattern.compile("하이라이트|다시\\s*보기|요약|PV|예고|모음|쇼츠"), null),
             "bluearchive-jp", new Rule(Pattern.compile("夏のブルアカらいぶ"
@@ -70,7 +69,7 @@ final class YoutubeBroadcasts {
     static final Instant UNKNOWN_PUBLISHED = Instant.EPOCH;
     /** 라이브 탭 페이지를 받을 때의 언어 (영상 제목을 채널이 올린 그대로 받게) */
     static final Map<String, String> LANGUAGES = Map.of("genshin", "ko-KR,ko;q=0.9", "starrail", "ko-KR,ko;q=0.9", "zzz", "ko-KR,ko;q=0.9",
-            "wuwa", "en-US,en;q=0.9", "bluearchive-kr", "ko-KR,ko;q=0.9", "bluearchive-jp", "ja-JP,ja;q=0.9");
+            "wuwa", "ko-KR,ko;q=0.9", "bluearchive-kr", "ko-KR,ko;q=0.9", "bluearchive-jp", "ja-JP,ja;q=0.9");
 
     private YoutubeBroadcasts() {
     }

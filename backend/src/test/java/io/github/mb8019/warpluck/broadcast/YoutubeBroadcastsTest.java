@@ -22,18 +22,18 @@ class YoutubeBroadcastsTest {
 
     @Test
     void wuwaVersionBroadcasts() {
-        // 공식 채널 라이브 목록의 실제 제목 (2026-11-05)
+        // 한국 공식 채널 라이브 목록의 실제 제목 (2026-11-06. 하이라이트·2.0 제목은 규칙을 보려고 만든 것)
         assertThat(pick("wuwa",
-                video("Ic8dDOPKdlE", "Wuthering Waves Version 3.8 Preview Special Broadcast"),
-                video("aaaaaaaaaaa", "Character Showcase | Lynae \"Spectrum Unleashed\""),
-                video("nMa_e5ChL6w", "Wuthering Waves Version 3.7 Preview Special Broadcast"),
-                video("bbbbbbbbbbb", "Wuthering Waves Version 3.0 Countdown Livestream"),
-                video("ccccccccccc", "Wuthering Waves Version 2.6 Coming Soon!"),
-                video("ddddddddddd", "Wuthering Waves Version 1.3 Black Shores Broadcast"),
-                video("eeeeeeeeeee", "Wuthering Waves Version 3.6 Special Broadcast Highlights"),
-                video("fffffffffff", "Wuthering Waves Version 2.0 Special Program"),
+                video("Ic8dDOPKdlE", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송"),
+                video("aaaaaaaaaaa", "｢여우를 소환하는 법｣ #명조 #명조워더링웨이브 #여우의별자리"),
+                video("nMa_e5ChL6w", "『명조:워더링 웨이브』 3.7 버전 프리뷰 특별 방송"),
+                video("bbbbbbbbbbb", "『명조:워더링 웨이브』 3.0 버전 업데이트 카운트다운 라이브"),
+                video("ccccccccccc", "『명조:워더링 웨이브』 2.6 버전이 곧 업데이트됩니다!"),
+                video("ddddddddddd", "『명조:워더링 웨이브』 1.3 버전 검은 해안 특별 통신"),
+                video("eeeeeeeeeee", "『명조:워더링 웨이브』 3.6 버전 프리뷰 특별 방송 하이라이트"),
+                video("fffffffffff", "『명조:워더링 웨이브』 2.0 버전 특별 방송"),
                 // 같은 버전이 또 오면 먼저(최신) 것만
-                video("ggggggggggg", "Wuthering Waves Version 3.7 Preview Special Broadcast")))
+                video("ggggggggggg", "『명조:워더링 웨이브』 3.7 버전 프리뷰 특별 방송")))
                 .extracting(YoutubeBroadcasts.Candidate::videoId, YoutubeBroadcasts.Candidate::version, YoutubeBroadcasts.Candidate::title)
                 .containsExactly(tuple("Ic8dDOPKdlE", "3.8", "3.8 버전 프리뷰 특별 방송"), tuple("nMa_e5ChL6w", "3.7", "3.7 버전 프리뷰 특별 방송"),
                         tuple("fffffffffff", "2.0", "2.0 버전 프리뷰 특별 방송"));
@@ -92,10 +92,10 @@ class YoutubeBroadcastsTest {
     @Test
     void skipsShortsOddIdsAndUnknownSources() {
         assertThat(YoutubeBroadcasts.candidates("wuwa", List.of(
-                new YoutubeFeed.Video("Ic8dDOPKdlE", "Wuthering Waves Version 3.8 Preview Special Broadcast", Instant.EPOCH, true, null),
-                new YoutubeFeed.Video("../watch", "Wuthering Waves Version 3.8 Preview Special Broadcast", Instant.EPOCH, false, null),
+                new YoutubeFeed.Video("Ic8dDOPKdlE", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송", Instant.EPOCH, true, null),
+                new YoutubeFeed.Video("../watch", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송", Instant.EPOCH, false, null),
                 new YoutubeFeed.Video("hhhhhhhhhhh", null, Instant.EPOCH, false, null)))).isEmpty();
-        assertThat(YoutubeBroadcasts.candidates("limbus", List.of(video("Ic8dDOPKdlE", "Wuthering Waves Version 3.8 Preview Special Broadcast")))).isEmpty();
+        assertThat(YoutubeBroadcasts.candidates("limbus", List.of(video("Ic8dDOPKdlE", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송")))).isEmpty();
         assertThat(YoutubeBroadcasts.supports("ggst")).isFalse();
         assertThat(YoutubeBroadcasts.versioned("bluearchive-kr")).isFalse();
         assertThat(YoutubeBroadcasts.versioned("zzz")).isTrue();
@@ -108,10 +108,10 @@ class YoutubeBroadcastsTest {
         // 예정된 방송(배지 "Upcoming")만 지금 올린 것으로, 끝난 방송(배지가 길이)은 올린 때를 모르는 것으로
         Instant unknown = YoutubeBroadcasts.UNKNOWN_PUBLISHED;
         assertThat(videos).extracting(YoutubeFeed.Video::id, YoutubeFeed.Video::title, YoutubeFeed.Video::published).containsExactly(
-                tuple("Ic8dDOPKdlE", "Wuthering Waves Version 3.8 Preview Special Broadcast", now),
-                tuple("ZrlP-SqEKbE", "[PRE-LIVE] Countdown to the Finale of Xuanfang", unknown),
-                tuple("nMa_e5ChL6w", "Wuthering Waves Version 3.7 Preview Special Broadcast", unknown),
-                tuple("URrFKyAoPw4", "Wuthering Waves Version 3.6 Preview Special Broadcast", unknown));
+                tuple("Ic8dDOPKdlE", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송", now),
+                tuple("ZrlP-SqEKbE", "[카운트다운 LIVE] 현방 최종장 오픈까지", unknown),
+                tuple("nMa_e5ChL6w", "『명조:워더링 웨이브』 3.7 버전 프리뷰 특별 방송", unknown),
+                tuple("URrFKyAoPw4", "『명조:워더링 웨이브』 3.6 버전 프리뷰 특별 방송", unknown));
         assertThat(YoutubeBroadcasts.candidates("wuwa", videos)).extracting(YoutubeBroadcasts.Candidate::version).containsExactly("3.8", "3.7", "3.6");
         // 이스케이프된 글자는 풀어서
         assertThat(YoutubeBroadcasts.streamsPage("{\"richItemRenderer\":{\"content\":{\"lockupViewModel\":{\"metadata\":{\"lockupMetadataViewModel\":"
