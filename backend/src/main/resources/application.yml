@@ -118,13 +118,28 @@ warpluck:
   kuro:
     global-api: https://gmserver-api.aki-game2.net/gacha/record/query
     china-api: https://gmserver-api.aki-game2.com/gacha/record/query
-  # 리딤코드 목록. 공식 목록이 없어서 호요버스 세 게임은 커뮤니티 API 두 곳을 합치고, 명조는 커뮤니티가 확인한 목록(wuwa-today)을 쓴다.
+  # 리딤코드 목록. 공식 목록이 없어서 호요버스 세 게임은 커뮤니티 API 두 곳을 합치고, 명조는 커뮤니티가 확인한 목록(wuwa-today)과
+  # 팬 위키(Fandom)의 사용 가능 표를 합친다. 두 곳에 아직 없는 명조 코드는 wuwa-extra에 직접 넣는다.
   # refresh마다 다시 받는다 (화면에는 받아 둔 목록을 바로 주고 오래됐으면 뒤에서 다시 받는다)
   codes:
     enabled: ${WARPLUCK_CODES_ENABLED:true}
     hoyo-codes-url: https://hoyo-codes.seria.moe
     ennead-url: https://api.ennead.cc
     wuwa-codes-url: https://raw.githubusercontent.com/thomasttrr/wuwa-today/main/data/codes.json
+    wuwa-wiki-url: https://wutheringwaves.fandom.com
+    # 방송 코드는 이틀쯤만 쓸 수 있는데 두 목록에 늦게 올라올 때가 있어서 바로 넣는다 (여러 곳에서 확인한 것만).
+    # 만료 시각(expires-at)은 꼭 넣는다: 지나면 저절로 빠진다. 위키에 같은 코드가 올라오면 위키의 보상·만료 시각을 쓴다. 지난 것은 지워도 된다
+    wuwa-extra:
+      # 3.8 버전 프리뷰 특별 방송 (2026-11-06). 11/8 08:00 PT(한국 시간 11/9 01:00)까지
+      - code: TRAINOFSOULS
+        rewards: ["100 Astrite", "3 Premium Resonance Potion", "2 Advanced Revival Inhaler"]
+        expires-at: "2026-11-08T08:00:00-08:00"
+      - code: BLOOMINGFLOWERS
+        rewards: ["100 Astrite", "40,000 Shell Credit", "3 Premium Enclosure Tank"]
+        expires-at: "2026-11-08T08:00:00-08:00"
+      - code: SCHOOLLIFE
+        rewards: ["100 Astrite", "5 Advanced Sealed Tube", "20 Premium Tuner"]
+        expires-at: "2026-11-08T08:00:00-08:00"
     refresh: 30m
     retry-after: 5m
     timeout: 6s

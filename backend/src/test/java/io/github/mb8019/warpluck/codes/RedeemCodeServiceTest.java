@@ -5,10 +5,16 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,13 +23,14 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.game.Game;
+import tools.jackson.databind.json.JsonMapper;
 
 class RedeemCodeServiceTest {
 
     private static final String HOYO = "https://hoyo-codes.test";
     private static final String ENNEAD = "https://ennead.test";
     private static final String WUWA = "https://raw.test/wuwa-today/main/data/codes.json";
-    private static final RedeemCodeProperties PROPERTIES = new RedeemCodeProperties(true, HOYO, ENNEAD, WUWA,
+    private static final RedeemCodeProperties PROPERTIES = new RedeemCodeProperties(true, HOYO, ENNEAD, WUWA, null, List.of(),
             Duration.ofMinutes(30), Duration.ofMinutes(5), Duration.ofSeconds(1));
 
     private MockRestServiceServer server;
@@ -119,7 +126,7 @@ class RedeemCodeServiceTest {
         server.verify();
 
         java.util.Queue<Runnable> off = new java.util.ArrayDeque<>();
-        new RedeemCodeService(builder.build(), new RedeemCodeProperties(false, HOYO, ENNEAD, WUWA, Duration.ofMinutes(30), Duration.ofMinutes(5),
+        new RedeemCodeService(builder.build(), new RedeemCodeProperties(false, HOYO, ENNEAD, WUWA, null, List.of(), Duration.ofMinutes(30), Duration.ofMinutes(5),
                 Duration.ofSeconds(1)), clock, off::add).warmUp();
         assertThat(off).isEmpty();
     }
@@ -355,12 +362,191 @@ class RedeemCodeServiceTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer none = MockRestServiceServer.bindTo(builder).build();
         RedeemCodeService off = new RedeemCodeService(builder.build(),
-                new RedeemCodeProperties(false, HOYO, ENNEAD, WUWA, Duration.ofMinutes(30), Duration.ofMinutes(5), Duration.ofSeconds(1)), clock);
+                new RedeemCodeProperties(false, HOYO, ENNEAD, WUWA, null, List.of(), Duration.ofMinutes(30), Duration.ofMinutes(5), Duration.ofSeconds(1)), clock);
 
         RedeemCodes result = off.codes(Game.GENSHIN);
 
         assertThat(result.supported()).isTrue();
         assertThat(result.checkedAt()).isNull();
         none.verify();
+    }
+
+    // ---- 명조: 팬 위키와 직접 넣은 코드
+
+    private static final String WIKI = "https://wiki.test";
+    private static final String WIKI_API = WIKI + "/api.php?action=parse&page=Redemption_Code&prop=wikitext&format=json&formatversion=2&redirects=1";
+
+    /** 2026-11-06에 받은 팬 위키 Redemption Code 문서 (사용 가능 표 전부와 만료 표 몇 줄) */
+    private static String wikiPage() {
+        try (InputStream in = RedeemCodeServiceTest.class.getResourceAsStream("/codes/wuwa-wiki-redemption-code.json")) {
+            return JsonMapper.shared().readTree(in.readAllBytes()).path("parse").path("wikitext").asString();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** 사용 가능 표 맨 위에 줄을 더한다 (위키에 새 코드가 올라온 모양) */
+    private static String wikiWith(String... rows) {
+        String page = wikiPage();
+        String header = "!Code !! Server !! Rewards !! Duration\n|-\n";
+        int at = page.indexOf(header) + header.length();
+        return page.substring(0, at) + String.join("\n|-\n", rows) + "\n|-\n" + page.substring(at);
+    }
+
+    private static String wikiRow(String code, String rewards, String discovered, String until) {
+        return "|<code>" + code + "</code>||All||{{Card List|" + rewards + "|delim=;}}\n"
+                + "| class=\"bg-new text-background\" |Discovered: " + discovered + "<br />'''Valid until: " + until + "'''";
+    }
+
+    private static String wikiJson(String wikitext) {
+        return JsonMapper.shared().writeValueAsString(Map.of("parse", Map.of("title", "Redemption Code", "wikitext", wikitext)));
+    }
+
+    private RedeemCodeService wuwaService(MockRestServiceServer[] holder, List<RedeemCodeProperties.ExtraCode> extra) {
+        RestClient.Builder builder = RestClient.builder();
+        holder[0] = MockRestServiceServer.bindTo(builder).build();
+        return new RedeemCodeService(builder.build(), new RedeemCodeProperties(true, HOYO, ENNEAD, WUWA, WIKI, extra,
+                Duration.ofMinutes(30), Duration.ofMinutes(5), Duration.ofSeconds(1)), clock);
+    }
+
+    @Test
+    void readsTheWikiTables() {
+        RedeemCodeService.WikiCodes wiki = RedeemCodeService.wikiCodes(Game.WUTHERING_WAVES, wikiPage()).orElseThrow();
+
+        assertThat(wiki.active()).extracting(RedeemCodes.Code::code).containsExactly("WUTHERINGGIFT");
+        RedeemCodes.Code gift = wiki.active().get(0);
+        // "Astrite*50" → "50 별의 소리", 천 단위 쉼표
+        assertThat(gift.rewards()).containsExactly("50 별의 소리", "2 특급 공명 촉진제", "2 중급 흡입식 소생제", "2 중급 에너지 주머니", "10,000 클램 코인");
+        assertThat(gift.expiresAt()).isNull();
+        assertThat(gift.redeemUrl()).isNull();
+        // 굵게 쓴 코드도 읽는다
+        assertThat(wiki.expired()).containsExactlyInAnyOrder("FALLINGSANCTUM", "FINDSENTINEL", "WAKINGMOON", "JOINCARNEVALE", "PTTMYZSOM");
+        // 문서 모양이 바뀌어 사용 가능 표가 없으면 받지 못한 것으로 친다
+        assertThat(RedeemCodeService.wikiCodes(Game.WUTHERING_WAVES, "nothing here")).isEmpty();
+        assertThat(RedeemCodeService.wikiCodes(Game.WUTHERING_WAVES, "")).isEmpty();
+    }
+
+    @Test
+    void wikiExpiryFormats() {
+        // PT는 미국 서부 시간 (여름에는 UTC-7, 겨울에는 UTC-8)
+        assertThat(RedeemCodeService.wikiExpiry("Valid until: September 21, 2026 08:59 (PT)")).isEqualTo(Instant.parse("2026-09-21T15:59:00Z"));
+        assertThat(RedeemCodeService.wikiExpiry("Valid until: November 8, 2026 08:59 (PT)")).isEqualTo(Instant.parse("2026-11-08T16:59:00Z"));
+        assertThat(RedeemCodeService.wikiExpiry("Valid until: June 01, 2025 8:59 (PT)")).isEqualTo(Instant.parse("2025-06-01T15:59:00Z"));
+        assertThat(RedeemCodeService.wikiExpiry("Valid until: November 8, 2026 08:59 (UTC+8)")).isEqualTo(Instant.parse("2026-11-08T00:59:00Z"));
+        // 날짜만 있으면 그날 끝(UTC)까지
+        assertThat(RedeemCodeService.wikiExpiry("Valid until: December 23, 2024'''")).isEqualTo(Instant.parse("2024-12-24T00:00:00Z"));
+        assertThat(RedeemCodeService.wikiExpiry("Valid until: Unknown")).isNull();
+        assertThat(RedeemCodeService.wikiExpiry("Valid until: Smarch 40, 2026")).isNull();
+        assertThat(RedeemCodeService.wikiExpiry("no date")).isNull();
+    }
+
+    @Test
+    void wuwaMergesExtraWikiAndWuwaToday() {
+        clock.now = Instant.parse("2026-11-06T13:00:00Z");
+        MockRestServiceServer[] holder = new MockRestServiceServer[1];
+        RedeemCodeService wuwa = wuwaService(holder, List.of(
+                new RedeemCodeProperties.ExtraCode("trainofsouls", List.of("100 Astrite"), "2026-11-08T08:00:00-08:00"),
+                new RedeemCodeProperties.ExtraCode("SCHOOLLIFE", List.of("100 Astrite", "5 Advanced Sealed Tube", "20 Premium Tuner", " "),
+                        "2026-11-08T08:00:00-08:00")));
+        holder[0].expect(requestTo(WUWA)).andRespond(withSuccess("""
+                {"active":[
+                  {"addedAt":"2024-05-23","code":"WUTHERINGGIFT","rewards":"50 Astrite"},
+                  {"addedAt":"2026-09-19","code":"FALLINGSANCTUM","rewards":"100 Astrite"},
+                  {"addedAt":"2026-11-01","code":"TODAYONLY1","rewards":"60 Astrite"}]}""", MediaType.TEXT_PLAIN));
+        holder[0].expect(requestTo(WIKI_API)).andRespond(withSuccess(wikiJson(wikiWith(
+                wikiRow("TRAINOFSOULS", "Astrite*100;Premium Resonance Potion*3;Advanced Revival Inhaler*2", "November 6, 2026",
+                        "November 8, 2026 08:59 (PT)"),
+                wikiRow("BLOOMINGFLOWERS", "Astrite*100;Shell Credit*40000;Premium Enclosure Tank*3", "November 6, 2026",
+                        "November 8, 2026 08:59 (PT)"))), MediaType.APPLICATION_JSON));
+
+        RedeemCodes result = wuwa.codes(Game.WUTHERING_WAVES);
+
+        holder[0].verify();
+        assertThat(result.stale()).isFalse();
+        // 직접 넣은 코드 → 위키(새것 먼저) → wuwa-today. 위키가 만료로 옮긴 코드는 wuwa-today에 남아 있어도 뺀다
+        assertThat(result.codes()).extracting(RedeemCodes.Code::code)
+                .containsExactly("TRAINOFSOULS", "SCHOOLLIFE", "BLOOMINGFLOWERS", "WUTHERINGGIFT", "TODAYONLY1");
+        // 위키에 있으면 위키의 보상·만료 시각
+        RedeemCodes.Code train = result.codes().get(0);
+        assertThat(train.rewards()).containsExactly("100 별의 소리", "3 특급 공명 촉진제", "2 고급 흡입식 소생제");
+        assertThat(train.expiresAt()).isEqualTo(Instant.parse("2026-11-08T16:59:00Z"));
+        // 위키에 아직 없으면 직접 넣은 값 (빈 보상은 뺀다)
+        RedeemCodes.Code school = result.codes().get(1);
+        assertThat(school.rewards()).containsExactly("100 별의 소리", "5 고급 비밀음파 통", "20 특급 튜너");
+        assertThat(school.expiresAt()).isEqualTo(Instant.parse("2026-11-08T16:00:00Z"));
+        assertThat(result.codes().get(2).rewards()).containsExactly("100 별의 소리", "40,000 클램 코인", "3 Premium Enclosure Tank");
+        // 같은 코드가 두 곳에 있으면 위키 것 (wuwa-today는 보상이 50 Astrite 하나뿐)
+        assertThat(result.codes().get(3).rewards()).hasSize(5);
+        assertThat(result.codes()).allSatisfy(code -> assertThat(code.redeemUrl()).isNull());
+
+        // 직접 넣은 코드도 만료 시각이 지나면 다시 받기 전이라도 빠진다 (다시 받지 못해 예전 목록을 보여 줄 때도)
+        clock.now = Instant.parse("2026-11-08T16:05:00Z");
+        holder[0].reset();
+        holder[0].expect(requestTo(WUWA)).andRespond(withServerError());
+        holder[0].expect(requestTo(WIKI_API)).andRespond(withServerError());
+        RedeemCodes later = wuwa.codes(Game.WUTHERING_WAVES);
+        holder[0].verify();
+        assertThat(later.stale()).isTrue();
+        assertThat(later.codes()).extracting(RedeemCodes.Code::code).containsExactly("TRAINOFSOULS", "BLOOMINGFLOWERS", "WUTHERINGGIFT", "TODAYONLY1");
+    }
+
+    @Test
+    void wuwaOneListIsEnough() {
+        MockRestServiceServer[] holder = new MockRestServiceServer[1];
+        RedeemCodeService wuwa = wuwaService(holder, List.of());
+        // wuwa-today를 받지 못해도 위키만으로
+        holder[0].expect(requestTo(WUWA)).andRespond(withServerError());
+        holder[0].expect(requestTo(WIKI_API)).andRespond(withSuccess(wikiJson(wikiPage()), MediaType.APPLICATION_JSON));
+        RedeemCodes fromWiki = wuwa.codes(Game.WUTHERING_WAVES);
+        holder[0].verify();
+        assertThat(fromWiki.stale()).isFalse();
+        assertThat(fromWiki.codes()).extracting(RedeemCodes.Code::code).containsExactly("WUTHERINGGIFT");
+
+        // 위키 문서 모양이 바뀌었으면 wuwa-today만으로
+        clock.now = clock.now.plus(Duration.ofMinutes(31));
+        holder[0].reset();
+        holder[0].expect(requestTo(WUWA)).andRespond(withSuccess("{\"active\":[{\"code\":\"WUTHERINGGIFT\"},{\"code\":\"FALLINGSANCTUM\"}]}",
+                MediaType.TEXT_PLAIN));
+        holder[0].expect(requestTo(WIKI_API)).andRespond(withSuccess("{\"parse\":{\"wikitext\":\"moved\"}}", MediaType.APPLICATION_JSON));
+        RedeemCodes fromToday = wuwa.codes(Game.WUTHERING_WAVES);
+        holder[0].verify();
+        assertThat(fromToday.stale()).isFalse();
+        assertThat(fromToday.codes()).extracting(RedeemCodes.Code::code).containsExactly("WUTHERINGGIFT", "FALLINGSANCTUM");
+    }
+
+    @Test
+    void wuwaBothListsDownShowsNothingNew() {
+        MockRestServiceServer[] holder = new MockRestServiceServer[1];
+        RedeemCodeService wuwa = wuwaService(holder, List.of(new RedeemCodeProperties.ExtraCode("SCHOOLLIFE", List.of(), "2026-11-08T08:00:00-08:00")));
+        holder[0].expect(requestTo(WUWA)).andRespond(withServerError());
+        holder[0].expect(requestTo(WIKI_API)).andRespond(withSuccess("<html>busy</html>", MediaType.TEXT_HTML));
+
+        RedeemCodes result = wuwa.codes(Game.WUTHERING_WAVES);
+
+        holder[0].verify();
+        // 받은 적이 없으면 빈 목록 (직접 넣은 코드는 다른 목록을 받으면 함께 보인다)
+        assertThat(result.checkedAt()).isNull();
+        assertThat(result.codes()).isEmpty();
+    }
+
+    @Test
+    void extraCodesNeedACodeAndAnExpiry() {
+        MockRestServiceServer[] holder = new MockRestServiceServer[1];
+        RedeemCodeService wuwa = wuwaService(holder, Arrays.asList(
+                new RedeemCodeProperties.ExtraCode("bad code", List.of("1 Astrite"), "2026-11-08T08:00:00-08:00"),
+                new RedeemCodeProperties.ExtraCode("NOEXPIRY", List.of("1 Astrite"), null),
+                new RedeemCodeProperties.ExtraCode("BADEXPIRY", List.of("1 Astrite"), "soon"),
+                new RedeemCodeProperties.ExtraCode(null, null, null),
+                null,
+                new RedeemCodeProperties.ExtraCode("GOODCODE1", null, "2026-11-08")));
+        holder[0].expect(requestTo(WUWA)).andRespond(withSuccess("{\"active\":[]}", MediaType.TEXT_PLAIN));
+        holder[0].expect(requestTo(WIKI_API)).andRespond(withServerError());
+
+        RedeemCodes result = wuwa.codes(Game.WUTHERING_WAVES);
+
+        holder[0].verify();
+        assertThat(result.codes()).extracting(RedeemCodes.Code::code).containsExactly("GOODCODE1");
+        assertThat(result.codes().get(0).rewards()).isEmpty();
+        assertThat(result.codes().get(0).expiresAt()).isEqualTo(Instant.parse("2026-11-09T00:00:00Z"));
     }
 }

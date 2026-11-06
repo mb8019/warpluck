@@ -25,10 +25,19 @@ function expiryLabel(expiresAt: string): string {
   return `${date.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', timeZone: 'UTC' })}까지`
 }
 
-/** "11월 9일 오후 11:59까지". 공지에서 시각까지 읽은 목록(블루 아카이브)은 한국 시간으로 그 분까지 보여 준다 */
+/**
+ * "11월 9일 오후 11:59까지". 공지에서 시각까지 읽은 목록(블루 아카이브)과, 시각까지 아는 코드(UTC 0시가 아닌 값, 예: 명조 방송 코드)는
+ * 한국 시간으로 그 분까지 보여 준다 (디스코드 알림과 같은 규칙)
+ */
 function preciseExpiryLabel(expiresAt: string): string {
   const date = new Date(new Date(expiresAt).getTime() - 1)
   return `${date.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })}까지`
+}
+
+/** 날짜만 아는 목록의 기한인지 (서버가 그날 끝을 UTC 0시로 준 값) */
+function dateOnly(expiresAt: string): boolean {
+  const time = new Date(expiresAt).getTime()
+  return time % 86_400_000 === 0
 }
 
 type CodeRowProps = RedeemCodes['codes'][number] & { precise: boolean; redeemLabel: string }
@@ -49,7 +58,7 @@ function CodeRow({ code, rewards, redeemUrl, expiresAt, noticeUrl, precise, rede
       <div className="code-main">
         <code className="code-value">{code}</code>
         {rewards.length > 0 && <span className="code-rewards">{rewards.join(' · ')}</span>}
-        {expiresAt && <span className="code-expiry">{precise ? preciseExpiryLabel(expiresAt) : expiryLabel(expiresAt)}</span>}
+        {expiresAt && <span className="code-expiry">{precise || !dateOnly(expiresAt) ? preciseExpiryLabel(expiresAt) : expiryLabel(expiresAt)}</span>}
       </div>
       <div className="code-actions">
         <button type="button" className="ghost" onClick={copy} aria-label={`${code} 복사`}>
@@ -136,7 +145,11 @@ export function CodesPanel({ game, label }: Props) {
           <a href="https://github.com/thomasttrr/wuwa-today" target="_blank" rel="noreferrer">
             wuwa-today
           </a>
-          에서 모아요 (두 곳 이상에서 확인한 코드만 올라와요).
+          와{' '}
+          <a href="https://wutheringwaves.fandom.com/wiki/Redemption_Code" target="_blank" rel="noreferrer">
+            명조 팬 위키
+          </a>
+          에서 모아요.
         </p>
       ) : (
         <p className="hint">

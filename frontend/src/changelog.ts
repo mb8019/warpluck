@@ -22,6 +22,10 @@ export const CHANGELOG: ChangeDay[] = [
     items: [
       {
         kind: 'fix',
+        text: '명조 리딤코드: 새 코드가 늦게 들어오던 문제를 고쳤어요. 명조 팬 위키 목록도 함께 보고, 3.8 방송 코드(TRAINOFSOULS·BLOOMINGFLOWERS·SCHOOLLIFE)를 넣었어요. 시각까지 아는 코드는 끝나는 시각(한국 시간)까지 보여 줘요.',
+      },
+      {
+        kind: 'fix',
         text: '명조 특별방송: 글로벌(영어) 유튜브 대신 한국 공식 유튜브 채널의 방송으로 보여 주고 알려요.',
       },
       {

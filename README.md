@@ -223,13 +223,15 @@ UID만으로는 호요버스가 뽑기 기록을 주지 않아요. 그래서 저
 - **교환하기**는 호요버스 공식 교환 페이지를 코드가 채워진 채로 열어요. 로그인은 호요버스 사이트에서 해서 워프럭은 계정 정보를 받지 않아요.
 - 코드는 영문 대문자·숫자만 받아요 (교환 주소에 그대로 넣으니까요). 원석·모라·성옥·크레딧·필름·디니 같은 주요 보상 이름은 한국어로 바꿔요.
 - 일부 코드는 특정 서버에서만 쓸 수 있는데, 위 API들이 이걸 구분하지 못해요 (화면에 안내).
-- **명조:** 쿠로 게임즈도 공식 목록이 없고 공개 API도 없어서 [wuwa-today](https://github.com/thomasttrr/wuwa-today)의 `data/codes.json`을 써요.
-  - 사람이 두 곳 이상에서 확인한 코드만 올리고, 만료일(`expiresAt`)을 적어 둔 목록이에요.
+- **명조:** 쿠로 게임즈도 공식 목록이 없고 공개 API도 없어서 두 곳을 합쳐요. 한 곳만 받아도 그 목록으로 보여 줘요.
+  - [wuwa-today](https://github.com/thomasttrr/wuwa-today)의 `data/codes.json`: 사람이 두 곳 이상에서 확인한 코드만 올리고, 만료일(`expiresAt`)을 적어 둔 목록이에요. 갱신이 며칠씩 늦을 때가 있어요.
+  - [명조 팬 위키(Fandom)](https://wutheringwaves.fandom.com/wiki/Redemption_Code)의 Redemption Code 문서: MediaWiki API로 원문을 받아 **Active** 표의 코드·보상·만료 시각(`Valid until: … 08:59 (PT)`)을 읽어요. 같은 코드가 두 곳에 있으면 위키 것을 쓰고, 위키가 **Expired** 표로 옮긴 코드는 빼요. 문서 모양이 바뀌어 Active 표를 못 찾으면 위키는 받지 못한 것으로 쳐요.
+  - 두 곳 모두에 아직 없는 코드(방송 코드처럼 이틀쯤만 쓰는 코드)는 `application.yml`의 `warpluck.codes.wuwa-extra`에 코드·보상·만료 시각(`expires-at`, 꼭 넣어야 해요)을 직접 넣어요. 만료 시각이 지나면 저절로 빠져요.
   - 만료일이 지나면 목록을 다시 받기 전이라도 바로 빼요. 날짜만 적혀 있으면 그날 끝(UTC)까지 보여 줘요.
   - 명조 코드는 게임 안(설정 → 기타 설정 → 리딤 코드)에서만 교환할 수 있어서 **교환하기** 대신 복사만 있어요.
   - 별의 소리·클램 코인·공명 촉진제 같은 보상 이름은 게임의 한국어 이름표 기준으로 바꿔요.
   - raw.githubusercontent.com은 JSON을 `text/plain`으로 줘서, 응답을 글자로 받아 직접 읽어요.
-- 서버가 `hoyo-codes.seria.moe`, `api.ennead.cc`, `raw.githubusercontent.com`으로 나가는 요청을 할 수 있어야 해요. 끄려면 `WARPLUCK_CODES_ENABLED=false`.
+- 서버가 `hoyo-codes.seria.moe`, `api.ennead.cc`, `raw.githubusercontent.com`, `wutheringwaves.fandom.com`으로 나가는 요청을 할 수 있어야 해요. 끄려면 `WARPLUCK_CODES_ENABLED=false`.
 
 ## 블루 아카이브 (한국 서버)
 

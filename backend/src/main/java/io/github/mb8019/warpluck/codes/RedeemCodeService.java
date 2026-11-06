@@ -3,17 +3,22 @@ package io.github.mb8019.warpluck.codes;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.locks.ReentrantLock;
@@ -44,7 +49,9 @@ import tools.jackson.databind.json.JsonMapper;
  *       <li>hoyoverse-api(ennead): 사용 가능·만료 코드를 나눠 주고 보상 목록이 있다</li>
  *     </ul>
  *   </li>
- *   <li>명조: 공개 API가 없어서 wuwa-today 목록(사람이 두 곳 이상에서 확인한 코드만 올리고 만료일을 적는다)을 쓴다</li>
+ *   <li>명조: 공개 API가 없어서 wuwa-today 목록(사람이 두 곳 이상에서 확인한 코드만 올리고 만료일을 적는다)과
+ *     팬 위키(Fandom) Redemption Code 문서의 사용 가능 표를 합친다. 위키가 먼저 올라오는 일이 많다.
+ *     두 곳에 아직 없는 코드는 설정(wuwa-extra)에 직접 넣을 수 있다</li>
  * </ul>
  * 목록은 refresh 간격마다 다시 받고, 받지 못하면 예전에 받은 목록을 그대로 보여 준다.
  * 화면(codesForPage)은 받아 둔 목록을 바로 주고 오래됐으면 뒤에서 다시 받는다 (바깥 사이트를 기다리지 않는다).
@@ -81,6 +88,19 @@ public class RedeemCodeService {
             Pattern.compile("(?i)\\bpremium tuners?\\b"), "특급 튜너");
     private static final Pattern WUWA_TIERED = Pattern.compile(
             "(?i)\\b(basic|medium|advanced|premium)\\s+(resonance potion|revival inhaler|energy bag|energy core|sealed tube)s?\\b");
+    /** 위키 표의 한 줄: <code>CODE</code> (굵게 쓴 것도) */
+    private static final Pattern WIKI_CODE = Pattern.compile("<code>\\s*(?:''')?\\s*([A-Za-z0-9]{5,32})\\s*(?:''')?\\s*</code>");
+    /** 위키 보상: {{Card List|Astrite*100;Premium Tuner*20|delim=;}} */
+    private static final Pattern WIKI_REWARDS = Pattern.compile("\\{\\{\\s*Card List\\s*\\|([^|}]*)");
+    private static final Pattern WIKI_REWARD = Pattern.compile("(.+?)\\s*\\*\\s*(\\d{1,9})");
+    private static final Pattern WIKI_DATE_TEXT = Pattern.compile("[A-Z][a-z]+ \\d{1,2}, \\d{4}");
+    /** "Valid until: September 21, 2026 08:59 (PT)", "Valid until: December 23, 2024", "Valid until: Unknown" */
+    private static final Pattern WIKI_VALID_UNTIL = Pattern.compile(
+            "Valid until:\\s*(" + WIKI_DATE_TEXT.pattern() + ")(?:\\s+(\\d{1,2}:\\d{2}))?(?:\\s*\\(\\s*(PT|UTC\\s*[+-]\\s*\\d{1,2})\\s*\\))?");
+    private static final Pattern WIKI_DISCOVERED = Pattern.compile("Discovered:\\s*(" + WIKI_DATE_TEXT.pattern() + ")");
+    private static final Pattern WIKI_HEADING = Pattern.compile("(?m)^==+\\s*([^=\\n]+?)\\s*==+\\s*$");
+    private static final DateTimeFormatter WIKI_DATE = DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.ENGLISH);
+    private static final ZoneId PACIFIC = ZoneId.of("America/Los_Angeles");
     private static final Map<String, String> WUWA_TIERS = Map.of("basic", "초급", "medium", "중급", "advanced", "고급", "premium", "특급");
     private static final Map<String, String> WUWA_TIERED_ITEMS = Map.of(
             "resonance potion", "공명 촉진제",
@@ -299,10 +319,56 @@ public class RedeemCodeService {
     }
 
     /**
+     * 명조: 직접 넣은 코드(wuwa-extra), 팬 위키의 사용 가능 표, wuwa-today를 이 순서로 합친다 (앞의 것이 새 코드다).
+     * 같은 코드가 위키에 있으면 위키의 보상·만료 시각을 쓴다. 위키가 만료 표로 옮긴 코드는 다른 목록에 남아 있어도 뺀다.
+     * 위키와 wuwa-today를 모두 받지 못했을 때만 빈 값 (예전 목록을 보여 준다)
+     */
+    private Optional<List<RedeemCodes.Code>> fetchWuwa(Game game) {
+        Optional<List<RedeemCodes.Code>> today = fetchWuwaToday(game);
+        Optional<WikiCodes> wiki = fetchWuwaWiki(game);
+        if (today.isEmpty() && wiki.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(mergeWuwa(extraCodes(game), wiki.orElse(WikiCodes.NONE), today.orElse(List.of())));
+    }
+
+    static List<RedeemCodes.Code> mergeWuwa(List<RedeemCodes.Code> extra, WikiCodes wiki, List<RedeemCodes.Code> today) {
+        Map<String, RedeemCodes.Code> fromWiki = new LinkedHashMap<>();
+        wiki.active().forEach(code -> fromWiki.putIfAbsent(code.code(), code));
+        Map<String, RedeemCodes.Code> merged = new LinkedHashMap<>();
+        for (List<RedeemCodes.Code> list : List.of(extra, wiki.active(), today)) {
+            for (RedeemCodes.Code code : list) {
+                if (!fromWiki.containsKey(code.code()) && wiki.expired().contains(code.code())) {
+                    continue;
+                }
+                merged.putIfAbsent(code.code(), fromWiki.getOrDefault(code.code(), code));
+            }
+        }
+        return List.copyOf(merged.values());
+    }
+
+    /** 설정에 직접 넣은 명조 코드. 코드 모양이 아니거나 만료 시각이 없으면 쓰지 않는다 (지우는 것을 잊어도 영영 남지 않게) */
+    private List<RedeemCodes.Code> extraCodes(Game game) {
+        List<RedeemCodes.Code> out = new ArrayList<>();
+        for (RedeemCodeProperties.ExtraCode extra : properties.wuwaExtra()) {
+            Instant expiresAt = extra.expiresAt() == null ? null : expiry(extra.expiresAt());
+            Optional<String> code = extra.code() == null ? Optional.empty() : code(extra.code());
+            if (code.isEmpty() || expiresAt == null) {
+                log.warn("wuwa-extra code ignored: needs a code (A-Z, 0-9) and an expires-at time");
+                continue;
+            }
+            List<String> rewards = extra.rewards() == null ? List.of()
+                    : extra.rewards().stream().filter(reward -> reward != null && !reward.isBlank()).map(reward -> korean(game, reward.strip())).toList();
+            out.add(new RedeemCodes.Code(code.get(), rewards, null, expiresAt));
+        }
+        return out;
+    }
+
+    /**
      * wuwa-today: {"active":[{"code":"…","rewards":"50 Astrite, 15,000 Shell Credit","addedAt":"2026-10-01","expiresAt":"2026-10-13" | null}]}.
      * 새로 들어온 코드(addedAt이 늦은 것)가 위로 온다
      */
-    private Optional<List<RedeemCodes.Code>> fetchWuwa(Game game) {
+    private Optional<List<RedeemCodes.Code>> fetchWuwaToday(Game game) {
         JsonNode body = get(properties.wuwaCodesUrl(), "wuwa-today", game);
         if (body == null || !body.path("active").isArray()) {
             return Optional.empty();
@@ -318,6 +384,142 @@ public class RedeemCodeService {
                     null, expiry(item.path("expiresAt").asString("")))));
         }
         return Optional.of(List.copyOf(codes.values()));
+    }
+
+    /**
+     * 위키에서 읽은 것
+     *
+     * @param active  사용 가능 표의 코드 (발견한 날이 늦은 것 먼저)
+     * @param expired 만료 표에만 있는 코드
+     */
+    record WikiCodes(List<RedeemCodes.Code> active, Set<String> expired) {
+        static final WikiCodes NONE = new WikiCodes(List.of(), Set.of());
+    }
+
+    /** 팬 위키(MediaWiki API)의 Redemption Code 문서 원문을 받아서 표를 읽는다. 주소를 비우면 쓰지 않는다 */
+    private Optional<WikiCodes> fetchWuwaWiki(Game game) {
+        String base = properties.wuwaWikiUrl();
+        if (base == null || base.isBlank()) {
+            return Optional.empty();
+        }
+        String url = base.replaceAll("/+$", "") + "/api.php?action=parse&page=Redemption_Code&prop=wikitext&format=json&formatversion=2&redirects=1";
+        JsonNode body = get(url, "wuwa-wiki", game);
+        if (body == null) {
+            return Optional.empty();
+        }
+        Optional<WikiCodes> codes = wikiCodes(game, body.path("parse").path("wikitext").asString(""));
+        if (codes.isEmpty()) {
+            log.info("wuwa-wiki codes unavailable for {}: no Active table", game.slug());
+        }
+        return codes;
+    }
+
+    /**
+     * 문서의 "Active" 구역 표와 "Expired" 구역 표. Active 구역이 없으면(문서 모양이 바뀌었으면) 빈 값:
+     * 그때는 위키를 받지 못한 것으로 치고 다른 목록만 쓴다
+     */
+    static Optional<WikiCodes> wikiCodes(Game game, String wikitext) {
+        String active = section(wikitext, "Active");
+        if (active == null) {
+            return Optional.empty();
+        }
+        record Row(RedeemCodes.Code code, LocalDate discovered) {
+        }
+        List<Row> rows = new ArrayList<>();
+        for (String row : active.split("\n\\|-")) {
+            Matcher code = WIKI_CODE.matcher(row);
+            if (!code.find()) {
+                continue;
+            }
+            Optional<String> valid = code(code.group(1));
+            if (valid.isEmpty() || rows.stream().anyMatch(other -> other.code().code().equals(valid.get()))) {
+                continue;
+            }
+            Matcher discovered = WIKI_DISCOVERED.matcher(row);
+            rows.add(new Row(new RedeemCodes.Code(valid.get(), wikiRewards(game, row), null, wikiExpiry(row)),
+                    discovered.find() ? wikiDate(discovered.group(1)) : null));
+        }
+        // 발견한 날이 늦은 것 먼저 (날을 모르면 뒤로). 정렬은 안정적이라 같은 날이면 표 순서를 지킨다
+        rows.sort(Comparator.comparing(Row::discovered, Comparator.nullsLast(Comparator.reverseOrder())));
+        Set<String> expired = new HashSet<>();
+        String old = section(wikitext, "Expired");
+        if (old != null) {
+            Matcher code = WIKI_CODE.matcher(old);
+            while (code.find()) {
+                code(code.group(1)).ifPresent(expired::add);
+            }
+        }
+        rows.forEach(row -> expired.remove(row.code().code()));
+        return Optional.of(new WikiCodes(rows.stream().map(Row::code).toList(), Set.copyOf(expired)));
+    }
+
+    /** "===Active===" 다음부터 다음 제목 앞까지 */
+    private static String section(String wikitext, String title) {
+        Matcher heading = WIKI_HEADING.matcher(wikitext);
+        while (heading.find()) {
+            if (!heading.group(1).equalsIgnoreCase(title)) {
+                continue;
+            }
+            int start = heading.end();
+            Matcher next = WIKI_HEADING.matcher(wikitext);
+            return next.find(start) ? wikitext.substring(start, next.start()) : wikitext.substring(start);
+        }
+        return null;
+    }
+
+    /** "Astrite*100;Shell Credit*40000" → ["100 별의 소리", "40,000 클램 코인"] */
+    private static List<String> wikiRewards(Game game, String row) {
+        Matcher list = WIKI_REWARDS.matcher(row);
+        if (!list.find()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        for (String item : list.group(1).split(";")) {
+            String text = item.strip();
+            if (text.isEmpty()) {
+                continue;
+            }
+            Matcher amount = WIKI_REWARD.matcher(text);
+            String reward = amount.matches() ? String.format(Locale.ROOT, "%,d %s", Long.parseLong(amount.group(2)), amount.group(1).strip()) : text;
+            out.add(korean(game, reward));
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * 위키의 만료 시각. 시각이 있으면 적힌 시간대(PT는 미국 서부, UTC+8 같은 것도)로, 날짜만 있으면 그날 끝(UTC)까지.
+     * "Unknown"이거나 읽지 못하면 기한 없음
+     */
+    static Instant wikiExpiry(String row) {
+        Matcher until = WIKI_VALID_UNTIL.matcher(row);
+        if (!until.find()) {
+            return null;
+        }
+        LocalDate date = wikiDate(until.group(1));
+        if (date == null) {
+            return null;
+        }
+        if (until.group(2) == null) {
+            return date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        }
+        LocalTime time;
+        try {
+            time = LocalTime.parse(until.group(2).length() == 4 ? "0" + until.group(2) : until.group(2));
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+        String zone = until.group(3) == null ? "PT" : until.group(3).replace(" ", "");
+        // "UTC+8" → +8
+        ZoneId id = zone.equals("PT") ? PACIFIC : ZoneOffset.of(zone.substring(3));
+        return date.atTime(time).atZone(id).toInstant();
+    }
+
+    private static LocalDate wikiDate(String text) {
+        try {
+            return LocalDate.parse(text, WIKI_DATE);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     /**
