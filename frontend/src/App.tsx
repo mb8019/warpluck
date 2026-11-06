@@ -564,7 +564,7 @@ export default function App() {
           {checklist && (
             <div className="intro">
               <h1>일퀘 체크</h1>
-              <p className="lead">게임마다 오늘 할 일, 이번 주 할 일, 엔드게임을 체크해요. 초기화 시각이 되면 저절로 비워져요.</p>
+              <p className="lead">게임마다 오늘 할 일, 이번 주 할 일, 고난이도 콘텐츠를 체크해요. 초기화 시각이 되면 저절로 비워져요.</p>
             </div>
           )}
           {privacy && (

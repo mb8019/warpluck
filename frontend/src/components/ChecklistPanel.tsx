@@ -60,7 +60,7 @@ function useSchedule(): FutureSchedule | null {
   return schedule
 }
 
-/** 일퀘 체크리스트: 게임마다 일일·주간·엔드게임(블아는 시즌) 할 일. 이 브라우저에만 저장한다 */
+/** 일퀘 체크리스트: 게임마다 일일·주간·고난이도 콘텐츠(블아는 시즌) 할 일. 이 브라우저에만 저장한다 */
 export function ChecklistPanel() {
   const [state, setState] = useState<ChecklistState>(loadChecklist)
   const [now, setNow] = useState(() => Date.now())

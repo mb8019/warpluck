@@ -1,7 +1,7 @@
 import type { FutureSchedule } from './types'
 
 /**
- * 일퀘 체크리스트 (#게임/checklist). 게임마다 일일·주간·엔드게임 할 일을 체크하고, 초기화 시각이 되면 저절로 비워진다.
+ * 일퀘 체크리스트 (#게임/checklist). 게임마다 일일·주간·고난이도 콘텐츠 할 일을 체크하고, 초기화 시각이 되면 저절로 비워진다.
  * 체크는 이 브라우저에만 저장한다 (서버에 보내지 않는다). 초기화는 모두 한국 시간 기준:
  * 호요버스 게임·명조는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)는 04:00
  */
@@ -57,7 +57,7 @@ const item = (id: string, label: string): ChecklistItem => ({ id, label })
 
 /**
  * 기본 항목. 이름이 다르거나 할 일이 다르면 화면의 편집에서 더하거나 지울 수 있다.
- * 스타레일 엔드게임(종말·허구·혼돈)은 2주마다 월요일 04:00(서버 시간)에 하나씩 바뀐다: 2026-01-05가 그런 월요일이다.
+ * 스타레일 고난이도 콘텐츠(종말·허구·혼돈)는 2주마다 월요일 04:00(서버 시간)에 하나씩 바뀐다: 2026-01-05가 그런 월요일이다.
  * 젠레스(시유 방어전·위험한 강습전, 격주 금요일)와 명조(역경의 탑, 2주)는 정확한 주를 확인하지 못해서 기준일을 두고
  * 화면에서 다음 초기화 날짜를 맞출 수 있게 한다
  */
@@ -70,7 +70,7 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
       { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('genshin.weekly-boss', '주간 보스 3번 (레진 할인)'), item('genshin.reputation', '평판 의뢰')] },
       {
         id: 'endgame',
-        title: '엔드게임',
+        title: '고난이도 콘텐츠',
         period: { kind: 'semimonthly', days: [1, 16] },
         items: [item('genshin.theater', '환상극장 (매달 1일)'), item('genshin.abyss', '나선 비경 (매달 16일)')],
       },
@@ -89,7 +89,7 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
       },
       {
         id: 'endgame',
-        title: '엔드게임',
+        title: '고난이도 콘텐츠',
         period: { kind: 'biweekly', anchor: '2026-01-05' },
         items: [item('starrail.moc', '혼돈의 기억'), item('starrail.pf', '허구 이야기'), item('starrail.as', '종말의 환영')],
       },
@@ -103,7 +103,7 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
       { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('zzz.weekly-boss', '주간 보스 3번'), item('zzz.hollow', '할로우 제로 주간 보상')] },
       {
         id: 'endgame',
-        title: '엔드게임',
+        title: '고난이도 콘텐츠',
         period: { kind: 'biweekly', anchor: '2026-01-02' },
         items: [item('zzz.shiyu', '시유 방어전'), item('zzz.assault', '위험한 강습전')],
       },
@@ -115,7 +115,7 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
     sections: [
       { id: 'daily', title: '일일', period: { kind: 'daily' }, items: [item('wuwa.activity', '일일 활약도'), item('wuwa.stamina', '스태미나 쓰기')] },
       { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('wuwa.weekly-boss', '주간 보스 3번')] },
-      { id: 'endgame', title: '엔드게임', period: { kind: 'biweekly', anchor: '2026-01-05' }, items: [item('wuwa.tower', '역경의 탑')] },
+      { id: 'endgame', title: '고난이도 콘텐츠', period: { kind: 'biweekly', anchor: '2026-01-05' }, items: [item('wuwa.tower', '역경의 탑')] },
     ],
   },
   bluearchive: {
@@ -220,7 +220,7 @@ const MAX_LABEL = 40
 export interface GameState {
   /** 고친 구역만 (없으면 기본 항목) */
   sections?: Partial<Record<SectionId, ChecklistItem[]>>
-  /** 엔드게임 2주 기준일을 바꿨으면 그 날짜 */
+  /** 고난이도 콘텐츠 2주 기준일을 바꿨으면 그 날짜 */
   anchor?: string
   /** 항목 id → 체크한 주기의 열쇠 */
   checks: Record<string, string>
