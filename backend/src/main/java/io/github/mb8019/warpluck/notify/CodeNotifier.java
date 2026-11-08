@@ -24,10 +24,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
-import org.springframework.scheduling.config.CronTask;
+import org.springframework.scheduling.Trigger;
+import org.springframework.scheduling.config.TriggerTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.scheduling.support.CronTrigger;
+import org.springframework.scheduling.support.SimpleTriggerContext;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -37,7 +39,9 @@ import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.game.Game;
 
 /**
- * 정한 때마다(기본 오전 9시부터 밤 11시까지 매시 정각) 다섯 게임의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서 디스코드 웹후크로 알린다.
+ * 정한 때마다(기본 오전 9시부터 밤 11시까지 30분마다, 정각과 30분) 다섯 게임의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서 디스코드 웹후크로 알린다.
+ * 실제 확인은 정한 때보다 DELAY(5분) 늦게(9:05, 9:35, …) 하고, 그때마다 목록을 새로 받는다: 블루 아카이브 쿠폰 공지는 정각에 올라오는데
+ * 정각에 바로 확인하면 아직 목록에 보이지 않아 한 시간 늦게 알리게 된다.
  * <ul>
  * <li>새 코드: 알린 적 없는 코드를 나온 날 바로 알린다 (밤에 나온 코드는 아침 9시에)
  * <li>마감 알림: 알린 코드가 내일(이나 오늘) 끝나면 한 번 더 알린다. 하루 전 첫 확인(아침 9시)에 보낸다.
@@ -59,7 +63,11 @@ public class CodeNotifier implements SchedulingConfigurer {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M월 d일", Locale.KOREAN);
     private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("M월 d일 a h:mm", Locale.KOREAN);
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    static final String DEFAULT_CRON = "0 0 9-23 * * *";
+    static final String DEFAULT_CRON = "0 0/30 9-23 * * *";
+    /** 정한 때보다 이만큼 늦게 확인한다 (정각에 올라온 공지가 목록에 보이기까지 몇 초에서 몇 분 걸린다) */
+    static final Duration DELAY = Duration.ofMinutes(5);
+    /** 확인할 때 이보다 오래된 목록이면 새로 받는다 (화면이 몇 분 전에 받아 둔 목록을 그대로 쓰지 않게) */
+    static final Duration FRESH = Duration.ofMinutes(1);
     /** 디스코드 웹후크 속도 제한(몇 초에 몇 번)에 걸리지 않게 메시지 사이를 띄우는 시간 */
     static final Duration PAUSE = Duration.ofSeconds(1);
     /** 역할 설정 한 칸: "wuwa=123…". 디스코드에서 복사한 역할 멘션 글(<@&123…>)을 그대로 넣어도 받는다 */
@@ -170,14 +178,29 @@ public class CodeNotifier implements SchedulingConfigurer {
     }
 
     /**
-     * 웹후크를 넣었을 때만 확인을 건다. 시각·시간대를 잘못 넣어도 서버가 멈추지 않게, 그럴 때는 기본값(오전 9시~밤 11시 매시, 한국 시간)을 쓴다
+     * 웹후크를 넣었을 때만 확인을 건다. 시각·시간대를 잘못 넣어도 서버가 멈추지 않게, 그럴 때는 기본값(오전 9시~밤 11시 30분마다, 한국 시간)을 쓴다
      * (@Scheduled에 설정을 그대로 넣으면 잘못된 값 하나로 서버가 켜지지 않는다)
      */
     @Override
     public void configureTasks(ScheduledTaskRegistrar registrar) {
         if (properties.enabled()) {
-            registrar.addCronTask(new CronTask(this::scheduled, new CronTrigger(cron(), zone())));
+            registrar.addTriggerTask(new TriggerTask(this::scheduled, delayed(new CronTrigger(cron(), zone()), DELAY)));
         }
+    }
+
+    /** cron이 정한 때마다 delay 늦게 (10:00, 10:30 → 10:05, 10:35). 켜진 직후에도 이번 시각을 건너뛰지 않게 시계를 delay만큼 당겨서 계산한다 */
+    static Trigger delayed(Trigger cron, Duration delay) {
+        return context -> {
+            SimpleTriggerContext shifted = new SimpleTriggerContext(Clock.offset(context.getClock(), delay.negated()));
+            shifted.update(minus(context.lastScheduledExecution(), delay), minus(context.lastActualExecution(), delay),
+                    minus(context.lastCompletion(), delay));
+            Instant next = cron.nextExecution(shifted);
+            return next == null ? null : next.plus(delay);
+        };
+    }
+
+    private static Instant minus(Instant instant, Duration delay) {
+        return instant == null ? null : instant.minus(delay);
     }
 
     String cron() {
@@ -224,10 +247,10 @@ public class CodeNotifier implements SchedulingConfigurer {
         for (Game game : Game.values()) {
             Target target = TARGETS.get(game);
             if (target != null) {
-                sort(target, redeemCodes.codes(game), sent, tomorrow, now, fresh, ending);
+                sort(target, redeemCodes.codes(game, FRESH), sent, tomorrow, now, fresh, ending);
             }
         }
-        sort(BLUE_ARCHIVE, coupons.codes(), sent, tomorrow, now, fresh, ending);
+        sort(BLUE_ARCHIVE, coupons.codes(FRESH), sent, tomorrow, now, fresh, ending);
         List<Message> messages = new ArrayList<>(messages(fresh, false));
         messages.addAll(messages(ending, true));
         int news = 0;

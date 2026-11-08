@@ -1,6 +1,7 @@
 package io.github.mb8019.warpluck.bluearchive;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -94,17 +95,29 @@ public class BlueArchiveCouponService {
 
     /** 다시 확인할 때가 됐는지. 지난번에 일부 공지를 못 읽었으면 refresh까지 기다리지 않고 retryAfter 뒤에 그 공지만 다시 읽는다 */
     private boolean due(Instant now) {
-        boolean fresh = checkedAt != null && failedAt == null && now.isBefore(checkedAt.plus(properties.refresh()));
+        return due(now, properties.refresh());
+    }
+
+    private boolean due(Instant now, Duration maxAge) {
+        boolean fresh = checkedAt != null && failedAt == null && now.isBefore(checkedAt.plus(maxAge));
         boolean waiting = failedAt != null && now.isBefore(failedAt.plus(properties.retryAfter()));
         return properties.enabled() && !fresh && !waiting;
     }
 
-    /** 오래됐으면 다시 확인이 끝날 때까지 기다린다 (디스코드 알림이 쓴다) */
+    /** 오래됐으면(refresh 간격이 지났으면) 다시 확인이 끝날 때까지 기다린다 */
     public RedeemCodes codes() {
+        return codes(properties.refresh());
+    }
+
+    /**
+     * 확인한 지 maxAge가 지났으면 다시 확인이 끝날 때까지 기다린다. 디스코드 알림은 짧게 줘서 확인하는 때마다 새로 읽는다
+     * (화면이 조금 전에 읽어 둔 목록 때문에 그 사이 올라온 쿠폰 공지를 한 시간 늦게 알리지 않게)
+     */
+    public RedeemCodes codes(Duration maxAge) {
         lock.lock();
         try {
             Instant now = clock.instant();
-            if (due(now)) {
+            if (due(now, maxAge)) {
                 refresh(now);
             }
             return snapshot(now);

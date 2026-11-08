@@ -152,7 +152,8 @@ warpluck:
     coupon-lookback: 60d
     undated-lifetime: 30d
     futures-url: https://mollulog.net/futures.data
-    refresh: 30m
+    # 쿠폰 공지 목록을 다시 읽는 간격 (공지는 정각에 올라오는 일이 많다. 이미 읽은 공지 본문은 다시 받지 않아서 목록 두 번만 묻는다)
+    refresh: 10m
     futures-refresh: 1h
     retry-after: 5m
     timeout: 8s
@@ -219,12 +220,13 @@ warpluck:
     alert-window: 30m
     timeout: 10s
   # 새 리딤코드·쿠폰(나온 날)과 만료 하루 전 마감 임박을 디스코드 채널에 알린다. 웹후크 주소(비밀값)를 넣어야 켜진다.
-  # cron은 확인하는 때 "초 분 시 일 월 요일" (기본 오전 9시부터 밤 11시까지 매시 정각, zone 기준)
+  # cron은 확인하는 때 "초 분 시 일 월 요일" (기본 오전 9시부터 밤 11시까지 30분마다, zone 기준).
+  # 실제 확인은 그보다 5분 늦게 하고 그때마다 목록을 새로 받는다 (정각에 올라온 블루 아카이브 쿠폰 공지가 목록에 보이기까지 시간이 걸린다)
   notify:
     discord-webhook-url: ${WARPLUCK_DISCORD_WEBHOOK_URL:}
     discord-roles: ${WARPLUCK_DISCORD_ROLES:}
     site-url: ${WARPLUCK_SITE_URL:}
-    cron: ${WARPLUCK_NOTIFY_CRON:0 0 9-23 * * *}
+    cron: ${WARPLUCK_NOTIFY_CRON:0 0/30 9-23 * * *}
     zone: Asia/Seoul
     timeout: 10s
     # 림버스 컴퍼니 새 유튜브 영상(프로젝트문 공식 채널, 제목에 Limbus·림버스가 들어간 영상)도 같은 웹후크로 알린다.

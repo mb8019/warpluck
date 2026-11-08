@@ -204,4 +204,28 @@ class BlueArchiveCouponServiceTest {
         assertThat(service.codes().checkedAt()).isNull();
         server.verify();
     }
+
+    @Test
+    void alertsReadTheBoardsAgainWhenTheListIsOlderThanTheyAllow() {
+        // 화면이 18:59에 읽어 둔 목록
+        server.expect(requestTo(EVENTS)).andRespond(withSuccess(list(), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(NOTICES)).andRespond(withSuccess(list(), MediaType.APPLICATION_JSON));
+        service.codes();
+        server.verify();
+        server.reset();
+
+        // 6분 뒤 디스코드 알림: 30분이 안 됐어도 1분보다 오래됐으면 다시 읽어서 정각에 올라온 공지를 찾는다
+        clock.now = clock.now.plus(Duration.ofMinutes(6));
+        server.expect(requestTo(EVENTS)).andRespond(withSuccess(list(listed("700", "2026-10-24T09:00:00Z")), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(NOTICES)).andRespond(withSuccess(list(), MediaType.APPLICATION_JSON));
+        expectThread("700", thread("5주년 기념 애니버서리 쿠폰 안내", couponTable("5YEARSWITHSENSEI", "청휘석 600개", "11월 24일(화) 오후 11시 59분")));
+        assertThat(service.codes(Duration.ofMinutes(1)).codes()).extracting(RedeemCodes.Code::code).containsExactly("5YEARSWITHSENSEI");
+        server.verify();
+        server.reset();
+
+        // 화면은 그대로 refresh 간격을 지킨다 (요청 기대가 없으니 다시 물으면 실패)
+        clock.now = clock.now.plus(Duration.ofMinutes(5));
+        assertThat(service.codes().codes()).extracting(RedeemCodes.Code::code).containsExactly("5YEARSWITHSENSEI");
+        server.verify();
+    }
 }

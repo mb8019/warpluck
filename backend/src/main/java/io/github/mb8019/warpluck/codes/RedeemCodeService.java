@@ -1,6 +1,7 @@
 package io.github.mb8019.warpluck.codes;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -157,18 +158,30 @@ public class RedeemCodeService {
 
     /** 다시 받을 때가 됐는지 (받지 못한 뒤에는 retryAfter 동안 기다린다) */
     private boolean due(Entry entry, Instant now) {
-        boolean fresh = entry.checkedAt != null && now.isBefore(entry.checkedAt.plus(properties.refresh()));
+        return due(entry, now, properties.refresh());
+    }
+
+    private boolean due(Entry entry, Instant now, Duration maxAge) {
+        boolean fresh = entry.checkedAt != null && now.isBefore(entry.checkedAt.plus(maxAge));
         boolean waiting = entry.failedAt != null && now.isBefore(entry.failedAt.plus(properties.retryAfter()));
         return properties.enabled() && !fresh && !waiting;
     }
 
-    /** 오래됐으면 새 목록을 받을 때까지 기다린다 (디스코드 알림이 쓴다) */
+    /** 오래됐으면(refresh 간격이 지났으면) 새 목록을 받을 때까지 기다린다 */
     public RedeemCodes codes(Game game) {
+        return codes(game, properties.refresh());
+    }
+
+    /**
+     * 받은 지 maxAge가 지났으면 새 목록을 받을 때까지 기다린다. 디스코드 알림은 짧게 줘서 확인하는 때마다 새로 받는다
+     * (화면이 조금 전에 받아 둔 목록 때문에 그 사이 올라온 코드를 한 시간 늦게 알리지 않게)
+     */
+    public RedeemCodes codes(Game game, Duration maxAge) {
         Entry entry = entries.computeIfAbsent(game, key -> new Entry());
         entry.lock.lock();
         try {
             Instant now = clock.instant();
-            if (due(entry, now)) {
+            if (due(entry, now, maxAge)) {
                 refresh(game, entry, now);
             }
             return snapshot(game, entry, now);

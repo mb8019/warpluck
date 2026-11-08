@@ -2,6 +2,7 @@ package io.github.mb8019.warpluck.notify;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -74,9 +75,9 @@ class CodeNotifierTest {
         server = MockRestServiceServer.bindTo(builder).build();
         restClient = builder.build();
         for (Game game : Game.values()) {
-            when(redeemCodes.codes(game)).thenReturn(list(game.slug(), List.of()));
+            when(redeemCodes.codes(eq(game), any())).thenReturn(list(game.slug(), List.of()));
         }
-        when(coupons.codes()).thenReturn(list("bluearchive", List.of()));
+        when(coupons.codes(any())).thenReturn(list("bluearchive", List.of()));
     }
 
     private CodeNotifier notifier(String webhook) {
@@ -119,14 +120,14 @@ class CodeNotifierTest {
 
     /** 원신·젠레스·명조·블아에 코드 하나씩, 스타레일은 목록을 받지 못한 상태 */
     private void someCodes() {
-        when(redeemCodes.codes(Game.GENSHIN)).thenReturn(list("genshin", List.of(
+        when(redeemCodes.codes(eq(Game.GENSHIN), any())).thenReturn(list("genshin", List.of(
                 new RedeemCodes.Code("GENSHINGIFT", List.of("원석 60개", "모라 10000"), "https://genshin.hoyoverse.com/en/gift?code=GENSHINGIFT", null))));
-        when(redeemCodes.codes(Game.STAR_RAIL)).thenReturn(new RedeemCodes("starrail", true, List.of(), null, false));
-        when(redeemCodes.codes(Game.ZZZ)).thenReturn(list("zzz", List.of(
+        when(redeemCodes.codes(eq(Game.STAR_RAIL), any())).thenReturn(new RedeemCodes("starrail", true, List.of(), null, false));
+        when(redeemCodes.codes(eq(Game.ZZZ), any())).thenReturn(list("zzz", List.of(
                 new RedeemCodes.Code("ZZZCODE1", List.of("필름 60개"), "https://zenless.hoyoverse.com/redemption?code=ZZZCODE1", null))));
-        when(redeemCodes.codes(Game.WUTHERING_WAVES)).thenReturn(list("wuwa", List.of(
+        when(redeemCodes.codes(eq(Game.WUTHERING_WAVES), any())).thenReturn(list("wuwa", List.of(
                 new RedeemCodes.Code("WUWACODE1", List.of("별의 소리 50개"), null, Instant.parse("2026-11-01T00:00:00Z")))));
-        when(coupons.codes()).thenReturn(list("bluearchive", List.of(
+        when(coupons.codes(any())).thenReturn(list("bluearchive", List.of(
                 new RedeemCodes.Code("HANAWOTADOTTE", List.of("청휘석 600개"), "https://mcoupon.nexon.com/bluearchive",
                         Instant.parse("2026-11-09T15:00:00Z"), "https://forum.nexon.com/bluearchive/board_view?board=1039&thread=3563998"))));
     }
@@ -249,11 +250,11 @@ class CodeNotifierTest {
         server.reset();
         bodies.clear();
 
-        when(redeemCodes.codes(Game.ZZZ)).thenReturn(list("zzz", List.of(
+        when(redeemCodes.codes(eq(Game.ZZZ), any())).thenReturn(list("zzz", List.of(
                 new RedeemCodes.Code("ZZZCODE1", List.of("필름 60개"), "https://zenless.hoyoverse.com/redemption?code=ZZZCODE1", null),
                 new RedeemCodes.Code("ZZZCODE2", List.of("디니 30000"), "https://zenless.hoyoverse.com/redemption?code=ZZZCODE2", null))));
         // 스타레일 목록을 이제 받았다: 그 코드도 처음이라 알린다
-        when(redeemCodes.codes(Game.STAR_RAIL)).thenReturn(list("starrail", List.of(
+        when(redeemCodes.codes(eq(Game.STAR_RAIL), any())).thenReturn(list("starrail", List.of(
                 new RedeemCodes.Code("STARRAIL1", List.of("성옥 60개"), "https://hsr.hoyoverse.com/gift?code=STARRAIL1", null))));
         expectPosts(2);
 
@@ -319,7 +320,7 @@ class CodeNotifierTest {
 
     @Test
     void keepsGoingAfterAnUnexpectedErrorWithoutLoggingDetails(CapturedOutput output) {
-        when(redeemCodes.codes(any())).thenThrow(new IllegalStateException("boom " + WEBHOOK));
+        when(redeemCodes.codes(any(), any())).thenThrow(new IllegalStateException("boom " + WEBHOOK));
 
         notifier(WEBHOOK).scheduled();
 
@@ -328,7 +329,7 @@ class CodeNotifierTest {
 
     @Test
     void showsRewardTextAsPlainText() {
-        when(redeemCodes.codes(Game.GENSHIN)).thenReturn(list("genshin", List.of(
+        when(redeemCodes.codes(eq(Game.GENSHIN), any())).thenReturn(list("genshin", List.of(
                 new RedeemCodes.Code("TRICKY1", List.of("@everyone **공짜** [링크](https://evil.test) <@&999999999999999999>", "줄\n바꿈"),
                         "https://genshin.hoyoverse.com/en/gift?code=TRICKY1", null))));
         expectPosts(1);
@@ -353,7 +354,7 @@ class CodeNotifierTest {
                 many.add(new RedeemCodes.Code("%sCODE%03d".formatted(game.slug().toUpperCase(), i), List.of(longReward),
                         "https://example.test/gift?code=" + i, null));
             }
-            when(redeemCodes.codes(game)).thenReturn(list(game.slug(), many));
+            when(redeemCodes.codes(eq(game), any())).thenReturn(list(game.slug(), many));
         }
         server.expect(ExpectedCount.manyTimes(), requestTo(WEBHOOK))
                 .andExpect(request -> bodies.add(((MockClientHttpRequest) request).getBodyAsString()))
@@ -396,21 +397,63 @@ class CodeNotifierTest {
     void schedulesOnlyWhenOnAndFallsBackToTheDefaultTime() {
         ScheduledTaskRegistrar off = new ScheduledTaskRegistrar();
         notifier("").configureTasks(off);
-        assertThat(off.getCronTaskList()).isEmpty();
+        assertThat(off.getTriggerTaskList()).isEmpty();
 
         ScheduledTaskRegistrar on = new ScheduledTaskRegistrar();
-        notifier(WEBHOOK, null, "0 30 8 * * *", "Asia/Seoul", Duration.ZERO).configureTasks(on);
-        assertThat(on.getCronTaskList()).singleElement().satisfies(task -> assertThat(task.getExpression()).isEqualTo("0 30 8 * * *"));
+        CodeNotifier set = notifier(WEBHOOK, null, "0 30 8 * * *", "Asia/Seoul", Duration.ZERO);
+        set.configureTasks(on);
+        assertThat(on.getTriggerTaskList()).hasSize(1);
+        assertThat(set.cron()).isEqualTo("0 30 8 * * *");
+        // 정한 시각(8:30)보다 5분 늦게: 2026-11-08 08:00 KST에 켜지면 08:35 KST
+        assertThat(on.getTriggerTaskList().get(0).getTrigger().nextExecution(context(Instant.parse("2026-11-07T23:00:00Z"), null)))
+                .isEqualTo(Instant.parse("2026-11-07T23:35:00Z"));
 
-        // 잘못 넣은 시각·시간대로 서버가 멈추지 않는다: 오전 9시부터 밤 11시까지 매시, 한국 시간
+        // 잘못 넣은 시각·시간대로 서버가 멈추지 않는다: 오전 9시부터 밤 11시까지 30분마다, 한국 시간
         for (String wrong : new String[] {"", "매일 9시", "0 0 25 * * *", null}) {
             ScheduledTaskRegistrar registrar = new ScheduledTaskRegistrar();
             CodeNotifier notifier = notifier(WEBHOOK, null, wrong, "Mars/Base", Duration.ZERO);
             notifier.configureTasks(registrar);
-            assertThat(registrar.getCronTaskList()).singleElement()
-                    .satisfies(task -> assertThat(task.getExpression()).isEqualTo("0 0 9-23 * * *"));
+            assertThat(registrar.getTriggerTaskList()).hasSize(1);
+            assertThat(notifier.cron()).isEqualTo("0 0/30 9-23 * * *");
             assertThat(notifier.zone()).isEqualTo(java.time.ZoneId.of("Asia/Seoul"));
         }
+    }
+
+    private static org.springframework.scheduling.TriggerContext context(Instant now, Instant lastCompletion) {
+        org.springframework.scheduling.support.SimpleTriggerContext context =
+                new org.springframework.scheduling.support.SimpleTriggerContext(Clock.fixed(now, ZoneOffset.UTC));
+        if (lastCompletion != null) {
+            context.update(lastCompletion.minusSeconds(2), lastCompletion.minusSeconds(2), lastCompletion);
+        }
+        return context;
+    }
+
+    @Test
+    void checksFiveMinutesAfterEachScheduledTime() {
+        // 블루 아카이브 쿠폰 공지는 정각(19:00 KST)에 올라오는데, 19:00:03에 확인하면 아직 목록에 없었다
+        var trigger = CodeNotifier.delayed(new org.springframework.scheduling.support.CronTrigger(CodeNotifier.DEFAULT_CRON,
+                java.time.ZoneId.of("Asia/Seoul")), CodeNotifier.DELAY);
+        // 18:40에 켜지면 19:05
+        assertThat(trigger.nextExecution(context(Instant.parse("2026-11-08T09:40:00Z"), null))).isEqualTo(Instant.parse("2026-11-08T10:05:00Z"));
+        // 19:02에 켜져도 19시 확인을 건너뛰지 않는다
+        assertThat(trigger.nextExecution(context(Instant.parse("2026-11-08T10:02:00Z"), null))).isEqualTo(Instant.parse("2026-11-08T10:05:00Z"));
+        // 19:05 확인이 끝나면 다음은 19:35, 그다음은 20:05 (30분마다)
+        assertThat(trigger.nextExecution(context(Instant.parse("2026-11-08T10:05:03Z"), Instant.parse("2026-11-08T10:05:03Z"))))
+                .isEqualTo(Instant.parse("2026-11-08T10:35:00Z"));
+        assertThat(trigger.nextExecution(context(Instant.parse("2026-11-08T10:35:03Z"), Instant.parse("2026-11-08T10:35:03Z"))))
+                .isEqualTo(Instant.parse("2026-11-08T11:05:00Z"));
+        // 23:35 다음은 다음 날 09:05
+        assertThat(trigger.nextExecution(context(Instant.parse("2026-11-08T14:35:02Z"), Instant.parse("2026-11-08T14:35:02Z"))))
+                .isEqualTo(Instant.parse("2026-11-09T00:05:00Z"));
+    }
+
+    @Test
+    void asksForFreshListsWhenItChecks() {
+        notifier(WEBHOOK).notifyCodes();
+        for (Game game : Game.values()) {
+            org.mockito.Mockito.verify(redeemCodes).codes(game, CodeNotifier.FRESH);
+        }
+        org.mockito.Mockito.verify(coupons).codes(CodeNotifier.FRESH);
     }
 
     @Test
@@ -419,8 +462,8 @@ class CodeNotifierTest {
         RedeemCodes.Code coupon = new RedeemCodes.Code("HANAWOTADOTTE", List.of("청휘석 600개"), "https://mcoupon.nexon.com/bluearchive",
                 Instant.parse("2026-11-09T15:00:00Z"), "https://forum.nexon.com/bluearchive/board_view?board=1039&thread=3563998");
         RedeemCodes.Code genshin = new RedeemCodes.Code("GENSHINGIFT", List.of("원석 60개"), "https://genshin.hoyoverse.com/en/gift?code=GENSHINGIFT", null);
-        when(coupons.codes()).thenReturn(list("bluearchive", List.of(coupon)));
-        when(redeemCodes.codes(Game.GENSHIN)).thenReturn(list("genshin", List.of(genshin)));
+        when(coupons.codes(any())).thenReturn(list("bluearchive", List.of(coupon)));
+        when(redeemCodes.codes(eq(Game.GENSHIN), any())).thenReturn(list("genshin", List.of(genshin)));
         expectPosts(2);
         assertThat(notifierAt("2026-11-01T00:00:00Z", "bluearchive=222222222222222222").notifyCodes()).isEqualTo(2);
         server.verify();
@@ -457,7 +500,7 @@ class CodeNotifierTest {
         // 명조 목록은 날짜만 안다: 10월 29일까지 (UTC 10월 30일 0시로 받는다). 다른 하나는 이미 끝났는데 목록에 남아 있다
         RedeemCodes.Code wuwa = new RedeemCodes.Code("WUWALAST", List.of("별의 소리 50개"), null, Instant.parse("2026-10-30T00:00:00Z"));
         RedeemCodes.Code over = new RedeemCodes.Code("WUWAOVER", List.of(), null, Instant.parse("2026-10-28T23:00:00Z"));
-        when(redeemCodes.codes(Game.WUTHERING_WAVES)).thenReturn(list("wuwa", List.of(wuwa, over)));
+        when(redeemCodes.codes(eq(Game.WUTHERING_WAVES), any())).thenReturn(list("wuwa", List.of(wuwa, over)));
         notified.add("wuwa", List.of("WUWALAST", "WUWAOVER"), Instant.parse("2026-10-20T00:00:00Z"));
         // 하루 전에 서버가 꺼져 있었다: 마지막 날(10월 29일) 첫 확인 때 보낸다
         expectPosts(1);
@@ -474,9 +517,9 @@ class CodeNotifierTest {
     @Test
     void sendsNewCodesFirstAndRetriesAFailedReminder() {
         RedeemCodes.Code wuwa = new RedeemCodes.Code("WUWASOON", List.of(), null, Instant.parse("2026-10-30T00:00:00Z"));
-        when(redeemCodes.codes(Game.WUTHERING_WAVES)).thenReturn(list("wuwa", List.of(wuwa)));
+        when(redeemCodes.codes(eq(Game.WUTHERING_WAVES), any())).thenReturn(list("wuwa", List.of(wuwa)));
         notified.add("wuwa", List.of("WUWASOON"), Instant.parse("2026-10-20T00:00:00Z"));
-        when(redeemCodes.codes(Game.ZZZ)).thenReturn(list("zzz", List.of(
+        when(redeemCodes.codes(eq(Game.ZZZ), any())).thenReturn(list("zzz", List.of(
                 new RedeemCodes.Code("ZZZNEW", List.of(), "https://zenless.hoyoverse.com/redemption?code=ZZZNEW", null))));
         expectPosts(1);
         server.expect(requestTo(WEBHOOK)).andRespond(withServerError());
@@ -498,7 +541,7 @@ class CodeNotifierTest {
     @Test
     void aNewCodeThatEndsSoonIsNotRemindedAgain() {
         // 밤에 나와서 다음 날 밤까지만 쓰는 코드 (방송 코드처럼): 새 코드 알림에 기한이 적혀 있으니 마감 알림을 따로 보내지 않는다
-        when(redeemCodes.codes(Game.STAR_RAIL)).thenReturn(list("starrail", List.of(
+        when(redeemCodes.codes(eq(Game.STAR_RAIL), any())).thenReturn(list("starrail", List.of(
                 new RedeemCodes.Code("LIVESTREAM1", List.of("성옥 100개"), "https://hsr.hoyoverse.com/gift?code=LIVESTREAM1",
                         Instant.parse("2026-10-29T14:59:00Z")))));
         expectPosts(1);
@@ -531,7 +574,7 @@ class CodeNotifierTest {
         // 블아 쿠폰은 늘 분까지 아는 기한: 한국 시간 11월 9일 오전 8시 59분까지 (= UTC 11월 9일 0시)
         RedeemCodes.Code coupon = new RedeemCodes.Code("MORNINGCOUPON", List.of("청휘석 100개"), "https://mcoupon.nexon.com/bluearchive",
                 Instant.parse("2026-11-09T00:00:00Z"), "https://forum.nexon.com/bluearchive/board_view?board=1039&thread=1");
-        when(coupons.codes()).thenReturn(list("bluearchive", List.of(coupon)));
+        when(coupons.codes(any())).thenReturn(list("bluearchive", List.of(coupon)));
         expectPosts(1);
         notifierAt("2026-11-01T00:00:00Z", null).notifyCodes();
         server.verify();

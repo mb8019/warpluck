@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-08',
+    items: [
+      {
+        kind: 'fix',
+        text: '리딤코드·쿠폰 디스코드 알림을 30분마다 확인해요. 블루 아카이브 쿠폰 공지는 정각에 올라와서 정각보다 5분 늦게 확인하고, 그때마다 목록을 새로 받아요. 쿠폰 화면도 10분마다 새로 읽어요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-06',
     items: [
       {

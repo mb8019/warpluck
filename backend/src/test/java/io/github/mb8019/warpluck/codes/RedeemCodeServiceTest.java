@@ -549,4 +549,22 @@ class RedeemCodeServiceTest {
         assertThat(result.codes().get(0).rewards()).isEmpty();
         assertThat(result.codes().get(0).expiresAt()).isEqualTo(Instant.parse("2026-11-09T00:00:00Z"));
     }
+
+    @Test
+    void alertsFetchAgainWhenTheListIsOlderThanTheyAllow() {
+        respond("genshin", "{\"codes\":[]}", "genshin", "{\"active\":[]}");
+        service.codes(Game.GENSHIN);
+        server.verify();
+        server.reset();
+
+        // 6분 뒤: 화면용(30분)으로는 아직 새것이지만, 알림은 1분보다 오래된 목록이면 다시 받는다
+        clock.now = clock.now.plus(Duration.ofMinutes(6));
+        respond("genshin", "{\"codes\":[{\"id\":2,\"code\":\"NEWCODE01\",\"status\":\"OK\"}]}", "genshin", "{\"active\":[]}");
+        assertThat(service.codes(Game.GENSHIN, Duration.ofMinutes(1)).codes()).extracting(RedeemCodes.Code::code).containsExactly("NEWCODE01");
+        server.verify();
+        server.reset();
+        // 방금 받았으면 다시 묻지 않는다
+        assertThat(service.codes(Game.GENSHIN, Duration.ofMinutes(1)).codes()).extracting(RedeemCodes.Code::code).containsExactly("NEWCODE01");
+        server.verify();
+    }
 }

@@ -108,7 +108,7 @@
 | `WARPLUCK_DISCORD_WEBHOOK_URL` | 비움 | 새 리딤코드·쿠폰과 마감 임박을 알릴 디스코드 웹후크 주소 (비밀값, 비우면 알림 없음) |
 | `WARPLUCK_DISCORD_ROLES` | 비움 | 게임별로 부를 디스코드 역할 번호 (예: `wuwa=123…,bluearchive=456…,limbus=789…`, 비우면 아무도 부르지 않음) |
 | `WARPLUCK_SITE_URL` | 비움 | 알림의 게임 이름에 걸 사이트 주소 (예: `https://warpluck.example.com`) |
-| `WARPLUCK_NOTIFY_CRON` | `0 0 9-23 * * *` | 확인 시각 (초 분 시 일 월 요일, 한국 시간). 기본은 오전 9시~밤 11시 매시 |
+| `WARPLUCK_NOTIFY_CRON` | `0 0/30 9-23 * * *` | 확인 시각 (초 분 시 일 월 요일, 한국 시간). 기본은 오전 9시~밤 11시 30분마다, 실제 확인은 5분 뒤 |
 | `WARPLUCK_LIMBUS_VIDEOS_ENABLED` | `true` | 림버스 컴퍼니 새 유튜브 영상을 같은 웹후크로 알릴지 (웹후크가 있어야 켜짐) |
 | `WARPLUCK_LIMBUS_VIDEOS_CRON` | `0 */10 9-23 * * *` | 유튜브 영상 확인 시각. 기본은 오전 9시~밤 11시 10분마다 |
 | `WARPLUCK_YOUTUBE_API_KEY` | (비어 있음) | YouTube Data API v3 키 (무료, 비밀값). 넣으면 영상 목록을 공식 API로 받고, 없거나 실패하면 RSS로 받아요. RSS는 몇 시간씩 404를 주기도 해서 권장해요 (README 참고) |
