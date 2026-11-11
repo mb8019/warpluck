@@ -34,7 +34,7 @@ public record BannerModel(
     /** 광추 이벤트 워프 */
     public static final BannerModel LIGHT_CONE = new BannerModel(0.008, 66, 0.07, 80, 0.75);
 
-    /** 초심자 워프: 50회 안에 5성 캐릭터 확정 (소프트 천장 구간에 닿기 전에 끝남) */
+    /** 초행길 워프: 50회 안에 5성 캐릭터 확정 (소프트 천장 구간에 닿기 전에 끝남) */
     public static final BannerModel DEPARTURE = new BannerModel(0.006, 74, 0.06, 50, 1.0);
 
     /** 직전 5성 이후 n번째 뽑기(1부터)에서 5성이 나올 확률 */

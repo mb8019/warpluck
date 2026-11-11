@@ -57,7 +57,8 @@ const item = (id: string, label: string): ChecklistItem => ({ id, label })
 
 /**
  * 기본 항목. 이름이 다르거나 할 일이 다르면 화면의 편집에서 더하거나 지울 수 있다.
- * 스타레일 고난이도 콘텐츠(종말·허구·혼돈)는 2주마다 월요일 04:00(서버 시간)에 하나씩 바뀐다: 2026-01-05가 그런 월요일이다.
+ * 스타레일 고난이도 콘텐츠(종말·허구·혼돈)는 2주마다 월요일 04:00(서버 시간)에 하나씩 바뀐다: 공식 공지 기준으로
+ * 2026-10-05, 10-19, 11-02, 11-16, 11-30, 12-14가 그런 월요일이다 (4.6 버전에서 한 주 밀렸다. 2026-01-12가 같은 주기).
  * 젠레스(시유 방어전·위험한 강습전, 격주 금요일)와 명조(역경의 탑, 2주)는 정확한 주를 확인하지 못해서 기준일을 두고
  * 화면에서 다음 초기화 날짜를 맞출 수 있게 한다
  */
@@ -85,12 +86,12 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
         id: 'weekly',
         title: '주간',
         period: { kind: 'weekly' },
-        items: [item('starrail.echo', '메아리 전쟁 (주간 보스) 3번'), item('starrail.su', '시뮬레이션 우주 주간 점수')],
+        items: [item('starrail.echo', '전쟁의 여운 (주간 보스) 3번'), item('starrail.su', '주기 점수 (시뮬레이션 우주·화폐 전쟁)')],
       },
       {
         id: 'endgame',
         title: '고난이도 콘텐츠',
-        period: { kind: 'biweekly', anchor: '2026-01-05' },
+        period: { kind: 'biweekly', anchor: '2026-01-12' },
         items: [item('starrail.moc', '혼돈의 기억'), item('starrail.pf', '허구 이야기'), item('starrail.as', '종말의 환영')],
       },
     ],

@@ -58,7 +58,7 @@ export function BannerCard({ game, info, report, icons }: Props) {
   const [expanded, setExpanded] = useState(false)
   const { luck, fiftyFifty } = report
   const softPityStart = info?.softPityStart ?? Math.round(report.hardPity * 0.82)
-  // 초심자 워프처럼 확률이 오르지 않고 천장만 있는 배너
+  // 초행길 워프처럼 확률이 오르지 않고 천장만 있는 배너
   const hasSoftPity = softPityStart < report.hardPity
   // 최신 기록이 위로 오게
   const pulls = [...report.fiveStars].reverse()

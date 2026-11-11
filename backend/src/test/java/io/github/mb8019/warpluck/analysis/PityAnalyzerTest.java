@@ -110,7 +110,9 @@ class PityAnalyzerTest {
         // 확정 픽업은 50/50 판정이 아니므로 2전 1승
         assertThat(report.fiftyFifty().played()).isEqualTo(2);
         assertThat(report.fiftyFifty().won()).isEqualTo(1);
-        assertThat(report.fiftyFifty().topPercent()).isEqualTo(50.0);
+        // 스타레일 캐릭터 워프의 픽업 확률은 공지 기준 56.25%라서, 2전 1승은 평균보다 조금 아래다
+        assertThat(report.fiftyFifty().winRate()).isEqualTo(0.5625);
+        assertThat(report.fiftyFifty().topPercent()).isEqualTo(56.3);
     }
 
     @Test

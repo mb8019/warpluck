@@ -35,8 +35,8 @@ public enum Game {
             // 콜라보 워프(3.4~): 이벤트 워프와 천장을 따로 세고, 콜라보 워프끼리 이어진다. 픽뚫이면 상시 5성이 나온다
             new BannerType("COLLAB_CHARACTER", "캐릭터 콜라보 워프", "21", Set.of("21"), Models.HSR_CHARACTER, ItemKind.CHARACTER, true, true),
             new BannerType("COLLAB_LIGHT_CONE", "광추 콜라보 워프", "22", Set.of("22"), Models.HSR_LIGHT_CONE, ItemKind.EQUIPMENT, true, true),
-            new BannerType("STANDARD", "상시 워프", "1", Set.of("1"), Models.HSR_CHARACTER, ItemKind.CHARACTER, false, true),
-            new BannerType("DEPARTURE", "초심자 워프", "2", Set.of("2"), Models.HSR_DEPARTURE, ItemKind.CHARACTER, false, false))),
+            new BannerType("STANDARD", "상시 워프", "1", Set.of("1"), Models.HSR_STANDARD, ItemKind.CHARACTER, false, true),
+            new BannerType("DEPARTURE", "초행길 워프", "2", Set.of("2"), Models.HSR_DEPARTURE, ItemKind.CHARACTER, false, false))),
 
     ZZZ("zzz", "젠레스 존 제로", "변조", "S급", "nap", "real_gacha_type", 4,
             "https://public-operation-nap-sg.hoyoverse.com/common/gacha_record/api/getGachaLog",
@@ -193,7 +193,11 @@ public enum Game {
         static final BannerModel GENSHIN_STANDARD = new BannerModel(0.006, 74, 0.06, 90, 1.0);
         static final BannerModel GENSHIN_WEAPON = new BannerModel(0.007, 63, 0.07, 80, 0.75);
         static final BannerModel GENSHIN_BEGINNER = new BannerModel(0.006, 74, 0.06, 90, 1.0);
-        static final BannerModel HSR_CHARACTER = BannerModel.CHARACTER;
+        // 공지(3.2 버전 이벤트 워프 「별빛 인연의 초대」): 50%는 확률 UP 캐릭터, 나머지 50%는 이번 워프에서 얻을 수 있는 모든 5성
+        // (확률 UP 1명 + 초대 캐릭터 7명) 중 하나가 같은 확률로 나온다. 그래서 확정이 아닐 때 픽업일 확률은 50% + 50%/8 = 56.25%.
+        // 캐릭터 콜라보 워프도 같은 규칙이다. 광추는 공지에 75%만 나와 있어서 그대로 둔다
+        static final BannerModel HSR_CHARACTER = new BannerModel(0.006, 74, 0.06, 90, 0.5625);
+        static final BannerModel HSR_STANDARD = new BannerModel(0.006, 74, 0.06, 90, 1.0);
         static final BannerModel HSR_LIGHT_CONE = BannerModel.LIGHT_CONE;
         static final BannerModel HSR_DEPARTURE = BannerModel.DEPARTURE;
         static final BannerModel ZZZ_AGENT = new BannerModel(0.006, 74, 0.06, 90, 0.5);
