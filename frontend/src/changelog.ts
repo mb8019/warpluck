@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-12',
+    items: [
+      {
+        kind: 'improve',
+        text: '스타레일 일퀘 체크: 고난이도 콘텐츠(혼돈의 기억·허구 이야기·종말의 환영)를 공식 버전 업데이트 공지의 기수 일정에서 읽어서, 항목마다 자기 기수가 바뀔 때 비워요. 항목 아래에 지금 기수 이름과 다음 초기화 날짜도 보여 줘요. 일정을 못 받으면 예전처럼 2주마다 비워요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-11',
     items: [
       {

@@ -225,6 +225,23 @@ export interface FutureContent {
   recruitments: FutureRecruitment[]
 }
 
+/** 고난이도 콘텐츠 기수 하나 (스타레일: 공식 버전 업데이트 안내에서 읽은 것) */
+export interface EndgameSeason {
+  /** moc(혼돈의 기억), pf(허구 이야기), as(종말의 환영) */
+  mode: string
+  title: string
+  name: string
+  startsAt: string
+  endsAt: string
+}
+
+export interface EndgameSchedule {
+  game: string
+  seasons: EndgameSeason[]
+  checkedAt: string | null
+  stale: boolean
+}
+
 export interface FutureSchedule {
   contents: FutureContent[]
   checkedAt: string | null

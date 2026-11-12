@@ -12,6 +12,7 @@ import org.springframework.web.client.RestClient;
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveProperties;
 import io.github.mb8019.warpluck.broadcast.BroadcastProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
+import io.github.mb8019.warpluck.endgame.EndgameProperties;
 import io.github.mb8019.warpluck.ggst.GgstNewsProperties;
 import io.github.mb8019.warpluck.ggst.GgstProperties;
 import io.github.mb8019.warpluck.limbus.LimbusProperties;
@@ -83,6 +84,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (guilty gear strive news; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 고난이도 콘텐츠 일정 (HoYoLAB 스타레일 공지) */
+    @Bean
+    RestClient endgameRestClient(EndgameProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (endgame schedule; github.com/mb8019/devops)")
                 .build();
     }
 

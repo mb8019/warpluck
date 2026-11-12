@@ -1,6 +1,7 @@
 import type {
   AnalysisReport,
   BroadcastList,
+  EndgameSchedule,
   FutureSchedule,
   GgstNews,
   GameInfo,
@@ -89,6 +90,9 @@ export const fetchCodes = (game: SiteGame) =>
   request<RedeemCodes>(game === 'bluearchive' ? '/api/bluearchive/codes' : `/api/games/${game}/codes`)
 
 export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures')
+
+/** 스타레일 고난이도 콘텐츠 일정 (서버가 6시간마다 공식 버전 업데이트 안내에서 읽어 둔 것) */
+export const fetchEndgame = (game: string) => request<EndgameSchedule>(`/api/games/${encodeURIComponent(game)}/endgame`)
 
 /** 게임별 특별방송 (서버가 30분마다 공식 공지에서 받아 둔 것) */
 export const fetchBroadcasts = (game: SiteGame, signal?: AbortSignal) =>

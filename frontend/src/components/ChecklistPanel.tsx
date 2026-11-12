@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchFutures } from '../api'
+import { fetchEndgame, fetchFutures } from '../api'
 import {
   CHECKLIST_GAMES,
   CHECKLIST_NAMES,
@@ -9,6 +9,8 @@ import {
   currentSeasons,
   cycle,
   dateOf,
+  endgameCycle,
+  entryKey,
   gameDay,
   loadChecklist,
   newItemId,
@@ -21,7 +23,7 @@ import {
   type SectionDef,
   type SeasonItem,
 } from '../checklist'
-import type { FutureSchedule } from '../types'
+import type { EndgameSeason, FutureSchedule } from '../types'
 
 /** 초기화를 화면에 바로 반영하는 간격 */
 const TICK_MS = 30 * 1000
@@ -60,11 +62,33 @@ function useSchedule(): FutureSchedule | null {
   return schedule
 }
 
+/** 스타레일 고난이도 콘텐츠 기수 일정 (받지 못하면 null: 2주 기준일로 계산한다) */
+function useEndgame(): EndgameSeason[] | null {
+  const [seasons, setSeasons] = useState<EndgameSeason[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    const load = () =>
+      fetchEndgame('starrail')
+        .then((next) => {
+          if (alive) setSeasons(next.seasons)
+        })
+        .catch(() => undefined)
+    void load()
+    const timer = window.setInterval(() => void load(), 30 * 60 * 1000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
+  return seasons
+}
+
 /** 일퀘 체크리스트: 게임마다 일일·주간·고난이도 콘텐츠(블아는 시즌) 할 일. 이 브라우저에만 저장한다 */
 export function ChecklistPanel() {
   const [state, setState] = useState<ChecklistState>(loadChecklist)
   const [now, setNow] = useState(() => Date.now())
   const schedule = useSchedule()
+  const endgame = useEndgame()
 
   useEffect(() => saveChecklist(state), [state])
   useEffect(() => {
@@ -105,6 +129,7 @@ export function ChecklistPanel() {
           state={state.games[game]}
           now={now}
           seasons={game === 'bluearchive' ? seasons : []}
+          endgame={game === 'starrail' ? endgame : null}
           onChange={(change) => updateGame(game, change)}
         />
       ))}
@@ -117,10 +142,12 @@ interface CardProps {
   state: GameState | undefined
   now: number
   seasons: SeasonItem[]
+  /** 공식 기수 일정 (스타레일만, 받지 못하면 null) */
+  endgame: EndgameSeason[] | null
   onChange: (change: (current: GameState) => GameState) => void
 }
 
-function GameCard({ game, state, now, seasons, onChange }: CardProps) {
+function GameCard({ game, state, now, seasons, endgame, onChange }: CardProps) {
   const [editing, setEditing] = useState(false)
   const def = GAME_DEFS[game]
   const sections = sectionsOf(game, state)
@@ -150,9 +177,8 @@ function GameCard({ game, state, now, seasons, onChange }: CardProps) {
   let done = 0
   let total = 0
   for (const section of sections) {
-    const { key } = cycle(section.period, now, def.resetHour)
     total += section.items.length
-    done += section.items.filter((entry) => isChecked(entry.id, key)).length
+    done += section.items.filter((entry) => isChecked(entry.id, entryKey(entry.id, section.period, now, def.resetHour, endgame, checks[entry.id]))).length
   }
   total += seasons.length
   done += seasons.filter((season) => isChecked(season.id, season.id)).length
@@ -176,9 +202,11 @@ function GameCard({ game, state, now, seasons, onChange }: CardProps) {
           section={section}
           now={now}
           resetHour={def.resetHour}
+          endgame={endgame}
           editing={editing}
           customized={Boolean(state?.sections?.[section.id]) || (section.period.kind === 'biweekly' && Boolean(state?.anchor))}
           isChecked={isChecked}
+          keyOf={(id) => entryKey(id, section.period, now, def.resetHour, endgame, checks[id])}
           onToggle={toggle}
           onItems={(items) => onChange((current) => ({ ...current, sections: { ...current.sections, [section.id]: items } }))}
           onAnchor={(anchor) => onChange((current) => ({ ...current, anchor }))}
@@ -227,21 +255,42 @@ interface SectionProps {
   section: SectionDef
   now: number
   resetHour: number
+  endgame: EndgameSeason[] | null
   editing: boolean
   customized: boolean
   isChecked: (id: string, key: string) => boolean
+  /** 항목의 지금 주기 열쇠 (공식 기수 일정이 있으면 기수마다) */
+  keyOf: (id: string) => string
   onToggle: (id: string, key: string) => void
   onItems: (items: ChecklistItem[]) => void
   onAnchor: (anchor: string) => void
   onRestore: () => void
 }
 
-function ChecklistSection({ game, section, now, resetHour, editing, customized, isChecked, onToggle, onItems, onAnchor, onRestore }: SectionProps) {
+function ChecklistSection({ game, section, now, resetHour, endgame, editing, customized, isChecked, keyOf, onToggle, onItems, onAnchor, onRestore }: SectionProps) {
   const [draft, setDraft] = useState('')
-  const { key, next } = cycle(section.period, now, resetHour)
-  const done = section.items.filter((entry) => isChecked(entry.id, key)).length
-  const periodNote =
-    section.period.kind === 'biweekly' ? '2주마다' : section.period.kind === 'semimonthly' ? `매달 ${section.period.days.join('·')}일` : null
+  const sectionCycle = cycle(section.period, now, resetHour)
+  // 공식 기수 일정이 있는 항목(스타레일 혼돈·허구·종말)은 항목마다 자기 기수가 바뀔 때 비워진다
+  const own = new Map(
+    section.items.flatMap((entry) => {
+      const found = endgameCycle(entry.id, endgame, now)
+      return found ? [[entry.id, found] as const] : []
+    }),
+  )
+  const scheduled = own.size > 0
+  const allScheduled = scheduled && own.size === section.items.length
+  // 머리글의 초기화: 가장 먼저 비워지는 때
+  const nexts = [...own.values()].map((found) => found.next)
+  if (!allScheduled) nexts.push(sectionCycle.next)
+  const next = Math.min(...nexts)
+  const done = section.items.filter((entry) => isChecked(entry.id, keyOf(entry.id))).length
+  const periodNote = allScheduled
+    ? '공식 일정'
+    : section.period.kind === 'biweekly'
+      ? '2주마다'
+      : section.period.kind === 'semimonthly'
+        ? `매달 ${section.period.days.join('·')}일`
+        : null
   const full = section.items.length >= MAX_CHECKLIST_ITEMS
 
   const add = () => {
@@ -267,8 +316,15 @@ function ChecklistSection({ game, section, now, resetHour, editing, customized, 
         {section.items.map((entry) => (
           <li key={entry.id} className="checklist-row">
             <label className="checklist-item">
-              <input type="checkbox" checked={isChecked(entry.id, key)} onChange={() => onToggle(entry.id, key)} />
-              <span>{entry.label}</span>
+              <input type="checkbox" checked={isChecked(entry.id, keyOf(entry.id))} onChange={() => onToggle(entry.id, keyOf(entry.id))} />
+              <span>
+                {entry.label}
+                {own.has(entry.id) && (
+                  <span className="checklist-note">
+                    {own.get(entry.id)?.name} · {resetLabel(own.get(entry.id)?.next ?? next, now)}
+                  </span>
+                )}
+              </span>
             </label>
             {editing && (
               <button
@@ -306,13 +362,13 @@ function ChecklistSection({ game, section, now, resetHour, editing, customized, 
               더하기
             </button>
           </form>
-          {section.period.kind === 'biweekly' && (
+          {section.period.kind === 'biweekly' && !allScheduled && (
             <label className="checklist-anchor">
               <span>다음 초기화 날짜</span>
               <input
                 type="date"
                 className="text-input checklist-date"
-                value={dateOf(gameDay(next, resetHour))}
+                value={dateOf(gameDay(sectionCycle.next, resetHour))}
                 aria-describedby={`${game}-anchor-note`}
                 onChange={(event) => {
                   if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) onAnchor(event.target.value)

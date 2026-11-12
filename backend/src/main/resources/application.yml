@@ -170,6 +170,15 @@ warpluck:
     detail-characters: 6
     upstream-per-minute: 120
     timeout: 8s
+  # 일퀘 체크의 고난이도 콘텐츠 일정: 스타레일 HoYoLAB 공지의 버전 업데이트 안내(최근 notices편)에서 혼돈의 기억·허구 이야기·종말의 환영
+  # 기간을 6시간마다 읽어 둔다. 받지 못하면 일퀘 체크는 2주 기준일로 계산한다
+  endgame:
+    enabled: ${WARPLUCK_ENDGAME_ENABLED:true}
+    hoyolab-url: https://bbs-api-os.hoyolab.com
+    notices: 3
+    refresh: 6h
+    check-every: 10m
+    timeout: 10s
   # 길티기어 -Strive- 새소식 화면: 아크 시스템 웍스가 스팀에 올린 공식 공지(패치 노트, 새 캐릭터, 이벤트, 점검)를 30분마다 받아 둔다. 디스코드 알림은 없다
   ggst-news:
     enabled: ${WARPLUCK_GGST_NEWS_ENABLED:true}

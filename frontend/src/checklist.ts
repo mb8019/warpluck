@@ -1,4 +1,4 @@
-import type { FutureSchedule } from './types'
+import type { EndgameSeason, FutureSchedule } from './types'
 
 /**
  * 일퀘 체크리스트 (#게임/checklist). 게임마다 일일·주간·고난이도 콘텐츠 할 일을 체크하고, 초기화 시각이 되면 저절로 비워진다.
@@ -57,8 +57,9 @@ const item = (id: string, label: string): ChecklistItem => ({ id, label })
 
 /**
  * 기본 항목. 이름이 다르거나 할 일이 다르면 화면의 편집에서 더하거나 지울 수 있다.
- * 스타레일 고난이도 콘텐츠(종말·허구·혼돈)는 2주마다 월요일 04:00(서버 시간)에 하나씩 바뀐다: 공식 공지 기준으로
- * 2026-10-05, 10-19, 11-02, 11-16, 11-30, 12-14가 그런 월요일이다 (4.6 버전에서 한 주 밀렸다. 2026-01-12가 같은 주기).
+ * 스타레일 고난이도 콘텐츠(종말·허구·혼돈)는 서버가 공식 버전 업데이트 안내에서 읽은 기수 일정(endgameCycle)으로 항목마다 따로 비운다.
+ * 일정을 받지 못했을 때만 2주 기준일을 쓴다: 2026-10-05, 10-19, 11-02, 11-16, 11-30, 12-14가 바뀌는 월요일이다
+ * (4.6 버전에서 한 주 밀렸다. 2026-01-12가 같은 주기).
  * 젠레스(시유 방어전·위험한 강습전, 격주 금요일)와 명조(역경의 탑, 2주)는 정확한 주를 확인하지 못해서 기준일을 두고
  * 화면에서 다음 초기화 날짜를 맞출 수 있게 한다
  */
@@ -191,6 +192,56 @@ export function cycle(period: Period, now: number, resetHour: number): { key: st
       return { key: `s${Math.floor(startKey / DAY)}`, next: dayStart(Math.floor(nextDate / DAY), resetHour) }
     }
   }
+}
+
+/** 공식 일정으로 비우는 고난이도 콘텐츠 항목 (항목 id → 기수 일정의 콘텐츠) */
+export const ENDGAME_MODES: Record<string, string> = { 'starrail.moc': 'moc', 'starrail.pf': 'pf', 'starrail.as': 'as' }
+
+/**
+ * 공식 기수 일정으로 정한 항목의 주기: 지금 열린 기수가 바뀌면 비워진다. 다음 초기화는 같은 콘텐츠의 다음 기수가 열리는 때
+ * (모르면 지금 기수가 닫히는 때). 지금 열린 기수를 모르면 null (2주 기준일로 계산한다)
+ */
+export function endgameCycle(
+  itemId: string,
+  seasons: EndgameSeason[] | null,
+  now: number,
+): { key: string; next: number; name: string; start: number; until: number } | null {
+  const mode = ENDGAME_MODES[itemId]
+  if (!mode || !seasons) return null
+  const mine = seasons
+    .filter((season) => season.mode === mode)
+    .map((season) => ({ name: season.name, start: Date.parse(season.startsAt), end: Date.parse(season.endsAt) }))
+    .filter((season) => Number.isFinite(season.start) && Number.isFinite(season.end) && season.start < season.end)
+    .sort((a, b) => a.start - b.start)
+  const current = [...mine].reverse().find((season) => season.start <= now && now < season.end)
+  if (!current) return null
+  const following = mine.find((season) => season.start > now)
+  return {
+    key: `e${Math.floor(current.start / 60000)}`,
+    next: following ? following.start : current.end,
+    name: current.name,
+    start: current.start,
+    until: current.end,
+  }
+}
+
+/**
+ * 항목의 지금 주기 열쇠: 공식 기수 일정이 있으면 기수마다, 없으면 구역 주기마다.
+ * 공식 일정을 쓰기 전(2주 주기)에 체크해 둔 것도 지금 기수가 열린 뒤에 체크한 것이면 그대로 체크된 것으로 본다
+ */
+export function entryKey(
+  itemId: string,
+  period: Period,
+  now: number,
+  resetHour: number,
+  seasons: EndgameSeason[] | null,
+  stored: string | undefined,
+): string {
+  const base = cycle(period, now, resetHour)
+  const own = endgameCycle(itemId, seasons, now)
+  if (!own) return base.key
+  if (period.kind === 'biweekly' && stored === base.key && base.next - 14 * DAY >= own.start) return base.key
+  return own.key
 }
 
 /** 블루 아카이브 시즌 항목: 지금 열려 있는 총력전·대결전 (한국 공지로 확정된 것만) */
