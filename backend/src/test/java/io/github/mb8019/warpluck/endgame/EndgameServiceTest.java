@@ -82,10 +82,16 @@ class EndgameServiceTest {
         assertThat(schedule.stale()).isFalse();
         // 끝난 지 14일이 넘은 기수(4.6의 내세로의 도하는 11/2에 끝나서 아직 남고, 4.5의 선객과 천랑은 빠진다)
         assertThat(schedule.seasons()).extracting(EndgameSchedule.Season::name)
-                .containsExactly("내세로의 도하", "지배와 망각", "취상 작문", "적자생존", "항법과 어둠", "허구의 이치화", "칠흑의 잔음");
-        // 지금(11/11) 열려 있는 것: 지배와 망각(종말), 취상 작문(허구), 적자생존(혼돈)
-        assertThat(schedule.seasons().stream().filter(s -> !s.startsAt().isAfter(now) && now.isBefore(s.endsAt())))
-                .extracting(EndgameSchedule.Season::mode).containsExactlyInAnyOrder("as", "pf", "moc");
+                .containsExactly("낙엽귀근", "내세로의 도하", "지배와 망각", "취상 작문", "적자생존", "히든 스테이지", "항법과 어둠", "허구의 이치화", "칠흑의 잔음");
+        // 지금(11/11) 열려 있는 것: 지배와 망각(종말), 취상 작문(허구), 적자생존(혼돈), 히든 스테이지(이상 중재)
+        assertThat(schedule.seasons().stream().filter(s -> !s.startsAt().isAfter(now) && (s.endsAt() == null || now.isBefore(s.endsAt()))))
+                .extracting(EndgameSchedule.Season::mode).containsExactlyInAnyOrder("as", "pf", "moc", "aa");
+        // 이상 중재: 4.6 낙엽귀근은 4.7 공지가 올라온 때 끝나고, 4.7 히든 스테이지는 다음 버전(4.8) 점검 예고가 아직 없어서 끝을 모른다
+        // (목록의 4.7 점검 예고는 이미 나온 버전이라 쓰지 않는다)
+        assertThat(schedule.seasons()).filteredOn(s -> s.mode().equals("aa"))
+                .extracting(EndgameSchedule.Season::name, EndgameSchedule.Season::startsAt, EndgameSchedule.Season::endsAt)
+                .containsExactly(org.assertj.core.api.Assertions.tuple("낙엽귀근", Instant.ofEpochSecond(1790550006), Instant.ofEpochSecond(1794351603)),
+                        org.assertj.core.api.Assertions.tuple("히든 스테이지", Instant.ofEpochSecond(1794351603), null));
     }
 
     @Test
@@ -129,7 +135,7 @@ class EndgameServiceTest {
         EndgameSchedule stale = service.schedule();
         assertThat(stale.stale()).isTrue();
         assertThat(stale.checkedAt()).isEqualTo(firstCheck);
-        assertThat(stale.seasons()).hasSize(7);
+        assertThat(stale.seasons()).hasSize(9);
     }
 
     @Test
@@ -142,7 +148,7 @@ class EndgameServiceTest {
         server.verify();
         server.reset();
         // 읽은 것만으로 보여 주고, 받지 못한 공지가 있으니 다음 확인(10분 뒤)에 그 공지만 다시 받는다
-        assertThat(service.schedule().seasons()).extracting(EndgameSchedule.Season::name).containsExactly("항법과 어둠", "허구의 이치화", "칠흑의 잔음");
+        assertThat(service.schedule().seasons()).extracting(EndgameSchedule.Season::name).containsExactly("히든 스테이지", "항법과 어둠", "허구의 이치화", "칠흑의 잔음");
         assertThat(service.schedule().stale()).isTrue();
 
         now = now.plus(Duration.ofMinutes(10));
@@ -151,7 +157,106 @@ class EndgameServiceTest {
         service.tick();
         server.verify();
         assertThat(service.schedule().stale()).isFalse();
-        assertThat(service.schedule().seasons()).hasSize(7);
+        assertThat(service.schedule().seasons()).hasSize(9);
+    }
+
+    /** 공지 목록 앞에 글을 더한 것 */
+    private static String listWith(String... posts) {
+        String list = StarRailEndgameTest.fixture("news-notices.json");
+        int open = list.indexOf('[', list.indexOf("\"list\"")) + 1;
+        assertThat(open).isPositive();
+        StringBuilder items = new StringBuilder();
+        for (String post : posts) {
+            items.append(post).append(", ");
+        }
+        return list.substring(0, open) + items + list.substring(open);
+    }
+
+    private static String item(String id, String subject, Instant created) {
+        return "{\"post\": {\"post_id\": \"" + id + "\", \"subject\": \"" + subject + "\", \"created_at\": " + created.getEpochSecond() + "}}";
+    }
+
+    @Test
+    void arbitrationEndsAtTheNextVersionAndTheNewVersionIsPickedUpSoon() {
+        // 12/21: 4.8 점검 예고(12/23 07:00 한국 시간)가 올라와 있다
+        now = Instant.parse("2026-12-21T10:00:00Z");
+        String preview = item("47900000", "4.8 버전 업데이트 점검 예고", Instant.parse("2026-12-21T06:00:00Z"));
+        String previewBody = "{\"retcode\":0,\"data\":{\"post\":{\"post\":{\"content\":\"ko-kr\",\"structured_content\":"
+                + "\"[{\\\"insert\\\":\\\"4.8 버전 사전 다운로드가 2026/12/21 15:00 (한국 시간)에 오픈됩니다.\\\\n열차팀은 2026/12/23 07:00 (한국 시간)에 버전 업데이트 점검을 진행할 예정이며\\\"}]\"}}}}";
+        server.expect(requestTo(LIST)).andRespond(withSuccess(listWith(preview), MediaType.APPLICATION_JSON));
+        expectPost("47394097");
+        expectPost("46861607");
+        expectPostWith("46449452", "<p>없음</p>");
+        server.expect(requestTo(BASE + "/community/post/wapi/getPostFull?post_id=47900000")).andRespond(withSuccess(previewBody, MediaType.APPLICATION_JSON));
+        service.tick();
+        server.verify();
+        server.reset();
+        Instant maintenanceStart = Instant.parse("2026-12-22T22:00:00Z");
+        assertThat(service.schedule().seasons()).extracting(EndgameSchedule.Season::name)
+                .containsExactly("적자생존", "히든 스테이지", "항법과 어둠", "허구의 이치화", "칠흑의 잔음");
+        assertThat(service.schedule().seasons().get(1).endsAt()).isEqualTo(maintenanceStart);
+
+        // 점검이 시작된 뒤(6시간 간격이 지나서 다시 받음): 새 버전 공지는 아직 없다. 본문은 다시 받지 않는다
+        now = Instant.parse("2026-12-22T22:30:00Z");
+        server.expect(requestTo(LIST)).andRespond(withSuccess(listWith(preview), MediaType.APPLICATION_JSON));
+        service.tick();
+        server.verify();
+        server.reset();
+
+        // 10분 뒤: 6시간이 안 됐어도 새 버전 공지를 기다리는 중이라 다시 본다
+        now = Instant.parse("2026-12-22T22:40:00Z");
+        server.expect(requestTo(LIST)).andRespond(withSuccess(listWith(preview), MediaType.APPLICATION_JSON));
+        service.tick();
+        server.verify();
+        server.reset();
+
+        // 4.8 공지가 올라왔다: 히든 스테이지는 그때 끝나고 새 테마가 열린다 (4.5 공지는 최근 3편에서 빠진다)
+        Instant posted = Instant.parse("2026-12-22T23:00:03Z");
+        now = Instant.parse("2026-12-22T23:10:00Z");
+        server.expect(requestTo(LIST)).andRespond(withSuccess(listWith(item("47910000", "4.8 버전 「새 이야기」 버전 업데이트 안내", posted), preview),
+                MediaType.APPLICATION_JSON));
+        expectPostWith("47910000", "<p>이번 회차 테마: 「이상 중재•새 무대」</p>");
+        service.tick();
+        server.verify();
+        server.reset();
+        assertThat(service.schedule().seasons()).filteredOn(s -> s.mode().equals("aa"))
+                .extracting(EndgameSchedule.Season::name, EndgameSchedule.Season::startsAt, EndgameSchedule.Season::endsAt)
+                .containsExactly(org.assertj.core.api.Assertions.tuple("히든 스테이지", Instant.ofEpochSecond(1794351603), posted),
+                        org.assertj.core.api.Assertions.tuple("새 무대", posted, null));
+
+        // 이제 기다리지 않는다: 10분 뒤에는 묻지 않는다
+        now = Instant.parse("2026-12-22T23:20:00Z");
+        service.tick();
+        server.verify();
+    }
+
+    @Test
+    void aPreviewThatFailsIsTriedAgainAndOneWithoutATimeLeavesTheEndOpen() {
+        now = Instant.parse("2026-12-21T10:00:00Z");
+        String preview = item("47900000", "4.8 버전 업데이트 점검 예고", Instant.parse("2026-12-21T06:00:00Z"));
+        server.expect(requestTo(LIST)).andRespond(withSuccess(listWith(preview), MediaType.APPLICATION_JSON));
+        expectPost("47394097");
+        expectPost("46861607");
+        expectPostWith("46449452", "<p>없음</p>");
+        server.expect(requestTo(BASE + "/community/post/wapi/getPostFull?post_id=47900000")).andRespond(withServerError());
+        service.tick();
+        server.verify();
+        server.reset();
+        assertThat(service.schedule().stale()).isTrue();
+        assertThat(service.schedule().seasons()).filteredOn(s -> s.mode().equals("aa")).extracting(EndgameSchedule.Season::endsAt).containsOnlyNulls();
+
+        // 10분 뒤 다시: 받았지만 점검 시각이 없다 → 끝은 그대로 모름, 더는 다시 받지 않는다
+        now = now.plus(Duration.ofMinutes(10));
+        server.expect(requestTo(LIST)).andRespond(withSuccess(listWith(preview), MediaType.APPLICATION_JSON));
+        expectPostWith("47900000", "<p>점검 일정은 추후 안내</p>");
+        service.tick();
+        server.verify();
+        server.reset();
+        assertThat(service.schedule().stale()).isFalse();
+        assertThat(service.schedule().seasons()).filteredOn(s -> s.mode().equals("aa")).extracting(EndgameSchedule.Season::endsAt).containsOnlyNulls();
+        now = now.plus(Duration.ofMinutes(10));
+        service.tick();
+        server.verify();
     }
 
     @Test

@@ -60,6 +60,7 @@ const item = (id: string, label: string): ChecklistItem => ({ id, label })
  * 스타레일 고난이도 콘텐츠(종말·허구·혼돈)는 서버가 공식 버전 업데이트 안내에서 읽은 기수 일정(endgameCycle)으로 항목마다 따로 비운다.
  * 일정을 받지 못했을 때만 2주 기준일을 쓴다: 2026-10-05, 10-19, 11-02, 11-16, 11-30, 12-14가 바뀌는 월요일이다
  * (4.6 버전에서 한 주 밀렸다. 2026-01-12가 같은 주기).
+ * 이상 중재는 버전마다 바뀌어서(VERSION_ITEMS) 다음 버전 공지가 올라오면 비운다. 일정을 모르면 비우지 않고 둔다.
  * 젠레스(시유 방어전·위험한 강습전, 격주 금요일)와 명조(역경의 탑, 2주)는 정확한 주를 확인하지 못해서 기준일을 두고
  * 화면에서 다음 초기화 날짜를 맞출 수 있게 한다
  */
@@ -93,7 +94,7 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
         id: 'endgame',
         title: '고난이도 콘텐츠',
         period: { kind: 'biweekly', anchor: '2026-01-12' },
-        items: [item('starrail.moc', '혼돈의 기억'), item('starrail.pf', '허구 이야기'), item('starrail.as', '종말의 환영')],
+        items: [item('starrail.moc', '혼돈의 기억'), item('starrail.pf', '허구 이야기'), item('starrail.as', '종말의 환영'), item('starrail.aa', '이상 중재')],
       },
     ],
   },
@@ -195,33 +196,37 @@ export function cycle(period: Period, now: number, resetHour: number): { key: st
 }
 
 /** 공식 일정으로 비우는 고난이도 콘텐츠 항목 (항목 id → 기수 일정의 콘텐츠) */
-export const ENDGAME_MODES: Record<string, string> = { 'starrail.moc': 'moc', 'starrail.pf': 'pf', 'starrail.as': 'as' }
+export const ENDGAME_MODES: Record<string, string> = { 'starrail.moc': 'moc', 'starrail.pf': 'pf', 'starrail.as': 'as', 'starrail.aa': 'aa' }
+
+/** 버전마다 바뀌는 항목 (구역의 2주 주기를 따르지 않는다. 지금 버전을 모르면 체크를 그대로 둔다) */
+export const VERSION_ITEMS: ReadonlySet<string> = new Set(['starrail.aa'])
 
 /**
  * 공식 기수 일정으로 정한 항목의 주기: 지금 열린 기수가 바뀌면 비워진다. 다음 초기화는 같은 콘텐츠의 다음 기수가 열리는 때
- * (모르면 지금 기수가 닫히는 때). 지금 열린 기수를 모르면 null (2주 기준일로 계산한다)
+ * (모르면 지금 기수가 닫히는 때, 이상 중재처럼 끝을 아직 모르면 null). 지금 열린 기수를 모르면 null (2주 기준일로 계산한다)
  */
 export function endgameCycle(
   itemId: string,
   seasons: EndgameSeason[] | null,
   now: number,
-): { key: string; next: number; name: string; start: number; until: number } | null {
+): { key: string; next: number | null; name: string; start: number; until: number | null } | null {
   const mode = ENDGAME_MODES[itemId]
   if (!mode || !seasons) return null
   const mine = seasons
     .filter((season) => season.mode === mode)
-    .map((season) => ({ name: season.name, start: Date.parse(season.startsAt), end: Date.parse(season.endsAt) }))
-    .filter((season) => Number.isFinite(season.start) && Number.isFinite(season.end) && season.start < season.end)
+    // 끝이 없으면(null) 아직 모르는 것: 다음 기수가 나올 때까지 열려 있다
+    .map((season) => ({ name: season.name, start: Date.parse(season.startsAt), end: season.endsAt == null ? Infinity : Date.parse(season.endsAt) }))
+    .filter((season) => Number.isFinite(season.start) && !Number.isNaN(season.end) && season.start < season.end)
     .sort((a, b) => a.start - b.start)
   const current = [...mine].reverse().find((season) => season.start <= now && now < season.end)
   if (!current) return null
   const following = mine.find((season) => season.start > now)
   return {
     key: `e${Math.floor(current.start / 60000)}`,
-    next: following ? following.start : current.end,
+    next: following ? following.start : Number.isFinite(current.end) ? current.end : null,
     name: current.name,
     start: current.start,
-    until: current.end,
+    until: Number.isFinite(current.end) ? current.end : null,
   }
 }
 
@@ -239,7 +244,10 @@ export function entryKey(
 ): string {
   const base = cycle(period, now, resetHour)
   const own = endgameCycle(itemId, seasons, now)
-  if (!own) return base.key
+  // 버전마다 바뀌는 항목은 지금 버전을 모르면(일정을 못 받았거나 점검 중) 비우지 않는다: 적어 둔 열쇠를 그대로 쓴다.
+  // 그때 새로 체크하면 체크한 때(v + 분)를 적어 두고, 나중에 일정을 받으면 지금 기수가 열린 뒤에 한 체크는 그대로 둔다
+  if (!own) return VERSION_ITEMS.has(itemId) ? (stored ?? `v${Math.floor(now / 60000)}`) : base.key
+  if (VERSION_ITEMS.has(itemId) && stored !== undefined && /^v\d+$/.test(stored) && Number(stored.slice(1)) * 60000 >= own.start) return stored
   if (period.kind === 'biweekly' && stored === base.key && base.next - 14 * DAY >= own.start) return base.key
   return own.key
 }

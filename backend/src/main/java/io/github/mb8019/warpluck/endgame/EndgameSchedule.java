@@ -15,11 +15,11 @@ public record EndgameSchedule(String game, List<Season> seasons, Instant checked
     /**
      * 기수 하나
      *
-     * @param mode     moc(혼돈의 기억), pf(허구 이야기), as(종말의 환영)
+     * @param mode     moc(혼돈의 기억), pf(허구 이야기), as(종말의 환영), aa(이상 중재, 버전마다)
      * @param title    콘텐츠 이름 (예: 혼돈의 기억)
      * @param name     기수 이름 (예: 칠흑의 잔음)
      * @param startsAt 열리는 때
-     * @param endsAt   닫히는 때 (이때부터 열리지 않는다)
+     * @param endsAt   닫히는 때 (이때부터 열리지 않는다). 이상 중재는 다음 버전 날짜를 아직 모르면 null
      */
     public record Season(String mode, String title, String name, Instant startsAt, Instant endsAt) {
     }

@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
@@ -30,6 +31,10 @@ import tools.jackson.databind.json.JsonMapper;
  * 스타레일 고난이도 콘텐츠(혼돈의 기억·허구 이야기·종말의 환영) 일정. HoYoLAB 공식 공지에서 최근 버전 업데이트 안내 몇 편을
  * refresh(기본 6시간)마다 읽어 두고, 화면은 받아 둔 것을 본다. 지금 열린 기수가 지난 버전 공지에만 있을 때가 있어서 여러 편을 합친다.
  * 같은 기수가 두 공지에 있으면 새 공지 것을 쓴다. 이미 읽은 공지 본문은 다시 받지 않는다.
+ * <p>
+ * 이상 중재는 버전마다 바뀐다: 그 버전 공지가 올라온 때부터 다음 버전 공지가 올라온 때까지. 아직 다음 버전 공지가 없으면
+ * 다음 버전의 "업데이트 점검 예고"(보통 이틀 전에 올라온다)의 점검 시각까지, 그것도 없으면 끝을 모른다(null).
+ * 그 점검 시각이 지났는데 새 버전 공지를 아직 못 받았으면 refresh를 기다리지 않고 checkEvery마다 목록을 다시 본다.
  */
 @Component
 public class EndgameService implements SchedulingConfigurer {
@@ -44,7 +49,11 @@ public class EndgameService implements SchedulingConfigurer {
     private record State(List<EndgameSchedule.Season> seasons, Instant checkedAt, boolean stale) {
     }
 
-    private record Notice(String postId, Instant postedAt) {
+    private record Notice(String postId, Instant postedAt, int version) {
+    }
+
+    /** 최근 버전 업데이트 안내(새것 먼저)와 가장 새 업데이트 점검 예고(없으면 null) */
+    private record Listing(List<Notice> updates, Notice maintenance) {
     }
 
     private final RestClient restClient;
@@ -52,6 +61,8 @@ public class EndgameService implements SchedulingConfigurer {
     private final Clock clock;
     /** 공지 번호 → 읽은 기수 (공지 본문은 바뀌지 않는다) */
     private final Map<String, List<EndgameSchedule.Season>> read = new ConcurrentHashMap<>();
+    /** 점검 예고 번호 → 점검 시각 (본문에서 못 찾았으면 빈 값) */
+    private final Map<String, Optional<Instant>> maintenance = new ConcurrentHashMap<>();
     private volatile State state = new State(List.of(), null, false);
 
     @Autowired
@@ -87,19 +98,30 @@ public class EndgameService implements SchedulingConfigurer {
         }
         Instant now = clock.instant();
         State current = state;
-        if (current.checkedAt() == null || current.stale() || !now.isBefore(current.checkedAt().plus(properties.refresh()))) {
+        if (current.checkedAt() == null || current.stale() || !now.isBefore(current.checkedAt().plus(properties.refresh()))
+                || awaitingNewVersion(current, now)) {
             refresh(now);
         }
     }
 
+    /** 다음 버전 점검이 시작됐는데 새 버전 공지를 아직 못 받았는지 (가장 새 이상 중재 기수의 끝이 지났는지) */
+    private static boolean awaitingNewVersion(State current, Instant now) {
+        return current.seasons().stream()
+                .filter(season -> StarRailEndgame.ARBITRATION.equals(season.mode()))
+                .max(Comparator.comparing(EndgameSchedule.Season::startsAt))
+                .map(latest -> latest.endsAt() != null && !now.isBefore(latest.endsAt()))
+                .orElse(false);
+    }
+
     void refresh(Instant now) {
         State current = state;
-        List<Notice> notices = notices();
-        if (notices == null) {
+        Listing listing = notices();
+        if (listing == null) {
             state = new State(current.seasons(), current.checkedAt(), true);
             log.info("endgame schedule unavailable: notice list");
             return;
         }
+        List<Notice> notices = listing.updates();
         boolean complete = true;
         // 새 공지부터 넣어서, 같은 기수(콘텐츠·시작)는 새 공지 것이 남게 한다
         Map<String, EndgameSchedule.Season> merged = new LinkedHashMap<>();
@@ -122,8 +144,36 @@ public class EndgameService implements SchedulingConfigurer {
             state = new State(current.seasons(), current.checkedAt(), true);
             return;
         }
-        List<EndgameSchedule.Season> seasons = merged.values().stream()
-                .filter(season -> season.endsAt().isAfter(now.minus(KEEP_AFTER_END)))
+        // 이상 중재: 다음 버전 공지가 올라온 때 끝난다. 가장 새 버전은 다음 버전 점검 예고의 점검 시각까지 (모르면 null)
+        Instant nextVersion = null;
+        Notice preview = listing.maintenance();
+        if (preview != null && !notices.isEmpty() && preview.version() > notices.get(0).version()) {
+            Optional<Instant> at = maintenance.get(preview.postId());
+            if (at == null) {
+                at = readMaintenance(preview);
+                if (at != null) {
+                    maintenance.put(preview.postId(), at);
+                }
+            }
+            if (at == null) {
+                complete = false;
+            } else {
+                nextVersion = at.orElse(null);
+            }
+        }
+        maintenance.keySet().retainAll(preview == null ? List.of() : List.of(preview.postId()));
+        List<EndgameSchedule.Season> withEnds = new ArrayList<>();
+        for (EndgameSchedule.Season season : merged.values()) {
+            if (!StarRailEndgame.ARBITRATION.equals(season.mode())) {
+                withEnds.add(season);
+                continue;
+            }
+            Instant end = notices.stream().map(Notice::postedAt).filter(posted -> posted.isAfter(season.startsAt())).min(Comparator.naturalOrder())
+                    .orElse(nextVersion != null && nextVersion.isAfter(season.startsAt()) ? nextVersion : null);
+            withEnds.add(new EndgameSchedule.Season(season.mode(), season.title(), season.name(), season.startsAt(), end));
+        }
+        List<EndgameSchedule.Season> seasons = withEnds.stream()
+                .filter(season -> season.endsAt() == null || season.endsAt().isAfter(now.minus(KEEP_AFTER_END)))
                 .sorted(Comparator.comparing(EndgameSchedule.Season::startsAt).thenComparing(EndgameSchedule.Season::mode))
                 .toList();
         state = new State(seasons, now, !complete);
@@ -136,8 +186,8 @@ public class EndgameService implements SchedulingConfigurer {
         return new EndgameSchedule(GAME, current.seasons(), current.checkedAt(), current.stale() && current.checkedAt() != null);
     }
 
-    /** 공지 탭에서 최근 버전 업데이트 안내 (새것 먼저, 최대 notices편). 목록을 못 받으면 null */
-    private List<Notice> notices() {
+    /** 공지 탭에서 최근 버전 업데이트 안내 (새것 먼저, 최대 notices편)와 가장 새 점검 예고. 목록을 못 받으면 null */
+    private Listing notices() {
         URI uri = UriComponentsBuilder.fromUriString(base() + "/community/post/wapi/getNewsList")
                 .queryParam("gids", GID)
                 .queryParam("page_size", 50)
@@ -148,29 +198,61 @@ public class EndgameService implements SchedulingConfigurer {
         if (body == null || body.path("retcode").asInt(-1) != 0 || !body.path("data").path("list").isArray()) {
             return null;
         }
-        List<Notice> out = new ArrayList<>();
+        List<Notice> updates = new ArrayList<>();
+        List<Notice> previews = new ArrayList<>();
         for (JsonNode item : body.path("data").path("list")) {
             JsonNode post = item.path("post");
             String id = post.path("post_id").asString("");
             long created = post.path("created_at").asLong(0);
-            if (id.matches("\\d{1,15}") && created > 0 && StarRailEndgame.isUpdateNotice(post.path("subject").asString(""))) {
-                out.add(new Notice(id, Instant.ofEpochSecond(created)));
+            String subject = post.path("subject").asString("");
+            if (!id.matches("\\d{1,15}") || created <= 0) {
+                continue;
+            }
+            if (StarRailEndgame.isUpdateNotice(subject)) {
+                updates.add(new Notice(id, Instant.ofEpochSecond(created), StarRailEndgame.version(subject)));
+            } else if (StarRailEndgame.isMaintenanceNotice(subject)) {
+                previews.add(new Notice(id, Instant.ofEpochSecond(created), StarRailEndgame.version(subject)));
             }
         }
-        return out.stream().sorted(Comparator.comparing(Notice::postedAt).reversed()).limit(properties.notices()).toList();
+        Comparator<Notice> newest = Comparator.comparing(Notice::postedAt).reversed();
+        return new Listing(updates.stream().sorted(newest).limit(properties.notices()).toList(),
+                previews.stream().sorted(newest).findFirst().orElse(null));
+    }
+
+    /** 점검 예고 본문의 점검 시각. 받지 못하면 null, 받았는데 시각이 없으면 빈 값 */
+    private Optional<Instant> readMaintenance(Notice notice) {
+        JsonNode post = post(notice.postId());
+        if (post == null) {
+            return null;
+        }
+        // 점검 예고는 content가 비어 있고(언어 이름만) 글이 structured_content에 있다
+        String text = StarRailEndgame.deltaText(post.path("structured_content").asString(""));
+        if (text.isBlank()) {
+            text = String.join("\n", StarRailEndgame.lines(post.path("content").asString("")));
+        }
+        return Optional.ofNullable(StarRailEndgame.maintenanceStart(text));
     }
 
     private List<EndgameSchedule.Season> readNotice(Notice notice) {
-        URI uri = UriComponentsBuilder.fromUriString(base() + "/community/post/wapi/getPostFull")
-                .queryParam("post_id", notice.postId())
-                .build()
-                .toUri();
-        JsonNode body = get(uri);
-        JsonNode post = body == null ? null : body.path("data").path("post").path("post");
-        if (post == null || body.path("retcode").asInt(-1) != 0 || !post.path("content").isString()) {
+        JsonNode post = post(notice.postId());
+        if (post == null || !post.path("content").isString()) {
             return null;
         }
         return List.copyOf(StarRailEndgame.seasons(post.path("content").asString(""), notice.postedAt()));
+    }
+
+    /** 글 하나 (data.post.post). 받지 못하면 null */
+    private JsonNode post(String postId) {
+        URI uri = UriComponentsBuilder.fromUriString(base() + "/community/post/wapi/getPostFull")
+                .queryParam("post_id", postId)
+                .build()
+                .toUri();
+        JsonNode body = get(uri);
+        if (body == null || body.path("retcode").asInt(-1) != 0) {
+            return null;
+        }
+        JsonNode post = body.path("data").path("post").path("post");
+        return post.isObject() ? post : null;
     }
 
     private String base() {

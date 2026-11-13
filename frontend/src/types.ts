@@ -227,12 +227,13 @@ export interface FutureContent {
 
 /** 고난이도 콘텐츠 기수 하나 (스타레일: 공식 버전 업데이트 안내에서 읽은 것) */
 export interface EndgameSeason {
-  /** moc(혼돈의 기억), pf(허구 이야기), as(종말의 환영) */
+  /** moc(혼돈의 기억), pf(허구 이야기), as(종말의 환영), aa(이상 중재, 버전마다) */
   mode: string
   title: string
   name: string
   startsAt: string
-  endsAt: string
+  /** 이상 중재는 다음 버전 날짜를 아직 모르면 null */
+  endsAt: string | null
 }
 
 export interface EndgameSchedule {

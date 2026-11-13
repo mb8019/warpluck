@@ -117,7 +117,7 @@
 | `WARPLUCK_BROADCASTS_ENABLED` | `true` | 게임별 특별방송 화면(HoYoLAB 공식 소식·블아 한섭 공식 커뮤니티·일섭 공식 사이트 페스 방송과 각 게임 공식 유튜브에 예약된 방송 라이브를 30분마다 받아 둠) |
 | `WARPLUCK_BROADCAST_ALERTS_ENABLED` | `true` | 특별방송이 시작되면 같은 웹후크로 그 게임 역할을 불러 한 번 알릴지 |
 | `WARPLUCK_GGST_NEWS_ENABLED` | `true` | 길티기어 새소식 화면(아크 시스템 웍스 스팀 공식 공지를 30분마다 받아 둠) |
-| `WARPLUCK_ENDGAME_ENABLED` | `true` | 스타레일 고난이도 콘텐츠 기수 일정(HoYoLAB 공식 버전 업데이트 공지를 6시간마다 읽음, 일퀘 체크 초기화에 씀). 끄면 2주 기준일로 비워요 |
+| `WARPLUCK_ENDGAME_ENABLED` | `true` | 스타레일 고난이도 콘텐츠 기수 일정(HoYoLAB 공식 버전 업데이트 공지·점검 예고를 6시간마다 읽음, 일퀘 체크 초기화에 씀). 끄면 2주 기준일로 비우고, 이상 중재는 비우지 않아요 |
 
 그 밖의 값은 `backend/src/main/resources/application.yml`의 `warpluck.*`이고, 환경 변수로 바꿀 수 있어요 (예: `warpluck.hoyo.page-delay` → `WARPLUCK_HOYO_PAGE_DELAY`). 바꾸려면 `docker-compose.override.yml`(아래 5번)의 `backend.environment`에 더하면 돼요.
 

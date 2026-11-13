@@ -11,6 +11,7 @@ import {
   dateOf,
   endgameCycle,
   entryKey,
+  VERSION_ITEMS,
   gameDay,
   loadChecklist,
   newItemId,
@@ -31,6 +32,9 @@ const TICK_MS = 30 * 1000
 /** "11월 9일 (월) 오전 5:00" (한국 시간) */
 const when = (ms: number) =>
   new Date(ms).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })
+
+/** 이상 중재처럼 다음 버전 날짜를 아직 모를 때 */
+const NEXT_VERSION = '다음 버전 업데이트 때 초기화'
 
 /** 다음 초기화 안내: 오늘·내일이면 시각만 */
 function resetLabel(next: number, now: number): string {
@@ -277,12 +281,14 @@ function ChecklistSection({ game, section, now, resetHour, endgame, editing, cus
       return found ? [[entry.id, found] as const] : []
     }),
   )
-  const scheduled = own.size > 0
-  const allScheduled = scheduled && own.size === section.items.length
-  // 머리글의 초기화: 가장 먼저 비워지는 때
-  const nexts = [...own.values()].map((found) => found.next)
+  // 구역의 주기를 따르지 않는 항목: 공식 일정이 있는 것과 버전마다 바뀌는 것(이상 중재)
+  const ownCycle = (id: string) => own.has(id) || VERSION_ITEMS.has(id)
+  const allScheduled = own.size > 0 && section.items.every((entry) => ownCycle(entry.id))
+  // 머리글의 초기화: 가장 먼저 비워지는 때 (아는 것 중에서. 하나도 모르면 다음 버전 업데이트 때)
+  const nexts = [...own.values()].flatMap((found) => (found.next === null ? [] : [found.next]))
   if (!allScheduled) nexts.push(sectionCycle.next)
-  const next = Math.min(...nexts)
+  const next = nexts.length > 0 ? Math.min(...nexts) : null
+  const nextLabel = (at: number | null) => (at === null ? NEXT_VERSION : resetLabel(at, now))
   const done = section.items.filter((entry) => isChecked(entry.id, keyOf(entry.id))).length
   const periodNote = allScheduled
     ? '공식 일정'
@@ -308,7 +314,7 @@ function ChecklistSection({ game, section, now, resetHour, endgame, editing, cus
         </span>
         <span className="muted">
           {periodNote && `${periodNote} · `}
-          {resetLabel(next, now)}
+          {nextLabel(next)}
         </span>
       </h3>
       {section.items.length === 0 && <p className="muted checklist-empty">항목이 없어요. 편집에서 더할 수 있어요.</p>}
@@ -319,10 +325,12 @@ function ChecklistSection({ game, section, now, resetHour, endgame, editing, cus
               <input type="checkbox" checked={isChecked(entry.id, keyOf(entry.id))} onChange={() => onToggle(entry.id, keyOf(entry.id))} />
               <span>
                 {entry.label}
-                {own.has(entry.id) && (
+                {own.has(entry.id) ? (
                   <span className="checklist-note">
-                    {own.get(entry.id)?.name} · {resetLabel(own.get(entry.id)?.next ?? next, now)}
+                    {own.get(entry.id)?.name} · {nextLabel(own.get(entry.id)?.next ?? null)}
                   </span>
+                ) : (
+                  VERSION_ITEMS.has(entry.id) && <span className="checklist-note">버전마다 초기화</span>
                 )}
               </span>
             </label>
