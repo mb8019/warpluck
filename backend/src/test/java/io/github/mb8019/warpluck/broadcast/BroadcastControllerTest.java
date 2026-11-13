@@ -1,5 +1,6 @@
 package io.github.mb8019.warpluck.broadcast;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,6 +43,15 @@ class BroadcastControllerTest {
 
         @Autowired
         private MockMvc mockMvc;
+
+        @Autowired
+        private BroadcastProperties properties;
+
+        @Test
+        void readsTheEndedEventsBoardToo() {
+            // 끝난 방송 공지는 종료 이벤트(1053)로 옮겨진다
+            assertThat(properties.forumBoards()).containsExactly("1039", "1018", "1053");
+        }
 
         @Test
         void answersForEachGameWithABroadcastPage() throws Exception {

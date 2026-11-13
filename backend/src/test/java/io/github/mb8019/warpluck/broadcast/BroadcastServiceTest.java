@@ -126,6 +126,24 @@ class BroadcastServiceTest {
         return new BroadcastService(client, properties(enabled, alerts), notifier, clock);
     }
 
+    @Test
+    void keepsNoticesThatTheForumMovedToEndedEvents() {
+        // 방송이 끝나면 넥슨이 공지를 진행 이벤트(1039)에서 종료 이벤트(1053)로 옮긴다 (2026-11-12에 3568646이 그랬다)
+        responder = key -> key.startsWith("forum.test/api/v1/board/1039/threads") ? "{\"threads\":[]}"
+                : key.startsWith("forum.test/api/v1/board/1053/threads") ? Fixtures.text("nexon-board-1039.json")
+                : realResponses(key);
+        BroadcastProperties boards = new BroadcastProperties(true, true, "https://hoyolab.test/", "https://forum.test", List.of("1039", "1053"),
+                "https://yostar.test", CHANNELS, "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5),
+                Duration.ofMinutes(30), Duration.ofSeconds(1));
+        BroadcastService service = new BroadcastService(client, boards, notifier, clock);
+        service.tick();
+
+        assertThat(service.list("bluearchive").broadcasts()).filteredOn(b -> "kr".equals(b.region()))
+                .extracting(Broadcast::id, Broadcast::noticeUrl).containsExactly(
+                        tuple("bluearchive-kr-3568646-2", "https://forum.test/bluearchive/board_view?board=1053&thread=3568646"),
+                        tuple("bluearchive-kr-3568646-1", "https://forum.test/bluearchive/board_view?board=1053&thread=3568646"));
+    }
+
     private long count(String prefix) {
         return requests.stream().filter(key -> key.startsWith(prefix)).count();
     }

@@ -15,7 +15,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param alerts       방송이 시작될 때 디스코드로 알릴지
  * @param hoyolabUrl   HoYoLAB 소식 API 주소
  * @param forumUrl     블루 아카이브 공식 커뮤니티(넥슨 포럼) 주소
- * @param forumBoards  방송 공지를 찾는 게시판 (진행 이벤트, 공지사항)
+ * @param forumBoards  방송 공지를 찾는 게시판 (진행 이벤트, 공지사항, 끝난 공지를 옮겨 두는 종료 이벤트)
  * @param yostarUrl    블루 아카이브 일섭 공식 사이트의 공지 API 주소 (비우면 일섭은 받지 않는다)
  * @param youtubeChannels 출처(genshin, starrail, zzz, wuwa, bluearchive-kr, bluearchive-jp) → 공식 유튜브 채널 (UC…). 방송 라이브를 미리 예약해 둔다.
  *                     명조는 이것이 유일한 출처라 비우면 명조는 받지 않는다

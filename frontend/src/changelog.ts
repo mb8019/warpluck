@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-13',
+    items: [
+      {
+        kind: 'fix',
+        text: '블루 아카이브 특별방송: 방송이 끝나 공식 커뮤니티 공지가 종료 이벤트 게시판으로 옮겨지면 지난 방송이 목록에서 사라지던 문제를 고쳤어요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-12',
     items: [
       {

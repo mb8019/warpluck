@@ -129,17 +129,7 @@ warpluck:
     wuwa-wiki-url: https://wutheringwaves.fandom.com
     # 방송 코드는 이틀쯤만 쓸 수 있는데 두 목록에 늦게 올라올 때가 있어서 바로 넣는다 (여러 곳에서 확인한 것만).
     # 만료 시각(expires-at)은 꼭 넣는다: 지나면 저절로 빠진다. 위키에 같은 코드가 올라오면 위키의 보상·만료 시각을 쓴다. 지난 것은 지워도 된다
-    wuwa-extra:
-      # 3.8 버전 프리뷰 특별 방송 (2026-11-06). 11/8 08:00 PT(한국 시간 11/9 01:00)까지
-      - code: TRAINOFSOULS
-        rewards: ["100 Astrite", "3 Premium Resonance Potion", "2 Advanced Revival Inhaler"]
-        expires-at: "2026-11-08T08:00:00-08:00"
-      - code: BLOOMINGFLOWERS
-        rewards: ["100 Astrite", "40,000 Shell Credit", "3 Premium Enclosure Tank"]
-        expires-at: "2026-11-08T08:00:00-08:00"
-      - code: SCHOOLLIFE
-        rewards: ["100 Astrite", "5 Advanced Sealed Tube", "20 Premium Tuner"]
-        expires-at: "2026-11-08T08:00:00-08:00"
+    wuwa-extra: []
     refresh: 30m
     retry-after: 5m
     timeout: 6s
@@ -209,7 +199,8 @@ warpluck:
     alerts: ${WARPLUCK_BROADCAST_ALERTS_ENABLED:true}
     hoyolab-url: https://bbs-api-os.hoyolab.com
     forum-url: https://forum.nexon.com
-    forum-boards: ["1039", "1018"]
+    # 1053(종료 이벤트)도 본다: 넥슨은 방송이 끝나면 공지를 그쪽으로 옮겨서, 두 곳만 보면 지난 방송이 목록에서 사라진다
+    forum-boards: ["1039", "1018", "1053"]
     # 블루 아카이브 일섭 공식 사이트(bluearchive.jp)의 공지 API: 페스·주년 방송만 고른다
     yostar-url: https://api-web.bluearchive.jp
     # 공식 유튜브에 예약된 방송 라이브 (RSS에서 찾고 시작 시각은 영상 페이지에서 읽는다. 영상마다 몇 시간에 한 번만 연다).
