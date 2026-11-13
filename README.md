@@ -287,6 +287,16 @@ UID만으로는 호요버스가 뽑기 기록을 주지 않아요. 그래서 저
   - 처음 켤 때 이미 공지된 회차와 공지된 지 2주가 지난 회차는 알리지 않아요. 밤(0시~9시)에는 보내지 않고 아침 9시가 지나 처음 확인할 때 보내요. 알린 회차는 DB(`notified_news`)에 적어 둬요.
 - 서버가 `api.steampowered.com`과 `www.youtube.com`으로 나가는 요청을 할 수 있어야 해요. 화면을 끄려면 `WARPLUCK_LIMBUS_ENABLED=false`, 발푸밤 알림만 끄려면 `WARPLUCK_WALPURGIS_ALERTS_ENABLED=false`.
 
+### 림버스 컴퍼니 우편 보상 (점검·사과 보상 광기 등)
+
+- 림버스 컴퍼니는 리딤코드 없이 점검·오류·사과 보상(광기 등)을 게임 안 우편으로 줘요. 서버가 30분마다 프로젝트문 스팀 공지의 **한국어판**(`store.steampowered.com/events/ajaxgetpartnereventspageable/?appid=1973530&l=koreana`, 키 필요 없음, 최근 30개)을 받아 이런 줄을 읽어요.
+  - `[… 사과 보상]`(보상 이름), `- 보상 내역 : 광기 x 1300`, `- 지급 대상 : …`, `- 일시 : 2026년 11/12 (목) 23:00 (KST) 이후`(받을 수 있게 되는 때), `2026년 11/26 (목) 10:00 (KST)까지 게임 내 우편을 통해 …`(마감).
+  - 우편 마감이 적힌 것만 보상으로 봐요. 특정 구매자에게 주는 차액이나 사용한 광기 환불처럼 "보상 내역"과 우편 마감이 없는 안내는 빼요. 한 공지에 보상이 여럿이면 각각 따로 읽어요.
+- **최신 소식** 화면 맨 위(발푸밤 띠 아래)에 **받을 수 있는 우편 보상**(보상, 마감과 D-day, 언제부터, 대상, 한국어 공지 링크)이 보여요. 마감이 지나면 빠져요. `GET /api/limbus/rewards`.
+- **디스코드 알림**: 아래 디스코드 알림의 웹후크로 새 보상을 한 번 알리고(`limbus` 역할), 마감 하루 전(마지막 날이 내일이 되는 날 아침 9시 첫 확인)에 한 번 더 알려요. 예: "@림버스 림버스 컴퍼니 우편 보상이 있어요" + "광기 ×1,300 / 11월 26일(목) 오전 10:00까지 게임 안 우편함에서 받기 (11월 12일(목) 오후 11:00부터) / 대상: …" + 공지 링크.
+  - 처음 켤 때도 아직 받을 수 있는 보상은 알려요(마감이 지난 것은 알리지 않아요). 처음 알릴 때 이미 마감이 내일 안이면 그 알림이 마감 알림을 겸해요. 밤(0시~9시)에는 보내지 않고 아침 9시가 지나 처음 확인할 때 보내요. 알린 보상은 DB(`notified_news`, 출처 `limbus-reward`)에 적어 둬요.
+- 서버가 `store.steampowered.com`으로 나가는 요청을 할 수 있어야 해요. 끄려면 `WARPLUCK_LIMBUS_REWARDS_ENABLED=false`, 디스코드 알림만 끄려면 `WARPLUCK_LIMBUS_REWARD_ALERTS_ENABLED=false`.
+
 ## 일퀘 체크
 
 - 사이드바 아래(휴대폰은 맨 아래) **일퀘 체크**(`#게임/checklist`)에서 게임마다 할 일을 체크해요. 체크는 이 브라우저에만 저장해요(`warpluck.checklist.v1`).
@@ -483,6 +493,7 @@ GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌
 | POST | `/api/games/{game}/import` | multipart `file`, `?fullHistory=` (명조는 아직 없음) |
 | GET | `/api/games/{game}/demo?seed=` | 확률 모델로 만든 가상 기록 분석 |
 | GET | `/api/games/{game}/codes` | 지금 쓸 수 있는 리딤코드 (코드마다 보상, 교환 주소(명조는 없음), 아는 경우 만료 시각) |
+| GET | `/api/limbus/rewards` | 림버스 컴퍼니 게임 내 우편 보상 중 아직 받을 수 있는 것 (보상, 대상, 언제부터, 마감, 한국어 스팀 공지 링크) |
 | GET | `/api/games/starrail/endgame` | 스타레일 고난이도 콘텐츠 기수 일정 (`mode`: `moc` 혼돈의 기억·`pf` 허구 이야기·`as` 종말의 환영·`aa` 이상 중재(버전마다, 다음 버전 날짜를 모르면 `endsAt`이 null), 기수 이름, 시작·끝 시각). 다른 게임은 404 |
 | GET | `/api/bluearchive/codes` | 블루 아카이브 한국 서버 쿠폰 (리딤코드와 같은 모양 + 공지 주소 `noticeUrl`) |
 | GET | `/api/bluearchive/futures` | 블루 아카이브 미래시 (일정·모집 학생, 확정 여부) |

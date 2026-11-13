@@ -397,6 +397,28 @@ export interface GgstNews {
   stale: boolean
 }
 
+/** 림버스 컴퍼니 게임 내 우편 보상 (스팀 공지 한국어판에서 읽은 것, 아직 받을 수 있는 것만) */
+export interface LimbusReward {
+  id: string
+  /** 보상 이름 ("… 사과 보상", 없으면 null) */
+  name: string | null
+  /** "광기 ×1,300" */
+  items: string
+  target: string | null
+  /** 받을 수 있게 되는 때 (없으면 null) */
+  from: string | null
+  /** 우편으로 받을 수 있는 마지막 때 */
+  until: string
+  notice: string
+  url: string
+}
+
+export interface LimbusRewardList {
+  rewards: LimbusReward[]
+  checkedAt: string | null
+  stale: boolean
+}
+
 export interface LimbusNews {
   announcements: LimbusAnnouncement[]
   videos: LimbusVideo[]

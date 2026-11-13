@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { fetchLimbusNews } from '../api'
+import { fetchLimbusNews, fetchLimbusRewards } from '../api'
 import type { Page } from './Navigation'
-import type { LimbusAnnouncementKind, LimbusNews, LimbusSchedule, LimbusScheduleKind, LimbusWalpurgis } from '../types'
+import type { LimbusAnnouncementKind, LimbusNews, LimbusReward, LimbusSchedule, LimbusScheduleKind, LimbusWalpurgis } from '../types'
 
 const KST = 'Asia/Seoul'
 /** 발푸르기스의 밤은 보통 2주쯤 열린다: 시작한 지 이보다 오래되면 지난 회차로 본다 (끝나는 날은 공지 이미지에만 있다) */
@@ -65,6 +65,7 @@ interface Props {
 export function LimbusPanel({ page }: Props) {
   const [data, setData] = useState<LimbusNews | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [rewards, setRewards] = useState<LimbusReward[]>([])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -73,6 +74,15 @@ export function LimbusPanel({ page }: Props) {
       .catch((e: Error) => {
         if (!controller.signal.aborted) setError(e.message)
       })
+    return () => controller.abort()
+  }, [])
+
+  // 우편 보상은 따로 받는다 (못 받으면 그 칸만 없이)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchLimbusRewards(controller.signal)
+      .then((list) => setRewards(list.rewards))
+      .catch(() => undefined)
     return () => controller.abort()
   }, [])
 
@@ -94,12 +104,54 @@ export function LimbusPanel({ page }: Props) {
   return (
     <div className="limbus">
       {status}
-      {page === 'futures' ? <Schedule data={data} now={now} /> : <Latest data={data} now={now} />}
+      {page === 'futures' ? <Schedule data={data} now={now} /> : <Latest data={data} now={now} rewards={rewards} />}
     </div>
   )
 }
 
-function Latest({ data, now }: { data: LimbusNews; now: number }) {
+/** 받을 수 있는 게임 내 우편 보상 (마감이 가까운 것부터, 기한이 지난 것은 화면에서도 뺀다) */
+function Rewards({ rewards, now }: { rewards: LimbusReward[]; now: number }) {
+  const open = rewards.filter((reward) => Date.parse(reward.until) > now)
+  if (open.length === 0) return null
+  return (
+    <section className="card" aria-labelledby="limbus-rewards">
+      <h2 id="limbus-rewards">받을 수 있는 우편 보상</h2>
+      <ul className="limbus-list">
+        {open.map((reward) => {
+          const days = daysUntil(todayKey(Date.parse(reward.until)), now)
+          const later = reward.from && Date.parse(reward.from) > now
+          return (
+            <li key={reward.id} className="limbus-item">
+              <p className="limbus-meta">
+                <span className="limbus-tag walpurgis">우편</span>
+                <span>
+                  {untilLabel(reward.until)}
+                  {dayWord(days) && ` · ${dayWord(days)} 마감`}
+                </span>
+              </p>
+              <p className="limbus-title">
+                <b>{reward.items}</b>
+                {reward.name && ` · ${reward.name}`}
+              </p>
+              {later && <p className="limbus-reward-note">{untilLabel(reward.from!).replace(/까지$/, '')}부터 받을 수 있어요.</p>}
+              {reward.target && <p className="limbus-reward-note">대상: {reward.target}</p>}
+              {safe(reward.url) && (
+                <p className="limbus-reward-note">
+                  <a href={safe(reward.url)!} target="_blank" rel="noreferrer">
+                    공지 보기
+                  </a>
+                </p>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="hint">게임 안 우편함에서 받아요. 프로젝트문이 스팀에 올린 공지(한국어)에서 보상과 기한을 읽어 오고, 새 보상과 마감 전날은 디스코드로도 알려요.</p>
+    </section>
+  )
+}
+
+function Latest({ data, now, rewards }: { data: LimbusNews; now: number; rewards: LimbusReward[] }) {
   const walpurgis = data.walpurgis
   const upcoming = walpurgis?.startDate ? daysUntil(walpurgis.startDate, now) >= 0 : false
   return (
@@ -112,6 +164,8 @@ function Latest({ data, now }: { data: LimbusNews; now: number }) {
           </span>
         </a>
       )}
+
+      <Rewards rewards={rewards} now={now} />
 
       <section className="card" aria-labelledby="limbus-notices">
         <div className="card-head">

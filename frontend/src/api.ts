@@ -11,6 +11,7 @@ import type {
   GeneratedComment,
   JobView,
   LimbusNews,
+  LimbusRewardList,
   LuckSummary,
   PlayerView,
   RecruitmentLuck,
@@ -103,6 +104,9 @@ export const fetchGgstNews = (signal?: AbortSignal) => request<GgstNews>('/api/g
 
 /** 림버스 컴퍼니 소식 (서버가 30분마다 받아 둔 것) */
 export const fetchLimbusNews = (signal?: AbortSignal) => request<LimbusNews>('/api/limbus/news', { signal })
+
+/** 림버스 컴퍼니 게임 내 우편 보상 (서버가 30분마다 스팀 공지에서 읽어 둔 것) */
+export const fetchLimbusRewards = (signal?: AbortSignal) => request<LimbusRewardList>('/api/limbus/rewards', { signal })
 
 /** 길티기어 닉네임 검색 (puddle.farm 자료) */
 export const searchGgst = (name: string, signal?: AbortSignal) =>

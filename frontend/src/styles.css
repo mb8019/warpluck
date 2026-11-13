@@ -3156,6 +3156,18 @@ a.limbus-title:hover {
   overflow-wrap: anywhere;
 }
 
+.limbus-reward-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.limbus-reward-note a {
+  color: inherit;
+  font-weight: 700;
+}
+
 .limbus-subhead {
   margin: 12px 0 0;
   font-size: 0.95rem;

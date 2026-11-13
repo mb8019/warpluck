@@ -191,6 +191,16 @@ warpluck:
     refresh: 30m
     check-every: 5m
     timeout: 10s
+  # 림버스 컴퍼니 우편 보상: 스팀 공지 한국어판의 "보상 내역"과 "…까지 게임 내 우편"을 30분마다 읽는다.
+  # 새 보상과 마감 하루 전을 디스코드(notify의 웹후크, limbus 역할)로 알린다
+  limbus-rewards:
+    enabled: ${WARPLUCK_LIMBUS_REWARDS_ENABLED:true}
+    alerts: ${WARPLUCK_LIMBUS_REWARD_ALERTS_ENABLED:true}
+    steam-events-url: https://store.steampowered.com/events/ajaxgetpartnereventspageable/
+    app-id: 1973530
+    events: 30
+    refresh: 30m
+    check-every: 5m
   # 게임별 특별방송: 원신·스타레일·젠레스는 HoYoLAB 공식 소식(한국어), 블루 아카이브 한섭은 공식 커뮤니티 방송 공지,
   # 일섭은 공식 사이트 공지의 페스·주년 방송만 30분마다 읽는다.
   # 방송이 시작되면 디스코드(notify의 웹후크)로 그 게임 역할(notify.discord-roles)을 불러 한 번 알린다 (시작하고 alert-window 안에만)

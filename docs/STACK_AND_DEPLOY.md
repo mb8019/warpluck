@@ -114,6 +114,8 @@
 | `WARPLUCK_YOUTUBE_API_KEY` | (비어 있음) | YouTube Data API v3 키 (무료, 비밀값). 넣으면 영상 목록을 공식 API로 받고, 없거나 실패하면 RSS로 받아요. RSS는 몇 시간씩 404를 주기도 해서 권장해요 (README 참고) |
 | `WARPLUCK_LIMBUS_ENABLED` | `true` | 림버스 컴퍼니 소식 화면(스팀 공지·공식 유튜브를 30분마다 받아 둠) |
 | `WARPLUCK_WALPURGIS_ALERTS_ENABLED` | `true` | 새 발푸르기스의 밤 공지를 같은 웹후크로 한 번 알릴지 |
+| `WARPLUCK_LIMBUS_REWARDS_ENABLED` | `true` | 림버스 컴퍼니 게임 내 우편 보상(스팀 공지 한국어판을 30분마다 읽음, `store.steampowered.com`에 나갈 수 있어야 해요) |
+| `WARPLUCK_LIMBUS_REWARD_ALERTS_ENABLED` | `true` | 새 우편 보상과 마감 하루 전을 같은 웹후크로 알릴지 (웹후크가 있어야 켜짐) |
 | `WARPLUCK_BROADCASTS_ENABLED` | `true` | 게임별 특별방송 화면(HoYoLAB 공식 소식·블아 한섭 공식 커뮤니티·일섭 공식 사이트 페스 방송과 각 게임 공식 유튜브에 예약된 방송 라이브를 30분마다 받아 둠) |
 | `WARPLUCK_BROADCAST_ALERTS_ENABLED` | `true` | 특별방송이 시작되면 같은 웹후크로 그 게임 역할을 불러 한 번 알릴지 |
 | `WARPLUCK_GGST_NEWS_ENABLED` | `true` | 길티기어 새소식 화면(아크 시스템 웍스 스팀 공식 공지를 30분마다 받아 둠) |
