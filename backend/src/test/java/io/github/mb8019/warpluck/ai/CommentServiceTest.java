@@ -67,9 +67,12 @@ class CommentServiceTest {
 
         String text = new TemplateCommentGenerator().text(summary);
 
-        assertThat(text).contains("상위 7.1%", "4번 중 3번", "캐릭터 이벤트 워프는 다음 5성이 픽업 확정");
+        assertThat(text).contains("상위 7.1%", "4번 중 3번", "캐릭터 이벤트 워프는 다음 5성이 픽업 확정이에요.");
 
+        // 운이 나빠도 사실만 말한다 (위로하는 말을 덧붙이지 않는다)
         LuckSummary zzz = new LuckSummary("젠레스 존 제로", "신호 탐색", "S급", 80.0, List.of());
-        assertThat(new TemplateCommentGenerator().text(zzz)).contains("다음 신호 탐색은");
+        assertThat(new TemplateCommentGenerator().text(zzz)).isEqualTo("종합 상위 80.0%로 평균보다 운이 나쁜 편이에요.");
+        assertThat(new TemplateCommentGenerator().text(new LuckSummary("원신", "기원", "5성", null, List.of())))
+                .isEqualTo("아직 운을 계산할 5성 기록이 없어요.");
     }
 }

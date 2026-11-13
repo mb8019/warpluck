@@ -123,7 +123,7 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
       {mode === 'demo' ? (
         <div className="tab-body">
           <p>
-            게임이 없어도 괜찮아요. 확률 모델대로 만든 가상의 {game.label} 기록으로 분석 결과를 미리 볼 수 있어요.
+            확률 모델로 만든 가상의 {game.label} 기록으로 분석 결과를 미리 볼 수 있어요.
             누를 때마다 다른 운이 나와요.
           </p>
           <button type="button" className="primary" disabled={busy} onClick={onDemo}>

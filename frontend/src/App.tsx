@@ -524,83 +524,80 @@ export default function App() {
           {extra === null && page === 'records' && (
             <div className="intro">
               <h1>가챠 기록</h1>
-              <p className="lead">배너별 최고 등급과 그 아래 등급을 게임 안 기록처럼 최신순으로 보여줘요.</p>
+              <p className="lead">배너마다 최고 등급과 그 아래 등급을 최신순으로 보여 줘요.</p>
             </div>
           )}
           {extra === null && page === 'codes' && (
             <div className="intro">
               <h1>리딤코드</h1>
-              <p className="lead">지금 쓸 수 있는 코드만 모았어요. 새 코드는 자동으로 들어오고, 만료된 코드는 목록에서 빠져요.</p>
+              <p className="lead">지금 쓸 수 있는 코드예요. 만료된 코드는 알아서 빠져요.</p>
             </div>
           )}
 
           {blueArchive && page === 'luck' && (
             <div className="intro">
               <h1>모집 운 분석</h1>
-              <p className="lead">
-                픽업 학생이 나온 모집 스택을 적으면, 같은 만큼 모집한 선생님들 사이에서 내 운이 상위 몇 %인지 계산해요. 한국 서버 11월
-                10일 모집 개편(모집 스택) 기준이에요.
-              </p>
+              <p className="lead">모집 스택으로 내 모집 운을 계산해요. 한국 서버 11월 10일 모집 개편 기준이에요.</p>
             </div>
           )}
           {blueArchive && page === 'futures' && (
             <div className="intro">
               <h1>미래시</h1>
-              <p className="lead">한국 서버에 앞으로 열릴 모집과 이벤트를 날짜순으로 모았어요.</p>
+              <p className="lead">한국 서버에 열릴 모집과 이벤트 일정이에요.</p>
             </div>
           )}
           {blueArchive && page === 'codes' && (
             <div className="intro">
               <h1>쿠폰</h1>
-              <p className="lead">공식 공지에 올라온 쿠폰 중 지금 쓸 수 있는 것만 모았어요. 새 쿠폰은 자동으로 들어오고, 기한이 지나면 빠져요.</p>
+              <p className="lead">공식 공지에 올라온 쿠폰 중 아직 쓸 수 있는 것들이에요. 기한이 지나면 빠져요.</p>
             </div>
           )}
           {updates && (
             <div className="intro">
               <h1>업데이트 기록</h1>
-              <p className="lead">워프럭에 그동안 무엇이 바뀌었는지 날짜별로 모았어요.</p>
+              <p className="lead">그동안 바뀐 것들이에요. 최근 것이 위에 있어요.</p>
             </div>
           )}
           {checklist && (
             <div className="intro">
               <h1>일퀘 체크</h1>
-              <p className="lead">게임마다 오늘 할 일, 이번 주 할 일, 고난이도 콘텐츠를 체크해요. 초기화 시각이 되면 저절로 비워져요.</p>
+              <p className="lead">게임별 일일·주간·고난이도 콘텐츠 체크리스트예요. 초기화 시각이 지나면 비워져요.</p>
             </div>
           )}
           {privacy && (
             <div className="intro">
               <h1>개인정보·안내</h1>
-              <p className="lead">워프럭이 무엇을 저장하는지, 어떻게 지우는지 모았어요.</p>
+              <p className="lead">무엇을 저장하고 어떻게 지우는지 적어 뒀어요.</p>
             </div>
           )}
           {broadcasts && (
             <div className="intro">
               <h1>특별방송</h1>
-              <p className="lead">버전 특별방송 일정을 공식 공지에서 모았어요. 방송이 시작되면 디스코드로도 알려 드려요.</p>
+              <p className="lead">버전 특별방송 일정이에요. 방송이 시작되면 디스코드로도 알려요.</p>
             </div>
           )}
           {extra === 'ggst' && page === 'news' && (
             <div className="intro">
               <h1>새소식</h1>
-              <p className="lead">길티기어 -Strive- 공식 공지(패치, 새 캐릭터, 이벤트, 점검)를 모았어요. 새 공지가 올라오면 저절로 들어와요.</p>
+              <p className="lead">아크 시스템 웍스가 스팀에 올린 공식 공지예요. 패치, 새 캐릭터, 이벤트, 점검 소식이 올라와요.</p>
             </div>
           )}
           {extra === 'ggst' && page === 'luck' && (
             <div className="intro">
               <h1>전적 검색</h1>
-              <p className="lead">닉네임으로 찾으면 캐릭터별 랭크, 최근 승률과 상성, 최근 경기를 한 화면에 모아 보여 줘요.</p>
+              <p className="lead">닉네임으로 찾아서 캐릭터별 랭크, 최근 승률과 상성, 최근 경기를 봐요.</p>
             </div>
           )}
           {extra === 'limbus' && page === 'luck' && (
             <div className="intro">
               <h1>최신 소식</h1>
-              <p className="lead">림버스 컴퍼니 공식 공지와 공식 유튜브의 새 영상을 모았어요.</p>
+              <p className="lead">림버스 컴퍼니 공식 공지와 공식 유튜브 새 영상이에요.</p>
             </div>
           )}
           {extra === 'limbus' && page === 'futures' && (
             <div className="intro">
               <h1>발푸밤·일정</h1>
-              <p className="lead">발푸르기스의 밤 소식과 다가오는 신규 인격·E.G.O, 업데이트 날짜를 모았어요.</p>
+              <p className="lead">발푸르기스의 밤 소식, 다가오는 신규 인격·E.G.O와 업데이트 날짜예요.</p>
             </div>
           )}
 
@@ -826,7 +823,7 @@ export default function App() {
             </p>
             {!privacy && (
               <p className="footer-privacy">
-                비공식 팬 사이트예요. 저장하는 정보와 지우는 방법은 <a href={pageHash(shown, 'privacy')}>개인정보·안내</a>에 있어요.
+                {general && '비공식 팬 사이트예요. '}저장하는 정보와 지우는 방법은 <a href={pageHash(shown, 'privacy')}>개인정보·안내</a>에 있어요.
               </p>
             )}
           </footer>

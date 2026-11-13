@@ -268,7 +268,7 @@ pre {
   gap: 22px;
   padding: 22px 20px 18px;
   background: var(--bg);
-  border-right: 3px double var(--rule);
+  border-right: 1px solid var(--rule);
 }
 
 /* 블록으로 둔다: 가운데 정렬(margin auto)한 .page가 flex 항목이면 내용 폭에 맞춰져서 좁은 화면에서 넘친다 */
@@ -741,10 +741,6 @@ pre {
   text-decoration-thickness: 1px;
 }
 
-.cross-link::after {
-  content: ' →' / '';
-}
-
 .cross-link:hover {
   text-decoration-thickness: 2px;
 }
@@ -931,20 +927,21 @@ button.primary {
   padding: 10px 22px;
   background: var(--text);
   color: var(--bg);
-  box-shadow: 4px 4px 0 var(--accent);
   font: inherit;
-  font-weight: 800;
+  font-weight: 700;
   cursor: pointer;
 }
 
-button.primary:hover:not(:disabled) {
-  box-shadow: 2px 2px 0 var(--accent);
-  transform: translate(2px, 2px);
+/* 터치 화면에서는 누른 뒤에도 hover가 남아서 마우스일 때만 */
+@media (hover: hover) {
+  button.primary:hover:not(:disabled) {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
 }
 
 button.primary:active:not(:disabled) {
-  box-shadow: none;
-  transform: translate(4px, 4px);
+  transform: translateY(1px);
 }
 
 button.primary:disabled {
@@ -1183,11 +1180,9 @@ button.danger {
 }
 
 .summary-head .badge {
-  padding: 1px 10px;
-  border: 2px solid currentColor;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
   border-radius: var(--radius);
-  letter-spacing: 0.06em;
-  transform: rotate(-3deg);
 }
 
 .great {
@@ -1306,22 +1301,16 @@ button.danger {
 .banner-index a {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
   gap: 8px;
   padding: 7px 0;
+  border-bottom: 1px solid var(--border);
   color: var(--text);
   text-decoration: none;
   font-weight: 600;
 }
 
-.banner-index a::after {
-  content: '';
-  order: 1;
-  flex: 1 1 24px;
-  border-bottom: 2px dotted var(--faint);
-}
-
 .banner-index a b {
-  order: 2;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1937,7 +1926,7 @@ button.more {
     gap: 4px 20px;
     padding: 10px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
     border-right: 0;
-    border-bottom: 3px double var(--rule);
+    border-bottom: 1px solid var(--rule);
   }
 
   .brand {
