@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchEndgame, fetchFutures } from '../api'
+import { fetchEndgame, fetchFutures, fetchLimbusRewards } from '../api'
 import {
   CHECKLIST_GAMES,
   CHECKLIST_NAMES,
   GAME_DEFS,
   MAX_CHECKLIST_ITEMS,
   MAX_CHECKLIST_LABEL,
+  currentMail,
   currentSeasons,
   cycle,
   dateOf,
@@ -24,7 +25,7 @@ import {
   type SectionDef,
   type SeasonItem,
 } from '../checklist'
-import type { EndgameSeason, FutureSchedule } from '../types'
+import type { EndgameSeason, FutureSchedule, LimbusReward } from '../types'
 
 /** 초기화를 화면에 바로 반영하는 간격 */
 const TICK_MS = 30 * 1000
@@ -87,12 +88,37 @@ function useEndgame(): EndgameSeason[] | null {
   return seasons
 }
 
+/** 림버스 컴퍼니 게임 내 우편 보상 (받지 못하면 null: 우편 보상 항목 없이) */
+function useLimbusMail(): LimbusReward[] | null {
+  const [rewards, setRewards] = useState<LimbusReward[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    const load = () =>
+      fetchLimbusRewards()
+        .then((next) => {
+          if (alive) setRewards(next.rewards)
+        })
+        .catch(() => undefined)
+    void load()
+    const timer = window.setInterval(() => void load(), 30 * 60 * 1000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
+  return rewards
+}
+
+/** 요일 이름 (weekly의 weekday: 0 월요일 … 6 일요일) */
+const WEEKDAY = ['월', '화', '수', '목', '금', '토', '일']
+
 /** 일퀘 체크리스트: 게임마다 일일·주간·고난이도 콘텐츠(블아는 시즌) 할 일. 이 브라우저에만 저장한다 */
 export function ChecklistPanel() {
   const [state, setState] = useState<ChecklistState>(loadChecklist)
   const [now, setNow] = useState(() => Date.now())
   const schedule = useSchedule()
   const endgame = useEndgame()
+  const limbusRewards = useLimbusMail()
 
   useEffect(() => saveChecklist(state), [state])
   useEffect(() => {
@@ -110,6 +136,7 @@ export function ChecklistPanel() {
     }))
 
   const seasons = useMemo(() => currentSeasons(schedule, now), [schedule, now])
+  const mail = useMemo(() => currentMail(limbusRewards, now), [limbusRewards, now])
 
   return (
     <div className="checklist">
@@ -123,7 +150,7 @@ export function ChecklistPanel() {
             </label>
           ))}
         </div>
-        <p className="hint">체크는 이 브라우저에만 저장돼요. 초기화 시각이 되면 저절로 비워져요 (호요버스 게임·명조는 오전 5시, 블루 아카이브는 오전 4시).</p>
+        <p className="hint">체크는 이 브라우저에만 저장돼요. 초기화 시각이 되면 저절로 비워져요 (호요버스 게임·명조는 오전 5시, 블루 아카이브는 오전 4시, 림버스 컴퍼니는 오전 6시).</p>
       </section>
       {state.visible.length === 0 && <p className="card muted">위에서 볼 게임을 골라 주세요.</p>}
       {state.visible.map((game) => (
@@ -132,7 +159,7 @@ export function ChecklistPanel() {
           game={game}
           state={state.games[game]}
           now={now}
-          seasons={game === 'bluearchive' ? seasons : []}
+          seasons={game === 'bluearchive' ? seasons : game === 'limbus' ? mail : []}
           endgame={game === 'starrail' ? endgame : null}
           onChange={(change) => updateGame(game, change)}
         />
@@ -166,11 +193,12 @@ function GameCard({ game, state, now, seasons, endgame, onChange }: CardProps) {
       return { ...current, checks: next }
     })
 
-  // 시즌 항목: 끝난 시즌의 체크는 지운다 (시즌마다 새 항목이라 쌓이지 않게)
+  // 기간 한정 항목(시즌·우편 보상): 끝난 항목의 체크는 지운다 (항목마다 새 id라 쌓이지 않게)
+  const prefix = def.extra?.prefix
   const toggleSeason = (id: string) =>
     onChange((current) => {
       const next = Object.fromEntries(
-        Object.entries(current.checks).filter(([other]) => !other.startsWith('ba.season.') || seasons.some((season) => season.id === other)),
+        Object.entries(current.checks).filter(([other]) => !prefix || !other.startsWith(prefix) || seasons.some((season) => season.id === other)),
       )
       if (next[id] === id) delete next[id]
       else next[id] = id
@@ -225,14 +253,14 @@ function GameCard({ game, state, now, seasons, endgame, onChange }: CardProps) {
           }
         />
       ))}
-      {def.seasons && (
+      {def.extra && (
         <div className="checklist-section">
           <h3 className="checklist-section-head">
-            <span>시즌</span>
-            <span className="muted">총력전·대결전 기간에만</span>
+            <span>{def.extra.title}</span>
+            <span className="muted">{def.extra.note}</span>
           </h3>
           {seasons.length === 0 ? (
-            <p className="muted checklist-empty">지금 열린 총력전·대결전이 없어요.</p>
+            <p className="muted checklist-empty">{def.extra.empty}</p>
           ) : (
             <ul className="checklist-items">
               {seasons.map((season) => (
@@ -296,7 +324,9 @@ function ChecklistSection({ game, section, now, resetHour, endgame, editing, cus
       ? '2주마다'
       : section.period.kind === 'semimonthly'
         ? `매달 ${section.period.days.join('·')}일`
-        : null
+        : section.period.kind === 'weekly' && section.period.weekday
+          ? `매주 ${WEEKDAY[section.period.weekday] ?? '월'}요일`
+          : null
   const full = section.items.length >= MAX_CHECKLIST_ITEMS
 
   const add = () => {

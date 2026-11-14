@@ -1,14 +1,17 @@
-import type { EndgameSeason, FutureSchedule } from './types'
+import type { EndgameSeason, FutureSchedule, LimbusReward } from './types'
 
 /**
  * 일퀘 체크리스트 (#게임/checklist). 게임마다 일일·주간·고난이도 콘텐츠 할 일을 체크하고, 초기화 시각이 되면 저절로 비워진다.
  * 체크는 이 브라우저에만 저장한다 (서버에 보내지 않는다). 초기화는 모두 한국 시간 기준:
- * 호요버스 게임·명조는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)는 04:00
+ * 호요버스 게임·명조는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)는 04:00, 림버스 컴퍼니는 06:00
  */
 
-export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive'
+export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive' | 'limbus'
 
-export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive']
+export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus']
+
+/** 보는 게임을 고르는 칸이 생기기 전부터 있던 게임. 저장값에 없는 새 게임은 처음 열 때 보이게 더한다 */
+const FIRST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive']
 
 export const CHECKLIST_NAMES: Record<ChecklistGame, string> = {
   genshin: '원신',
@@ -16,17 +19,18 @@ export const CHECKLIST_NAMES: Record<ChecklistGame, string> = {
   zzz: '젠레스 존 제로',
   wuwa: '명조',
   bluearchive: '블루 아카이브',
+  limbus: '림버스 컴퍼니',
 }
 
 /**
  * 초기화 주기.
- * - daily: 매일, weekly: 매주 월요일
+ * - daily: 매일, weekly: 매주 월요일 (weekday를 주면 그 요일: 0 월요일 … 3 목요일 … 6 일요일)
  * - biweekly: 2주마다 (anchor 날짜의 초기화 시각부터 14일씩. 화면에서 다음 초기화 날짜를 바꿀 수 있다)
  * - semimonthly: 매달 정한 날 (원신: 1일 환상극장, 16일 나선 비경)
  */
 export type Period =
   | { kind: 'daily' }
-  | { kind: 'weekly' }
+  | { kind: 'weekly'; weekday?: number }
   | { kind: 'biweekly'; anchor: string }
   | { kind: 'semimonthly'; days: number[] }
 
@@ -49,8 +53,21 @@ export interface GameDef {
   /** 하루가 바뀌는 시각 (한국 시간, 시) */
   resetHour: number
   sections: SectionDef[]
-  /** 블루 아카이브: 미래시의 총력전·대결전 기간에 시즌 항목을 더한다 */
-  seasons?: boolean
+  /**
+   * 서버에서 받는 기간 한정 항목 구역. 항목마다 새 id라 기간이 끝나면 항목째 사라진다.
+   * 블루 아카이브는 미래시의 총력전·대결전(시즌), 림버스 컴퍼니는 받을 수 있는 게임 내 우편 보상
+   */
+  extra?: ExtraSection
+}
+
+export interface ExtraSection {
+  title: string
+  /** 머리글 오른쪽 안내 */
+  note: string
+  /** 항목이 없을 때 */
+  empty: string
+  /** 항목 id 앞부분 (끝난 항목의 체크를 지울 때 쓴다) */
+  prefix: string
 }
 
 const item = (id: string, label: string): ChecklistItem => ({ id, label })
@@ -124,7 +141,7 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
   bluearchive: {
     game: 'bluearchive',
     resetHour: 4,
-    seasons: true,
+    extra: { title: '시즌', note: '총력전·대결전 기간에만', empty: '지금 열린 총력전·대결전이 없어요.', prefix: 'ba.season.' },
     sections: [
       {
         id: 'daily',
@@ -136,6 +153,30 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
           item('ba.arena', '전술 대항전'),
           item('ba.tasks', '일일 과제 보상'),
         ],
+      },
+    ],
+  },
+  /**
+   * 림버스 컴퍼니: 하루는 오전 6시(한국 시간)에 바뀌고, 주간 미션·거울 던전 주간 보너스는 목요일 오전 6시에 바뀐다
+   * (목요일 오전 10시 정기 점검보다 먼저). 끈 채광 보너스는 하루 3번.
+   * 게임 내 우편 보상(점검·사과 보상 광기)은 서버가 스팀 공지에서 읽은 것을 받을 수 있는 동안 항목으로 보여 준다
+   */
+  limbus: {
+    game: 'limbus',
+    resetHour: 6,
+    extra: { title: '우편 보상', note: '받을 수 있는 동안만', empty: '지금 받을 수 있는 우편 보상이 없어요.', prefix: 'limbus.mail.' },
+    sections: [
+      {
+        id: 'daily',
+        title: '일일',
+        period: { kind: 'daily' },
+        items: [item('limbus.daily', '일일 미션'), item('limbus.thread', '끈 채광 보너스 3번'), item('limbus.module', '남은 엔케팔린 모듈로 바꾸기')],
+      },
+      {
+        id: 'weekly',
+        title: '주간',
+        period: { kind: 'weekly', weekday: 3 },
+        items: [item('limbus.weekly', '주간 미션'), item('limbus.mirror', '거울 던전 주간 보너스 3번')],
       },
     ],
   },
@@ -171,8 +212,11 @@ export function cycle(period: Period, now: number, resetHour: number): { key: st
     case 'daily':
       return { key: `d${day}`, next: dayStart(day + 1, resetHour) }
     case 'weekly': {
-      const week = Math.floor((day - MONDAY) / 7)
-      return { key: `w${week}`, next: dayStart(MONDAY + (week + 1) * 7, resetHour) }
+      const weekday = Number.isInteger(period.weekday) && period.weekday! >= 0 && period.weekday! <= 6 ? period.weekday! : 0
+      const first = MONDAY + weekday
+      const week = Math.floor((day - first) / 7)
+      // 월요일 주기는 예전 열쇠 모양 그대로 (체크가 비워지지 않게)
+      return { key: weekday === 0 ? `w${week}` : `w${first + week * 7}`, next: dayStart(first + (week + 1) * 7, resetHour) }
     }
     case 'biweekly': {
       const anchor = dayOf(period.anchor)
@@ -262,6 +306,15 @@ export interface SeasonItem {
 
 const RAID_NAME: Record<string, string> = { total_assault: '총력전', elimination: '대결전' }
 
+/** 림버스 컴퍼니 우편 보상 항목: 아직 받을 수 있는 것 (마감이 가까운 것부터) */
+export function currentMail(rewards: LimbusReward[] | null, now: number): SeasonItem[] {
+  if (!rewards) return []
+  return rewards
+    .filter((reward) => Date.parse(reward.until) > now)
+    .map((reward) => ({ id: `limbus.mail.${reward.id}`, label: reward.name ? `${reward.items} · ${reward.name}` : reward.items, until: reward.until }))
+    .slice(0, 5)
+}
+
 export function currentSeasons(schedule: FutureSchedule | null, now: number): SeasonItem[] {
   if (!schedule) return []
   return schedule.contents
@@ -314,7 +367,11 @@ export function loadChecklist(): ChecklistState {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as { visible?: unknown; games?: unknown } | null
     if (!raw || typeof raw !== 'object') return emptyChecklist()
-    const visible = Array.isArray(raw.visible) ? CHECKLIST_GAMES.filter((game) => (raw.visible as unknown[]).includes(game)) : [...CHECKLIST_GAMES]
+    // 저장할 때 알던 게임(known, 없으면 처음 다섯 게임)에 없던 새 게임은 보이게 더한다. 감춘 게임은 그대로 감춘다
+    const known = Array.isArray((raw as { known?: unknown }).known) ? CHECKLIST_GAMES.filter((game) => ((raw as { known: unknown[] }).known).includes(game)) : FIRST_GAMES
+    const visible = Array.isArray(raw.visible)
+      ? CHECKLIST_GAMES.filter((game) => (raw.visible as unknown[]).includes(game) || !known.includes(game))
+      : [...CHECKLIST_GAMES]
     const games: ChecklistState['games'] = {}
     if (raw.games && typeof raw.games === 'object') {
       for (const [game, value] of Object.entries(raw.games as Record<string, unknown>)) {
@@ -344,7 +401,7 @@ export function loadChecklist(): ChecklistState {
 
 export function saveChecklist(state: ChecklistState) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, known: CHECKLIST_GAMES }))
   } catch {
     // 저장소를 쓸 수 없는 브라우저면 이번 화면에서만 기억한다
   }

@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-14',
+    items: [
+      {
+        kind: 'new',
+        text: '일퀘 체크에 림버스 컴퍼니를 더했어요. 일일 미션·끈 채광 보너스·엔케팔린 모듈(매일 오전 6시), 주간 미션·거울 던전 주간 보너스(매주 목요일 오전 6시)와, 지금 받을 수 있는 우편 보상을 체크할 수 있어요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-13',
     items: [
       {
