@@ -88,7 +88,9 @@ export const fetchDemo = (game: GameSlug) =>
 export const fetchComment = (summary: LuckSummary) => request<GeneratedComment>('/api/comment', json(summary))
 
 export const fetchCodes = (game: SiteGame) =>
-  request<RedeemCodes>(game === 'bluearchive' ? '/api/bluearchive/codes' : `/api/games/${game}/codes`)
+  request<RedeemCodes>(
+    game === 'bluearchive' ? '/api/bluearchive/codes' : game === 'eternalreturn' ? '/api/eternalreturn/codes' : `/api/games/${game}/codes`,
+  )
 
 export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures')
 

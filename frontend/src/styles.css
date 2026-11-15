@@ -78,6 +78,13 @@
   --on-accent: #2a1404;
 }
 
+/* 이터널 리턴: 루미아 섬 밤하늘 같은 보라. 스타레일(옅은 청보라)보다 붉은 쪽이라 구분된다 */
+:root[data-game='eternalreturn'] {
+  --accent: #b39cff;
+  --accent-strong: #9c80ff;
+  --on-accent: #160b33;
+}
+
 /* 밝은 화면: html[data-theme]은 index.html·theme.ts가 OS 설정이나 오른쪽 위 버튼으로 정한다 */
 :root[data-theme='light'] {
   --bg: #f3efe5;
@@ -138,6 +145,12 @@
 :root[data-theme='light'][data-game='limbus'] {
   --accent: #9a4a00;
   --accent-strong: #823e00;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='light'][data-game='eternalreturn'] {
+  --accent: #5b3fc4;
+  --accent-strong: #4a31a6;
   --on-accent: #ffffff;
 }
 

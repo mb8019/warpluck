@@ -41,6 +41,8 @@ final class YoutubeBroadcasts {
                     Pattern.compile("하이라이트|다시\\s*보기|요약|PV|예고"), "특별 방송"),
             "wuwa", new Rule(Pattern.compile("명조.*?(\\d{1,2}\\.\\d{1,2})\\s*버전\\s*(?:프리뷰\\s*)?특별\\s*방송"),
                     Pattern.compile("카운트다운|하이라이트|다시\\s*보기|요약|PV|예고"), "프리뷰 특별 방송"),
+            "eternalreturn", new Rule(Pattern.compile("개발팀과의\\s*만남|쇼케이스|업데이트\\s*(?:프리뷰|방송)|특별\\s*방송"),
+                    Pattern.compile("하이라이트|다시\\s*보기|요약|PV|예고|쇼츠|#shorts", Pattern.CASE_INSENSITIVE), null),
             "bluearchive-kr", new Rule(Pattern.compile("블루\\s*아카이브.*생방송"),
                     Pattern.compile("하이라이트|다시\\s*보기|요약|PV|예고|모음|쇼츠"), null),
             "bluearchive-jp", new Rule(Pattern.compile("夏のブルアカらいぶ"

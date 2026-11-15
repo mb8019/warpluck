@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-15',
+    items: [
+      {
+        kind: 'new',
+        text: '이터널 리턴을 더했어요. 님블뉴런 공식 공지에 올라온 쿠폰(유효 기간·리워드)을 모아 보여 주고, 새 쿠폰과 마감 전날은 디스코드로 알려요. 개발팀과의 만남 같은 특별방송 일정도 볼 수 있어요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-14',
     items: [
       {

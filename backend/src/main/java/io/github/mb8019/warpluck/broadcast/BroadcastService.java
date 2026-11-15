@@ -28,6 +28,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import io.github.mb8019.warpluck.eternalreturn.EternalReturnNotices;
 import io.github.mb8019.warpluck.notify.BroadcastNotifier;
 import io.github.mb8019.warpluck.notify.YoutubeFeed;
 import tools.jackson.core.JacksonException;
@@ -51,9 +52,11 @@ public class BroadcastService implements SchedulingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(BroadcastService.class);
     /** 특별방송 화면이 있는 게임 */
-    public static final List<String> GAMES = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive");
+    public static final List<String> GAMES = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn");
     /** HoYoLAB 게임 번호 */
     private static final Map<String, Integer> GIDS = Map.of("genshin", 2, "starrail", 6, "zzz", 8);
+    /** 이터널 리턴 스팀 앱 번호 (공지 주소에 쓴다) */
+    private static final int ETERNAL_RETURN_APP = 1049590;
     /** 블루 아카이브 공지는 이 기간 안에 올라온 것만 읽는다 */
     private static final Duration FORUM_LOOKBACK = Duration.ofDays(90);
     /** 방송이 이만큼 안으로 다가오면 retryAfter 간격으로 다시 받는다 (연기 공지를 놓치지 않게) */
@@ -64,6 +67,7 @@ public class BroadcastService implements SchedulingConfigurer {
     private static final String BA_KR = "bluearchive-kr";
     private static final String BA_JP = "bluearchive-jp";
     private static final String WUWA = "wuwa";
+    private static final String ETERNAL_RETURN = EternalReturnBroadcasts.GAME;
 
     /**
      * 받아 둔 것. 통째로 바꿔 끼운다. 열쇠(출처)는 genshin, starrail, zzz, bluearchive-kr, bluearchive-jp
@@ -175,6 +179,9 @@ public class BroadcastService implements SchedulingConfigurer {
         if (base(properties.yostarUrl()) != null) {
             out.add(BA_JP);
         }
+        if (eternalReturnUrl() != null || channel(ETERNAL_RETURN) != null) {
+            out.add(ETERNAL_RETURN);
+        }
         return out;
     }
 
@@ -217,6 +224,7 @@ public class BroadcastService implements SchedulingConfigurer {
                 case BA_JP -> yostar();
                 // 명조는 공식 공지에 일정이 없어서 유튜브만 본다
                 case WUWA -> Optional.of(List.<Broadcast>of());
+                case ETERNAL_RETURN -> eternalReturn();
                 default -> GIDS.containsKey(source) ? hoyolab(source) : Optional.empty();
             };
             if (got.isPresent() && channel(source) != null) {
@@ -611,6 +619,27 @@ public class BroadcastService implements SchedulingConfigurer {
         JsonNode body = get(URI.create(base + "/api/news/list?typeId=0&pageNum=50&pageIndex=1"), false);
         List<Broadcast> parsed = YostarBroadcasts.parse(body);
         return parsed == null ? Optional.empty() : Optional.of(parsed);
+    }
+
+    // ---- 이터널 리턴 (스팀 공지 한국어판의 방송 안내)
+
+    private Optional<List<Broadcast>> eternalReturn() {
+        String url = eternalReturnUrl();
+        if (url == null) {
+            // 공지 주소를 비워 두면 공식 유튜브만 본다
+            return Optional.of(List.of());
+        }
+        JsonNode body = get(URI.create(url), false);
+        if (body == null || !body.path("events").isArray()) {
+            return Optional.empty();
+        }
+        return Optional.of(List.copyOf(EternalReturnBroadcasts.parse(EternalReturnNotices.parse(body, ETERNAL_RETURN_APP))));
+    }
+
+    /** 이터널 리턴 공지 목록 주소 (https만, 이상하면 null) */
+    private String eternalReturnUrl() {
+        String value = properties.eternalReturnUrl() == null ? "" : properties.eternalReturnUrl().strip();
+        return value.matches("https://[^\\s#]+") ? value : null;
     }
 
     // ----

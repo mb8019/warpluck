@@ -191,6 +191,16 @@ warpluck:
     refresh: 30m
     check-every: 5m
     timeout: 10s
+  # 이터널 리턴 쿠폰: 님블뉴런 스팀 공지 한국어판의 "쿠폰 번호/코드", "쿠폰 유효 기간", "쿠폰 리워드"를 10분마다 읽는다.
+  # 새 쿠폰과 마감 하루 전은 리딤코드와 같은 디스코드 알림(notify, eternalreturn 역할)으로 알린다
+  eternalreturn:
+    enabled: ${WARPLUCK_ETERNALRETURN_ENABLED:true}
+    steam-events-url: https://store.steampowered.com/events/ajaxgetpartnereventspageable/
+    app-id: 1049590
+    events: 50
+    refresh: 10m
+    retry-after: 5m
+    undated-lifetime: 7d
   # 림버스 컴퍼니 우편 보상: 스팀 공지 한국어판의 "보상 내역"과 "…까지 게임 내 우편"을 30분마다 읽는다.
   # 새 보상과 마감 하루 전을 디스코드(notify의 웹후크, limbus 역할)로 알린다
   limbus-rewards:
@@ -213,6 +223,7 @@ warpluck:
     forum-boards: ["1039", "1018", "1053"]
     # 블루 아카이브 일섭 공식 사이트(bluearchive.jp)의 공지 API: 페스·주년 방송만 고른다
     yostar-url: https://api-web.bluearchive.jp
+    eternal-return-url: https://store.steampowered.com/events/ajaxgetpartnereventspageable/?clan_accountid=0&appid=1049590&offset=0&count=50&l=koreana
     # 공식 유튜브에 예약된 방송 라이브 (RSS에서 찾고 시작 시각은 영상 페이지에서 읽는다. 영상마다 몇 시간에 한 번만 연다).
     # 공지의 보러 가는 곳을 그 영상으로 채우고 공지가 아직 없는 방송을 더한다. 명조는 공지에 일정이 없어서 이것만 본다
     youtube-channels:
@@ -222,6 +233,7 @@ warpluck:
       wuwa: UCKuq0c-RXYaulECSuu5hFug             # @WW_KR_Official
       "[bluearchive-kr]": UCj0iColXMAjPA92rH-AXVGQ  # @bluearchive_kr
       "[bluearchive-jp]": UCmgf8DJrAXFnU7j3u0kklUQ  # @bluearchive_jp
+      eternalreturn: UCEOaB76vS9RfiAwEzxB8QGw     # @EternalReturnKR
     youtube-url: https://www.youtube.com
     hoyolab-pages: 2
     refresh: 30m

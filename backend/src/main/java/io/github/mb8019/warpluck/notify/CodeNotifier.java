@@ -34,6 +34,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveCouponService;
+import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
 import io.github.mb8019.warpluck.codes.RedeemCodeService;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.game.Game;
@@ -101,11 +102,13 @@ public class CodeNotifier implements SchedulingConfigurer {
             Game.ZZZ, new Target("zzz", "젠레스 존 제로", "리딤코드", 0xd6ef4f),
             Game.WUTHERING_WAVES, new Target("wuwa", "명조", "리딤코드", 0x6ad3c6));
     private static final Target BLUE_ARCHIVE = new Target("bluearchive", "블루 아카이브", "쿠폰", 0x49c5ff);
+    private static final Target ETERNAL_RETURN = new Target("eternalreturn", "이터널 리턴", "쿠폰", 0x9b8cff);
     /** 역할 설정에 쓰는 게임 이름 (limbus는 유튜브 영상 알림이 쓴다) */
-    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "limbus");
+    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "limbus", "eternalreturn");
 
     private final RedeemCodeService redeemCodes;
     private final BlueArchiveCouponService coupons;
+    private final EternalReturnCouponService eternalReturn;
     private final NotifiedCodes notified;
     private final DiscordWebhook webhook;
     private final CodeNotifyProperties properties;
@@ -114,15 +117,16 @@ public class CodeNotifier implements SchedulingConfigurer {
     private final Roles roles;
 
     @Autowired
-    public CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, NotifiedCodes notified,
-            RestClient notifyRestClient, CodeNotifyProperties properties) {
-        this(redeemCodes, coupons, notified, notifyRestClient, properties, Clock.systemUTC(), PAUSE);
+    public CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, EternalReturnCouponService eternalReturn,
+            NotifiedCodes notified, RestClient notifyRestClient, CodeNotifyProperties properties) {
+        this(redeemCodes, coupons, eternalReturn, notified, notifyRestClient, properties, Clock.systemUTC(), PAUSE);
     }
 
-    CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, NotifiedCodes notified,
-            RestClient restClient, CodeNotifyProperties properties, Clock clock, Duration pause) {
+    CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, EternalReturnCouponService eternalReturn,
+            NotifiedCodes notified, RestClient restClient, CodeNotifyProperties properties, Clock clock, Duration pause) {
         this.redeemCodes = redeemCodes;
         this.coupons = coupons;
+        this.eternalReturn = eternalReturn;
         this.notified = notified;
         this.webhook = new DiscordWebhook(restClient, properties.discordWebhookUrl());
         this.properties = properties;
@@ -251,6 +255,7 @@ public class CodeNotifier implements SchedulingConfigurer {
             }
         }
         sort(BLUE_ARCHIVE, coupons.codes(FRESH), sent, tomorrow, now, fresh, ending);
+        sort(ETERNAL_RETURN, eternalReturn.codes(FRESH), sent, tomorrow, now, fresh, ending);
         List<Message> messages = new ArrayList<>(messages(fresh, false));
         messages.addAll(messages(ending, true));
         int news = 0;
@@ -332,7 +337,7 @@ public class CodeNotifier implements SchedulingConfigurer {
 
     /** 기한을 늘 분까지 아는 목록인지 */
     private static boolean precise(Target target) {
-        return BLUE_ARCHIVE.equals(target);
+        return BLUE_ARCHIVE.equals(target) || ETERNAL_RETURN.equals(target);
     }
 
     /**
@@ -441,6 +446,10 @@ public class CodeNotifier implements SchedulingConfigurer {
             tail.add("[교환하기](" + code.redeemUrl() + ")");
         } else {
             tail.add("게임 안에서 입력");
+            // 이터널 리턴: 쿠폰을 알린 공식 공지
+            if (code.noticeUrl() != null && code.noticeUrl().matches("https://[^\\s()]+")) {
+                tail.add("[공지](" + code.noticeUrl() + ")");
+            }
         }
         out.append('\n').append(String.join(" · ", tail));
         return out.toString();

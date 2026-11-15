@@ -115,7 +115,7 @@ export function PrivacyPanel({ game }: Props) {
         <h2 id="privacy-about">이 사이트</h2>
         <ul>
           <li>
-            워프럭은 개인이 만든 <b>비공식 팬 사이트</b>예요. HoYoverse, Kuro Games, NEXON Games, Yostar, Arc System Works, Project Moon과
+            워프럭은 개인이 만든 <b>비공식 팬 사이트</b>예요. HoYoverse, Kuro Games, NEXON Games, Yostar, Arc System Works, Project Moon, Nimble Neuron과
             관계없어요.
           </li>
           <li>게임 이름과 캐릭터·무기·학생 그림, 공지 이미지 같은 게임 자료의 권리는 각 회사에 있어요.</li>

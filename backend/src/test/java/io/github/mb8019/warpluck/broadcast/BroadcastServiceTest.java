@@ -118,7 +118,7 @@ class BroadcastServiceTest {
     }
 
     private BroadcastProperties properties(boolean enabled, boolean alerts) {
-        return new BroadcastProperties(enabled, alerts, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test", CHANNELS,
+        return new BroadcastProperties(enabled, alerts, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test", null, CHANNELS,
                 "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30), Duration.ofSeconds(1));
     }
 
@@ -133,7 +133,7 @@ class BroadcastServiceTest {
                 : key.startsWith("forum.test/api/v1/board/1053/threads") ? Fixtures.text("nexon-board-1039.json")
                 : realResponses(key);
         BroadcastProperties boards = new BroadcastProperties(true, true, "https://hoyolab.test/", "https://forum.test", List.of("1039", "1053"),
-                "https://yostar.test", CHANNELS, "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5),
+                "https://yostar.test", null, CHANNELS, "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5),
                 Duration.ofMinutes(30), Duration.ofSeconds(1));
         BroadcastService service = new BroadcastService(client, boards, notifier, clock);
         service.tick();
@@ -142,6 +142,25 @@ class BroadcastServiceTest {
                 .extracting(Broadcast::id, Broadcast::noticeUrl).containsExactly(
                         tuple("bluearchive-kr-3568646-2", "https://forum.test/bluearchive/board_view?board=1053&thread=3568646"),
                         tuple("bluearchive-kr-3568646-1", "https://forum.test/bluearchive/board_view?board=1053&thread=3568646"));
+    }
+
+    @Test
+    void readsEternalReturnBroadcastNoticesFromSteam() {
+        // 이터널 리턴: 스팀 공지(한국어판) 목록 하나로 방송 안내를 읽는다 (유튜브 채널은 이 테스트에서 끈다)
+        responder = key -> key.startsWith("steam.test/events/") ? Fixtures.text("../eternalreturn/events-ko.json") : realResponses(key);
+        BroadcastProperties withEr = new BroadcastProperties(true, true, "https://hoyolab.test/", "https://forum.test", List.of("1039"),
+                "https://yostar.test", "https://steam.test/events/ajaxgetpartnereventspageable/?appid=1049590&l=koreana", CHANNELS,
+                "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30),
+                Duration.ofSeconds(1));
+        BroadcastService service = new BroadcastService(client, withEr, notifier, clock);
+        service.tick();
+
+        BroadcastList list = service.list("eternalreturn");
+        assertThat(list.checkedAt()).isEqualTo(NOW);
+        assertThat(list.broadcasts()).extracting(Broadcast::id, Broadcast::title, Broadcast::startsAt, Broadcast::watchUrl).containsExactly(
+                tuple("eternalreturn-680765564125186489", "개발팀과의 만남 for Season 13", Instant.parse("2026-11-03T11:00:00Z"),
+                        "https://www.youtube.com/@EternalReturnKR"));
+        assertThat(count("steam.test/events/")).isEqualTo(1);
     }
 
     private long count(String prefix) {
@@ -340,7 +359,7 @@ class BroadcastServiceTest {
     @Test
     void ignoresMisconfiguredAddresses() {
         YoutubeFeed youtube = mock(YoutubeFeed.class);
-        BroadcastService service = new BroadcastService(client, new BroadcastProperties(true, true, "ftp://hoyolab.test", " ", List.of("../x"), "javascript:x",
+        BroadcastService service = new BroadcastService(client, new BroadcastProperties(true, true, "ftp://hoyolab.test", " ", List.of("../x"), "javascript:x", "javascript:y",
                 Map.of("wuwa", "UCKuq0c-RXYaulECSuu5hFug/../x", "genshin", "UCcum1rCJ5GJeQ_xv0xrohqg"), "file:///etc/passwd", 2, null, null, null, null, null), notifier, youtube, clock);
         service.tick();
         assertThat(requests).isEmpty();

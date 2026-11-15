@@ -17,6 +17,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param forumUrl     블루 아카이브 공식 커뮤니티(넥슨 포럼) 주소
  * @param forumBoards  방송 공지를 찾는 게시판 (진행 이벤트, 공지사항, 끝난 공지를 옮겨 두는 종료 이벤트)
  * @param yostarUrl    블루 아카이브 일섭 공식 사이트의 공지 API 주소 (비우면 일섭은 받지 않는다)
+ * @param eternalReturnUrl 이터널 리턴 스팀 공지(한국어판) 목록 주소 (비우면 이터널 리턴은 공식 유튜브만 본다)
  * @param youtubeChannels 출처(genshin, starrail, zzz, wuwa, bluearchive-kr, bluearchive-jp) → 공식 유튜브 채널 (UC…). 방송 라이브를 미리 예약해 둔다.
  *                     명조는 이것이 유일한 출처라 비우면 명조는 받지 않는다
  * @param youtubeUrl  유튜브 주소. 영상 페이지(/watch?v=…)에서 방송 시작 시각을, RSS가 안 될 때는 채널 라이브 탭(/channel/UC…/streams)에서 방송을 읽는다.
@@ -36,6 +37,7 @@ public record BroadcastProperties(
         String forumUrl,
         List<String> forumBoards,
         String yostarUrl,
+        String eternalReturnUrl,
         Map<String, String> youtubeChannels,
         String youtubeUrl,
         int hoyolabPages,

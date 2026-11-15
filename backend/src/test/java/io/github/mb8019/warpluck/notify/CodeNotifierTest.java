@@ -40,6 +40,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveCouponService;
+import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
 import io.github.mb8019.warpluck.codes.RedeemCodeService;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.game.Game;
@@ -55,6 +56,7 @@ class CodeNotifierTest {
 
     private final RedeemCodeService redeemCodes = mock(RedeemCodeService.class);
     private final BlueArchiveCouponService coupons = mock(BlueArchiveCouponService.class);
+    private final EternalReturnCouponService eternalReturn = mock(EternalReturnCouponService.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-28T00:00:00Z"), ZoneOffset.UTC);
     private final List<String> bodies = new ArrayList<>();
     private NotifiedCodes notified;
@@ -78,6 +80,7 @@ class CodeNotifierTest {
             when(redeemCodes.codes(eq(game), any())).thenReturn(list(game.slug(), List.of()));
         }
         when(coupons.codes(any())).thenReturn(list("bluearchive", List.of()));
+        when(eternalReturn.codes(any())).thenReturn(list("eternalreturn", List.of()));
     }
 
     private CodeNotifier notifier(String webhook) {
@@ -89,13 +92,13 @@ class CodeNotifierTest {
     }
 
     private CodeNotifier notifier(String webhook, String roles, String cron, String zone, Duration pause) {
-        return new CodeNotifier(redeemCodes, coupons, notified, restClient,
+        return new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
                 new CodeNotifyProperties(webhook, roles, "https://warpluck.example.com/", cron, zone, Duration.ofSeconds(1)), clock, pause);
     }
 
     /** 그 시각(UTC)에 도는 알림 */
     private CodeNotifier notifierAt(String now, String roles) {
-        return new CodeNotifier(redeemCodes, coupons, notified, restClient,
+        return new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
                 new CodeNotifyProperties(WEBHOOK, roles, "https://warpluck.example.com/", "0 0 9 * * *", "Asia/Seoul", Duration.ofSeconds(1)),
                 Clock.fixed(Instant.parse(now), ZoneOffset.UTC), Duration.ZERO);
     }
@@ -454,6 +457,31 @@ class CodeNotifierTest {
             org.mockito.Mockito.verify(redeemCodes).codes(game, CodeNotifier.FRESH);
         }
         org.mockito.Mockito.verify(coupons).codes(CodeNotifier.FRESH);
+    }
+
+    @Test
+    void announcesEternalReturnCouponsWithTheNoticeAndRole() {
+        RedeemCodes.Code coupon = new RedeemCodes.Code("SEASON13GLORY", List.of("200 이벤트 NP (3일)", "2,000 A-Coin"), null,
+                Instant.parse("2026-11-10T15:00:00Z"), "https://store.steampowered.com/news/app/1049590/view/680765564125187187?l=koreana");
+        when(eternalReturn.codes(any())).thenReturn(list("eternalreturn", List.of(coupon)));
+        expectPosts(1);
+        assertThat(notifierAt("2026-11-04T00:00:00Z", "eternalreturn=333333333333333333").notifyCodes()).isEqualTo(1);
+        server.verify();
+        JsonNode body = json(bodies.getFirst());
+        assertThat(body.path("content").asString()).isEqualTo("<@&333333333333333333> 이터널 리턴 새 쿠폰이 나왔어요 (11월 4일)");
+        JsonNode embed = body.path("embeds").get(0);
+        assertThat(embed.path("title").asString()).isEqualTo("이터널 리턴 쿠폰");
+        assertThat(embed.path("url").asString()).isEqualTo("https://warpluck.example.com/#eternalreturn/codes");
+        // 분까지 보여 주고, 게임 안에서 입력한다는 안내와 공지 링크
+        assertThat(embed.path("description").asString()).isEqualTo("**`SEASON13GLORY`**\n200 이벤트 NP \\(3일\\) · 2,000 A-Coin\n"
+                + "11월 10일 오후 11:59까지 · 게임 안에서 입력 · [공지](https://store.steampowered.com/news/app/1049590/view/680765564125187187?l=koreana)");
+        org.mockito.Mockito.verify(eternalReturn).codes(CodeNotifier.FRESH);
+        server.reset();
+
+        // 하루 전(11월 9일) 아침: 마감 알림 한 번
+        expectPosts(1);
+        assertThat(notifierAt("2026-11-09T00:00:00Z", null).notifyCodes()).isEqualTo(1);
+        assertThat(json(bodies.get(1)).path("content").asString()).isEqualTo("이터널 리턴 쿠폰이 곧 끝나요 (11월 9일)");
     }
 
     @Test

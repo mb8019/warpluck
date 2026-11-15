@@ -12,7 +12,7 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, GAME_ORDER, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
+import { BLUE_ARCHIVE, ETERNAL_RETURN, GAME_ORDER, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
@@ -24,7 +24,7 @@ import { PrivacyPanel } from './components/PrivacyPanel'
 import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
-import { hasPage, isGeneralPage, PageNav, pageHash, type Page } from './components/Navigation'
+import { hasPage, homePage, isGeneralPage, PageNav, pageHash, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
 import { FuturesPanel } from './components/FuturesPanel'
 import { GgstNewsPanel } from './components/GgstNewsPanel'
@@ -61,7 +61,7 @@ const RECORD_GAME_KEY = 'warpluck.recordGame'
 function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
-  if (page === undefined) return { game, page: 'luck' }
+  if (page === undefined) return { game, page: homePage(game) }
   return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
@@ -111,7 +111,7 @@ export default function App() {
   const [commentLoading, setCommentLoading] = useState(false)
   const [commentError, setCommentError] = useState<string | null>(null)
   /** 운 분석(메인) 또는 가챠 기록. 불러온 결과는 두 화면이 같이 쓴다 */
-  const [page, setPage] = useState<Page>(() => parseHash()?.page ?? 'luck')
+  const [page, setPage] = useState<Page>(() => parseHash()?.page ?? homePage(startSite))
   const [theme, toggleTheme] = useTheme()
   /** UID로 본 공개 프로필 (기록이 없는 UID도 프로필은 보여준다) */
   const [lookup, setLookup] = useState<{ uid: string; player: PlayerView } | null>(null)
@@ -208,7 +208,7 @@ export default function App() {
 
   /** 게임 탭: 블루 아카이브·길티기어와 기록을 불러오는 게임 사이를 오간다. 그 게임에 없는 화면이면 첫 화면으로 */
   const selectSite = (next: SiteGame) => {
-    const keepPage = (current: Page) => (hasPage(next, current) ? current : 'luck')
+    const keepPage = (current: Page) => (hasPage(next, current) ? current : homePage(next))
     if (isExtraGame(next)) {
       if (extra === next) return
       clearResults()
@@ -235,11 +235,11 @@ export default function App() {
     // 새 탭·새 창으로 열기는 브라우저에 맡긴다
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
-    const hash = pageHash(shown, 'luck')
+    const hash = pageHash(shown, homePage(shown))
     if (window.location.hash !== hash) history.pushState(null, '', hash)
     clearResults()
     setBatch(null)
-    setPage('luck')
+    setPage(homePage(shown))
     window.scrollTo({ top: 0 })
   }
 
@@ -491,7 +491,7 @@ export default function App() {
     <div className="shell">
       {/* 넓은 화면에서는 왼쪽 사이드바, 좁은 화면에서는 같은 내용이 위쪽 머리글 한두 줄로 바뀐다 */}
       <aside className="sidebar">
-        <a className="brand" href={pageHash(shown, 'luck')} onClick={goHome} aria-label="워프럭 처음 화면으로">
+        <a className="brand" href={pageHash(shown, homePage(shown))} onClick={goHome} aria-label="워프럭 처음 화면으로">
           워프럭
           <span className="brand-sub" aria-hidden="true">
             뽑기 운 기록부
@@ -509,7 +509,7 @@ export default function App() {
         <a className="sidebar-privacy" href={pageHash(shown, 'privacy')} aria-current={privacy ? 'page' : undefined}>
           개인정보·안내
         </a>
-        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스</p>
+        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴</p>
       </aside>
 
       <div className="main-col">
@@ -588,6 +588,12 @@ export default function App() {
               <p className="lead">닉네임으로 찾아서 캐릭터별 랭크, 최근 승률과 상성, 최근 경기를 봐요.</p>
             </div>
           )}
+          {extra === 'eternalreturn' && page === 'codes' && (
+            <div className="intro">
+              <h1>쿠폰</h1>
+              <p className="lead">님블뉴런 공식 공지에 올라온 쿠폰 중 아직 쓸 수 있는 것들이에요. 기한이 지나면 빠져요.</p>
+            </div>
+          )}
           {extra === 'limbus' && page === 'luck' && (
             <div className="intro">
               <h1>최신 소식</h1>
@@ -615,6 +621,8 @@ export default function App() {
             page === 'news' ? <GgstNewsPanel /> : <GgstPanel />
           ) : extra === 'limbus' ? (
             <LimbusPanel page={page} />
+          ) : extra === 'eternalreturn' ? (
+            <CodesPanel game={ETERNAL_RETURN.slug} label={ETERNAL_RETURN.label} />
           ) : blueArchive ? (
             <>
               {page === 'luck' && <RecruitmentCalculator />}
@@ -766,6 +774,11 @@ export default function App() {
                   이 공개 리플레이로 모은 자료를 받아서 보여 줘요. puddle.farm에서 프로필을 숨긴 플레이어는 새 기록이 모이지 않아요.
                 </p>
               </>
+            ) : extra === 'eternalreturn' ? (
+              <p>
+                비공식 팬 사이트이며 Nimble Neuron과 관련이 없어요. 쿠폰과 방송 일정은 님블뉴런이 스팀에 올린 공식 공지(한국어)와
+                공식 유튜브에서 가져와요.
+              </p>
             ) : extra === 'limbus' ? (
               <p>
                 비공식 팬 사이트이며 Project Moon과 관련이 없어요. 공지는 스팀 뉴스에서, 영상과 신규 인격 일정은 공식 유튜브 채널에서

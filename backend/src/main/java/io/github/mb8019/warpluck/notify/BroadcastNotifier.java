@@ -35,7 +35,8 @@ public class BroadcastNotifier {
             "starrail", "붕괴: 스타레일",
             "zzz", "젠레스 존 제로",
             "wuwa", "명조",
-            "bluearchive", "블루 아카이브");
+            "bluearchive", "블루 아카이브",
+            "eternalreturn", "이터널 리턴");
 
     private final NotifiedNews notified;
     private final DiscordWebhook webhook;

@@ -87,7 +87,10 @@ export function CodesPanel({ game, label }: Props) {
   // 명조(쿠로 게임즈)는 웹 교환 페이지가 없어서 게임 안에서 입력한다
   const inGame = game === 'wuwa'
   const blueArchive = game === 'bluearchive'
-  const term = blueArchive ? '쿠폰' : '코드'
+  // 이터널 리턴도 "쿠폰"이라 부르고 공식 공지(스팀 한국어판)에서 읽는다. 게임 안에서만 입력한다
+  const eternalReturn = game === 'eternalreturn'
+  const coupon = blueArchive || eternalReturn
+  const term = coupon ? '쿠폰' : '코드'
   const [data, setData] = useState<RedeemCodes | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -107,7 +110,7 @@ export function CodesPanel({ game, label }: Props) {
     <section className="card codes" aria-labelledby="codes-title">
       <div className="card-head">
         <h2 id="codes-title">
-          {label} {blueArchive ? '쿠폰' : '리딤코드'}
+          {label} {coupon ? '쿠폰' : '리딤코드'}
         </h2>
         {data?.checkedAt && <span className="badge subtle">{checkedLabel(data.checkedAt)}</span>}
       </div>
@@ -125,7 +128,7 @@ export function CodesPanel({ game, label }: Props) {
       {data && data.codes.length > 0 && (
         <ul className="code-list">
           {data.codes.map((item) => (
-            <CodeRow key={item.code} {...item} precise={blueArchive} redeemLabel={blueArchive ? '쿠폰 등록' : '교환하기'} />
+            <CodeRow key={item.code} {...item} precise={coupon} redeemLabel={blueArchive ? '쿠폰 등록' : '교환하기'} />
           ))}
         </ul>
       )}
@@ -137,6 +140,18 @@ export function CodesPanel({ game, label }: Props) {
             블루 아카이브 공식 커뮤니티
           </a>{' '}
           공지에서 쿠폰 번호와 사용 기한을 자동으로 찾아 모아요 (한국 서버).
+        </p>
+      ) : eternalReturn ? (
+        <p className="hint">
+          <b>복사</b>한 뒤 게임 안 <b>옵션 → 서비스 → 쿠폰</b>에 입력해요. 계정당 한 번만 쓸 수 있어요. 목록은 님블뉴런이{' '}
+          <a href="https://store.steampowered.com/news/app/1049590" target="_blank" rel="noreferrer">
+            스팀
+          </a>
+          과{' '}
+          <a href="https://playeternalreturn.com/posts/news" target="_blank" rel="noreferrer">
+            공식 사이트
+          </a>
+          에 올린 공지에서 쿠폰 번호와 유효 기간을 찾아 모아요.
         </p>
       ) : inGame ? (
         <p className="hint">

@@ -16,6 +16,7 @@ const CHANNELS = {
   wuwa: 'https://www.youtube.com/@WW_KR_Official',
   bluearchiveKr: 'https://www.youtube.com/@bluearchive_kr',
   bluearchiveJp: 'https://www.youtube.com/@bluearchive_jp',
+  eternalreturn: 'https://www.youtube.com/@EternalReturnKR',
 } as const
 
 /** 카드 제목의 게임 이름 (서버 게임 목록을 기다리지 않아서 처음 열 때 이름이 바뀌어 보이지 않는다) */
@@ -25,6 +26,7 @@ const NAMES: Partial<Record<SiteGame, string>> = {
   zzz: '젠레스 존 제로',
   wuwa: '명조',
   bluearchive: '블루 아카이브',
+  eternalreturn: '이터널 리턴',
 }
 
 /** 일정을 읽어 오는 곳 (화면 아래 안내) */
@@ -34,6 +36,7 @@ const SOURCES: Partial<Record<SiteGame, { label: string; url: string; youtube?: 
   zzz: { label: 'HoYoLAB 젠레스 존 제로 공식 소식', url: 'https://www.hoyolab.com/', youtube: CHANNELS.zzz },
   wuwa: { label: '명조 공식 유튜브', url: CHANNELS.wuwa },
   bluearchive: { label: '블루 아카이브 공식 커뮤니티(한섭)와 공식 사이트(일섭)', url: 'https://forum.nexon.com/bluearchive', youtube: CHANNELS.bluearchiveKr },
+  eternalreturn: { label: '님블뉴런 스팀 공식 공지', url: 'https://store.steampowered.com/news/app/1049590', youtube: CHANNELS.eternalreturn },
 }
 
 /** 바깥 링크는 https만 (서버가 고른 주소지만 한 번 더 막는다) */
@@ -249,7 +252,9 @@ export function BroadcastsPanel({ game }: Props) {
             empty={
               game === 'wuwa'
                 ? '예약된 다음 버전 방송이 아직 없어요. 보통 방송 열흘쯤 전에 공식 유튜브에 예약돼요.'
-                : '공지된 다음 버전 방송이 아직 없어요. 보통 새 버전 열흘쯤 전에 공지돼요.'
+                : game === 'eternalreturn'
+                  ? '공지된 다음 방송이 아직 없어요. 개발팀과의 만남 방송은 보통 새 시즌 전에 공지돼요.'
+                  : '공지된 다음 버전 방송이 아직 없어요. 보통 새 버전 열흘쯤 전에 공지돼요.'
             }
           />
         ))}

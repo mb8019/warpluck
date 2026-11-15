@@ -21,7 +21,8 @@ final class Links {
             "starrail", "https://www.youtube.com/@HonkaiStarRail_KR",
             "zzz", "https://www.youtube.com/@ZZZ_KO",
             "bluearchive-kr", "https://www.youtube.com/@bluearchive_kr",
-            "bluearchive-jp", "https://www.youtube.com/@bluearchive_jp");
+            "bluearchive-jp", "https://www.youtube.com/@bluearchive_jp",
+            "eternalreturn", "https://www.youtube.com/@EternalReturnKR");
 
     private static final Pattern URL = Pattern.compile("https?://[^\\s\"'<>\\\\)\\]]+");
     private static final Pattern STREAM = Pattern.compile(
