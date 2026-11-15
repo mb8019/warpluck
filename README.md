@@ -329,7 +329,6 @@ UID만으로는 호요버스가 뽑기 기록을 주지 않아요. 그래서 저
   - 디스코드: 아래 "디스코드 알림"에 이터널 리턴 쿠폰이 같이 나가요(새 쿠폰, 마감 하루 전). 역할은 `WARPLUCK_DISCORD_ROLES`의 `eternalreturn=역할번호`.
 - **특별방송**: 아래 "특별방송"의 이터널 리턴 칸을 봐요.
 - 서버가 `store.steampowered.com`과 `www.youtube.com`으로 나가는 요청을 할 수 있어야 해요. 쿠폰을 끄려면 `WARPLUCK_ETERNALRETURN_ENABLED=false`.
-- **전적 검색**은 공식 Open API(`open-api.bser.io`, 닉네임 → UID → 최근 경기·랭크·시즌 통계)에 무료 API 키가 필요해서, 키를 받은 뒤에 더할 예정이에요.
 
 ## 특별방송 (버전 방송 일정, 시작 알림)
 
