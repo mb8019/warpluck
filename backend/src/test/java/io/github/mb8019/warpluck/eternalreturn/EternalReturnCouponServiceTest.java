@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 
 class EternalReturnCouponServiceTest {
@@ -37,6 +39,10 @@ class EternalReturnCouponServiceTest {
     }
 
     private EternalReturnCouponService service(boolean enabled) {
+        return service(enabled, List.of());
+    }
+
+    private EternalReturnCouponService service(boolean enabled, List<RedeemCodeProperties.ExtraCode> extra) {
         Clock clock = new Clock() {
             @Override
             public ZoneId getZone() {
@@ -54,7 +60,7 @@ class EternalReturnCouponServiceTest {
             }
         };
         return new EternalReturnCouponService(client, new EternalReturnProperties(enabled, EVENTS, 1049590, 50, Duration.ofMinutes(10),
-                Duration.ofMinutes(5), Duration.ofDays(7)), clock, Runnable::run);
+                Duration.ofMinutes(5), Duration.ofDays(7), extra), clock, Runnable::run);
     }
 
     private void expectEvents() {
@@ -137,6 +143,36 @@ class EternalReturnCouponServiceTest {
         server.expect(requestTo(REQUEST)).andRespond(withSuccess("{\"success\":2}", MediaType.APPLICATION_JSON));
         assertThat(service.codes().stale()).isTrue();
         server.verify();
+    }
+
+    @Test
+    void addsCouponsPutInByHandThatSteamDoesNotHave() {
+        // 시즌 13 카운트다운 쿠폰(GLORYBLAIR 등)은 공식 X에만 올라오고 스팀 공지에는 없었다 (2026-11-15)
+        EternalReturnCouponService service = service(true, List.of(
+                new RedeemCodeProperties.ExtraCode(" gloryblair ", List.of("2,000 A-Coin", " ", "럭키★ 박스 1개"), "2026-11-18T23:59:59+09:00"),
+                // 스팀 공지에도 있는 쿠폰은 공지 것(주소·기한)을 쓴다
+                new RedeemCodeProperties.ExtraCode("SEASON13GLORY", List.of(), "2026-12-31T23:59:59+09:00"),
+                // 지난 것, 기한이 없거나 읽을 수 없는 것, 코드 모양이 아닌 것은 쓰지 않는다
+                new RedeemCodeProperties.ExtraCode("OLDCOUPON", List.of(), "2026-11-01T23:59:59+09:00"),
+                new RedeemCodeProperties.ExtraCode("NODATE", List.of(), null),
+                new RedeemCodeProperties.ExtraCode("BADDATE", List.of(), "11/18"),
+                new RedeemCodeProperties.ExtraCode("NOT A CODE", List.of(), "2026-11-18T23:59:59+09:00")));
+        expectEvents();
+        RedeemCodes codes = service.codesForPage();
+        server.verify();
+        assertThat(codes.codes()).extracting(RedeemCodes.Code::code).containsExactly("GLORYBLAIR", "SEASON13GLORY", "DEVGIFT2U");
+        RedeemCodes.Code blair = codes.codes().getFirst();
+        assertThat(blair.rewards()).containsExactly("2,000 A-Coin", "럭키★ 박스 1개");
+        assertThat(blair.expiresAt()).isEqualTo(Instant.parse("2026-11-18T14:59:59Z"));
+        assertThat(blair.noticeUrl()).isNull();
+        assertThat(codes.codes().get(1).noticeUrl()).isNotNull();
+        assertThat(codes.codes().get(1).expiresAt()).isBefore(Instant.parse("2026-11-12T00:00:00Z"));
+
+        // 기한이 지나면 빠진다 (그사이 10분이 지나서 목록도 다시 받는다)
+        server.reset();
+        expectEvents();
+        now = Instant.parse("2026-11-18T15:00:00Z");
+        assertThat(service.codesForPage().codes()).extracting(RedeemCodes.Code::code).doesNotContain("GLORYBLAIR");
     }
 
     @Test

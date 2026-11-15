@@ -4,10 +4,14 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.locks.ReentrantLock;
@@ -22,6 +26,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.config.BackgroundRefresh;
 import tools.jackson.core.JacksonException;
@@ -144,11 +149,42 @@ public class EternalReturnCouponService {
                                 after.expiresAt() != null ? after.expiresAt() : before.expiresAt(), before.noticeUrl()));
             }
         }
-        return merged.values().stream()
+        List<RedeemCodes.Code> fromNotices = merged.values().stream()
                 .filter(code -> code.expiresAt() != null ? now.isBefore(code.expiresAt())
                         : now.isBefore(firstSeen.get(code.code()).plus(properties.undatedLifetime())))
                 .sorted(Comparator.comparing((RedeemCodes.Code code) -> firstSeen.get(code.code())).reversed())
                 .toList();
+        // 직접 넣은 쿠폰은 공지에 아직 없는 것만 맨 위에 둔다 (공지에 올라오면 공지 것을 쓴다)
+        List<RedeemCodes.Code> out = new ArrayList<>();
+        for (RedeemCodes.Code extra : extraCodes()) {
+            if (!merged.containsKey(extra.code()) && now.isBefore(extra.expiresAt())) {
+                out.add(extra);
+            }
+        }
+        out.addAll(fromNotices);
+        return List.copyOf(out);
+    }
+
+    /** 설정에 직접 넣은 쿠폰. 코드 모양이 아니거나 만료 시각이 없으면 쓰지 않는다 (지우는 것을 잊어도 영영 남지 않게) */
+    private List<RedeemCodes.Code> extraCodes() {
+        List<RedeemCodes.Code> out = new ArrayList<>();
+        for (RedeemCodeProperties.ExtraCode extra : properties.extra()) {
+            String code = extra.code() == null ? "" : extra.code().strip().toUpperCase(Locale.ROOT);
+            Instant expiresAt = null;
+            try {
+                expiresAt = extra.expiresAt() == null ? null : OffsetDateTime.parse(extra.expiresAt().strip()).toInstant();
+            } catch (DateTimeParseException e) {
+                // 아래에서 버린다
+            }
+            if (!code.matches("[A-Z0-9]{4,32}") || expiresAt == null) {
+                log.warn("eternalreturn extra coupon ignored: needs a code (A-Z, 0-9) and an expires-at time");
+                continue;
+            }
+            List<String> rewards = extra.rewards() == null ? List.of()
+                    : extra.rewards().stream().filter(reward -> reward != null && !reward.isBlank()).map(String::strip).toList();
+            out.add(new RedeemCodes.Code(code, rewards, null, expiresAt, null));
+        }
+        return out;
     }
 
     /** 최근 공지. 받지 못하면 null */
