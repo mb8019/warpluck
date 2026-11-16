@@ -159,6 +159,11 @@
   box-sizing: border-box;
 }
 
+/* 따로 색을 정하지 않은 링크: 브라우저 기본 파랑(#00e) 대신 게임 강조색. :where라서 다른 규칙이 언제든 덮어쓴다 */
+:where(a) {
+  color: var(--accent);
+}
+
 html {
   background: var(--bg);
 }
@@ -453,24 +458,27 @@ pre {
   margin: 10px 0;
 }
 
-.chip {
+.checklist-chips {
+  column-gap: 20px;
+}
+
+.checklist-chips .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  gap: 8px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
   color: var(--muted);
   font-weight: 700;
   cursor: pointer;
 }
 
-.chip.on {
-  border-color: var(--accent);
+.checklist-chips .chip.on {
   color: var(--text);
 }
 
-.chip input {
+.checklist-chips .chip input {
   width: 16px;
   height: 16px;
   margin: 0;
@@ -691,20 +699,16 @@ pre {
 
 .changelog-item {
   display: grid;
-  grid-template-columns: 4.8em minmax(0, 1fr);
+  grid-template-columns: 4em minmax(0, 1fr);
   gap: 10px;
   align-items: baseline;
   line-height: 1.55;
 }
 
 .changelog-kind {
-  padding: 0 6px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 800;
-  text-align: center;
   white-space: nowrap;
 }
 
@@ -1850,12 +1854,6 @@ button.more {
   border-bottom: 1px solid var(--border);
 }
 
-/* 최고 등급 줄: 왼쪽에 등급 색 선 하나 */
-.history-row.top {
-  box-shadow: inset 3px 0 0 var(--rarity-top);
-  padding-left: 12px;
-}
-
 .history-main {
   display: flex;
   flex-direction: column;
@@ -2144,13 +2142,12 @@ button.more {
 }
 
 .code-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px 16px;
   padding: 12px 0;
-  border-bottom: 1px dashed var(--muted);
+  border-bottom: 1px solid var(--border);
 }
 
 .code-main {
@@ -2448,7 +2445,7 @@ button.small {
   flex-direction: column;
   gap: 4px;
   padding: 10px 0 12px;
-  border-bottom: 1px dashed var(--muted);
+  border-bottom: 1px solid var(--border);
 }
 
 .future-item p {
@@ -2469,14 +2466,11 @@ button.small {
 }
 
 .future-status {
-  padding: 0 5px;
-  border: 1px dashed var(--muted);
+  color: var(--muted);
 }
 
 .future-status.confirmed {
-  border-style: solid;
-  border-color: var(--accent);
-  color: var(--text);
+  color: var(--accent);
 }
 
 .future-name {
@@ -2581,7 +2575,7 @@ button.small {
   align-items: center;
   gap: 6px 16px;
   padding: 12px 0;
-  border-bottom: 1px dashed var(--muted);
+  border-bottom: 1px solid var(--border);
 }
 
 .broadcast-when {
@@ -3135,18 +3129,13 @@ button.small {
 }
 
 .limbus-tag {
-  display: inline-block;
-  padding: 1px 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
   color: var(--text);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.82rem;
+  font-weight: 800;
   white-space: nowrap;
 }
 
 .limbus-tag.walpurgis {
-  border-color: var(--accent);
   color: var(--accent);
 }
 
@@ -3158,8 +3147,13 @@ button.small {
   overflow-wrap: anywhere;
 }
 
+a.limbus-title {
+  text-decoration: none;
+}
+
 a.limbus-title:hover {
   color: var(--accent);
+  text-decoration: underline;
 }
 
 .limbus-names {
@@ -3249,8 +3243,6 @@ a.limbus-title:hover {
   color: var(--text);
   font-weight: 700;
   text-decoration: none;
-  border-left: 4px solid var(--accent);
-  padding-left: 12px;
 }
 
 .walpurgis-banner:hover .walpurgis-banner-text {
@@ -3290,4 +3282,66 @@ a.limbus-title:hover {
 
 .walpurgis-links a {
   font-weight: 700;
+}
+
+/* 휴대폰 정리 2: 남은 어수선한 곳을 덜어 낸다
+   - 머리글: 내용이 짧은 화면(길티기어 첫 화면, 불러오는 중)에서 남는 높이를 나눠 받아 메뉴 줄이 아래로 밀리던 것
+   - 리딤코드: 코드와 버튼은 한 줄, 보상·기한은 그 아래 전체 폭 (보상 글 길이에 따라 버튼이 오가지 않게)
+   - 미래시 학생은 두 칸씩, 일퀘 체크 보는 게임도 두 칸씩
+   - 맨 아래 안내는 작고 촘촘하게 */
+@media (max-width: 860px) {
+  .shell {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .code-row {
+    grid-template-areas: 'code actions' 'rewards rewards' 'expiry expiry';
+    align-items: center;
+  }
+
+  .code-main {
+    display: contents;
+  }
+
+  .code-value {
+    grid-area: code;
+  }
+
+  .code-rewards {
+    grid-area: rewards;
+  }
+
+  .code-expiry {
+    grid-area: expiry;
+  }
+
+  .code-actions {
+    grid-area: actions;
+  }
+
+  .future-students {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+
+  .future-students li {
+    gap: 8px;
+  }
+
+  .future-students .item-icon {
+    --icon-size: 44px;
+  }
+
+  .checklist-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+  }
+
+  .footer {
+    font-size: 0.8rem;
+    line-height: 1.55;
+  }
 }

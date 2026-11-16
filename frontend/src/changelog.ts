@@ -18,6 +18,19 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-16',
+    items: [
+      {
+        kind: 'improve',
+        text: '휴대폰 화면을 정리했어요. 리딤코드는 버튼이 늘 코드 옆에 오고, 꼬리표는 둥근 테두리 대신 글자로, 점선은 가는 실선으로 바꿨어요. 미래시 학생과 일퀘 체크의 게임 고르기는 두 칸씩 보여 줘요.',
+      },
+      {
+        kind: 'fix',
+        text: '휴대폰에서 내용이 짧은 화면(길티기어 전적 검색 등)일 때 메뉴 줄이 아래로 밀리던 것과, 일부 링크가 기본 파란색으로 보이던 것을 고쳤어요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-15',
     items: [
       {

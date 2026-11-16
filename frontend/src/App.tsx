@@ -486,6 +486,8 @@ export default function App() {
   const privacy = page === 'privacy'
   const checklist = page === 'checklist'
   const general = isGeneralPage(page)
+  // 운 계산 방법·아이콘 출처는 운 분석·가챠 기록 화면에서만 (리딤코드·특별방송 화면 맨 아래까지 길어지지 않게)
+  const luckPage = page === 'luck' || page === 'records'
 
   return (
     <div className="shell">
@@ -786,11 +788,13 @@ export default function App() {
               </p>
             ) : blueArchive ? (
               <>
-                <p>
-                  블루 아카이브 운은 모집 1회에 픽업 학생이 나올 확률을 0.7%로 보고, 한국 서버 11월 10일 모집 개편 공지의 구조(100스택 ★3
-                  확정·픽업 50%, 200스택 픽업 확정, 픽업 학생이 나오면 스택 초기화)로 계산해요. 픽업 학생이 둘인 모집도 원하는 학생 하나를
-                  기준으로 봐요.
-                </p>
+                {luckPage && (
+                  <p>
+                    블루 아카이브 운은 모집 1회에 픽업 학생이 나올 확률을 0.7%로 보고, 한국 서버 11월 10일 모집 개편 공지의 구조(100스택 ★3
+                    확정·픽업 50%, 200스택 픽업 확정, 픽업 학생이 나오면 스택 초기화)로 계산해요. 픽업 학생이 둘인 모집도 원하는 학생 하나를
+                    기준으로 봐요.
+                  </p>
+                )}
                 <p>
                   비공식 팬 사이트이며 NEXON Games와 관련이 없어요. 모집 기록은 이 브라우저에만 저장하고, 계산할 때는 학생 이름 없이 스택
                   숫자만 보내요. 쿠폰은 공식 커뮤니티 공지에서, 미래시는{' '}
@@ -802,30 +806,34 @@ export default function App() {
               </>
             ) : (
               <>
-                <p>
-                  상위 %는 나와 같은 횟수를 뽑은 유저 중 최고 등급을 더 많이, 또는 같은 개수를 더 빨리 얻은 사람의 비율이에요. 종합은
-                  배너별 결과를 뽑은 횟수만큼 가중해 합쳤어요. 기본 확률·천장은 게임 공지, 소프트 천장 구간은 커뮤니티 추정치를 썼어요(명조는
-                  소프트 천장 없이 계산해요).
-                </p>
+                {luckPage && (
+                  <p>
+                    상위 %는 나와 같은 횟수를 뽑은 유저 중 최고 등급을 더 많이, 또는 같은 개수를 더 빨리 얻은 사람의 비율이에요. 종합은
+                    배너별 결과를 뽑은 횟수만큼 가중해 합쳤어요. 기본 확률·천장은 게임 공지, 소프트 천장 구간은 커뮤니티 추정치를 썼어요(명조는
+                    소프트 천장 없이 계산해요).
+                  </p>
+                )}
                 <p>
                   비공식 팬 사이트이며 HoYoverse, Kuro Games와 관련이 없어요. 기록 URL은 저장하지 않고, UID 저장은 직접 고른 경우에만
                   해요.
                 </p>
-                <p>
-                  캐릭터·아이템 이미지의 저작권은 HoYoverse와 Kuro Games에 있어요. 아이콘은{' '}
-                  <a href="https://github.com/frzyc/genshin-optimizer" target="_blank" rel="noreferrer">
-                    genshin-optimizer
-                  </a>
-                  와{' '}
-                  <a href="https://github.com/Mar-7th/StarRailRes" target="_blank" rel="noreferrer">
-                    StarRailRes
-                  </a>
-                  ,{' '}
-                  <a href="https://github.com/ryanbenson/wuthering-waves-assets" target="_blank" rel="noreferrer">
-                    wuthering-waves-assets
-                  </a>{' '}
-                  프로젝트의 자료를 줄여서 썼어요.
-                </p>
+                {luckPage && (
+                  <p>
+                    캐릭터·아이템 이미지의 저작권은 HoYoverse와 Kuro Games에 있어요. 아이콘은{' '}
+                    <a href="https://github.com/frzyc/genshin-optimizer" target="_blank" rel="noreferrer">
+                      genshin-optimizer
+                    </a>
+                    와{' '}
+                    <a href="https://github.com/Mar-7th/StarRailRes" target="_blank" rel="noreferrer">
+                      StarRailRes
+                    </a>
+                    ,{' '}
+                    <a href="https://github.com/ryanbenson/wuthering-waves-assets" target="_blank" rel="noreferrer">
+                      wuthering-waves-assets
+                    </a>{' '}
+                    프로젝트의 자료를 줄여서 썼어요.
+                  </p>
+                )}
               </>
             )}
             {/* 사이드바가 머리글로 접히는 폭에서는 사이드바 아래 링크가 없어서 맨 아래에 둔다 */}
