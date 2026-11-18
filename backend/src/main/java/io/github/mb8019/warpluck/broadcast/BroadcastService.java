@@ -98,6 +98,16 @@ public class BroadcastService implements SchedulingConfigurer {
     private final Map<String, WatchCheck> videoStarts = new ConcurrentHashMap<>();
     /** 출처 → 마지막으로 받은 채널 영상 목록 (RSS가 잠깐 안 될 때 이것으로 맞춘다) */
     private final Map<String, List<YoutubeFeed.Video>> lastVideos = new ConcurrentHashMap<>();
+    /**
+     * 방송으로 고른 영상 (채널별, 영상 번호 → 영상·마지막으로 목록에 보인 때). 채널이 영상을 많이 올리면 방송 영상이 RSS(최근 15편)에서
+     * 밀려나는데, 그래도 BROADCAST_MEMORY 동안은 목록에 남긴다 (명조는 공지가 없어서 밀려나면 지난 방송이 사라졌다)
+     */
+    private record Seen(YoutubeFeed.Video video, Instant at) {
+    }
+
+    private final Map<String, Map<String, Seen>> broadcastVideos = new ConcurrentHashMap<>();
+    static final Duration BROADCAST_MEMORY = Duration.ofDays(60);
+    private static final int BROADCAST_MEMORY_SIZE = 10;
     /** 출처 → 채널 라이브 탭 페이지를 마지막으로 연 때 (RSS가 안 될 때만, 한 시간에 한 번) */
     private final Map<String, Instant> streamsAt = new ConcurrentHashMap<>();
     private static final Duration STREAMS_EVERY = Duration.ofHours(1);
@@ -432,7 +442,7 @@ public class BroadcastService implements SchedulingConfigurer {
         }
         List<YoutubeFeed.Video> videos;
         if (feed.isPresent()) {
-            videos = List.copyOf(feed.get());
+            videos = withRemembered(source, List.copyOf(feed.get()), now);
             lastVideos.put(source, videos);
         } else if (lastVideos.containsKey(source)) {
             videos = lastVideos.get(source);
@@ -484,6 +494,27 @@ public class BroadcastService implements SchedulingConfigurer {
         lastVideos.values().forEach(list -> list.forEach(video -> listed.add(video.id())));
         videoStarts.keySet().retainAll(listed);
         return Optional.of(merged.stream().sorted(Comparator.comparing(Broadcast::postedAt).reversed()).limit(HoyolabNews.KEEP).toList());
+    }
+
+    /** 새로 받은 영상 뒤에, 전에 방송으로 골랐는데 이번 목록에는 없는 영상을 붙인다 (최근에 본 것부터) */
+    private List<YoutubeFeed.Video> withRemembered(String source, List<YoutubeFeed.Video> fresh, Instant now) {
+        Map<String, Seen> kept = broadcastVideos.computeIfAbsent(source, k -> new ConcurrentHashMap<>());
+        Set<String> picked = new HashSet<>();
+        YoutubeBroadcasts.candidates(source, fresh).forEach(candidate -> picked.add(candidate.videoId()));
+        Set<String> freshIds = new HashSet<>();
+        for (YoutubeFeed.Video video : fresh) {
+            freshIds.add(video.id());
+            if (picked.contains(video.id())) {
+                kept.put(video.id(), new Seen(video, now));
+            }
+        }
+        kept.values().removeIf(seen -> seen.at().isBefore(now.minus(BROADCAST_MEMORY)));
+        List<Seen> older = kept.values().stream().filter(seen -> !freshIds.contains(seen.video().id()))
+                .sorted(Comparator.comparing(Seen::at).reversed()).toList();
+        older.stream().skip(BROADCAST_MEMORY_SIZE).forEach(seen -> kept.remove(seen.video().id()));
+        List<YoutubeFeed.Video> out = new ArrayList<>(fresh);
+        older.stream().limit(BROADCAST_MEMORY_SIZE).forEach(seen -> out.add(seen.video()));
+        return List.copyOf(out);
     }
 
     /**

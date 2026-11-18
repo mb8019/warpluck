@@ -420,6 +420,31 @@ class BroadcastServiceTest {
     }
 
     @Test
+    void wuwaKeepsBroadcastsThatFellOffTheFeed() {
+        BroadcastService service = wuwaService();
+        service.tick();
+        // 2026-11-18: 한국 채널이 하루에 영상 여러 편을 올려 3.8 방송 영상이 RSS(최근 15편)에서 밀려났다
+        List<YoutubeFeed.Video> newer = new ArrayList<>();
+        for (int i = 0; i < 15; i++) {
+            newer.add(new YoutubeFeed.Video(String.format("newvideo%03d", i), "신연방 스토리 영상 " + i, Instant.parse("2026-11-18T03:00:00Z"), false, null));
+        }
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(newer));
+        now = NOW.plus(Duration.ofMinutes(31));
+        service.tick();
+
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::id, Broadcast::startsAt).containsExactly(
+                tuple("wuwa-3.8", Instant.parse("2026-11-06T11:00:00Z")), tuple("wuwa-3.7", Instant.parse("2026-09-19T11:00:12Z")));
+        // 이미 읽은 시작 시각을 그대로 쓴다 (영상 페이지를 다시 열지 않는다)
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(1);
+        assertThat(watchRequests("nMa_e5ChL6w")).isEqualTo(1);
+
+        // 목록에 다시 보이지 않은 채 BROADCAST_MEMORY가 지나면 잊는다
+        now = NOW.plus(BroadcastService.BROADCAST_MEMORY).plus(Duration.ofHours(1));
+        service.tick();
+        assertThat(service.list("wuwa").broadcasts()).isEmpty();
+    }
+
+    @Test
     void wuwaWatchPagesAreOpenedRarely() {
         BroadcastService service = wuwaService();
         service.tick();
