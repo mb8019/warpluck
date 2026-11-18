@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-18',
+    items: [
+      {
+        kind: 'fix',
+        text: '림버스 컴퍼니: "수령 기간 : … 이후 ~ …"로 적힌 보상(Project Moon 10주년 기념 광기 1,300·3성 인격 추출 티켓)을 읽지 못해 알림이 가지 않던 것을 고쳤어요. 받을 수 있게 되는 날짜도 함께 보여 줘요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-16',
     items: [
       {

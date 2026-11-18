@@ -310,7 +310,8 @@ const RAID_NAME: Record<string, string> = { total_assault: '총력전', eliminat
 export function currentMail(rewards: LimbusReward[] | null, now: number): SeasonItem[] {
   if (!rewards) return []
   return rewards
-    .filter((reward) => Date.parse(reward.until) > now)
+    // 아직 받을 수 없는 보상(예: 다음 정기 업데이트 이후)은 받을 수 있게 된 뒤에 보여 준다
+    .filter((reward) => Date.parse(reward.until) > now && (!reward.from || Date.parse(reward.from) <= now))
     .map((reward) => ({ id: `limbus.mail.${reward.id}`, label: reward.name ? `${reward.items} · ${reward.name}` : reward.items, until: reward.until }))
     .slice(0, 5)
 }

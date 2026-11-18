@@ -2,6 +2,7 @@ package io.github.mb8019.warpluck.notify;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /**
- * 림버스 컴퍼니 게임 내 우편 보상(점검·사과 보상 광기 등)을 리딤코드 알림과 같은 디스코드 웹후크로 알린다.
+ * 림버스 컴퍼니 게임 내 보상(점검·사과 보상 광기, 접속하면 주는 기념 보상 등)을 리딤코드 알림과 같은 디스코드 웹후크로 알린다.
  * "@림버스 림버스 컴퍼니 우편 보상이 있어요" + 보상·기한·대상 + 스팀 공지 링크.
  * <ul>
  * <li>보상마다 한 번 알린다. 처음 켤 때도 아직 받을 수 있는 보상은 알린다 (기한이 지난 것은 알리지 않는다)
@@ -36,6 +37,8 @@ public class LimbusRewardNotifier {
     static final int QUIET_UNTIL_HOUR = 9;
     static final int COLOR = 0xf39a3d;
     private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("M월 d일(E) a h:mm", Locale.KOREAN);
+    /** 시작 시각이 공지에 없던 날짜 ("11월 19일(목) 정기 업데이트 이후" → 그날 0시로 읽음) */
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M월 d일(E)", Locale.KOREAN);
     private static final int MAX_TEXT = 200;
 
     /**
@@ -121,9 +124,11 @@ public class LimbusRewardNotifier {
         String content = VideoNotifier.NAME + (ending ? " 우편 보상 마감이 다가왔어요" : " 우편 보상이 있어요");
         List<String> lines = new ArrayList<>();
         lines.add("**" + CodeNotifier.escape(cut(reward.items())) + "**");
-        String when = MINUTE.format(reward.until().atZone(zone)) + "까지 게임 안 우편함에서 받기";
+        // 우편으로 주는 보상도, 접속하면 바로 주는 보상도 있어서 받는 곳은 적지 않는다
+        String when = MINUTE.format(reward.until().atZone(zone)) + "까지 게임에서 받기";
         if (reward.from() != null && reward.from().isAfter(now)) {
-            when += " (" + MINUTE.format(reward.from().atZone(zone)) + "부터)";
+            var from = reward.from().atZone(zone);
+            when += " (" + (from.toLocalTime().equals(LocalTime.MIDNIGHT) ? DAY : MINUTE).format(from) + "부터)";
         }
         lines.add(when);
         if (reward.target() != null && !reward.target().isBlank()) {

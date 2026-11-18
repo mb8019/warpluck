@@ -21,8 +21,14 @@ import tools.jackson.databind.JsonNode;
  *
  * 2026년 11/26 (목) 10:00 (KST)까지 게임 내 우편을 통해 점검 보상을 획득하실 수 있습니다. (우편 수령 기한 : 7일)
  * </pre>
- * 받을 수 있는 기한("…까지 게임 내 우편")이 적힌 것만 보상으로 본다 (특정 구매자에게 주는 차액이나 사용한 광기 환불처럼
- * "보상 내역"과 우편 기한이 없는 안내는 빼진다).
+ * 접속하면 바로 주는 기념 보상은 우편 문장 대신 받을 수 있는 기간을 적는다:
+ * <pre>
+ * [Project Moon 10주년 기념 보상]
+ * - 보상 내역 : 광기 x 1300, 3성 인격 출현 추출 티켓 x 1
+ * - 수령 기간 : 2026년 11월 19일 (목) 정기 업데이트 이후 ~ 2026년 12월 17일(목) 10:00(KST)
+ * </pre>
+ * 받을 수 있는 기한("…까지 게임 내 우편"이나 "수령 기간 : … ~ …")이 적힌 것만 보상으로 본다 (특정 구매자에게 주는 차액이나
+ * 사용한 광기 환불처럼 "보상 내역"과 기한이 없는 안내는 빼진다). 시작 날짜에 시각이 없으면 그날 0시로 둔다.
  */
 final class LimbusRewards {
 
@@ -34,6 +40,8 @@ final class LimbusRewards {
     private static final Pattern FROM = Pattern.compile("^[-·•▶\\s]*(?:지급\\s*)?일시\\s*[:：]\\s*(.{1,80}?)\\s*이후");
     /** "2026년 11/26 (목) 10:00 (KST)까지 게임 내 우편을 통해 …" */
     private static final Pattern UNTIL = Pattern.compile("^[-·•▶\\s]*(.{1,60}?)\\s*까지\\s*(?:게임\\s*내\\s*)?우편");
+    /** "- 수령 기간 : 2026년 11월 19일 (목) 정기 업데이트 이후 ~ 2026년 12월 17일(목) 10:00(KST)" (물결 앞은 시작, 뒤는 끝) */
+    private static final Pattern PERIOD = Pattern.compile("^[-·•▶\\s]*(?:보상\\s*)?(?:수령|지급)\\s*(?:기간|기한)\\s*[:：]\\s*(\\S.{0,159})$");
     /** 보상 이름 "[… 보상]" */
     private static final Pattern HEADING = Pattern.compile("^\\[([^\\[\\]]{2,80})\\]$");
     /** 날짜: "2026년 11/26", "2026년 11월 26일", "2026.03.16", "2026 3월 12일" */
@@ -109,6 +117,18 @@ final class LimbusRewards {
                     from = when(m.group(1));
                 } else if (until == null && (m = UNTIL.matcher(line)).find()) {
                     until = when(m.group(1));
+                } else if (until == null && (m = PERIOD.matcher(line)).matches()) {
+                    String period = m.group(1);
+                    int tilde = Math.max(period.lastIndexOf('~'), period.lastIndexOf('～'));
+                    if (tilde < 0) {
+                        until = when(period);
+                    } else {
+                        Instant start = when(period.substring(0, tilde));
+                        if (from == null) {
+                            from = start;
+                        }
+                        until = when(period.substring(tilde + 1));
+                    }
                 }
             }
             if (until == null) {

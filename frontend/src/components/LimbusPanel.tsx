@@ -44,6 +44,13 @@ const shortDay = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { mo
 const untilLabel = (iso: string) =>
   `${new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: KST })}까지`
 
+/** 받기 시작하는 때. 공지에 시각 없이 날짜만 있으면("11월 19일 정기 업데이트 이후") 서버가 그날 0시로 주므로 날짜만 */
+const fromLabel = (iso: string) => {
+  const date = new Date(iso)
+  const midnight = date.toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: KST }) === '00:00'
+  return date.toLocaleString('ko-KR', midnight ? { month: 'long', day: 'numeric', timeZone: KST } : { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: KST })
+}
+
 /** 오늘부터 며칠 뒤인지 (한국 시간 날짜끼리) */
 const daysUntil = (date: string, now: number) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${todayKey(now)}T00:00:00Z`)) / 86_400_000)
 
@@ -133,7 +140,7 @@ function Rewards({ rewards, now }: { rewards: LimbusReward[]; now: number }) {
                 <b>{reward.items}</b>
                 {reward.name && ` · ${reward.name}`}
               </p>
-              {later && <p className="limbus-reward-note">{untilLabel(reward.from!).replace(/까지$/, '')}부터 받을 수 있어요.</p>}
+              {later && <p className="limbus-reward-note">{fromLabel(reward.from!)}부터 받을 수 있어요.</p>}
               {reward.target && <p className="limbus-reward-note">대상: {reward.target}</p>}
               {safe(reward.url) && (
                 <p className="limbus-reward-note">

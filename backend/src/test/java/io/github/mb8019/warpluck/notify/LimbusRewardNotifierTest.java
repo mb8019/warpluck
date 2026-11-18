@@ -95,7 +95,7 @@ class LimbusRewardNotifierTest {
         assertThat(embed.path("color").asInt()).isEqualTo(0xf39a3d);
         // 아직 받을 수 없으면(밤 11시부터) 언제부터인지도 적는다
         assertThat(embed.path("description").asString()).isEqualTo("**광기 ×1,300**\n"
-                + "11월 26일(목) 오전 10:00까지 게임 안 우편함에서 받기 (11월 12일(목) 오후 11:00부터)\n"
+                + "11월 26일(목) 오전 10:00까지 게임에서 받기 (11월 12일(목) 오후 11:00부터)\n"
                 + "대상: 2026년 11월 26일 10:00 이전에 게임 계정을 생성한 모든 유저");
         assertThat(body.path("allowed_mentions").path("roles")).singleElement().satisfies(role -> assertThat(role.asString()).isEqualTo(ROLE));
         assertThat(body.path("allowed_mentions").path("parse").isEmpty()).isTrue();
@@ -104,6 +104,21 @@ class LimbusRewardNotifierTest {
         discord.reset();
         assertThat(notifier("limbus=" + ROLE, EVENING.plus(Duration.ofHours(1))).announce(List.of(APOLOGY))).isZero();
         discord.verify();
+    }
+
+    @Test
+    void aStartWithoutATimeIsWrittenAsADate() {
+        // 10주년 기념 보상: "11월 19일 정기 업데이트 이후 ~ 12월 17일 10:00" → 시작은 날짜만
+        LimbusRewardNotifier.Alert anniversary = new LimbusRewardNotifier.Alert("690899935132911478#0", "Project Moon 10주년 기념 보상",
+                "광기 ×1,300 · 3성 인격 출현 추출 티켓 ×1", null, Instant.parse("2026-11-18T15:00:00Z"), Instant.parse("2026-12-17T01:00:00Z"),
+                "Project Moon 10주년 기념 보상 지급 안내", "https://store.steampowered.com/news/app/1973530/view/690899935132911478?l=koreana");
+        expectPost();
+        assertThat(notifier("limbus=" + ROLE, Instant.parse("2026-11-18T03:00:00Z")).announce(List.of(anniversary))).isEqualTo(1);
+        discord.verify();
+        JsonNode embed = body(0).path("embeds").get(0);
+        assertThat(embed.path("title").asString()).isEqualTo("Project Moon 10주년 기념 보상");
+        assertThat(embed.path("description").asString())
+                .isEqualTo("**광기 ×1,300 · 3성 인격 출현 추출 티켓 ×1**\n12월 17일(목) 오전 10:00까지 게임에서 받기 (11월 19일(목)부터)");
     }
 
     @Test
@@ -124,7 +139,7 @@ class LimbusRewardNotifierTest {
         discord.verify();
         assertThat(body(1).path("content").asString()).isEqualTo("림버스 컴퍼니 우편 보상 마감이 다가왔어요");
         assertThat(body(1).path("embeds").get(0).path("title").asString()).endsWith("사과 보상 마감 임박");
-        assertThat(body(1).path("embeds").get(0).path("description").asString()).contains("11월 26일(목) 오전 10:00까지 게임 안 우편함에서 받기\n")
+        assertThat(body(1).path("embeds").get(0).path("description").asString()).contains("11월 26일(목) 오전 10:00까지 게임에서 받기\n")
                 .doesNotContain("부터");
         assertThat(body(1).path("allowed_mentions").has("roles")).isFalse();
 
@@ -145,7 +160,7 @@ class LimbusRewardNotifierTest {
         // 이름이 없으면 공지 제목, 대상이 없으면 그 줄 없이
         assertThat(body(0).path("embeds").get(0).path("title").asString()).isEqualTo("점검 연장 안내");
         assertThat(body(0).path("embeds").get(0).path("description").asString())
-                .isEqualTo("**광기 ×500**\n11월 13일(금) 오전 10:00까지 게임 안 우편함에서 받기");
+                .isEqualTo("**광기 ×500**\n11월 13일(금) 오전 10:00까지 게임에서 받기");
         discord.reset();
         assertThat(notifier(null, EVENING.plus(Duration.ofHours(1))).announce(List.of(soon))).isZero();
         discord.verify();

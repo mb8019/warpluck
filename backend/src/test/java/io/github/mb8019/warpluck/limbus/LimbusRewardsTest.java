@@ -102,6 +102,37 @@ class LimbusRewardsTest {
     }
 
     @Test
+    void readsALoginRewardWithAClaimPeriod() {
+        // Project Moon 10주년 기념 보상 공지 (2026-11-17): 우편 문장 대신 "수령 기간 : 시작 이후 ~ 끝"
+        String body = """
+                [img]{STEAM_CLAN_IMAGE}/43587230/67519605a3c8132e716b14dbe62dcf38251a655c.png[/img]
+
+                안녕하세요, 관리자님.
+
+                [b][Project Moon 10주년 기념 보상]
+                [/b]- 보상 내역 : 광기 x 1300, 3성 인격 출현 추출 티켓 x 1
+                - 수령 기간 : 2026년 11월 19일 (목) 정기 업데이트 이후 ~ 2026년 12월 17일(목) 10:00(KST)
+                - 계정당 1회 수령 가능
+
+                ※ Project Moon 10주년 기념 보상은 수령 기간 내 게임 접속 시 즉시 수령 가능합니다.
+                """;
+        assertThat(LimbusRewards.rewards("690899935132911478", "Project Moon 10주년 기념 보상 지급 안내", null, body, 1973530)).singleElement()
+                .satisfies(reward -> {
+                    assertThat(reward.id()).isEqualTo("690899935132911478#0");
+                    assertThat(reward.name()).isEqualTo("Project Moon 10주년 기념 보상");
+                    assertThat(reward.items()).isEqualTo("광기 ×1,300 · 3성 인격 출현 추출 티켓 ×1");
+                    // 시작 시각이 없으면 그날 0시(한국 시간), 끝은 적힌 시각
+                    assertThat(reward.from()).isEqualTo(Instant.parse("2026-11-18T15:00:00Z"));
+                    assertThat(reward.until()).isEqualTo(Instant.parse("2026-12-17T01:00:00Z"));
+                    assertThat(reward.target()).isNull();
+                });
+        // 물결 없이 끝만 적어도, 날짜를 읽을 수 없으면 보상으로 보지 않는다
+        assertThat(LimbusRewards.rewards("1", "공지", null, "보상 내역 : 광기 x 10\n- 수령 기한 : 2026년 12월 3일 (목) 10:00까지", 1))
+                .singleElement().satisfies(reward -> assertThat(reward.until()).isEqualTo(Instant.parse("2026-12-03T01:00:00Z")));
+        assertThat(LimbusRewards.rewards("2", "공지", null, "보상 내역 : 광기 x 10\n- 수령 기간 : 접속 후 7일", 1)).isEmpty();
+    }
+
+    @Test
     void oddResponsesReadNothing() {
         assertThat(LimbusRewards.parse(null, 1)).isEmpty();
         assertThat(LimbusRewards.parse(JsonMapper.shared().readTree("{\"success\":1}"), 1)).isEmpty();
