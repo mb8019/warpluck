@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-19',
+    items: [
+      {
+        kind: 'improve',
+        text: '이터널 리턴 쿠폰을 더 자주 확인해요. 쿠폰 목록은 5분마다 새로 받고, 디스코드 알림도 30분이 아니라 10분마다 확인해서 하루이틀만 쓸 수 있는 쿠폰도 놓치지 않게 했어요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-18',
     items: [
       {

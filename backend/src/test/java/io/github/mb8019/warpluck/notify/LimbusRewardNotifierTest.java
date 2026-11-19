@@ -68,7 +68,7 @@ class LimbusRewardNotifierTest {
 
     private LimbusRewardNotifier notifier(String webhook, String roles, Instant now) {
         return new LimbusRewardNotifier(notified, client,
-                new CodeNotifyProperties(webhook, roles, null, "0 0 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1)), Clock.fixed(now, ZoneOffset.UTC));
+                new CodeNotifyProperties(webhook, roles, null, "0 0 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1), null), Clock.fixed(now, ZoneOffset.UTC));
     }
 
     private void expectPost() {

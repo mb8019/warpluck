@@ -62,7 +62,7 @@ class BroadcastNotifierTest {
 
     private BroadcastNotifier notifier(String webhook, String roles, Instant now) {
         return new BroadcastNotifier(notified, client,
-                new CodeNotifyProperties(webhook, roles, null, "0 0 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1)), Clock.fixed(now, ZoneOffset.UTC),
+                new CodeNotifyProperties(webhook, roles, null, "0 0 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1), null), Clock.fixed(now, ZoneOffset.UTC),
                 Duration.ZERO);
     }
 

@@ -88,7 +88,7 @@ class VideoNotifierTest {
     }
 
     private VideoNotifier notifier(String webhook, String roles, YoutubeNotifyProperties properties, Instant now) {
-        CodeNotifyProperties notify = new CodeNotifyProperties(webhook, roles, null, "0 0 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1));
+        CodeNotifyProperties notify = new CodeNotifyProperties(webhook, roles, null, "0 0 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1), null);
         return new VideoNotifier(new YoutubeFeed(youtubeClient, properties, Duration.ZERO), notified, discordClient, notify, properties,
                 Clock.fixed(now, ZoneOffset.UTC), Duration.ZERO);
     }

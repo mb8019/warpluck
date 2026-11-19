@@ -34,7 +34,7 @@ public record EternalReturnProperties(
 
     public EternalReturnProperties {
         events = Math.max(5, Math.min(events <= 0 ? 50 : events, 100));
-        refresh = refresh == null ? Duration.ofMinutes(10) : refresh;
+        refresh = refresh == null ? Duration.ofMinutes(5) : refresh;
         retryAfter = retryAfter == null ? Duration.ofMinutes(5) : retryAfter;
         undatedLifetime = undatedLifetime == null ? Duration.ofDays(7) : undatedLifetime;
         extra = extra == null ? List.of() : extra.stream().filter(Objects::nonNull).toList();

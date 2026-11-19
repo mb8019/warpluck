@@ -34,7 +34,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 이터널 리턴 쿠폰. 스팀 공지 한국어판 최근 events편을 refresh(기본 10분)마다 받아 본문의 쿠폰을 읽는다.
+ * 이터널 리턴 쿠폰. 스팀 공지 한국어판 최근 events편을 refresh(기본 5분)마다 받아 본문의 쿠폰을 읽는다.
  * 같은 쿠폰이 여러 공지(새 쿠폰 안내, 기한 임박 안내)에 나오면 하나로 합친다. 기한이 지난 쿠폰은 다시 받기 전이라도 뺀다.
  * 화면(codesForPage)은 받아 둔 목록을 바로 주고 오래됐으면 뒤에서 다시 받는다. 디스코드 알림(codes(maxAge))은 받기가 끝날 때까지 기다린다.
  * 쿠폰은 게임 안 [옵션] → [서비스] → [쿠폰]에 입력해서, 교환 주소 대신 공지 주소를 준다.

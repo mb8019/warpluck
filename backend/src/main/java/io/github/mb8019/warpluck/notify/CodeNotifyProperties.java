@@ -13,6 +13,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param cron              확인하는 때 (초 분 시 일 월 요일). 기본은 오전 9시부터 밤 11시까지 30분마다(정각과 30분, 실제 확인은 5분 뒤). 잘못된 값이면 기본값을 쓴다
  * @param zone              cron의 시간대 (잘못된 값이면 한국 시간)
  * @param timeout           웹후크 요청 제한 시간
+ * @param eternalReturnCron 이터널 리턴 쿠폰만 따로 더 자주 확인하는 때 (zone 기준, 기본 오전 9시부터 밤 11시까지 10분마다).
+ *                          비우면 따로 확인하지 않고 다른 게임과 같이 cron 때만 본다. 잘못된 값이면 기본값을 쓴다
  */
 @ConfigurationProperties("warpluck.notify")
 public record CodeNotifyProperties(
@@ -21,7 +23,8 @@ public record CodeNotifyProperties(
         String siteUrl,
         String cron,
         String zone,
-        Duration timeout) {
+        Duration timeout,
+        String eternalReturnCron) {
 
     boolean enabled() {
         return discordWebhookUrl != null && discordWebhookUrl.strip().matches("https?://\\S+");

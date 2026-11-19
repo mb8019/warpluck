@@ -93,13 +93,13 @@ class CodeNotifierTest {
 
     private CodeNotifier notifier(String webhook, String roles, String cron, String zone, Duration pause) {
         return new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
-                new CodeNotifyProperties(webhook, roles, "https://warpluck.example.com/", cron, zone, Duration.ofSeconds(1)), clock, pause);
+                new CodeNotifyProperties(webhook, roles, "https://warpluck.example.com/", cron, zone, Duration.ofSeconds(1), null), clock, pause);
     }
 
     /** 그 시각(UTC)에 도는 알림 */
     private CodeNotifier notifierAt(String now, String roles) {
         return new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
-                new CodeNotifyProperties(WEBHOOK, roles, "https://warpluck.example.com/", "0 0 9 * * *", "Asia/Seoul", Duration.ofSeconds(1)),
+                new CodeNotifyProperties(WEBHOOK, roles, "https://warpluck.example.com/", "0 0 9 * * *", "Asia/Seoul", Duration.ofSeconds(1), null),
                 Clock.fixed(Instant.parse(now), ZoneOffset.UTC), Duration.ZERO);
     }
 
@@ -420,6 +420,109 @@ class CodeNotifierTest {
             assertThat(notifier.cron()).isEqualTo("0 0/30 9-23 * * *");
             assertThat(notifier.zone()).isEqualTo(java.time.ZoneId.of("Asia/Seoul"));
         }
+    }
+
+    /** 이터널 리턴만 따로 확인하는 시각을 넣은 알림 */
+    private CodeNotifier eternalReturnNotifier(String eternalReturnCron, Clock at) {
+        return new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
+                new CodeNotifyProperties(WEBHOOK, null, "https://warpluck.example.com/", "0 0/30 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1),
+                        eternalReturnCron),
+                at, Duration.ZERO);
+    }
+
+    @Test
+    void checksEternalReturnCouponsOnTheirOwnScheduleToo() {
+        ScheduledTaskRegistrar on = new ScheduledTaskRegistrar();
+        CodeNotifier notifier = eternalReturnNotifier("0 0/10 9-23 * * *", clock);
+        notifier.configureTasks(on);
+        assertThat(on.getTriggerTaskList()).hasSize(2);
+        assertThat(notifier.eternalReturnCron()).isEqualTo("0 0/10 9-23 * * *");
+        // 늦추지 않는다: 2026-11-08 09:01 KST에 켜지면 09:10 KST, 밤 11:51 KST면 다음 날 09:00 KST
+        assertThat(on.getTriggerTaskList().get(1).getTrigger().nextExecution(context(Instant.parse("2026-11-08T00:01:00Z"), null)))
+                .isEqualTo(Instant.parse("2026-11-08T00:10:00Z"));
+        assertThat(on.getTriggerTaskList().get(1).getTrigger().nextExecution(context(Instant.parse("2026-11-08T14:51:00Z"), null)))
+                .isEqualTo(Instant.parse("2026-11-09T00:00:00Z"));
+
+        // 비우면 따로 확인하지 않는다 (다른 게임과 같이 30분마다)
+        for (String off : new String[] {"", "  ", null}) {
+            ScheduledTaskRegistrar registrar = new ScheduledTaskRegistrar();
+            CodeNotifier none = eternalReturnNotifier(off, clock);
+            none.configureTasks(registrar);
+            assertThat(registrar.getTriggerTaskList()).hasSize(1);
+            assertThat(none.eternalReturnCron()).isNull();
+        }
+        // 잘못 넣으면 기본값(오전 9시부터 밤 11시까지 10분마다)
+        ScheduledTaskRegistrar wrong = new ScheduledTaskRegistrar();
+        CodeNotifier fallback = eternalReturnNotifier("10분마다", clock);
+        fallback.configureTasks(wrong);
+        assertThat(wrong.getTriggerTaskList()).hasSize(2);
+        assertThat(fallback.eternalReturnCron()).isEqualTo(CodeNotifier.DEFAULT_ETERNAL_RETURN_CRON);
+
+        // 웹후크가 없으면 아무것도 걸지 않는다
+        ScheduledTaskRegistrar noWebhook = new ScheduledTaskRegistrar();
+        new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
+                new CodeNotifyProperties("", null, null, null, "Asia/Seoul", Duration.ofSeconds(1), "0 0/10 9-23 * * *"), clock, Duration.ZERO)
+                .configureTasks(noWebhook);
+        assertThat(noWebhook.getTriggerTaskList()).isEmpty();
+    }
+
+    @Test
+    void theEternalReturnCheckLooksOnlyAtEternalReturnAndSharesWhatWasSent() {
+        someCodes();
+        RedeemCodes.Code coupon = new RedeemCodes.Code("GLORYBLAIR", List.of("2,000 A-Coin"), null,
+                Instant.parse("2026-11-18T14:59:59Z"), "https://store.steampowered.com/news/app/1049590/view/1?l=koreana");
+        when(eternalReturn.codes(any())).thenReturn(list("eternalreturn", List.of(coupon)));
+        CodeNotifier notifier = eternalReturnNotifier("0 0/10 9-23 * * *", Clock.fixed(Instant.parse("2026-11-17T01:10:00Z"), ZoneOffset.UTC));
+
+        expectPosts(1);
+        assertThat(notifier.notifyEternalReturn()).isEqualTo(1);
+        server.verify();
+        assertThat(json(bodies.getFirst()).path("content").asString()).isEqualTo("이터널 리턴 새 쿠폰이 나왔어요 (11월 17일)");
+        org.mockito.Mockito.verify(eternalReturn).codes(CodeNotifier.FRESH);
+        // 다른 게임 목록은 받지 않는다 (30분마다 확인할 때만)
+        org.mockito.Mockito.verifyNoInteractions(redeemCodes, coupons);
+        server.reset();
+
+        // 다음 30분 확인은 다른 게임만 알리고, 이미 알린 이터널 리턴 쿠폰은 다시 보내지 않는다
+        expectPosts(4);
+        assertThat(notifier.notifyCodes()).isEqualTo(4);
+        server.verify();
+        assertThat(bodies.subList(1, bodies.size())).noneMatch(raw -> raw.contains("GLORYBLAIR"));
+        server.reset();
+
+        // 다시 이터널 리턴만 확인해도 보낼 것이 없다
+        assertThat(notifier.notifyEternalReturn()).isZero();
+        server.verify();
+    }
+
+    @Test
+    void overlappingChecksNeverSendTheSameCouponTwice() throws Exception {
+        RedeemCodes.Code coupon = new RedeemCodes.Code("S13D7GLORY", List.of(), null,
+                Instant.parse("2026-11-18T14:59:59Z"), null);
+        java.util.concurrent.CountDownLatch inside = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        when(eternalReturn.codes(any())).thenAnswer(invocation -> {
+            if (calls.getAndIncrement() == 0) {
+                // 첫 확인이 목록을 받는 동안 두 번째 확인이 들어온다
+                inside.countDown();
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            return list("eternalreturn", List.of(coupon));
+        });
+        CodeNotifier notifier = eternalReturnNotifier("0 0/10 9-23 * * *", Clock.fixed(Instant.parse("2026-11-17T01:05:00Z"), ZoneOffset.UTC));
+        expectPosts(1);
+        java.util.concurrent.atomic.AtomicInteger sent = new java.util.concurrent.atomic.AtomicInteger();
+        Thread all = Thread.ofVirtual().start(() -> sent.addAndGet(notifier.notifyCodes()));
+        assertThat(inside.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        Thread only = Thread.ofVirtual().start(() -> sent.addAndGet(notifier.notifyEternalReturn()));
+        Thread.sleep(100);
+        release.countDown();
+        all.join(5000);
+        only.join(5000);
+        assertThat(sent.get()).isEqualTo(1);
+        server.verify();
+        assertThat(bodies).hasSize(1);
     }
 
     private static org.springframework.scheduling.TriggerContext context(Instant now, Instant lastCompletion) {

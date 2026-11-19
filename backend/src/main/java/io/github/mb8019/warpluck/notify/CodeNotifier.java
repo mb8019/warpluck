@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,6 +44,7 @@ import io.github.mb8019.warpluck.game.Game;
  * 정한 때마다(기본 오전 9시부터 밤 11시까지 30분마다, 정각과 30분) 다섯 게임의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서 디스코드 웹후크로 알린다.
  * 실제 확인은 정한 때보다 DELAY(5분) 늦게(9:05, 9:35, …) 하고, 그때마다 목록을 새로 받는다: 블루 아카이브 쿠폰 공지는 정각에 올라오는데
  * 정각에 바로 확인하면 아직 목록에 보이지 않아 한 시간 늦게 알리게 된다.
+ * 이터널 리턴 쿠폰은 그 사이에도 따로 더 자주(기본 10분마다, 같은 시간대) 확인한다: 카운트다운 쿠폰처럼 하루이틀만 쓸 수 있는 쿠폰이 있다.
  * <ul>
  * <li>새 코드: 알린 적 없는 코드를 나온 날 바로 알린다 (밤에 나온 코드는 아침 9시에)
  * <li>마감 알림: 알린 코드가 내일(이나 오늘) 끝나면 한 번 더 알린다. 하루 전 첫 확인(아침 9시)에 보낸다.
@@ -65,6 +67,7 @@ public class CodeNotifier implements SchedulingConfigurer {
     private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("M월 d일 a h:mm", Locale.KOREAN);
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final String DEFAULT_CRON = "0 0/30 9-23 * * *";
+    static final String DEFAULT_ETERNAL_RETURN_CRON = "0 0/10 9-23 * * *";
     /** 정한 때보다 이만큼 늦게 확인한다 (정각에 올라온 공지가 목록에 보이기까지 몇 초에서 몇 분 걸린다) */
     static final Duration DELAY = Duration.ofMinutes(5);
     /** 확인할 때 이보다 오래된 목록이면 새로 받는다 (화면이 몇 분 전에 받아 둔 목록을 그대로 쓰지 않게) */
@@ -115,6 +118,8 @@ public class CodeNotifier implements SchedulingConfigurer {
     private final Clock clock;
     private final Duration pause;
     private final Roles roles;
+    /** 모든 게임 확인과 이터널 리턴만 확인이 겹쳐도 같은 쿠폰을 두 번 알리지 않게 한 번에 하나씩 한다 */
+    private final ReentrantLock lock = new ReentrantLock();
 
     @Autowired
     public CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, EternalReturnCouponService eternalReturn,
@@ -139,7 +144,9 @@ public class CodeNotifier implements SchedulingConfigurer {
     @EventListener(ApplicationReadyEvent.class)
     void announce() {
         if (properties.enabled()) {
-            log.info("discord code notifications on ({} {}, roles for {})", cron(), zone(),
+            String eternalReturn = eternalReturnCron();
+            log.info("discord code notifications on ({} {}, eternal return {}, roles for {})", cron(), zone(),
+                    eternalReturn == null ? "with the others" : eternalReturn,
                     roles.ids().isEmpty() ? "no game" : String.join(", ", roles.ids().keySet().stream().sorted().toList()));
         } else if (properties.discordWebhookUrl() != null && !properties.discordWebhookUrl().isBlank()) {
             log.warn("discord code notifications off: the webhook setting is not an http(s) address");
@@ -183,12 +190,17 @@ public class CodeNotifier implements SchedulingConfigurer {
 
     /**
      * 웹후크를 넣었을 때만 확인을 건다. 시각·시간대를 잘못 넣어도 서버가 멈추지 않게, 그럴 때는 기본값(오전 9시~밤 11시 30분마다, 한국 시간)을 쓴다
-     * (@Scheduled에 설정을 그대로 넣으면 잘못된 값 하나로 서버가 켜지지 않는다)
+     * (@Scheduled에 설정을 그대로 넣으면 잘못된 값 하나로 서버가 켜지지 않는다).
+     * 이터널 리턴만 확인은 늦추지 않는다 (스팀 공지는 올라오면 바로 목록에 보인다)
      */
     @Override
     public void configureTasks(ScheduledTaskRegistrar registrar) {
         if (properties.enabled()) {
             registrar.addTriggerTask(new TriggerTask(this::scheduled, delayed(new CronTrigger(cron(), zone()), DELAY)));
+            String eternalReturn = eternalReturnCron();
+            if (eternalReturn != null) {
+                registrar.addTriggerTask(new TriggerTask(this::scheduledEternalReturn, new CronTrigger(eternalReturn, zone())));
+            }
         }
     }
 
@@ -216,6 +228,19 @@ public class CodeNotifier implements SchedulingConfigurer {
         return DEFAULT_CRON;
     }
 
+    /** 이터널 리턴만 따로 확인하는 때. 비웠으면 null (따로 확인하지 않는다), 잘못된 값이면 기본값 */
+    String eternalReturnCron() {
+        String cron = properties.eternalReturnCron() == null ? "" : properties.eternalReturnCron().strip();
+        if (cron.isEmpty()) {
+            return null;
+        }
+        if (CronExpression.isValidExpression(cron)) {
+            return cron;
+        }
+        log.warn("discord eternal return coupon checks: invalid time setting, using {}", DEFAULT_ETERNAL_RETURN_CRON);
+        return DEFAULT_ETERNAL_RETURN_CRON;
+    }
+
     ZoneId zone() {
         return zoneOf(properties.zone());
     }
@@ -230,8 +255,16 @@ public class CodeNotifier implements SchedulingConfigurer {
     }
 
     void scheduled() {
+        run(true);
+    }
+
+    void scheduledEternalReturn() {
+        run(false);
+    }
+
+    private void run(boolean all) {
         try {
-            notifyCodes();
+            notifyCodes(all);
         } catch (RuntimeException e) {
             // 다음 확인 때 다시 한다. 예외 메시지에 주소가 들어 있을 수 있어서 종류만 남긴다
             log.warn("discord code notification failed: {}", e.getClass().getSimpleName());
@@ -240,21 +273,41 @@ public class CodeNotifier implements SchedulingConfigurer {
 
     /** 새 코드와 곧 끝나는 코드를 알리고, 알린 코드 수를 돌려준다 (꺼져 있거나 보낼 것이 없으면 0) */
     int notifyCodes() {
+        return notifyCodes(true);
+    }
+
+    /** 이터널 리턴 쿠폰만 확인해서 알린다 */
+    int notifyEternalReturn() {
+        return notifyCodes(false);
+    }
+
+    private int notifyCodes(boolean all) {
         if (!properties.enabled()) {
             return 0;
         }
+        lock.lock();
+        try {
+            return send(all);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private int send(boolean all) {
         NotifiedCodes.Sent sent = notified.sent();
         Instant now = clock.instant();
         LocalDate tomorrow = now.atZone(KST).toLocalDate().plusDays(1);
         List<Section> fresh = new ArrayList<>();
         List<Section> ending = new ArrayList<>();
-        for (Game game : Game.values()) {
-            Target target = TARGETS.get(game);
-            if (target != null) {
-                sort(target, redeemCodes.codes(game, FRESH), sent, tomorrow, now, fresh, ending);
+        if (all) {
+            for (Game game : Game.values()) {
+                Target target = TARGETS.get(game);
+                if (target != null) {
+                    sort(target, redeemCodes.codes(game, FRESH), sent, tomorrow, now, fresh, ending);
+                }
             }
+            sort(BLUE_ARCHIVE, coupons.codes(FRESH), sent, tomorrow, now, fresh, ending);
         }
-        sort(BLUE_ARCHIVE, coupons.codes(FRESH), sent, tomorrow, now, fresh, ending);
         sort(ETERNAL_RETURN, eternalReturn.codes(FRESH), sent, tomorrow, now, fresh, ending);
         List<Message> messages = new ArrayList<>(messages(fresh, false));
         messages.addAll(messages(ending, true));

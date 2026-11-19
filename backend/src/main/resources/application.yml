@@ -191,14 +191,14 @@ warpluck:
     refresh: 30m
     check-every: 5m
     timeout: 10s
-  # 이터널 리턴 쿠폰: 님블뉴런 스팀 공지 한국어판의 "쿠폰 번호/코드", "쿠폰 유효 기간", "쿠폰 리워드"를 10분마다 읽는다.
-  # 새 쿠폰과 마감 하루 전은 리딤코드와 같은 디스코드 알림(notify, eternalreturn 역할)으로 알린다
+  # 이터널 리턴 쿠폰: 님블뉴런 스팀 공지 한국어판의 "쿠폰 번호/코드", "쿠폰 유효 기간", "쿠폰 리워드"를 5분마다 읽는다.
+  # 새 쿠폰과 마감 하루 전은 리딤코드와 같은 디스코드 알림(notify, eternalreturn 역할)으로 알린다 (notify.eternal-return-cron: 기본 10분마다)
   eternalreturn:
     enabled: ${WARPLUCK_ETERNALRETURN_ENABLED:true}
     steam-events-url: https://store.steampowered.com/events/ajaxgetpartnereventspageable/
     app-id: 1049590
     events: 50
-    refresh: 10m
+    refresh: 5m
     retry-after: 5m
     undated-lifetime: 7d
     # 스팀 공지에 없는 쿠폰(공식 X에만 올라온 카운트다운 쿠폰 등)을 바로 넣는다 (여러 곳에서 확인한 것만).
@@ -259,6 +259,8 @@ warpluck:
     discord-roles: ${WARPLUCK_DISCORD_ROLES:}
     site-url: ${WARPLUCK_SITE_URL:}
     cron: ${WARPLUCK_NOTIFY_CRON:0 0/30 9-23 * * *}
+    # 이터널 리턴 쿠폰은 그 사이에도 따로 확인한다 (기본 오전 9시부터 밤 11시까지 10분마다, 늦추지 않음). 비우면 위 cron 때만 본다
+    eternal-return-cron: ${WARPLUCK_NOTIFY_ETERNALRETURN_CRON:0 0/10 9-23 * * *}
     zone: Asia/Seoul
     timeout: 10s
     # 림버스 컴퍼니 새 유튜브 영상(프로젝트문 공식 채널, 제목에 Limbus·림버스가 들어간 영상)도 같은 웹후크로 알린다.
