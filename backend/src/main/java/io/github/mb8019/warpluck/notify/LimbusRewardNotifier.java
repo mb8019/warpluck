@@ -1,6 +1,7 @@
 package io.github.mb8019.warpluck.notify;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -23,6 +24,8 @@ import org.springframework.web.client.RestClient;
  * "@림버스 림버스 컴퍼니 우편 보상이 있어요" + 보상·기한·대상 + 스팀 공지 링크.
  * <ul>
  * <li>보상마다 한 번 알린다. 처음 켤 때도 아직 받을 수 있는 보상은 알린다 (기한이 지난 것은 알리지 않는다)
+ * <li>받기 시작 알림: 공지가 미리 올라와 받을 수 있게 되는 때(from)가 첫 알림보다 OPEN_GAP 넘게 뒤면, 그때가 되면 한 번 더 알린다
+ * ("오늘부터 받을 수 있어요"). 시작하고 OPEN_WINDOW 안에만 보낸다 (늦게 켠 서버가 지난 보상을 다시 부르지 않게)
  * <li>마감 알림: 알린 보상의 기한이 내일(이나 오늘)이면 한 번 더 알린다. 하루 전 첫 확인(아침 9시)에 보낸다.
  * 처음 알릴 때 이미 기한이 내일 안이면 그 알림이 겸한다
  * <li>밤(0시~9시, 한국 시간)에는 보내지 않고 아침 9시가 지나 처음 확인할 때 보낸다
@@ -40,6 +43,13 @@ public class LimbusRewardNotifier {
     /** 시작 시각이 공지에 없던 날짜 ("11월 19일(목) 정기 업데이트 이후" → 그날 0시로 읽음) */
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("M월 d일(E)", Locale.KOREAN);
     private static final int MAX_TEXT = 200;
+    /** 첫 알림과 받기 시작이 이만큼 안에 있으면 첫 알림("…부터")이 받기 시작 알림을 겸한다 */
+    static final Duration OPEN_GAP = Duration.ofHours(6);
+    /** 받기 시작 알림은 시작하고 이만큼 안에만 보낸다 */
+    static final Duration OPEN_WINDOW = Duration.ofDays(1);
+
+    /** 보내는 글: 새 보상, 받기 시작, 마감 임박 */
+    private enum Kind { NEW, OPEN, ENDING }
 
     /**
      * 알릴 보상 하나
@@ -96,20 +106,37 @@ public class LimbusRewardNotifier {
                 continue;
             }
             String ending = reward.id() + "#ending";
+            String open = reward.id() + "#open";
             // 마지막 날(한국 시간)이 내일이나 오늘
             boolean endingSoon = !reward.until().atZone(zone).toLocalDate().isAfter(now.atZone(zone).toLocalDate().plusDays(1));
+            boolean opened = reward.from() != null && !reward.from().isAfter(now) && now.isBefore(reward.from().plus(OPEN_WINDOW));
             if (!seen.contains(reward.id())) {
-                if (!webhook.post(payload(reward, false, now, zone))) {
+                if (!webhook.post(payload(reward, Kind.NEW, now, zone))) {
                     continue;
                 }
                 notified.add(SOURCE, reward.id(), clock.instant());
+                // 이미 받을 수 있거나 곧(OPEN_GAP 안에) 받을 수 있으면 이 알림이 받기 시작 알림을 겸한다
+                if (reward.from() != null && !reward.from().isAfter(now.plus(OPEN_GAP))) {
+                    notified.add(SOURCE, open, clock.instant());
+                }
                 if (endingSoon) {
                     notified.add(SOURCE, ending, clock.instant());
                 }
                 sent++;
                 log.info("discord limbus reward notification sent: {}", reward.id());
+            } else if (opened && !seen.contains(open)) {
+                if (!webhook.post(payload(reward, Kind.OPEN, now, zone))) {
+                    continue;
+                }
+                notified.add(SOURCE, open, clock.instant());
+                // 기한이 적혀 있어서 마감이 내일 안이면 마감 알림을 겸한다
+                if (endingSoon) {
+                    notified.add(SOURCE, ending, clock.instant());
+                }
+                sent++;
+                log.info("discord limbus reward open notification sent: {}", reward.id());
             } else if (endingSoon && !seen.contains(ending)) {
-                if (!webhook.post(payload(reward, true, now, zone))) {
+                if (!webhook.post(payload(reward, Kind.ENDING, now, zone))) {
                     continue;
                 }
                 notified.add(SOURCE, ending, clock.instant());
@@ -120,8 +147,15 @@ public class LimbusRewardNotifier {
         return sent;
     }
 
-    private Map<String, Object> payload(Alert reward, boolean ending, Instant now, ZoneId zone) {
-        String content = VideoNotifier.NAME + (ending ? " 우편 보상 마감이 다가왔어요" : " 우편 보상이 있어요");
+    private Map<String, Object> payload(Alert reward, Kind kind, Instant now, ZoneId zone) {
+        boolean ending = kind == Kind.ENDING;
+        String content = VideoNotifier.NAME + switch (kind) {
+            case NEW -> " 우편 보상이 있어요";
+            // 시각 없이 날짜만 적힌 시작("11월 19일 정기 업데이트 이후")은 "오늘부터"
+            case OPEN -> reward.from().atZone(zone).toLocalTime().equals(LocalTime.MIDNIGHT)
+                    ? " 우편 보상을 오늘부터 받을 수 있어요" : " 우편 보상을 지금 받을 수 있어요";
+            case ENDING -> " 우편 보상 마감이 다가왔어요";
+        };
         List<String> lines = new ArrayList<>();
         lines.add("**" + CodeNotifier.escape(cut(reward.items())) + "**");
         // 우편으로 주는 보상도, 접속하면 바로 주는 보상도 있어서 받는 곳은 적지 않는다

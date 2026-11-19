@@ -212,7 +212,7 @@ warpluck:
         rewards: []
         expires-at: "2026-11-18T23:59:59+09:00"
   # 림버스 컴퍼니 우편 보상: 스팀 공지 한국어판의 "보상 내역"과 "…까지 게임 내 우편"을 30분마다 읽는다.
-  # 새 보상과 마감 하루 전을 디스코드(notify의 웹후크, limbus 역할)로 알린다
+  # 새 보상, (미리 올라온 보상은) 받을 수 있게 된 날, 마감 하루 전을 디스코드(notify의 웹후크, limbus 역할)로 알린다
   limbus-rewards:
     enabled: ${WARPLUCK_LIMBUS_REWARDS_ENABLED:true}
     alerts: ${WARPLUCK_LIMBUS_REWARD_ALERTS_ENABLED:true}
