@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-20',
+    items: [
+      {
+        kind: 'fix',
+        text: '리딤코드·쿠폰의 복사 버튼을 누르면 화면 낭독기에서도 "복사됨"이 들려요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-19',
     items: [
       {

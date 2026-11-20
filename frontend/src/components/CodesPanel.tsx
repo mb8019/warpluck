@@ -61,7 +61,8 @@ function CodeRow({ code, rewards, redeemUrl, expiresAt, noticeUrl, precise, rede
         {expiresAt && <span className="code-expiry">{precise || !dateOnly(expiresAt) ? preciseExpiryLabel(expiresAt) : expiryLabel(expiresAt)}</span>}
       </div>
       <div className="code-actions">
-        <button type="button" className="ghost" onClick={copy} aria-label={`${code} 복사`}>
+        {/* 이름에 코드를 넣되, 복사한 뒤에는 화면 낭독기에서도 "복사됨"이 들리게 이름도 바꾼다 */}
+        <button type="button" className="ghost" onClick={copy} aria-label={`${code} ${copied ? '복사됨' : '복사'}`}>
           {copied ? '복사됨' : '복사'}
         </button>
         {noticeUrl && (
