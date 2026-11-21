@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-21',
+    items: [
+      {
+        kind: 'new',
+        text: '원신·스타레일·젠레스·명조의 새 캐릭터 공개(버전 초·말에 나오는 다음 버전 캐릭터 예고)를 디스코드로 알려요. 캐릭터 그림과 한마디, 공식 글 링크가 같이 가요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-20',
     items: [
       {

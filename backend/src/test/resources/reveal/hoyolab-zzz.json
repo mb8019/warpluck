@@ -1,0 +1,100 @@
+{
+ "retcode": 0,
+ "message": "OK",
+ "data": {
+  "list": [
+   {
+    "post": {
+     "post_id": "47327352",
+     "subject": "에이전트 메커니즘 소개 | 세베리안 편 ",
+     "desc": "업데이트가 곧 완료됩니다… 데이터베이스에 에이전트 [세베리안]의 전투 관련 정보가 수록되었습니다. 핵심 내용 분석 완료, 확인 바랍니다. 「최후의 방벽이 되겠습니다」",
+     "created_at": 1793851208
+    },
+    "image_list": [
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/04/0/250eb4c83180494f82d2713c60e817c8_949146726372727402.png",
+      "width": 1080,
+      "height": 2160
+     },
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/04/0/d4a73f9b466f83ac5d79eb75100b500a_3272234235396432569.png",
+      "width": 1080,
+      "height": 2160
+     },
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/04/0/ef2aaa94c3967caa0be1351287e2e2c7_2628028991691844946.png",
+      "width": 1080,
+      "height": 1810
+     },
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/04/0/ef84f0a6a07e348957d313419baa6caf_1175415959117394733.gif",
+      "width": 800,
+      "height": 2022
+     },
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/04/0/29c9ef4a01bc77c55da1e9051c8334fc_8239169765980133047.gif",
+      "width": 800,
+      "height": 1646
+     },
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/04/0/f304ad18afc3f9f2b7b4f1ebbde3379c_1549523457172946909.gif",
+      "width": 800,
+      "height": 1236
+     },
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/04/0/ee3819ca519b6b33b137bc9d9ff23d2c_3279975274675127625.gif",
+      "width": 800,
+      "height": 1646
+     }
+    ],
+    "cover_list": [
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/04/a1d1062f49ec81ea9dd9dbac853ddf35_7577830486140029471.png",
+      "width": 1200,
+      "height": 675
+     }
+    ]
+   },
+   {
+    "post": {
+     "post_id": "47185774",
+     "subject": "[성우 공개] 로빈",
+     "desc": "",
+     "created_at": 1792816505
+    },
+    "image_list": [],
+    "cover_list": [
+     {
+      "url": "https://vod-static.hoyolab.com/4/2026-10-24/transcoded/142113589508074360832_captions.0000000.jpg",
+      "width": 1920,
+      "height": 3414
+     }
+    ]
+   },
+   {
+    "post": {
+     "post_id": "47185723",
+     "subject": "에이전트 파일 | 로빈 ",
+     "desc": "「무대를 두려워하지 말고, 느껴봐요. 일단 호흡부터 가다듬고, 하나, 둘, 셋… 좀 나아졌나요?」 로빈 「촬영장에서 『선배』의 도움이 필요한 일이 있으면, 부담 갖지 말고 언제든 저를 찾아오세요!」 「전 믿어요… 멋진 공연은 결코 한 사람의 독주가 아니라, 모두가 함께 만들어 가는 악장이라는 것을요」 「여러분과 함께하는 공연을 기대할게요」",
+     "created_at": 1792816207
+    },
+    "image_list": [
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/10/24/5e4ed46f3b1f3c345bfa017b246bb28e_5435125661404244867.png",
+      "width": 1440,
+      "height": 5112
+     }
+    ],
+    "cover_list": [
+     {
+      "url": "https://upload-os-bbs.hoyolab.com/upload/2026/10/09/570305371e67f0ea6555b7fc295cb7c6_520111559029363351.jpg",
+      "width": 1200,
+      "height": 675
+     }
+    ]
+   }
+  ],
+  "is_last": false,
+  "last_id": "1"
+ }
+}

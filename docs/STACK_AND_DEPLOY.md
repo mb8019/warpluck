@@ -110,6 +110,7 @@
 | `WARPLUCK_SITE_URL` | 비움 | 알림의 게임 이름에 걸 사이트 주소 (예: `https://warpluck.example.com`) |
 | `WARPLUCK_NOTIFY_CRON` | `0 0/30 9-23 * * *` | 확인 시각 (초 분 시 일 월 요일, 한국 시간). 기본은 오전 9시~밤 11시 30분마다, 실제 확인은 5분 뒤 |
 | `WARPLUCK_NOTIFY_ETERNALRETURN_CRON` | `0 0/10 9-23 * * *` | 이터널 리턴 쿠폰만 그 사이에도 따로 확인하는 시각. 기본은 오전 9시~밤 11시 10분마다 (비우면 위 시각에만 확인) |
+| `WARPLUCK_CHARACTER_REVEALS_ENABLED` | `true` | 새 캐릭터 공개(버전 초·말 다음 버전 캐릭터 예고)를 같은 웹후크로 알릴지. 원신·스타레일·젠레스는 HoYoLAB 공식 소식, 명조는 한국 공식 유튜브(키 필요 없음), 역할은 게임별 (웹후크가 있어야 켜짐) |
 | `WARPLUCK_LIMBUS_VIDEOS_ENABLED` | `true` | 림버스 컴퍼니 새 유튜브 영상을 같은 웹후크로 알릴지 (웹후크가 있어야 켜짐) |
 | `WARPLUCK_LIMBUS_VIDEOS_CRON` | `0 */10 9-23 * * *` | 유튜브 영상 확인 시각. 기본은 오전 9시~밤 11시 10분마다 |
 | `WARPLUCK_YOUTUBE_API_KEY` | (비어 있음) | YouTube Data API v3 키 (무료, 비밀값). 넣으면 영상 목록을 공식 API로 받고, 없거나 실패하면 RSS로 받아요. RSS는 몇 시간씩 404를 주기도 해서 권장해요 (README 참고) |

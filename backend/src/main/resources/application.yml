@@ -214,6 +214,16 @@ warpluck:
     events: 30
     refresh: 30m
     check-every: 5m
+  # 새 캐릭터 공개(버전 초·말에 다음 버전 캐릭터를 처음 알리는 공식 글)를 디스코드(notify의 웹후크, 게임 역할)로 알린다.
+  # 원신·스타레일·젠레스는 HoYoLAB 공식 소식(한국어 "정보"), 명조는 한국 공식 유튜브의 "뒤얽힌 별들" 영상(RSS, 키 필요 없음).
+  # 기본 오전 9시부터 밤 11시까지 10분마다(3분, 13분, …) 확인하고, 올라온 지 max-age가 지난 글은 알리지 않는다
+  character-reveals:
+    enabled: ${WARPLUCK_CHARACTER_REVEALS_ENABLED:true}
+    hoyolab-url: https://bbs-api-os.hoyolab.com
+    wuwa-channel-id: UCKuq0c-RXYaulECSuu5hFug   # @WW_KR_Official
+    cron: "0 3/10 9-23 * * *"
+    max-age: 2d
+    timeout: 10s
   # 게임별 특별방송: 원신·스타레일·젠레스는 HoYoLAB 공식 소식(한국어), 블루 아카이브 한섭은 공식 커뮤니티 방송 공지,
   # 일섭은 공식 사이트 공지의 페스·주년 방송만 30분마다 읽는다.
   # 방송이 시작되면 디스코드(notify의 웹후크)로 그 게임 역할(notify.discord-roles)을 불러 한 번 알린다 (시작하고 alert-window 안에만)

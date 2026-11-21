@@ -38,6 +38,8 @@ services:
       WARPLUCK_NOTIFY_CRON: ${WARPLUCK_NOTIFY_CRON:-0 0/30 9-23 * * *}
       WARPLUCK_NOTIFY_ETERNALRETURN_CRON: ${WARPLUCK_NOTIFY_ETERNALRETURN_CRON-0 0/10 9-23 * * *}
       # 림버스 컴퍼니 새 유튜브 영상도 같은 웹후크로 알린다 (역할은 WARPLUCK_DISCORD_ROLES의 limbus=…). 끄려면 false
+      # 새 캐릭터 공개(원신·스타레일·젠레스·명조)도 같은 웹후크로 알린다 (역할은 WARPLUCK_DISCORD_ROLES의 게임별). 끄려면 false
+      WARPLUCK_CHARACTER_REVEALS_ENABLED: ${WARPLUCK_CHARACTER_REVEALS_ENABLED:-true}
       WARPLUCK_LIMBUS_VIDEOS_ENABLED: ${WARPLUCK_LIMBUS_VIDEOS_ENABLED:-true}
       WARPLUCK_LIMBUS_VIDEOS_CRON: ${WARPLUCK_LIMBUS_VIDEOS_CRON:-0 */10 9-23 * * *}
       # 유튜브 영상 목록을 공식 API로 받을 때의 키 (비우면 RSS)

@@ -1,0 +1,32 @@
+{
+ "retcode": 0,
+ "message": "OK",
+ "data": {
+  "post": {
+   "post": {
+    "post_id": "47351623",
+    "subject": "격식 속에 감춘 칼날",
+    "desc": "「여어——우리 친애하는 하녀장님 아니신가~? 장 보러 가? 말이 없네…. 혹시, 비·밀·임·무? 알지 알지~ 태워줄게, 추우니까 빨리 타. …크흠, 사람 무시한다고 쿨해 보이는 건 아니거든? 야, 왜 점점 멀어지는데? 야아——」 ——운전 금지령이 내려지기 전날, 열차 안에서 다니카에게 소리치던 베스나 「네가 폐하께 고자질한 거지! 어제 열차에 있던 동료들 말고 내가 만난 사람은 너밖에 없다구… 잠깐, 방금 입꼬리 씰룩이지 않았어? 너 방금 몰래 웃었지, 맞지! 말 좀 해보라고, 야아——!」",
+    "content": "<div class=\"ql-image img-center 612f019e-4116-485e-8f83-df6419322393\" data-uuid=\"612f019e-4116-485e-8f83-df6419322393\"><div class=\"ql-image-wrp\"><div class=\"ql-image-mask-wrapper\"><img src=\"https://hoyolab-upload-private.hoyolab.com/upload/2026/11/07/de0c87692b7a9e64d3d551a8c63e8a5a_6957079183942569076.jpg?x-oss-process=image%2Fresize%2Cs_1000%2Fauto-orient%2C0%2Finterlace%2C1%2Fformat%2Cwebp%2Fquality%2Cq_70\" alt=\"\" align=\"img-center\" data-uuid=\"612f019e-4116-485e-8f83-df6419322393\"></div><div class=\"ql-image-desc-wrp\"><p contenteditable=\"false\" class=\"ql-image-desc\" data-placeholder=\"이미지 설명 입력 (최대 90자)\">「여어——우리 친애하는 하녀장님 아니신가~?」</p><p class=\"ql-align-center\"><strong style=\"color: rgb(2, 143, 134);\">◆ 이름: 다니카</strong></p><p class=\"ql-align-center\"><strong style=\"color: rgb(2, 143, 134);\">◆ 호칭: 여왕의 그림자</strong></p>",
+    "created_at": 1794024006
+   },
+   "image_list": [
+    {
+     "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/07/de0c87692b7a9e64d3d551a8c63e8a5a_6184742778360466163.jpg",
+     "width": 1200,
+     "height": 675
+    },
+    {
+     "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/07/d2edbd60260821bf869c7597e878d40d_1504888818592415401.jpg",
+     "width": 1500,
+     "height": 1500
+    },
+    {
+     "url": "https://upload-os-bbs.hoyolab.com/upload/2026/11/07/7c785562fcf4f81226a80cd0839f5ba6_6539406390184968293.jpg",
+     "width": 750,
+     "height": 1800
+    }
+   ]
+  }
+ }
+}

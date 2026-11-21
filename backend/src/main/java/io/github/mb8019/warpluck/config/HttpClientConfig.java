@@ -16,6 +16,7 @@ import io.github.mb8019.warpluck.endgame.EndgameProperties;
 import io.github.mb8019.warpluck.ggst.GgstNewsProperties;
 import io.github.mb8019.warpluck.ggst.GgstProperties;
 import io.github.mb8019.warpluck.limbus.LimbusProperties;
+import io.github.mb8019.warpluck.notify.CharacterRevealProperties;
 import io.github.mb8019.warpluck.notify.CodeNotifyProperties;
 import io.github.mb8019.warpluck.notify.YoutubeNotifyProperties;
 
@@ -102,6 +103,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (new code notifications; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 새 캐릭터 공개 알림 (HoYoLAB 공식 소식) */
+    @Bean
+    RestClient revealRestClient(CharacterRevealProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (new character notifications; github.com/mb8019/devops)")
                 .build();
     }
 
