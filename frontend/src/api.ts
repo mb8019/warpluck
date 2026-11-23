@@ -13,6 +13,7 @@ import type {
   LimbusNews,
   LimbusRewardList,
   LuckSummary,
+  NewsSummary,
   PlayerView,
   RecruitmentLuck,
   RedeemCodes,
@@ -109,6 +110,9 @@ export const fetchLimbusNews = (signal?: AbortSignal) => request<LimbusNews>('/a
 
 /** 림버스 컴퍼니 게임 내 우편 보상 (서버가 30분마다 스팀 공지에서 읽어 둔 것) */
 export const fetchLimbusRewards = (signal?: AbortSignal) => request<LimbusRewardList>('/api/limbus/rewards', { signal })
+
+/** 게임별 새 소식 번호 (리딤코드·쿠폰, 다가오는 특별방송, 림버스 우편 보상) */
+export const fetchNews = (signal?: AbortSignal) => request<NewsSummary>('/api/news', { signal })
 
 /** 길티기어 닉네임 검색 (puddle.farm 자료) */
 export const searchGgst = (name: string, signal?: AbortSignal) =>

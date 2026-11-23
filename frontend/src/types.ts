@@ -427,3 +427,18 @@ export interface LimbusNews {
   checkedAt: string | null
   stale: boolean
 }
+
+/** 한 게임의 새 소식 번호 (/api/news). 아직 받지 못했거나 꺼져 있으면 null (빈 목록과 다르다) */
+export interface NewsGame {
+  /** 리딤코드·쿠폰 */
+  codes: string[] | null
+  /** 끝나지 않은 특별방송 */
+  broadcasts: string[] | null
+  /** 받을 수 있는 림버스 우편 보상 */
+  rewards: string[] | null
+}
+
+/** 게임별 새 소식 번호. 방문자가 이미 본 번호는 브라우저에만 적어 둔다 */
+export interface NewsSummary {
+  games: Partial<Record<SiteGame, NewsGame>>
+}

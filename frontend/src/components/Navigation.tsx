@@ -59,17 +59,30 @@ interface Props {
   game: SiteGame
   current: Page
   className: string
+  /** 메뉴마다 안 본 새 소식 수 (리딤코드·쿠폰, 특별방송, 림버스 최신 소식) */
+  news?: Partial<Record<Page, number>>
 }
 
-/** 머리글의 메뉴. 링크라서 뒤로 가기도 된다 */
-export function PageNav({ game, current, className }: Props) {
+/** 머리글의 메뉴. 링크라서 뒤로 가기도 된다. 안 본 새 소식이 있는 메뉴에는 "새로"를 붙인다 */
+export function PageNav({ game, current, className, news = {} }: Props) {
   return (
     <nav className={className} aria-label="메뉴">
-      {pagesOf(game).map(({ page, label }) => (
-        <a key={page} className="nav-item" href={pageHash(game, page)} aria-current={page === current ? 'page' : undefined}>
-          {label}
-        </a>
-      ))}
+      {pagesOf(game).map(({ page, label }) => {
+        const n = page === current ? 0 : (news[page] ?? 0)
+        return (
+          <a key={page} className="nav-item" href={pageHash(game, page)} aria-current={page === current ? 'page' : undefined}>
+            {label}
+            {n > 0 && (
+              <>
+                <span className="news-tag" aria-hidden="true">
+                  새로
+                </span>
+                <span className="visually-hidden">, 새 소식 {n}개</span>
+              </>
+            )}
+          </a>
+        )
+      })}
     </nav>
   )
 }

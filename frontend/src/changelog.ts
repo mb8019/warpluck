@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-23',
+    items: [
+      {
+        kind: 'new',
+        text: '새 리딤코드·쿠폰, 새로 잡힌 특별방송, 림버스 우편 보상이 생기면 게임 고르기와 메뉴에 "새 소식"이 붙어요. 그 화면을 열면 사라지고, 본 것은 이 브라우저에만 기억해요. 게임 고르기는 목록을 펼쳐서 고르게 바꿨어요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-21',
     items: [
       {

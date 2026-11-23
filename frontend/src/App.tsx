@@ -40,6 +40,8 @@ import { ThemeToggle } from './components/ThemeToggle'
 import { grade, percent } from './format'
 import { useIconIndex } from './icons'
 import { useTheme } from './theme'
+import { newsByPage, totalNews } from './news'
+import { useNews } from './useNews'
 import type {
   AnalysisReport,
   FetchProgress,
@@ -112,6 +114,8 @@ export default function App() {
   const [commentError, setCommentError] = useState<string | null>(null)
   /** 운 분석(메인) 또는 가챠 기록. 불러온 결과는 두 화면이 같이 쓴다 */
   const [page, setPage] = useState<Page>(() => parseHash()?.page ?? homePage(startSite))
+  // 리딤코드·쿠폰, 특별방송, 림버스 우편 보상 중 이 브라우저에서 아직 안 본 것
+  const news = useNews(shown, page)
   const [theme, toggleTheme] = useTheme()
   /** UID로 본 공개 프로필 (기록이 없는 UID도 프로필은 보여준다) */
   const [lookup, setLookup] = useState<{ uid: string; player: PlayerView } | null>(null)
@@ -488,6 +492,12 @@ export default function App() {
   const general = isGeneralPage(page)
   // 운 계산 방법·아이콘 출처는 운 분석·가챠 기록 화면에서만 (리딤코드·특별방송 화면 맨 아래까지 길어지지 않게)
   const luckPage = page === 'luck' || page === 'records'
+  // 새 소식 꼬리표: 게임 고르기에는 게임마다 모두 합친 수, 메뉴에는 메뉴마다, 리딤코드·특별방송 화면의 게임 탭에는 그 화면 것만
+  const gameNews = Object.fromEntries(SITE_GAME_ORDER.map((game) => [game, totalNews(news, game)])) as Partial<Record<SiteGame, number>>
+  const tabKind = page === 'codes' ? 'codes' : page === 'broadcasts' ? 'broadcasts' : null
+  const tabNews = tabKind
+    ? (Object.fromEntries(SITE_GAME_ORDER.map((game) => [game, news[game]?.[tabKind] ?? 0])) as Partial<Record<SiteGame, number>>)
+    : {}
 
   return (
     <div className="shell">
@@ -499,8 +509,8 @@ export default function App() {
             뽑기 운 기록부
           </span>
         </a>
-        <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={lockGames} onSelect={selectSite} />
-        <PageNav game={shown} current={page} className="site-nav" />
+        <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={lockGames} onSelect={selectSite} news={gameNews} />
+        <PageNav game={shown} current={page} className="site-nav" news={newsByPage(news, shown)} />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <a className="sidebar-checklist" href={pageHash(shown, 'checklist')} aria-current={checklist ? 'page' : undefined}>
           일퀘 체크
@@ -609,7 +619,9 @@ export default function App() {
             </div>
           )}
 
-          {!general && <GameSwitcher games={games} order={tabGames} selected={shown} disabled={lockGames} onSelect={selectSite} />}
+          {!general && (
+            <GameSwitcher games={games} order={tabGames} selected={shown} disabled={lockGames} onSelect={selectSite} news={tabNews} />
+          )}
 
           {updates ? (
             <ChangelogPanel />
