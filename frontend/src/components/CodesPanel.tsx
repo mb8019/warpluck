@@ -63,8 +63,8 @@ function CodeRow({ code, rewards, redeemUrl, expiresAt, noticeUrl, precise, rede
       </div>
       {/* 이미 쓴 코드를 표시해 둔다 (이 브라우저에만). 이름에 코드를 넣어 화면 낭독기에서 어느 코드인지 들리게 한다 */}
       <label className="code-used">
-        <input type="checkbox" checked={used} onChange={(event) => onUsed(event.target.checked)} aria-label={`${code} 썼어요`} />
-        <span aria-hidden="true">썼어요</span>
+        <input type="checkbox" checked={used} onChange={(event) => onUsed(event.target.checked)} aria-label={`${code} 사용완료`} />
+        <span aria-hidden="true">사용완료</span>
       </label>
       <div className="code-actions">
         {/* 이름에 코드를 넣되, 복사한 뒤에는 화면 낭독기에서도 "복사됨"이 들리게 이름도 바꾼다 */}
@@ -138,7 +138,7 @@ export function CodesPanel({ game, label }: Props) {
       {data?.checkedAt && data.codes.length === 0 && <p className="muted">지금 쓸 수 있는 {josa(term, '이', '가')} 없어요.</p>}
       {data && usedCount > 0 && (
         <p className="code-summary" aria-live="polite">
-          안 쓴 {term} <b>{data.codes.length - usedCount}개</b> · 쓴 {term} {usedCount}개
+          안 쓴 {term} <b>{data.codes.length - usedCount}개</b> · 사용완료 {usedCount}개
         </p>
       )}
       {data && data.codes.length > 0 && (
@@ -157,7 +157,7 @@ export function CodesPanel({ game, label }: Props) {
       )}
       {data && data.codes.length > 0 && (
         <p className="hint">
-          이미 쓴 {josa(term, '은', '는')} <b>썼어요</b>에 체크해 두면 흐리게 보여요. 체크는 이 브라우저에만 저장돼요.
+          이미 쓴 {josa(term, '은', '는')} <b>사용완료</b>에 체크해 두면 흐리게 보여요. 체크는 이 브라우저에만 저장돼요.
         </p>
       )}
       {blueArchive ? (

@@ -3512,7 +3512,7 @@ a.limbus-title:hover {
 }
 
 @media (max-width: 560px) {
-  /* 첫 줄은 코드와 버튼, 그 아래 보상·기한 옆에 썼어요 칸 */
+  /* 첫 줄은 코드와 버튼, 그 아래 보상·기한 옆에 사용완료 칸 */
   .code-row {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'code actions' 'rewards used' 'expiry used';
