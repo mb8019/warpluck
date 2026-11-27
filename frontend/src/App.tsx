@@ -36,6 +36,7 @@ import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
 import { RecruitmentCalculator } from './components/RecruitmentCalculator'
 import { SavePanel } from './components/SavePanel'
+import { ShareCard } from './components/ShareCard'
 import { SummaryCard } from './components/SummaryCard'
 import { ThemeToggle } from './components/ThemeToggle'
 import { TodayPanel } from './components/TodayPanel'
@@ -725,6 +726,14 @@ export default function App() {
                     onDelete={() => updateSaved(deleteSaved)}
                   />
                   <AiComment comment={comment} loading={commentLoading} error={commentError} />
+                  {/* 결과가 바뀌면 만들어 둔 카드는 버린다 */}
+                  <ShareCard
+                    key={`${slug}-${report.recordCount}-${report.overall?.topPercent ?? 'none'}`}
+                    game={game}
+                    report={report}
+                    icons={icons}
+                    demo={source.kind === 'demo'}
+                  />
 
                   {scoredPools.length > 0 && (
                     <a className="cross-link" href={pageHash(slug, 'records')}>
