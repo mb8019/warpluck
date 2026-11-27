@@ -10,8 +10,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -23,11 +26,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.http.client.MockClientHttpRequest;
 import org.springframework.mock.http.client.MockClientHttpResponse;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
@@ -396,6 +402,11 @@ class BroadcastServiceTest {
         return new BroadcastService(client, properties(true, true), notifier, youtube, clock);
     }
 
+    private BroadcastService wuwaServiceWith(BroadcastVideos store) {
+        wuwaService();
+        return new BroadcastService(client, properties(true, true), notifier, youtube, store, clock);
+    }
+
     private long watchRequests(String videoId) {
         return requests.stream().filter(("youtube.test/watch?v=" + videoId)::equals).count();
     }
@@ -555,7 +566,122 @@ class BroadcastServiceTest {
         BroadcastList wuwa = service.list("wuwa");
         assertThat(wuwa.stale()).isFalse();
         assertThat(wuwa.broadcasts()).extracting(Broadcast::id).containsExactly("wuwa-3.8", "wuwa-3.7");
+        // 처음 받을 때 지난 방송을 채우려고 한 번(아는 방송이 셋보다 적다), RSS가 안 된 뒤로 한 번
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(2);
+    }
+
+    /** 방송 영상이 하나도 없는 채널 목록 (하루에 여러 편을 올려 방송 영상이 RSS에서 밀려난 때) */
+    private static List<YoutubeFeed.Video> otherVideos() {
+        List<YoutubeFeed.Video> videos = new ArrayList<>();
+        for (int i = 0; i < 15; i++) {
+            videos.add(new YoutubeFeed.Video(String.format("newvideo%03d", i), "신연방 스토리 영상 " + i, Instant.parse("2026-11-01T03:00:00Z"), false, null));
+        }
+        return videos;
+    }
+
+    @Test
+    void wuwaFillsPastBroadcastsFromTheLiveTab() {
+        // 2026-11-27: 서버를 다시 켜면 RSS(최근 15편)에 방송 영상이 없어서 지난 방송이 비어 있었다. 채널 라이브 탭에서 채운다
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(otherVideos()));
+        watchPages.put("Ic8dDOPKdlE", Fixtures.text("youtube-watch-Ic8dDOPKdlE.html"));
+        watchPages.put("nMa_e5ChL6w", ENDED);
+        watchPages.put("URrFKyAoPw4", live("2026-08-08T11:00:00+00:00"));
+        responder = key -> key.equals("youtube.test/channel/" + WUWA_CHANNEL + "/streams") ? Fixtures.text("youtube-streams-wuwa.html")
+                : key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+        service.tick();
+
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::id, Broadcast::startsAt, Broadcast::watchUrl).containsExactly(
+                tuple("wuwa-3.8", Instant.parse("2026-11-06T11:00:00Z"), "https://www.youtube.com/watch?v=Ic8dDOPKdlE"),
+                tuple("wuwa-3.7", Instant.parse("2026-09-19T11:00:12Z"), "https://www.youtube.com/watch?v=nMa_e5ChL6w"),
+                tuple("wuwa-3.6", Instant.parse("2026-08-08T11:00:00Z"), "https://www.youtube.com/watch?v=URrFKyAoPw4"));
+        assertThat(watchRequests("ZrlP-SqEKbE")).isZero();
+        // 채운 방송은 기억해 두니 라이브 탭을 다시 열지 않는다
+        for (int i = 1; i <= 4; i++) {
+            now = NOW.plus(Duration.ofMinutes(31L * i));
+            service.tick();
+        }
+        now = NOW.plus(Duration.ofDays(2));
+        service.tick();
         assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(1);
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::id).containsExactly("wuwa-3.8", "wuwa-3.7", "wuwa-3.6");
+        // 끝난 방송의 영상 페이지는 한 번만 연다
+        assertThat(watchRequests("nMa_e5ChL6w")).isEqualTo(1);
+        assertThat(watchRequests("URrFKyAoPw4")).isEqualTo(1);
+    }
+
+    @Test
+    void wuwaOpensTheLiveTabOnceADayWhenItHasNothing() {
+        // 라이브 탭에도 방송이 없으면(또는 받지 못하면) 하루에 한 번만 다시 본다
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(otherVideos()));
+        BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+        for (int i = 0; i <= 40; i++) {
+            now = NOW.plus(Duration.ofMinutes(31L * i));
+            service.tick();
+        }
+        assertThat(service.list("wuwa").broadcasts()).isEmpty();
+        assertThat(service.list("wuwa").stale()).isFalse();
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(1);
+        now = NOW.plus(BroadcastService.PAST_EVERY).plus(Duration.ofMinutes(31));
+        service.tick();
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(2);
+    }
+
+    private static BroadcastVideos videoStore() throws IOException {
+        DriverManagerDataSource dataSource = new DriverManagerDataSource(
+                "jdbc:h2:mem:broadcast-" + UUID.randomUUID() + ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", "sa", "");
+        JdbcClient jdbc = JdbcClient.create(dataSource);
+        // 실제 마이그레이션 SQL로 표를 만든다
+        jdbc.sql(Files.readString(Path.of("src/main/resources/db/migration/V10__broadcast_video.sql"), StandardCharsets.UTF_8)).update();
+        return new BroadcastVideos(jdbc);
+    }
+
+    @Test
+    void rememberedBroadcastsSurviveARestart() throws IOException {
+        BroadcastVideos store = videoStore();
+        watchPages.put("Ic8dDOPKdlE", Fixtures.text("youtube-watch-Ic8dDOPKdlE.html"));
+        watchPages.put("nMa_e5ChL6w", ENDED);
+        responder = key -> key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(List.of(
+                new YoutubeFeed.Video("Ic8dDOPKdlE", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송", Instant.parse("2026-10-29T02:25:00Z"), false, null),
+                new YoutubeFeed.Video("nMa_e5ChL6w", "『명조:워더링 웨이브』 3.7 버전 프리뷰 특별 방송", Instant.parse("2026-09-17T02:00:00Z"), false, null))));
+        new BroadcastService(client, properties(true, true), notifier, youtube, store, clock).tick();
+        assertThat(store.all()).extracting(BroadcastVideos.Row::source, row -> row.video().id(), BroadcastVideos.Row::startsAt, BroadcastVideos.Row::seenAt)
+                .containsExactlyInAnyOrder(tuple("wuwa", "Ic8dDOPKdlE", Instant.parse("2026-11-06T11:00:00Z"), NOW),
+                        tuple("wuwa", "nMa_e5ChL6w", Instant.parse("2026-09-19T11:00:12Z"), NOW));
+
+        // 서버를 다시 켰는데(업데이트) 그 사이 방송 영상이 RSS에서 밀려났다
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(otherVideos()));
+        now = NOW.plus(Duration.ofDays(3));
+        BroadcastService restarted = new BroadcastService(client, properties(true, true), notifier, youtube, store, clock);
+        restarted.tick();
+
+        assertThat(restarted.list("wuwa").broadcasts()).extracting(Broadcast::id, Broadcast::title, Broadcast::startsAt, Broadcast::watchUrl).containsExactly(
+                tuple("wuwa-3.8", "3.8 버전 프리뷰 특별 방송", Instant.parse("2026-11-06T11:00:00Z"), "https://www.youtube.com/watch?v=Ic8dDOPKdlE"),
+                tuple("wuwa-3.7", "3.7 버전 프리뷰 특별 방송", Instant.parse("2026-09-19T11:00:12Z"), "https://www.youtube.com/watch?v=nMa_e5ChL6w"));
+        // 끝난 방송은 적어 둔 시작 시각을 쓰고 영상 페이지를 다시 열지 않는다. 예약된 방송만 한 번 다시 본다 (꺼져 있던 동안 미뤄졌는지)
+        assertThat(watchRequests("nMa_e5ChL6w")).isEqualTo(1);
+        assertThat(watchRequests("Ic8dDOPKdlE")).isEqualTo(2);
+
+        // 목록에서 못 본 지 BROADCAST_MEMORY가 지나면 DB에서도 지운다
+        now = NOW.plus(BroadcastService.BROADCAST_MEMORY).plus(Duration.ofHours(1));
+        restarted.tick();
+        assertThat(restarted.list("wuwa").broadcasts()).isEmpty();
+        assertThat(store.all()).isEmpty();
+    }
+
+    @Test
+    void lastSeenTimeIsWrittenOnlyNowAndThen() throws IOException {
+        BroadcastVideos store = videoStore();
+        BroadcastService service = wuwaServiceWith(store);
+        service.tick();
+        // 30분마다 받아도 DB의 "마지막으로 본 때"는 6시간에 한 번만 고친다
+        now = NOW.plus(Duration.ofMinutes(31));
+        service.tick();
+        assertThat(store.all()).extracting(BroadcastVideos.Row::seenAt).containsOnly(NOW);
+        now = NOW.plus(Duration.ofHours(6)).plus(Duration.ofMinutes(31));
+        service.tick();
+        assertThat(store.all()).extracting(BroadcastVideos.Row::seenAt).containsOnly(now);
     }
 
     @Test

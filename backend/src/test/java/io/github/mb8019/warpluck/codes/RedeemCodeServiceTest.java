@@ -177,8 +177,8 @@ class RedeemCodeServiceTest {
         // hoyo-codes의 새 코드(id 큰 것) 먼저, ennead에만 있는 코드는 뒤에. 만료 코드는 없다
         assertThat(result.codes()).extracting(RedeemCodes.Code::code).containsExactly("NEWCODE99", "OLDBUTOK", "ENNEADONLY");
         // 보상은 목록으로 주는 ennead를 먼저 쓰고, 주요 재화 이름은 한국어로
-        assertThat(result.codes().get(0).rewards()).containsExactly("원석 x60", "모라 x10000");
-        assertThat(result.codes().get(1).rewards()).containsExactly("60 원석", "5 영웅의 경험");
+        assertThat(result.codes().get(0).rewards()).containsExactly("원석 ×60", "모라 ×10,000");
+        assertThat(result.codes().get(1).rewards()).containsExactly("원석 ×60", "영웅의 경험 ×5");
         assertThat(result.codes().get(0).redeemUrl()).isEqualTo("https://genshin.hoyoverse.com/en/gift?code=NEWCODE99");
     }
 
@@ -193,11 +193,11 @@ class RedeemCodeServiceTest {
 
         server.verify();
         assertThat(starRail.codes()).singleElement().satisfies(code -> {
-            assertThat(code.rewards()).containsExactly("성옥 x50");
+            assertThat(code.rewards()).containsExactly("성옥 ×50");
             assertThat(code.redeemUrl()).isEqualTo("https://hsr.hoyoverse.com/gift?code=STARRAILGIFT");
         });
         assertThat(zzz.codes()).singleElement().satisfies(code -> {
-            assertThat(code.rewards()).containsExactly("필름 x60", "디니 x10000");
+            assertThat(code.rewards()).containsExactly("폴리크롬 ×60", "데니 ×10,000");
             assertThat(code.redeemUrl()).isEqualTo("https://zenless.hoyoverse.com/redemption?code=ZENLESSGIFT");
         });
     }
@@ -301,14 +301,14 @@ class RedeemCodeServiceTest {
         // 새 코드가 위, 만료일이 지난 코드와 코드 모양이 아닌 값은 뺀다
         assertThat(result.codes()).extracting(RedeemCodes.Code::code).containsExactly("NEWCODE2026", "WUTHERINGGIFT");
         RedeemCodes.Code newest = result.codes().get(0);
-        assertThat(newest.rewards()).containsExactly("100 별의 소리", "3 고급 비밀음파 통");
+        assertThat(newest.rewards()).containsExactly("별의 소리 ×100", "고급 비밀음파 통 ×3");
         // 날짜만 있으면 그날 끝(UTC)까지
         assertThat(newest.expiresAt()).isEqualTo(Instant.parse("2026-10-31T00:00:00Z"));
         // 명조는 게임 안에서만 교환한다
         assertThat(newest.redeemUrl()).isNull();
-        // 천 단위 쉼표에서 나누지 않고, 스타레일의 '크레딧' 규칙이 클램 코인을 건드리지 않는다
+        // 천 단위 쉼표에서 나누지 않고, 스타레일의 '신용 포인트' 규칙이 클램 코인을 건드리지 않는다
         assertThat(result.codes().get(1).rewards())
-                .containsExactly("50 별의 소리", "2 특급 공명 촉진제", "2 중급 흡입식 소생제", "2 중급 에너지 주머니", "15,000 클램 코인");
+                .containsExactly("별의 소리 ×50", "특급 공명 촉진제 ×2", "중급 흡입식 소생제 ×2", "중급 에너지 주머니 ×2", "클램 코인 ×15,000");
         assertThat(result.codes().get(1).expiresAt()).isNull();
     }
 
@@ -354,7 +354,7 @@ class RedeemCodeServiceTest {
         respond("genshin", "{\"codes\":[{\"id\":1,\"code\":\"BIGMORA1\",\"status\":\"OK\",\"rewards\":\"Mora x10,000, 60 Primogems;Hero's Wit x5\"}]}",
                 "genshin", "{\"active\":[]}");
 
-        assertThat(service.codes(Game.GENSHIN).codes().get(0).rewards()).containsExactly("모라 x10,000", "60 원석", "영웅의 경험 x5");
+        assertThat(service.codes(Game.GENSHIN).codes().get(0).rewards()).containsExactly("모라 ×10,000", "원석 ×60", "영웅의 경험 ×5");
     }
 
     @Test
@@ -415,8 +415,8 @@ class RedeemCodeServiceTest {
 
         assertThat(wiki.active()).extracting(RedeemCodes.Code::code).containsExactly("WUTHERINGGIFT");
         RedeemCodes.Code gift = wiki.active().get(0);
-        // "Astrite*50" → "50 별의 소리", 천 단위 쉼표
-        assertThat(gift.rewards()).containsExactly("50 별의 소리", "2 특급 공명 촉진제", "2 중급 흡입식 소생제", "2 중급 에너지 주머니", "10,000 클램 코인");
+        // "Astrite*50" → "별의 소리 ×50", 천 단위 쉼표
+        assertThat(gift.rewards()).containsExactly("별의 소리 ×50", "특급 공명 촉진제 ×2", "중급 흡입식 소생제 ×2", "중급 에너지 주머니 ×2", "클램 코인 ×10,000");
         assertThat(gift.expiresAt()).isNull();
         assertThat(gift.redeemUrl()).isNull();
         // 굵게 쓴 코드도 읽는다
@@ -468,13 +468,13 @@ class RedeemCodeServiceTest {
                 .containsExactly("TRAINOFSOULS", "SCHOOLLIFE", "BLOOMINGFLOWERS", "WUTHERINGGIFT", "TODAYONLY1");
         // 위키에 있으면 위키의 보상·만료 시각
         RedeemCodes.Code train = result.codes().get(0);
-        assertThat(train.rewards()).containsExactly("100 별의 소리", "3 특급 공명 촉진제", "2 고급 흡입식 소생제");
+        assertThat(train.rewards()).containsExactly("별의 소리 ×100", "특급 공명 촉진제 ×3", "고급 흡입식 소생제 ×2");
         assertThat(train.expiresAt()).isEqualTo(Instant.parse("2026-11-08T16:59:00Z"));
         // 위키에 아직 없으면 직접 넣은 값 (빈 보상은 뺀다)
         RedeemCodes.Code school = result.codes().get(1);
-        assertThat(school.rewards()).containsExactly("100 별의 소리", "5 고급 비밀음파 통", "20 특급 튜너");
+        assertThat(school.rewards()).containsExactly("별의 소리 ×100", "고급 비밀음파 통 ×5", "특급 튜너 ×20");
         assertThat(school.expiresAt()).isEqualTo(Instant.parse("2026-11-08T16:00:00Z"));
-        assertThat(result.codes().get(2).rewards()).containsExactly("100 별의 소리", "40,000 클램 코인", "3 Premium Enclosure Tank");
+        assertThat(result.codes().get(2).rewards()).containsExactly("별의 소리 ×100", "클램 코인 ×40,000", "Premium Enclosure Tank ×3");
         // 같은 코드가 두 곳에 있으면 위키 것 (wuwa-today는 보상이 50 Astrite 하나뿐)
         assertThat(result.codes().get(3).rewards()).hasSize(5);
         assertThat(result.codes()).allSatisfy(code -> assertThat(code.redeemUrl()).isNull());

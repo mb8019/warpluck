@@ -58,6 +58,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 화면(codesForPage)은 받아 둔 목록을 바로 주고 오래됐으면 뒤에서 다시 받는다 (바깥 사이트를 기다리지 않는다).
  * 디스코드 알림(codes)은 오래됐으면 새 목록을 받을 때까지 기다린다.
  * 만료일을 아는 코드는 그 시각이 지나면 다시 받기 전이라도 뺀다.
+ * 보상 글은 RewardNames가 "이름 ×수량"으로 다듬고 아이템 이름을 한국어로 바꾼다.
  */
 @Component
 public class RedeemCodeService {
@@ -67,33 +68,10 @@ public class RedeemCodeService {
     private static final Pattern CODE = Pattern.compile("[A-Z0-9]{5,32}");
     /** 보상 나누기: 쉼표·세미콜론·줄바꿈. 천 단위 쉼표(15,000)에서는 나누지 않는다 */
     private static final Pattern REWARD_SEPARATOR = Pattern.compile(",(?!\\d{3}(?!\\d))|;|\\n");
-    /** 호요버스 게임에서 자주 나오는 보상 이름만 한국어로 바꾼다 (나머지는 받은 그대로) */
-    private static final Map<Pattern, String> HOYO_REWARD_NAMES = Map.of(
-            Pattern.compile("(?i)\\bprimogems?\\b"), "원석",
-            Pattern.compile("(?i)\\bmora\\b"), "모라",
-            Pattern.compile("(?i)\\bhero'?s wit\\b"), "영웅의 경험",
-            Pattern.compile("(?i)\\bstellar jades?\\b"), "성옥",
-            Pattern.compile("(?i)\\bcredits?\\b"), "크레딧",
-            Pattern.compile("(?i)\\bpolychromes?\\b"), "필름",
-            Pattern.compile("(?i)\\bdenn(?:y|ies)\\b"), "디니");
-    /** 명조 보상 이름 (게임의 한국어 이름표 기준). 등급이 붙는 아이템은 아래 WUWA_TIERED에서 따로 바꾼다 */
-    private static final Map<Pattern, String> WUWA_REWARD_NAMES = Map.of(
-            Pattern.compile("(?i)\\bastrites?\\b"), "별의 소리",
-            Pattern.compile("(?i)\\bshell credits?\\b"), "클램 코인",
-            Pattern.compile("(?i)\\blunites?\\b"), "달빛",
-            Pattern.compile("(?i)\\bunion exp\\b"), "연각 경험치",
-            Pattern.compile("(?i)\\blustrous tides?\\b"), "회오리의 무늬",
-            Pattern.compile("(?i)\\bradiant tides?\\b"), "금빛 파도의 무늬",
-            Pattern.compile("(?i)\\bforging tides?\\b"), "울린 조수의 무늬",
-            Pattern.compile("(?i)\\bcrystal solvents?\\b"), "결정 용제",
-            Pattern.compile("(?i)\\bpremium tuners?\\b"), "특급 튜너");
-    private static final Pattern WUWA_TIERED = Pattern.compile(
-            "(?i)\\b(basic|medium|advanced|premium)\\s+(resonance potion|revival inhaler|energy bag|energy core|sealed tube)s?\\b");
     /** 위키 표의 한 줄: <code>CODE</code> (굵게 쓴 것도) */
     private static final Pattern WIKI_CODE = Pattern.compile("<code>\\s*(?:''')?\\s*([A-Za-z0-9]{5,32})\\s*(?:''')?\\s*</code>");
     /** 위키 보상: {{Card List|Astrite*100;Premium Tuner*20|delim=;}} */
     private static final Pattern WIKI_REWARDS = Pattern.compile("\\{\\{\\s*Card List\\s*\\|([^|}]*)");
-    private static final Pattern WIKI_REWARD = Pattern.compile("(.+?)\\s*\\*\\s*(\\d{1,9})");
     private static final Pattern WIKI_DATE_TEXT = Pattern.compile("[A-Z][a-z]+ \\d{1,2}, \\d{4}");
     /** "Valid until: September 21, 2026 08:59 (PT)", "Valid until: December 23, 2024", "Valid until: Unknown" */
     private static final Pattern WIKI_VALID_UNTIL = Pattern.compile(
@@ -102,13 +80,6 @@ public class RedeemCodeService {
     private static final Pattern WIKI_HEADING = Pattern.compile("(?m)^==+\\s*([^=\\n]+?)\\s*==+\\s*$");
     private static final DateTimeFormatter WIKI_DATE = DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.ENGLISH);
     private static final ZoneId PACIFIC = ZoneId.of("America/Los_Angeles");
-    private static final Map<String, String> WUWA_TIERS = Map.of("basic", "초급", "medium", "중급", "advanced", "고급", "premium", "특급");
-    private static final Map<String, String> WUWA_TIERED_ITEMS = Map.of(
-            "resonance potion", "공명 촉진제",
-            "revival inhaler", "흡입식 소생제",
-            "energy bag", "에너지 주머니",
-            "energy core", "에너지 코어",
-            "sealed tube", "비밀음파 통");
 
     private final RestClient restClient;
     private final RedeemCodeProperties properties;
@@ -256,7 +227,7 @@ public class RedeemCodeService {
             merged.putIfAbsent(found.code(), found.rewards());
         }
         List<RedeemCodes.Code> codes = new ArrayList<>();
-        merged.forEach((code, rewards) -> codes.add(new RedeemCodes.Code(code, rewards.stream().map(reward -> korean(game, reward)).toList(),
+        merged.forEach((code, rewards) -> codes.add(new RedeemCodes.Code(code, RewardNames.korean(game, rewards),
                 redeemUrl(game, code), null)));
         return List.copyOf(codes);
     }
@@ -269,24 +240,6 @@ public class RedeemCodeService {
             case ZZZ -> "https://zenless.hoyoverse.com/redemption?code=" + code;
             case WUTHERING_WAVES -> null;
         };
-    }
-
-    static String korean(Game game, String reward) {
-        if (game.provider() == Game.Provider.KURO) {
-            String out = WUWA_TIERED.matcher(reward).replaceAll(match -> Matcher.quoteReplacement(
-                    WUWA_TIERS.get(match.group(1).toLowerCase(Locale.ROOT)) + " "
-                            + WUWA_TIERED_ITEMS.get(match.group(2).toLowerCase(Locale.ROOT))));
-            return replaceAll(out, WUWA_REWARD_NAMES);
-        }
-        return replaceAll(reward, HOYO_REWARD_NAMES);
-    }
-
-    private static String replaceAll(String text, Map<Pattern, String> names) {
-        String out = text;
-        for (Map.Entry<Pattern, String> name : names.entrySet()) {
-            out = name.getKey().matcher(out).replaceAll(name.getValue());
-        }
-        return out;
     }
 
     /** hoyo-codes: {"codes":[{"id":3,"code":"…","status":"OK","rewards":"Primogems x60, Mora x5000"}]} — id가 클수록 새 코드 */
@@ -370,8 +323,7 @@ public class RedeemCodeService {
                 log.warn("wuwa-extra code ignored: needs a code (A-Z, 0-9) and an expires-at time");
                 continue;
             }
-            List<String> rewards = extra.rewards() == null ? List.of()
-                    : extra.rewards().stream().filter(reward -> reward != null && !reward.isBlank()).map(reward -> korean(game, reward.strip())).toList();
+            List<String> rewards = extra.rewards() == null ? List.of() : RewardNames.korean(game, extra.rewards());
             out.add(new RedeemCodes.Code(code.get(), rewards, null, expiresAt));
         }
         return out;
@@ -393,7 +345,7 @@ public class RedeemCodeService {
         Map<String, RedeemCodes.Code> codes = new LinkedHashMap<>();
         for (JsonNode item : items) {
             code(item.path("code").asString("")).ifPresent(code -> codes.putIfAbsent(code, new RedeemCodes.Code(code,
-                    rewardList(item.path("rewards")).stream().map(reward -> korean(game, reward)).toList(),
+                    RewardNames.korean(game, rewardList(item.path("rewards"))),
                     null, expiry(item.path("expiresAt").asString("")))));
         }
         return Optional.of(List.copyOf(codes.values()));
@@ -480,7 +432,7 @@ public class RedeemCodeService {
         return null;
     }
 
-    /** "Astrite*100;Shell Credit*40000" → ["100 별의 소리", "40,000 클램 코인"] */
+    /** "Astrite*100;Shell Credit*40000" → ["별의 소리 ×100", "클램 코인 ×40,000"] */
     private static List<String> wikiRewards(Game game, String row) {
         Matcher list = WIKI_REWARDS.matcher(row);
         if (!list.find()) {
@@ -492,11 +444,10 @@ public class RedeemCodeService {
             if (text.isEmpty()) {
                 continue;
             }
-            Matcher amount = WIKI_REWARD.matcher(text);
-            String reward = amount.matches() ? String.format(Locale.ROOT, "%,d %s", Long.parseLong(amount.group(2)), amount.group(1).strip()) : text;
-            out.add(korean(game, reward));
+            // "Astrite*100"은 RewardNames가 이름과 수량으로 읽는다
+            out.add(text);
         }
-        return List.copyOf(out);
+        return RewardNames.korean(game, out);
     }
 
     /**

@@ -108,6 +108,20 @@ public class BroadcastService implements SchedulingConfigurer {
     private final Map<String, Map<String, Seen>> broadcastVideos = new ConcurrentHashMap<>();
     static final Duration BROADCAST_MEMORY = Duration.ofDays(60);
     private static final int BROADCAST_MEMORY_SIZE = 10;
+    /** 고른 방송 영상을 적어 두는 DB (null이면 메모리에만: 테스트). 서버를 다시 켜도 지난 방송을 잊지 않는다 */
+    private final BroadcastVideos store;
+    /** DB에 적어 둔 것을 한 번 되살렸는지 */
+    private volatile boolean restored;
+    /** 영상 번호 → DB에 마지막으로 본 때를 적은 때 (받을 때마다 쓰지 않게) */
+    private final Map<String, Instant> savedAt = new ConcurrentHashMap<>();
+    private static final Duration SAVE_EVERY = Duration.ofHours(6);
+    /**
+     * 명조는 공지가 없어서 RSS에서 밀려난 방송을 찾을 곳이 없다. 아는 방송이 이보다 적으면 채널의 라이브 탭에서 지난 방송을 찾아 채운다
+     * (화면이 접어 보여 주는 지난 방송 수와 같다). 라이브 탭은 PAST_EVERY에 한 번만 연다
+     */
+    static final int PAST_WANTED = 3;
+    static final Duration PAST_EVERY = Duration.ofDays(1);
+    private final Map<String, Instant> pastAt = new ConcurrentHashMap<>();
     /** 출처 → 채널 라이브 탭 페이지를 마지막으로 연 때 (RSS가 안 될 때만, 한 시간에 한 번) */
     private final Map<String, Instant> streamsAt = new ConcurrentHashMap<>();
     private static final Duration STREAMS_EVERY = Duration.ofHours(1);
@@ -133,8 +147,9 @@ public class BroadcastService implements SchedulingConfigurer {
     private final Map<String, List<Broadcast>> threads = new ConcurrentHashMap<>();
 
     @Autowired
-    public BroadcastService(RestClient broadcastRestClient, BroadcastProperties properties, BroadcastNotifier notifier, YoutubeFeed youtube) {
-        this(broadcastRestClient, properties, notifier, youtube, Clock.systemUTC());
+    public BroadcastService(RestClient broadcastRestClient, BroadcastProperties properties, BroadcastNotifier notifier, YoutubeFeed youtube,
+            BroadcastVideos store) {
+        this(broadcastRestClient, properties, notifier, youtube, store, Clock.systemUTC());
     }
 
     BroadcastService(RestClient restClient, BroadcastProperties properties, BroadcastNotifier notifier, Clock clock) {
@@ -142,10 +157,16 @@ public class BroadcastService implements SchedulingConfigurer {
     }
 
     BroadcastService(RestClient restClient, BroadcastProperties properties, BroadcastNotifier notifier, YoutubeFeed youtube, Clock clock) {
+        this(restClient, properties, notifier, youtube, null, clock);
+    }
+
+    BroadcastService(RestClient restClient, BroadcastProperties properties, BroadcastNotifier notifier, YoutubeFeed youtube, BroadcastVideos store,
+            Clock clock) {
         this.restClient = restClient;
         this.properties = properties;
         this.notifier = notifier;
         this.youtube = youtube;
+        this.store = store;
         this.clock = clock;
     }
 
@@ -223,6 +244,7 @@ public class BroadcastService implements SchedulingConfigurer {
 
     /** 고른 출처를 받는다. 받지 못한 출처는 예전 것을 그대로 둔다 */
     void refresh(Instant now, Set<String> which) {
+        restore(now);
         State current = state;
         Map<String, List<Broadcast>> next = new HashMap<>(current.byGame());
         Map<String, Instant> checked = new HashMap<>(current.checked());
@@ -442,7 +464,7 @@ public class BroadcastService implements SchedulingConfigurer {
         }
         List<YoutubeFeed.Video> videos;
         if (feed.isPresent()) {
-            videos = withRemembered(source, List.copyOf(feed.get()), now);
+            videos = withRemembered(source, withPastStreams(source, channel, List.copyOf(feed.get()), now), now);
             lastVideos.put(source, videos);
         } else if (lastVideos.containsKey(source)) {
             videos = lastVideos.get(source);
@@ -489,11 +511,117 @@ public class BroadcastService implements SchedulingConfigurer {
                         postedAt(candidate, start)));
             }
         }
-        // 어느 채널 목록에도 없는 영상은 잊는다
+        // 어느 채널 목록에도 없고 기억해 둔 방송도 아닌 영상은 잊는다
         Set<String> listed = new HashSet<>();
         lastVideos.values().forEach(list -> list.forEach(video -> listed.add(video.id())));
+        broadcastVideos.values().forEach(kept -> listed.addAll(kept.keySet()));
         videoStarts.keySet().retainAll(listed);
         return Optional.of(merged.stream().sorted(Comparator.comparing(Broadcast::postedAt).reversed()).limit(HoyolabNews.KEEP).toList());
+    }
+
+    /**
+     * 명조: 기억해 둔 것까지 합쳐 아는 방송이 PAST_WANTED개보다 적으면 채널의 라이브 탭에서 지난 방송을 찾아 목록 뒤에 붙인다.
+     * 처음 켰을 때나 방송 영상이 RSS에서 밀려난 뒤 서버를 처음 켠 때에 지난 방송이 비지 않게 한다. 라이브 탭은 PAST_EVERY에 한 번만 열고,
+     * 유튜브가 확인 페이지로 돌려보낸 동안에는 열지 않는다. 시작 시각은 다른 방송처럼 영상 페이지에서 읽는다
+     */
+    private List<YoutubeFeed.Video> withPastStreams(String source, String channel, List<YoutubeFeed.Video> fresh, Instant now) {
+        if (!WUWA.equals(source)) {
+            return fresh;
+        }
+        List<YoutubeFeed.Video> known = new ArrayList<>(fresh);
+        Set<String> ids = new HashSet<>();
+        fresh.forEach(video -> ids.add(video.id()));
+        broadcastVideos.getOrDefault(source, Map.of()).values().stream()
+                .filter(seen -> !seen.at().isBefore(now.minus(BROADCAST_MEMORY)) && ids.add(seen.video().id()))
+                .forEach(seen -> known.add(seen.video()));
+        Set<String> versions = new HashSet<>();
+        YoutubeBroadcasts.candidates(source, known).forEach(candidate -> versions.add(candidate.version()));
+        Instant last = pastAt.get(source);
+        if (versions.size() >= PAST_WANTED || last != null && now.isBefore(last.plus(PAST_EVERY)) || youtubePaused(now)) {
+            return fresh;
+        }
+        pastAt.put(source, now);
+        URI uri = URI.create(base(properties.youtubeUrl()) + "/channel/" + channel + "/streams");
+        List<YoutubeFeed.Video> streams = YoutubeBroadcasts.streamsPage(page(uri, YoutubeBroadcasts.LANGUAGES.get(source), now), now);
+        Map<String, YoutubeFeed.Video> byId = new HashMap<>();
+        streams.forEach(video -> byId.putIfAbsent(video.id(), video));
+        List<YoutubeFeed.Video> out = new ArrayList<>(fresh);
+        int added = 0;
+        // 새 방송부터, 모르는 버전만
+        for (YoutubeBroadcasts.Candidate candidate : YoutubeBroadcasts.candidates(source, streams)) {
+            if (versions.size() >= PAST_WANTED) {
+                break;
+            }
+            if (!ids.contains(candidate.videoId()) && versions.add(candidate.version())) {
+                out.add(byId.get(candidate.videoId()));
+                added++;
+            }
+        }
+        if (added > 0) {
+            log.info("broadcasts: added {} past {} broadcast(s) from the channel's live tab", added, source);
+        }
+        return List.copyOf(out);
+    }
+
+    /** DB에 적어 둔 방송 영상과 시작 시각을 처음 받기 전에 한 번 되살린다 */
+    private void restore(Instant now) {
+        if (restored || store == null) {
+            return;
+        }
+        restored = true;
+        try {
+            for (BroadcastVideos.Row row : store.all()) {
+                broadcastVideos.computeIfAbsent(row.source(), k -> new ConcurrentHashMap<>()).putIfAbsent(row.video().id(), new Seen(row.video(), row.seenAt()));
+                savedAt.put(row.video().id(), row.seenAt());
+                if (row.startsAt() != null) {
+                    // 예약된 방송은 다음에 받을 때 한 번 다시 본다 (꺼져 있던 동안 미뤄졌을 수 있다). 끝난 방송은 다시 열지 않는다
+                    videoStarts.putIfAbsent(row.video().id(), new WatchCheck(row.startsAt(), now));
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("broadcasts: could not read remembered videos ({})", e.getClass().getSimpleName());
+        }
+    }
+
+    /** 고른 방송 영상을 DB에 적는다 (처음 볼 때와 그 뒤 SAVE_EVERY마다 마지막으로 본 때를 고친다) */
+    private void save(String source, YoutubeFeed.Video video, Instant now) {
+        Instant saved = savedAt.get(video.id());
+        if (store == null || saved != null && now.isBefore(saved.plus(SAVE_EVERY))) {
+            return;
+        }
+        try {
+            store.save(source, video, now);
+            savedAt.put(video.id(), now);
+            WatchCheck known = videoStarts.get(video.id());
+            if (known != null && known.start() != null) {
+                store.start(video.id(), known.start());
+            }
+        } catch (RuntimeException e) {
+            log.warn("broadcasts: could not remember a video ({})", e.getClass().getSimpleName());
+        }
+    }
+
+    private void saveStart(String videoId, Instant start) {
+        if (store == null) {
+            return;
+        }
+        try {
+            store.start(videoId, start);
+        } catch (RuntimeException e) {
+            log.warn("broadcasts: could not remember a start time ({})", e.getClass().getSimpleName());
+        }
+    }
+
+    private void forget(String source, String videoId) {
+        savedAt.remove(videoId);
+        if (store == null) {
+            return;
+        }
+        try {
+            store.forget(source, videoId);
+        } catch (RuntimeException e) {
+            log.warn("broadcasts: could not forget a video ({})", e.getClass().getSimpleName());
+        }
     }
 
     /** 새로 받은 영상 뒤에, 전에 방송으로 골랐는데 이번 목록에는 없는 영상을 붙인다 (최근에 본 것부터) */
@@ -506,12 +634,19 @@ public class BroadcastService implements SchedulingConfigurer {
             freshIds.add(video.id());
             if (picked.contains(video.id())) {
                 kept.put(video.id(), new Seen(video, now));
+                save(source, video, now);
             }
         }
-        kept.values().removeIf(seen -> seen.at().isBefore(now.minus(BROADCAST_MEMORY)));
+        List<String> forgotten = new ArrayList<>();
+        kept.values().stream().filter(seen -> seen.at().isBefore(now.minus(BROADCAST_MEMORY))).forEach(seen -> forgotten.add(seen.video().id()));
+        forgotten.forEach(kept::remove);
         List<Seen> older = kept.values().stream().filter(seen -> !freshIds.contains(seen.video().id()))
                 .sorted(Comparator.comparing(Seen::at).reversed()).toList();
-        older.stream().skip(BROADCAST_MEMORY_SIZE).forEach(seen -> kept.remove(seen.video().id()));
+        older.stream().skip(BROADCAST_MEMORY_SIZE).forEach(seen -> {
+            kept.remove(seen.video().id());
+            forgotten.add(seen.video().id());
+        });
+        forgotten.forEach(id -> forget(source, id));
         List<YoutubeFeed.Video> out = new ArrayList<>(fresh);
         older.stream().limit(BROADCAST_MEMORY_SIZE).forEach(seen -> out.add(seen.video()));
         return List.copyOf(out);
@@ -568,6 +703,9 @@ public class BroadcastService implements SchedulingConfigurer {
             // 읽지 못하면 예전에 읽은 시각을 그대로 쓴다
             known = read != null ? new WatchCheck(read, recheckAt(read, now)) : new WatchCheck(before, now.plus(WATCH_RETRY));
             videoStarts.put(videoId, known);
+            if (read != null && !read.equals(before)) {
+                saveStart(videoId, read);
+            }
         }
         return known == null ? null : known.start();
     }

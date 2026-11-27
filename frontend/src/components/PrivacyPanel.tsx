@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { deleteSaved, startAnalysis, waitForJob } from '../api'
+import { applyBackup, backupDateLabel, backupFileName, clearLocal as clearLocalData, describeBackup, makeBackup, MAX_BACKUP_BYTES, readBackup, type BackupFile } from '../backup'
 import { HOYO_GAMES, hoyoLinksIn } from '../batch'
 import { GAME_ORDER, GUIDES } from '../games'
 import type { GameSlug, JobView, SiteGame } from '../types'
 
-/** 이 브라우저에 남기는 값은 모두 이 이름으로 시작한다 (고른 게임, 테마, 블루 아카이브 모집 기록, 길티기어 검색어 등) */
-const LOCAL_PREFIX = 'warpluck.'
+/** 이 브라우저 자료를 파일로 내보내고 가져오는 단계 */
+type BackupStep =
+  | { kind: 'idle' }
+  | { kind: 'exported'; name: string }
+  | { kind: 'confirm'; backup: BackupFile }
+  | { kind: 'imported' }
+  | { kind: 'error'; message: string }
 
 type Step =
   | { kind: 'idle' }
@@ -35,6 +41,8 @@ export function PrivacyPanel({ game }: Props) {
   const [url, setUrl] = useState('')
   const [step, setStep] = useState<Step>({ kind: 'idle' })
   const [localCleared, setLocalCleared] = useState<'idle' | 'confirm' | 'done'>('idle')
+  const [backup, setBackup] = useState<BackupStep>({ kind: 'idle' })
+  const fileInput = useRef<HTMLInputElement>(null)
   const alive = useRef(true)
 
   useEffect(() => {
@@ -100,13 +108,54 @@ export function PrivacyPanel({ game }: Props) {
 
   const clearLocal = () => {
     try {
-      for (const key of Object.keys(localStorage)) {
-        if (key.startsWith(LOCAL_PREFIX)) localStorage.removeItem(key)
-      }
+      clearLocalData()
     } catch {
       // 저장소를 쓸 수 없는 브라우저면 남은 것도 없다
     }
     setLocalCleared('done')
+  }
+
+  /** 이 브라우저의 워프럭 자료를 파일로 내려받는다 (서버로 보내지 않는다) */
+  const exportLocal = () => {
+    const file = makeBackup()
+    if (!file || Object.keys(file.data).length === 0) {
+      setBackup({ kind: 'error', message: '이 브라우저에 내보낼 자료가 없어요.' })
+      return
+    }
+    const name = backupFileName()
+    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    // 내려받기가 시작된 뒤에 지운다
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    setBackup({ kind: 'exported', name })
+  }
+
+  /** 고른 파일을 읽어서 무엇이 들어 있는지 보여 준다 (바꾸기 전에 한 번 묻는다) */
+  const pickFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    // 같은 파일을 다시 골라도 읽게 비워 둔다
+    event.target.value = ''
+    if (!file) return
+    if (file.size > MAX_BACKUP_BYTES) {
+      setBackup({ kind: 'error', message: '파일이 너무 커요. 워프럭에서 내보낸 파일인지 확인해 주세요.' })
+      return
+    }
+    try {
+      const read = readBackup(await file.text())
+      if (!alive.current) return
+      setBackup(read.ok ? { kind: 'confirm', backup: read.backup } : { kind: 'error', message: read.message })
+    } catch {
+      if (alive.current) setBackup({ kind: 'error', message: '파일을 읽지 못했어요.' })
+    }
+  }
+
+  const importLocal = (file: BackupFile) => {
+    setBackup(applyBackup(file) ? { kind: 'imported' } : { kind: 'error', message: '이 브라우저에 저장하지 못했어요. 사생활 보호 모드라면 일반 창에서 다시 해 보세요.' })
   }
 
   return (
@@ -207,6 +256,53 @@ export function PrivacyPanel({ game }: Props) {
                 지우기
               </button>
               <button type="button" className="ghost" onClick={() => setStep({ kind: 'idle' })}>
+                취소
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="card privacy-section" aria-labelledby="privacy-backup">
+        <h2 id="privacy-backup">이 브라우저 자료 백업</h2>
+        <p>
+          블루 아카이브 모집 기록과 일퀘 체크는 이 브라우저에만 있어서, 브라우저 자료를 지우거나 기기를 바꾸면 사라져요. 파일로 내보내 두면 다른
+          브라우저나 기기에서 가져올 수 있어요. 파일은 서버로 보내지 않아요.
+        </p>
+        <div className="privacy-actions">
+          <button type="button" className="ghost" onClick={exportLocal}>
+            파일로 내보내기
+          </button>
+          <button type="button" className="ghost" onClick={() => fileInput.current?.click()}>
+            파일에서 가져오기
+          </button>
+          <input ref={fileInput} type="file" accept="application/json,.json" hidden aria-label="가져올 백업 파일" onChange={(event) => void pickFile(event)} />
+        </div>
+        <div className="privacy-status" aria-live="polite">
+          {backup.kind === 'exported' && <p className="privacy-done">{backup.name} 파일로 내보냈어요. 내려받은 파일을 잘 보관해 주세요.</p>}
+          {backup.kind === 'imported' && (
+            <div className="confirm">
+              <span className="privacy-done">가져왔어요. 새로 고치면 가져온 자료로 열려요.</span>
+              <button type="button" className="ghost" onClick={() => window.location.reload()}>
+                새로 고침
+              </button>
+            </div>
+          )}
+          {backup.kind === 'error' && (
+            <p className="error" role="alert">
+              {backup.message}
+            </p>
+          )}
+          {backup.kind === 'confirm' && (
+            <div className="confirm">
+              <span>
+                {backupDateLabel(backup.backup.exportedAt)}에 내보낸 파일이에요 ({describeBackup(backup.backup.data).join(', ')}). 이 브라우저의 워프럭 자료를
+                이 파일 내용으로 바꿀까요? 지금 있는 자료는 사라져요.
+              </span>
+              <button type="button" className="ghost" onClick={() => importLocal(backup.backup)}>
+                가져오기
+              </button>
+              <button type="button" className="ghost" onClick={() => setBackup({ kind: 'idle' })}>
                 취소
               </button>
             </div>

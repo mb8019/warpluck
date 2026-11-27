@@ -127,7 +127,7 @@ class CodeNotifierTest {
                 new RedeemCodes.Code("GENSHINGIFT", List.of("원석 60개", "모라 10000"), "https://genshin.hoyoverse.com/en/gift?code=GENSHINGIFT", null))));
         when(redeemCodes.codes(eq(Game.STAR_RAIL), any())).thenReturn(new RedeemCodes("starrail", true, List.of(), null, false));
         when(redeemCodes.codes(eq(Game.ZZZ), any())).thenReturn(list("zzz", List.of(
-                new RedeemCodes.Code("ZZZCODE1", List.of("필름 60개"), "https://zenless.hoyoverse.com/redemption?code=ZZZCODE1", null))));
+                new RedeemCodes.Code("ZZZCODE1", List.of("폴리크롬 60개"), "https://zenless.hoyoverse.com/redemption?code=ZZZCODE1", null))));
         when(redeemCodes.codes(eq(Game.WUTHERING_WAVES), any())).thenReturn(list("wuwa", List.of(
                 new RedeemCodes.Code("WUWACODE1", List.of("별의 소리 50개"), null, Instant.parse("2026-11-01T00:00:00Z")))));
         when(coupons.codes(any())).thenReturn(list("bluearchive", List.of(
@@ -254,8 +254,8 @@ class CodeNotifierTest {
         bodies.clear();
 
         when(redeemCodes.codes(eq(Game.ZZZ), any())).thenReturn(list("zzz", List.of(
-                new RedeemCodes.Code("ZZZCODE1", List.of("필름 60개"), "https://zenless.hoyoverse.com/redemption?code=ZZZCODE1", null),
-                new RedeemCodes.Code("ZZZCODE2", List.of("디니 30000"), "https://zenless.hoyoverse.com/redemption?code=ZZZCODE2", null))));
+                new RedeemCodes.Code("ZZZCODE1", List.of("폴리크롬 60개"), "https://zenless.hoyoverse.com/redemption?code=ZZZCODE1", null),
+                new RedeemCodes.Code("ZZZCODE2", List.of("데니 30000"), "https://zenless.hoyoverse.com/redemption?code=ZZZCODE2", null))));
         // 스타레일 목록을 이제 받았다: 그 코드도 처음이라 알린다
         when(redeemCodes.codes(eq(Game.STAR_RAIL), any())).thenReturn(list("starrail", List.of(
                 new RedeemCodes.Code("STARRAIL1", List.of("성옥 60개"), "https://hsr.hoyoverse.com/gift?code=STARRAIL1", null))));
