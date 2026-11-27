@@ -167,7 +167,9 @@ public class AgendaService {
             String event = content.spoiler() ? null : content.name();
             Map<List<Instant>, List<String>> pickups = new LinkedHashMap<>();
             for (FutureSchedule.Recruitment recruitment : content.recruitments()) {
-                if (!recruitment.pickup() || recruitment.student() == null || recruitment.student().isBlank()) {
+                // 이벤트 배포 학생(given)은 모집으로 얻는 학생이 아니라서 뺀다
+                if (!recruitment.pickup() || "given".equals(recruitment.type()) || recruitment.student() == null
+                        || recruitment.student().isBlank()) {
                     continue;
                 }
                 Instant since = recruitment.since() != null ? recruitment.since() : content.startAt();

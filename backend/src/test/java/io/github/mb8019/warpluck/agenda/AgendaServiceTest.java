@@ -169,8 +169,9 @@ class AgendaServiceTest {
                 new FutureSchedule.Content("ev1", "팬데믹 해저드", "event", null, "rerun", at("2026-11-24T02:00:00Z"), at("2026-12-08T02:00:00Z"), true, false,
                         List.of(), List.of(pickup("세나(사복)", "2026-11-24T02:00:00Z", "2026-12-08T02:00:00Z"),
                                 pickup("나구사", "2026-11-24T02:00:00Z", "2026-12-08T02:00:00Z"),
-                                // 픽업이 아닌 학생(배포, 함께 나오는 학생)은 뺀다
-                                new FutureSchedule.Recruitment("given", false, false, "치아키", null, at("2026-11-24T02:00:00Z"), null))),
+                                // 픽업이 아닌 학생(함께 나오는 지난 학생)과 이벤트 배포 학생(몰루로그는 픽업으로 적는다)은 뺀다
+                                new FutureSchedule.Recruitment("fes", false, true, "미카", null, at("2026-11-24T02:00:00Z"), at("2026-12-08T02:00:00Z")),
+                                new FutureSchedule.Recruitment("given", true, false, "치아키", null, at("2026-11-24T02:00:00Z"), at("2026-12-08T02:00:00Z")))),
                 // 다가오는 이벤트 (아직 한국 공지가 없다): 모집 기간이 둘로 나뉜다
                 new FutureSchedule.Content("ev2", "DIVE into OCEAN!", "event", null, "first", at("2026-12-08T02:00:00Z"), at("2026-12-22T02:00:00Z"), false, false,
                         List.of(), List.of(pickup("코코로", "2026-12-08T02:00:00Z", "2026-12-15T02:00:00Z"),
