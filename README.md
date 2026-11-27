@@ -675,6 +675,13 @@ GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌
 ## 다음 단계
 
 - 저장된 UID 기록으로 실측 분포 vs 이론 분포 비교 페이지
+- **브라우저 보안 헤더** (`frontend/nginx.conf`):
+  - `Content-Security-Policy`: 화면이 불러올 수 있는 것을 정해 둬요. 스크립트는 이 사이트의 파일과 `index.html`에 든 스크립트 하나(밝은·어두운 화면을 그리기 전에 정하는 것, 해시로 허용)만 실행해요. 누가 화면에 스크립트를 끼워 넣어도 브라우저가 막아요. API는 이 사이트로만 부르고(`connect-src 'self'`), 스타일·글꼴도 이 사이트 것만, 그림은 이 사이트와 https의 바깥 그림(스팀·유튜브의 공지 그림)만 받아요.
+    - 그 스크립트를 고치면 해시도 고쳐야 해요. `npm run build` 끝에 `scripts/check-csp.mjs`가 맞는지 보고, 틀리면 넣을 값을 알려 주며 빌드를 멈춰요.
+    - `upgrade-insecure-requests`는 넣지 않았어요. 집 안에서 `http://192.168.…`로 여는 경우가 깨져요.
+  - `Strict-Transport-Security`(반년): 한 번 https로 들어온 브라우저는 계속 https로만 와요. http로 받은 응답에서는 브라우저가 무시하므로 집 안에서 http로 쓰는 데는 영향이 없어요. 하위 도메인까지 묶거나(`includeSubDomains`) 브라우저 목록에 올리지는(`preload`) 않아요.
+  - `Permissions-Policy`: 쓰지 않는 기기 기능(카메라·마이크·위치·결제·USB)을 꺼 둬요.
+  - 전부터 있던 것: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`.
 - AI 코멘트 스트리밍
 - 친구 개인 서버 배포 ([docs/STACK_AND_DEPLOY.md](docs/STACK_AND_DEPLOY.md)), Prometheus + Grafana 모니터링
 
