@@ -15,6 +15,7 @@ import type {
   LuckSummary,
   NewsSummary,
   PlayerView,
+  PullPlan,
   RecruitmentLuck,
   RedeemCodes,
   SiteGame,
@@ -113,6 +114,20 @@ export const fetchLimbusRewards = (signal?: AbortSignal) => request<LimbusReward
 
 /** 게임별 새 소식 번호 (리딤코드·쿠폰, 다가오는 특별방송, 림버스 우편 보상) */
 export const fetchNews = (signal?: AbortSignal) => request<NewsSummary>('/api/news', { signal })
+
+/** 뽑기 계획: 지금 스택에서 pulls번 더 뽑으면 원하는 픽업을 얻을 확률. 값을 비우면 그 게임의 첫 배너 기본값으로 계산한다 */
+export const fetchPlan = (
+  game: string,
+  params: { banner?: string; pity?: number; guaranteed?: boolean; copies?: number; pulls?: number },
+  signal?: AbortSignal,
+) => {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined) query.set(key, String(value))
+  }
+  const text = query.toString()
+  return request<PullPlan>(`/api/games/${encodeURIComponent(game)}/plan${text ? `?${text}` : ''}`, { signal })
+}
 
 /** 길티기어 닉네임 검색 (puddle.farm 자료) */
 export const searchGgst = (name: string, signal?: AbortSignal) =>

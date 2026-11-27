@@ -30,6 +30,7 @@ import { FuturesPanel } from './components/FuturesPanel'
 import { GgstNewsPanel } from './components/GgstNewsPanel'
 import { GgstPanel } from './components/GgstPanel'
 import { LimbusPanel } from './components/LimbusPanel'
+import { PlanPanel } from './components/PlanPanel'
 import { InputPanel } from './components/InputPanel'
 import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
@@ -64,7 +65,7 @@ function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: homePage(game) }
-  return (page === 'records' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
+  return (page === 'records' || page === 'plan' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -481,9 +482,9 @@ export default function App() {
   // 리딤코드·쿠폰, 가챠 기록, 특별방송 화면의 게임 탭에는 그 화면이 있는 게임만 둔다 (리딤코드에서는 길티기어, 가챠 기록에서는 블아·길티기어,
   // 특별방송에서는 길티기어·림버스가 빠진다). 사이드바 드롭다운은 늘 모든 게임
   const tabGames =
-    page === 'codes' || page === 'records' || page === 'broadcasts' ? SITE_GAME_ORDER.filter((game) => hasPage(game, page)) : SITE_GAME_ORDER
+    page === 'codes' || page === 'records' || page === 'plan' || page === 'broadcasts' ? SITE_GAME_ORDER.filter((game) => hasPage(game, page)) : SITE_GAME_ORDER
   // 리딤코드·특별방송은 불러오는 중에도 다른 게임으로 바꿀 수 있다 (분석 결과와 상관없는 화면)
-  const lockGames = busy && page !== 'codes' && page !== 'broadcasts' && !isGeneralPage(page)
+  const lockGames = busy && page !== 'codes' && page !== 'plan' && page !== 'broadcasts' && !isGeneralPage(page)
   const broadcasts = page === 'broadcasts'
   /** 업데이트 기록·개인정보 안내: 게임과 상관없는 화면이라 게임 탭을 감춘다 */
   const updates = page === 'updates'
@@ -537,6 +538,12 @@ export default function App() {
             <div className="intro">
               <h1>가챠 기록</h1>
               <p className="lead">배너마다 최고 등급과 그 아래 등급을 최신순으로 보여 줘요.</p>
+            </div>
+          )}
+          {extra === null && page === 'plan' && (
+            <div className="intro">
+              <h1>뽑기 계획</h1>
+              <p className="lead">지금 스택에서 몇 번 더 뽑으면 원하는 픽업을 얻을 수 있는지 확률로 봐요.</p>
             </div>
           )}
           {extra === null && page === 'codes' && (
@@ -655,7 +662,9 @@ export default function App() {
 
               {page === 'codes' && game && <CodesPanel game={game.slug} label={game.label} />}
 
-              {game && page !== 'codes' && (
+              {page === 'plan' && game && <PlanPanel key={slug} game={game} report={report} />}
+
+              {game && luckPage && (
                 <InputPanel
                   key={slug}
                   game={game}
@@ -668,13 +677,13 @@ export default function App() {
                 />
               )}
 
-              {error && page !== 'codes' && (
+              {error && luckPage && (
                 <p className="card error" role="alert">
                   {error}
                 </p>
               )}
 
-              {batch && page !== 'codes' && (
+              {batch && luckPage && (
                 <BatchCard
                   entries={batch}
                   current={slug}
@@ -686,9 +695,9 @@ export default function App() {
                 />
               )}
 
-              {fetching && game && page !== 'codes' && <ProgressCard game={game.slug} banners={game.banners} progress={progress} />}
+              {fetching && game && luckPage && <ProgressCard game={game.slug} banners={game.banners} progress={progress} />}
 
-              {lookup && game && page !== 'codes' && (
+              {lookup && game && luckPage && (
                 <ProfileCard game={game} uid={lookup.uid} profile={lookup.player.profile} hasRecords={lookup.player.report !== null} />
               )}
 

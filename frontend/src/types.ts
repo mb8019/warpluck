@@ -442,3 +442,42 @@ export interface NewsGame {
 export interface NewsSummary {
   games: Partial<Record<SiteGame, NewsGame>>
 }
+
+/** 뽑기 계획에서 고를 수 있는 배너 (한정 캐릭터·무기) */
+export interface PlanOption {
+  key: string
+  label: string
+  weapon: boolean
+  /** 목표로 고를 수 있는 최대 개수 */
+  maxCopies: number
+  /** 넣을 수 있는 지금 스택의 최댓값 (천장 - 1) */
+  maxPity: number
+  /** 확정이 아닐 때 최고 등급이 원하는 픽업일 확률 */
+  wantedRate: number
+  /** 한 번 놓치면 다음은 확정인지 (늘 픽업인 배너는 false) */
+  guaranteeAfterMiss: boolean
+}
+
+/** 뽑기 계획 계산 결과 (/api/games/{game}/plan) */
+export interface PullPlan {
+  game: GameSlug
+  banner: string
+  label: string
+  pity: number
+  guaranteed: boolean
+  copies: number
+  pulls: number
+  /** pulls번 안에 원하는 픽업을 copies개 얻을 확률 (0~1) */
+  chance: number
+  expectedPulls: number
+  /** 아무리 운이 나빠도 이 횟수 안에는 얻는다 */
+  worstPulls: number
+  needed: { chance: number; pulls: number }[]
+  /** 그래프용: 횟수별 누적 확률 */
+  curve: { pulls: number; chance: number }[]
+  hardPity: number
+  softPityStart: number
+  wantedRate: number
+  guaranteeAfterMiss: boolean
+  banners: PlanOption[]
+}
