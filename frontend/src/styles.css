@@ -286,6 +286,24 @@ pre {
   border-top-color: var(--bad);
 }
 
+/* 화면을 그리다 오류가 났을 때의 안내 (ErrorBoundary) */
+.crash {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 10px 0 40px;
+}
+
+.crash h1 {
+  margin: 0;
+}
+
+.crash-app {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 15vh 20px 40px;
+}
+
 /* 화면 틀: 왼쪽 사이드바(오른쪽 끝에 겹줄) + 본문 한 단. 좁은 화면에서는 사이드바가 위쪽 머리글이 된다 */
 .shell {
   display: grid;

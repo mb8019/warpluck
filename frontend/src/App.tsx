@@ -20,12 +20,13 @@ import { BatchCard } from './components/BatchCard'
 import { BroadcastsPanel } from './components/BroadcastsPanel'
 import { ChangelogPanel } from './components/ChangelogPanel'
 import { ChecklistPanel } from './components/ChecklistPanel'
+import { PageMain } from './components/ErrorBoundary'
 import { InstallLine } from './components/InstallHint'
 import { PrivacyPanel } from './components/PrivacyPanel'
 import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
-import { hasPage, homePage, isGeneralPage, PageNav, pageHash, type Page } from './components/Navigation'
+import { hasPage, homePage, isGeneralPage, PageNav, pageHash, pageTitle, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
 import { FuturesPanel } from './components/FuturesPanel'
 import { GgstNewsPanel } from './components/GgstNewsPanel'
@@ -43,6 +44,7 @@ import { ThemeToggle } from './components/ThemeToggle'
 import { TodayPanel } from './components/TodayPanel'
 import { grade, percent } from './format'
 import { useIconIndex } from './icons'
+import { gameName } from './agenda'
 import { openTarget } from './install'
 import { useTheme } from './theme'
 import { newsByPage, totalNews } from './news'
@@ -150,6 +152,10 @@ export default function App() {
       // 무시
     }
   }, [shown, slug])
+
+  useEffect(() => {
+    document.title = pageTitle(shown, gameName(shown), page)
+  }, [shown, page])
 
   useEffect(() => {
     const hash = pageHash(shown, page)
@@ -543,7 +549,7 @@ export default function App() {
 
       <div className="main-col">
 
-        <main className="page">
+        <PageMain resetKey={`${shown}/${page}`}>
           {extra === null && page === 'luck' && (
             <div className="intro">
               <h1>뽑기 운 분석</h1>
@@ -902,7 +908,7 @@ export default function App() {
               </p>
             )}
           </footer>
-        </main>
+        </PageMain>
       </div>
     </div>
   )

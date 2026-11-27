@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- 링크 미리보기 그림(1200×630)의 원본. tools/og-image/build.mjs가 이 화면을 찍어 frontend/public/og-image.png로 저장한다.
+         색과 글꼴은 사이트의 어두운 화면과 같다 (styles.css의 --bg, --text, --muted, --rarity-top) -->
+    <link rel="stylesheet" href="../../frontend/src/assets/fonts/warpluck-sans/warpluck-sans.css" />
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      body {
+        width: 1200px;
+        height: 630px;
+        padding: 72px 84px 64px;
+        display: flex;
+        flex-direction: column;
+        background: #111318;
+        color: #e7e9ee;
+        font-family: 'WarpLuck Sans', sans-serif;
+        word-break: keep-all;
+      }
+      /* 앱 아이콘과 같은 그림: 10회 마디로 끊은 천장 막대 */
+      .mark { display: flex; gap: 14px; }
+      .mark i { width: 42px; height: 42px; background: #e2b65c; }
+      .mark i:last-child { background: #615d55; }
+      h1 { margin-top: 44px; font-size: 132px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+      .lead { margin-top: 30px; font-size: 44px; font-weight: 700; letter-spacing: -0.01em; }
+      .lead span { color: #6c7383; padding: 0 6px; }
+      .games { margin-top: auto; padding-top: 26px; border-top: 2px solid #323844; font-size: 28px; font-weight: 500; color: #a7adb9; line-height: 1.5; }
+      .note { margin-top: 10px; font-size: 22px; color: #9aa1ae; }
+    </style>
+  </head>
+  <body>
+    <div class="mark"><i></i><i></i><i></i></div>
+    <h1>워프럭</h1>
+    <p class="lead">뽑기 운<span>·</span>리딤코드<span>·</span>특별방송<span>·</span>다가오는 일정</p>
+    <p class="games">원신 · 스타레일 · 젠레스 · 명조 · 블루 아카이브 · 림버스 · 이터널 리턴 · 길티기어</p>
+    <p class="note">비공식 팬 사이트</p>
+  </body>
+</html>

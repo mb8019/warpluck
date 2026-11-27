@@ -51,6 +51,20 @@ export const isGeneralPage = (page: Page) => page === 'today' || page === 'check
 
 export const hasPage = (game: SiteGame, page: Page) => isGeneralPage(page) || pagesOf(game).some((item) => item.page === page)
 
+/** 게임과 상관없는 화면의 이름 */
+const GENERAL_LABELS: Partial<Record<Page, string>> = { today: '오늘 한눈에', checklist: '일퀘 체크', updates: '업데이트 기록', privacy: '개인정보·안내' }
+
+/**
+ * 브라우저 탭 제목: "리딤코드 · 스타레일 | 워프럭", 게임과 상관없는 화면은 "오늘 한눈에 | 워프럭".
+ * 탭을 여러 개 열어 두거나 방문 기록·즐겨찾기에서 찾을 때 어느 화면인지 보이게 한다
+ */
+export function pageTitle(game: SiteGame, gameName: string, page: Page): string {
+  const general = GENERAL_LABELS[page]
+  if (general) return `${general} | 워프럭`
+  const label = pagesOf(game).find((item) => item.page === page)?.label
+  return label ? `${label} · ${gameName} | 워프럭` : '워프럭'
+}
+
 /** 게임의 첫 화면 (메뉴의 첫 칸. 대부분 운 분석, 이터널 리턴은 쿠폰) */
 export const homePage = (game: SiteGame): Page => pagesOf(game)[0]?.page ?? 'luck'
 

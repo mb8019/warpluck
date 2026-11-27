@@ -40,6 +40,32 @@ async function failureMessage(response: Response): Promise<string> {
   return `요청에 실패했어요 (${response.status})`
 }
 
+/** 응답이 약속한 모양이 아닐 때 (중간 장비가 다른 내용을 주거나, 응답이 잘린 경우) */
+const BAD_RESPONSE = '서버 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.'
+
+/**
+ * 응답 본문을 읽는다. 서버의 답은 모두 객체나 배열이다: JSON이 아니거나 다른 모양(null, 글자)이면 화면이 그리다 깨지지 않게
+ * 여기서 오류로 바꾼다 (브라우저의 영어 오류 문장 대신 안내 문장을 보여 준다)
+ */
+async function readJson<T>(response: Response): Promise<T> {
+  let data: unknown
+  try {
+    data = await response.json()
+  } catch {
+    throw new Error(BAD_RESPONSE)
+  }
+  if (data === null || typeof data !== 'object') throw new Error(BAD_RESPONSE)
+  return data as T
+}
+
+/** 화면이 그리는 목록 칸이 정말 배열인지 본다. 빠져 있으면 화면이 깨지는 대신 그 화면의 오류 안내가 나온다 */
+const withLists =
+  <T>(...keys: (keyof T)[]) =>
+  (data: T): T => {
+    if (keys.some((key) => !Array.isArray(data[key]))) throw new Error(BAD_RESPONSE)
+    return data
+  }
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
@@ -50,7 +76,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     throw new Error(await failureMessage(response))
   }
-  return response.json() as Promise<T>
+  return readJson<T>(response)
 }
 
 const json = (body: unknown, method = 'POST'): RequestInit => ({
@@ -59,7 +85,11 @@ const json = (body: unknown, method = 'POST'): RequestInit => ({
   body: JSON.stringify(body),
 })
 
-export const fetchGames = () => request<GameInfo[]>('/api/games')
+export const fetchGames = () =>
+  request<GameInfo[]>('/api/games').then((games) => {
+    if (!Array.isArray(games)) throw new Error(BAD_RESPONSE)
+    return games
+  })
 
 export const startAnalysis = (game: GameSlug, url: string, fullHistory: boolean) =>
   request<JobView>(`/api/games/${game}/analyze`, json({ url, fullHistory }))
@@ -93,31 +123,38 @@ export const fetchComment = (summary: LuckSummary) => request<GeneratedComment>(
 export const fetchCodes = (game: SiteGame) =>
   request<RedeemCodes>(
     game === 'bluearchive' ? '/api/bluearchive/codes' : game === 'eternalreturn' ? '/api/eternalreturn/codes' : `/api/games/${game}/codes`,
-  )
+  ).then(withLists('codes'))
 
-export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures')
+export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures').then(withLists('contents'))
 
 /** 스타레일 고난이도 콘텐츠 일정 (서버가 6시간마다 공식 버전 업데이트 안내에서 읽어 둔 것) */
-export const fetchEndgame = (game: string) => request<EndgameSchedule>(`/api/games/${encodeURIComponent(game)}/endgame`)
+export const fetchEndgame = (game: string) =>
+  request<EndgameSchedule>(`/api/games/${encodeURIComponent(game)}/endgame`).then(withLists('seasons'))
 
 /** 게임별 특별방송 (서버가 30분마다 공식 공지에서 받아 둔 것) */
 export const fetchBroadcasts = (game: SiteGame, signal?: AbortSignal) =>
-  request<BroadcastList>(`/api/broadcasts/${encodeURIComponent(game)}`, { signal })
+  request<BroadcastList>(`/api/broadcasts/${encodeURIComponent(game)}`, { signal }).then(withLists('broadcasts'))
 
 /** 길티기어 새소식 (서버가 30분마다 스팀 공식 공지를 받아 둔 것) */
-export const fetchGgstNews = (signal?: AbortSignal) => request<GgstNews>('/api/ggst/news', { signal })
+export const fetchGgstNews = (signal?: AbortSignal) => request<GgstNews>('/api/ggst/news', { signal }).then(withLists('announcements'))
 
 /** 림버스 컴퍼니 소식 (서버가 30분마다 받아 둔 것) */
-export const fetchLimbusNews = (signal?: AbortSignal) => request<LimbusNews>('/api/limbus/news', { signal })
+export const fetchLimbusNews = (signal?: AbortSignal) =>
+  request<LimbusNews>('/api/limbus/news', { signal }).then(withLists('announcements', 'videos', 'schedule'))
 
 /** 림버스 컴퍼니 게임 내 우편 보상 (서버가 30분마다 스팀 공지에서 읽어 둔 것) */
-export const fetchLimbusRewards = (signal?: AbortSignal) => request<LimbusRewardList>('/api/limbus/rewards', { signal })
+export const fetchLimbusRewards = (signal?: AbortSignal) =>
+  request<LimbusRewardList>('/api/limbus/rewards', { signal }).then(withLists('rewards'))
 
 /** 게임별 새 소식 번호 (리딤코드·쿠폰, 다가오는 특별방송, 림버스 우편 보상) */
-export const fetchNews = (signal?: AbortSignal) => request<NewsSummary>('/api/news', { signal })
+export const fetchNews = (signal?: AbortSignal) =>
+  request<NewsSummary>('/api/news', { signal }).then((news) => {
+    if (!news.games || typeof news.games !== 'object') throw new Error(BAD_RESPONSE)
+    return news
+  })
 
 /** 오늘 한눈에: 여러 게임의 다가오는 마감·시작 (서버가 받아 둔 목록에서 고른 것) */
-export const fetchAgenda = (signal?: AbortSignal) => request<Agenda>('/api/agenda', { signal })
+export const fetchAgenda = (signal?: AbortSignal) => request<Agenda>('/api/agenda', { signal }).then(withLists('items'))
 
 /** 뽑기 계획: 지금 스택에서 pulls번 더 뽑으면 원하는 픽업을 얻을 확률. 값을 비우면 그 게임의 첫 배너 기본값으로 계산한다 */
 export const fetchPlan = (
@@ -130,16 +167,18 @@ export const fetchPlan = (
     if (value !== undefined) query.set(key, String(value))
   }
   const text = query.toString()
-  return request<PullPlan>(`/api/games/${encodeURIComponent(game)}/plan${text ? `?${text}` : ''}`, { signal })
+  return request<PullPlan>(`/api/games/${encodeURIComponent(game)}/plan${text ? `?${text}` : ''}`, { signal }).then(
+    withLists('needed', 'curve', 'banners'),
+  )
 }
 
 /** 길티기어 닉네임 검색 (puddle.farm 자료) */
 export const searchGgst = (name: string, signal?: AbortSignal) =>
-  request<GgstSearch>(`/api/ggst/search?name=${encodeURIComponent(name)}`, { signal })
+  request<GgstSearch>(`/api/ggst/search?name=${encodeURIComponent(name)}`, { signal }).then(withLists('players'))
 
 /** 길티기어 플레이어 전적 */
 export const fetchGgstPlayer = (id: string, signal?: AbortSignal) =>
-  request<GgstProfile>(`/api/ggst/players/${encodeURIComponent(id)}`, { signal })
+  request<GgstProfile>(`/api/ggst/players/${encodeURIComponent(id)}`, { signal }).then(withLists('tags', 'characters'))
 
 /** 블루 아카이브 모집 스택 기록의 운. 학생 이름은 보내지 않는다 */
 export const calculateRecruitmentLuck = (stacks: { kind: StackKind; pickups: number[]; current: number }[], signal?: AbortSignal) =>
@@ -187,5 +226,5 @@ async function pollJob(id: string): Promise<JobView> {
     const message = await failureMessage(response)
     throw response.status >= 500 ? new TransientError(message) : new Error(message)
   }
-  return response.json() as Promise<JobView>
+  return readJson<JobView>(response)
 }
