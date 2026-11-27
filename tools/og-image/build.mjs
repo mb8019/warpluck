@@ -1,7 +1,7 @@
 // 링크 미리보기 그림 만들기: og.html을 브라우저로 그려서 frontend/public/og-image.png(1200×630)로 저장한다.
 // 글꼴은 사이트가 쓰는 WarpLuck Sans(frontend/src/assets/fonts)를 그대로 쓴다.
 //
-//   node <저장소>/tools/og-image/build.mjs      (playwright가 설치된 폴더에서 실행)
+//   cd e2e && npm ci && node ../tools/og-image/build.mjs      (playwright가 설치된 폴더에서 실행)
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'

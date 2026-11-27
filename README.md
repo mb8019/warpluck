@@ -448,6 +448,17 @@ UID만으로는 호요버스가 뽑기 기록을 주지 않아요. 그래서 저
 - 일정마다 한 번만 보내고 DB(`notified_news`, 출처 `starrail-endgame`·`bluearchive-pickup`)에 적어 둬요. 밤(0시~9시)에는 보내지 않고, 디스코드가 받지 못하면 다음 확인 때 다시 보내요.
 - 끄려면 `WARPLUCK_ENDGAME_ALERTS_ENABLED=false`, `WARPLUCK_PICKUP_ALERTS_ENABLED=false`. 켜지면 백엔드 로그에 `discord schedule notifications on (...)`이 나와요.
 
+### 목록을 오래 못 받을 때 (서버 상태)
+
+- 서버는 바깥에서 받아 두는 목록 17개(게임별 리딤코드·쿠폰, 게임별 특별방송, 블루 아카이브 미래시, 스타레일 고난이도 일정, 림버스 소식·우편 보상, 길티기어 새소식)가 잘 들어오는지 10분마다 봐요 (`FeedWatcher`).
+- 어떤 목록을 **12시간 넘게** 못 받으면 디스코드로 한 번 알려요. 여러 목록이면 한 글로 묶어요. 예: "워프럭 서버가 받아 오지 못하는 목록이 있어요" + "원신 리딤코드 · 11월 27일(금) 오후 3:10부터 (17시간째)".
+  - 다시 받기 시작하면 "다시 받기 시작했어요: 원신 리딤코드"를 한 번 보내요. 알리기 전에 돌아온 것(잠깐 끊긴 것)은 조용히 넘어가요.
+  - 운영 알림이라 역할을 부르지 않아요. 밤(0시~9시)에는 보내지 않고 아침에 보내요.
+  - "못 받는다"는 최근 확인에 실패해 예전 목록을 보여 주는 중이거나, 켜 둔 기능인데 서버를 켠 뒤로 한 번도 받지 못한 것이에요. 꺼 둔 기능은 세지 않아요.
+  - 못 받기 시작한 때는 DB(`feed_outage`)에 적어서, 배포로 서버가 다시 켜져도 이어서 세요.
+- 기본은 리딤코드 알림과 같은 웹후크로 보내요. `WARPLUCK_ADMIN_WEBHOOK_URL`(비밀값)을 넣으면 이 알림만 그 채널로 가요. 기간은 `WARPLUCK_FEED_ALERTS_AFTER`(기본 `12h`), 끄려면 `WARPLUCK_FEED_ALERTS_ENABLED=false`.
+- `GET /api/status`가 마지막으로 본 상태를 줘요 (목록마다 이름, 켜 둔 기능인지, 마지막으로 받은 때, 예전 것인지, 못 받기 시작한 때). 알림을 꺼도 나와요. 서버 로그를 볼 수 없어도 무엇이 안 들어오는지 알 수 있어요.
+
 ### 새 캐릭터 공개 (원신·스타레일·젠레스·명조)
 
 - 버전 초·말에 다음 버전 캐릭터를 처음 알리는 공식 글(캐릭터 그림과 한마디)이 올라오면 위 웹후크로 한 번 보내요. 역할은 `WARPLUCK_DISCORD_ROLES`의 그 게임(`genshin`, `starrail`, `zzz`, `wuwa`). 예: "@스타레일 붕괴: 스타레일 새 캐릭터 펄이 공개됐어요" + 글 제목·한마디·캐릭터 그림 + 글 링크.
@@ -525,7 +536,7 @@ UID만으로는 호요버스가 뽑기 기록을 주지 않아요. 그래서 저
   - 호스트가 도메인 모양일 때만 `https://도메인`으로 바꿔요. IP·localhost·모양이 이상한 값이면 빈 값이라 `/og-image.png` 같은 상대 주소가 돼요. 요청에 적힌 글자를 그대로 화면에 넣지 않아요.
   - 공개 사이트는 HTTPS 프록시 뒤에 있다고 보고 `https`로 적어요. 프록시가 원래 호스트(Host)를 그대로 넘겨야 해요 (Nginx Proxy Manager 기본값).
   - 이 때문에 `index.html`은 미리 압축한 파일을 쓰지 않고 보낼 때 압축해요 (3KB쯤).
-- 그림은 `tools/og-image/og.html`을 브라우저로 그려서 만들어요: playwright가 설치된 폴더에서 `node <저장소>/tools/og-image/build.mjs` (사이트 글꼴 WarpLuck Sans를 그대로 써요).
+- 그림은 `tools/og-image/og.html`을 브라우저로 그려서 만들어요: `cd e2e && npm ci && node ../tools/og-image/build.mjs` (사이트 글꼴 WarpLuck Sans를 그대로 써요).
 - 디스코드는 한 번 만든 미리보기를 한동안 기억해요. 바꾼 뒤 바로 보려면 주소 끝에 `?v=2`처럼 아무 값이나 붙여서 붙여 보세요.
 
 ## 결과 공유 카드
@@ -607,9 +618,16 @@ docker compose up --build
 ```bash
 cd backend && ./gradlew test
 cd frontend && npm run build   # 타입 체크 포함
+cd e2e && npm ci && node run.mjs   # 브라우저·HTTP 테스트 (띄워 둔 사이트에 돌린다)
 ```
 
 GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌드, Docker 이미지 빌드를 돌려요. 비공개 저장소라서 무료 계정은 Actions를 한 달에 2,000분까지 쓸 수 있어요.
+
+**브라우저·HTTP 테스트**(`e2e/`, [e2e/README.md](e2e/README.md))는 실제 브라우저로 사이트를 열어 화면과 동작을 봐요. 20가지예요.
+- 모든 화면 × 휴대폰·PC × 밝게·어둡게 훑기(오류·넘침·깨진 글자·접근성), 좁은 화면(320px까지), 기능별 테스트(샘플 분석, 리딤코드 사용완료, 뽑기 계획, 오늘 한눈에, 공유 카드, 백업, 홈 화면 추가, 탭 제목·링크 미리보기).
+- 견고성: 서버가 죽거나 이상한 응답을 줄 때(252번), 이상한 주소·저장값, 화면을 그리다 난 오류, 보안 헤더(CSP) 아래에서 막히는 것이 없는지.
+- 웹 서버 응답(보안 헤더·압축·캐시·숨겨야 할 경로)과 API 모양.
+- 바깥 사이트 상태에 따라 결과가 달라질 수 있어서 CI에서 자동으로 돌리지는 않아요. Actions의 **E2E**(`.github/workflows/e2e.yml`)를 직접 실행하면 그 브랜치를 도커로 띄워 돌리거나, 주소를 넣어 실제 사이트에 돌려요.
 
 ## API
 
@@ -633,6 +651,7 @@ GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌
 | GET | `/api/eternalreturn/codes` | 이터널 리턴 쿠폰 (리딤코드와 같은 모양, 교환 주소 없이 공지 주소 `noticeUrl`) |
 | GET | `/api/limbus/rewards` | 림버스 컴퍼니 게임 내 우편 보상 중 아직 받을 수 있는 것 (보상, 대상, 언제부터, 마감, 한국어 스팀 공지 링크) |
 | GET | `/api/agenda` | 오늘 한눈에: 앞으로 30일의 일정 (`kind`: `code-end`·`reward-end`·`broadcast`·`pickup-start`·`pickup-end`·`raid-start`·`raid-end`·`endgame-end`·`schedule`, 게임, 이름, 시각, 날짜만 아는지, 예상인지, 사이트의 어느 화면인지) |
+| GET | `/api/status` | 서버가 받아 두는 목록 17개의 상태: 이름, 켜 둔 기능인지, 마지막으로 받은 때, 예전 것을 보여 주는 중인지, 못 받기 시작한 때 (10분마다 다시 봄) |
 | GET | `/api/news` | 게임별 새 소식 번호: 리딤코드·쿠폰, 끝나지 않은 특별방송, 림버스 우편 보상 (받아 둔 목록만 읽는다. 받지 못한 목록은 `null`) |
 | GET | `/api/games/starrail/endgame` | 스타레일 고난이도 콘텐츠 기수 일정 (`mode`: `moc` 혼돈의 기억·`pf` 허구 이야기·`as` 종말의 환영·`aa` 이상 중재(버전마다, 다음 버전 날짜를 모르면 `endsAt`이 null), 기수 이름, 시작·끝 시각). 다른 게임은 404 |
 | GET | `/api/bluearchive/codes` | 블루 아카이브 한국 서버 쿠폰 (리딤코드와 같은 모양 + 공지 주소 `noticeUrl`) |
@@ -656,6 +675,13 @@ GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌
   - 동시에 기록을 받는 작업은 32개까지, 결과를 들고 있는 작업은 기록 30만 개 분량까지만 메모리에 둬요.
   - 실제 접속 IP는 nginx가 덮어쓴 `X-Forwarded-For`로만 판단해요(`server.forward-headers-strategy: native`). 클라이언트가 보낸 `Forwarded` 등 다른 전달 헤더는 nginx가 지워요.
 - HoYoLAB 쿠키나 계정 비밀번호는 받지 않아요 (위의 로그인 설명 참고).
+- **브라우저 보안 헤더** (`frontend/nginx.conf`):
+  - `Content-Security-Policy`: 화면이 불러올 수 있는 것을 정해 둬요. 스크립트는 이 사이트의 파일과 `index.html`에 든 스크립트 하나(밝은·어두운 화면을 그리기 전에 정하는 것, 해시로 허용)만 실행해요. 누가 화면에 스크립트를 끼워 넣어도 브라우저가 막아요. API는 이 사이트로만 부르고(`connect-src 'self'`), 스타일·글꼴도 이 사이트 것만, 그림은 이 사이트와 https의 바깥 그림(스팀·유튜브의 공지 그림)만 받아요.
+    - 그 스크립트를 고치면 해시도 고쳐야 해요. `npm run build` 끝에 `scripts/check-csp.mjs`가 맞는지 보고, 틀리면 넣을 값을 알려 주며 빌드를 멈춰요.
+    - `upgrade-insecure-requests`는 넣지 않았어요. 집 안에서 `http://192.168.…`로 여는 경우가 깨져요.
+  - `Strict-Transport-Security`(반년): 한 번 https로 들어온 브라우저는 계속 https로만 와요. http로 받은 응답에서는 브라우저가 무시하므로 집 안에서 http로 쓰는 데는 영향이 없어요. 하위 도메인까지 묶거나(`includeSubDomains`) 브라우저 목록에 올리지는(`preload`) 않아요.
+  - `Permissions-Policy`: 쓰지 않는 기기 기능(카메라·마이크·위치·결제·USB)을 꺼 둬요.
+  - 전부터 있던 것: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`.
 - 길티기어 전적은 설정에 적힌 puddle.farm 주소로만 묻고(리다이렉트를 따라가지 않아요), 검색어는 주소에 넣을 때 인코딩해요. 플레이어 번호는 숫자만 받아요. 검색어·플레이어 번호는 로그에 남기지 않고, 5분짜리 메모리 캐시에만 둬요.
 
 ## 아직 확인하지 못한 것
@@ -675,13 +701,6 @@ GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌
 ## 다음 단계
 
 - 저장된 UID 기록으로 실측 분포 vs 이론 분포 비교 페이지
-- **브라우저 보안 헤더** (`frontend/nginx.conf`):
-  - `Content-Security-Policy`: 화면이 불러올 수 있는 것을 정해 둬요. 스크립트는 이 사이트의 파일과 `index.html`에 든 스크립트 하나(밝은·어두운 화면을 그리기 전에 정하는 것, 해시로 허용)만 실행해요. 누가 화면에 스크립트를 끼워 넣어도 브라우저가 막아요. API는 이 사이트로만 부르고(`connect-src 'self'`), 스타일·글꼴도 이 사이트 것만, 그림은 이 사이트와 https의 바깥 그림(스팀·유튜브의 공지 그림)만 받아요.
-    - 그 스크립트를 고치면 해시도 고쳐야 해요. `npm run build` 끝에 `scripts/check-csp.mjs`가 맞는지 보고, 틀리면 넣을 값을 알려 주며 빌드를 멈춰요.
-    - `upgrade-insecure-requests`는 넣지 않았어요. 집 안에서 `http://192.168.…`로 여는 경우가 깨져요.
-  - `Strict-Transport-Security`(반년): 한 번 https로 들어온 브라우저는 계속 https로만 와요. http로 받은 응답에서는 브라우저가 무시하므로 집 안에서 http로 쓰는 데는 영향이 없어요. 하위 도메인까지 묶거나(`includeSubDomains`) 브라우저 목록에 올리지는(`preload`) 않아요.
-  - `Permissions-Policy`: 쓰지 않는 기기 기능(카메라·마이크·위치·결제·USB)을 꺼 둬요.
-  - 전부터 있던 것: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`.
 - AI 코멘트 스트리밍
 - 친구 개인 서버 배포 ([docs/STACK_AND_DEPLOY.md](docs/STACK_AND_DEPLOY.md)), Prometheus + Grafana 모니터링
 

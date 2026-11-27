@@ -1,0 +1,13 @@
+{
+  "name": "warpluck-e2e",
+  "private": true,
+  "type": "module",
+  "description": "워프럭 브라우저·HTTP 테스트 (Playwright). 쓰는 법은 README.md",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "dependencies": {
+    "axe-core": "4.10.2",
+    "playwright": "1.63.0"
+  }
+}
