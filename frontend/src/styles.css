@@ -1,5 +1,6 @@
 /* 어두운 화면이 기본, 밝은 화면은 OS 설정을 따른다. 어두운 화면은 남색이 도는 먹색, 밝은 화면은 종이색이고,
-   강조색은 게임마다 다르며 링크·선택 표시·버튼 그림자에만 쓴다 (html[data-game]) */
+   강조색은 게임마다 다르며 링크·선택 표시·버튼 그림자에만 쓴다 (html[data-game]).
+   오늘 한눈에의 줄(.today-item[data-game])은 그 줄 게임의 강조색을 쓴다 */
 :root {
   --bg: #111318;
   --surface: #171a21;
@@ -32,54 +33,62 @@
   color: var(--text);
 }
 
-:root[data-game='genshin'] {
+:root[data-game='genshin'],
+.today-item[data-game='genshin'] {
   --accent: #f1c96b;
   --accent-strong: #e2af3f;
   --on-accent: #1f1606;
 }
 
 /* 스타레일: 열차 차창 같은 옅은 하늘색 (예전 보라색은 흔한 기본 강조색이라 뺐다) */
-:root[data-game='starrail'] {
+:root[data-game='starrail'],
+.today-item[data-game='starrail'] {
   --accent: #9cc8f5;
   --accent-strong: #7fb4ec;
   --on-accent: #0b1a2c;
 }
 
-:root[data-game='zzz'] {
+:root[data-game='zzz'],
+.today-item[data-game='zzz'] {
   --accent: #d6ef4f;
   --accent-strong: #bfd92e;
   --on-accent: #171b04;
 }
 
-:root[data-game='wuwa'] {
+:root[data-game='wuwa'],
+.today-item[data-game='wuwa'] {
   --accent: #6ad3c6;
   --accent-strong: #45bfb0;
   --on-accent: #04201c;
 }
 
 /* 블루 아카이브: 맑은 하늘색. 스타레일(옅은 청보라)·명조(청록)보다 짙고 선명한 하늘색이라 구분된다 */
-:root[data-game='bluearchive'] {
+:root[data-game='bluearchive'],
+.today-item[data-game='bluearchive'] {
   --accent: #49c5ff;
   --accent-strong: #24b4f5;
   --on-accent: #04202e;
 }
 
 /* 길티기어: 로고의 붉은색 */
-:root[data-game='ggst'] {
+:root[data-game='ggst'],
+.today-item[data-game='ggst'] {
   --accent: #ff6b6b;
   --accent-strong: #ff5252;
   --on-accent: #2a0606;
 }
 
 /* 림버스 컴퍼니: 버스 불빛 같은 호박색. 원신(옅은 금색)·길티기어(빨강)와 구분된다 */
-:root[data-game='limbus'] {
+:root[data-game='limbus'],
+.today-item[data-game='limbus'] {
   --accent: #f39a3d;
   --accent-strong: #ec8516;
   --on-accent: #2a1404;
 }
 
 /* 이터널 리턴: 루미아 섬 밤하늘 같은 보라. 스타레일(옅은 청보라)보다 붉은 쪽이라 구분된다 */
-:root[data-game='eternalreturn'] {
+:root[data-game='eternalreturn'],
+.today-item[data-game='eternalreturn'] {
   --accent: #b39cff;
   --accent-strong: #9c80ff;
   --on-accent: #160b33;
@@ -105,50 +114,58 @@
   color-scheme: light;
 }
 
-:root[data-theme='light'][data-game='genshin'] {
+:root[data-theme='light'][data-game='genshin'],
+:root[data-theme='light'] .today-item[data-game='genshin'] {
   --accent: #855700;
   /* 버튼에 마우스를 올리면 더 어둡게: 흰 글자 대비가 WCAG AA(4.5:1) 아래로 내려가지 않게 */
   --accent-strong: #704900;
   --on-accent: #ffffff;
 }
 
-:root[data-theme='light'][data-game='starrail'] {
+:root[data-theme='light'][data-game='starrail'],
+:root[data-theme='light'] .today-item[data-game='starrail'] {
   --accent: #1d4f96;
   --accent-strong: #17427f;
   --on-accent: #ffffff;
 }
 
-:root[data-theme='light'][data-game='zzz'] {
+:root[data-theme='light'][data-game='zzz'],
+:root[data-theme='light'] .today-item[data-game='zzz'] {
   --accent: #526100;
   --accent-strong: #455200;
   --on-accent: #ffffff;
 }
 
-:root[data-theme='light'][data-game='wuwa'] {
+:root[data-theme='light'][data-game='wuwa'],
+:root[data-theme='light'] .today-item[data-game='wuwa'] {
   --accent: #006b65;
   --accent-strong: #005a55;
   --on-accent: #ffffff;
 }
 
-:root[data-theme='light'][data-game='bluearchive'] {
+:root[data-theme='light'][data-game='bluearchive'],
+:root[data-theme='light'] .today-item[data-game='bluearchive'] {
   --accent: #0369a1;
   --accent-strong: #035a8b;
   --on-accent: #ffffff;
 }
 
-:root[data-theme='light'][data-game='ggst'] {
+:root[data-theme='light'][data-game='ggst'],
+:root[data-theme='light'] .today-item[data-game='ggst'] {
   --accent: #b3202d;
   --accent-strong: #961a25;
   --on-accent: #ffffff;
 }
 
-:root[data-theme='light'][data-game='limbus'] {
+:root[data-theme='light'][data-game='limbus'],
+:root[data-theme='light'] .today-item[data-game='limbus'] {
   --accent: #9a4a00;
   --accent-strong: #823e00;
   --on-accent: #ffffff;
 }
 
-:root[data-theme='light'][data-game='eternalreturn'] {
+:root[data-theme='light'][data-game='eternalreturn'],
+:root[data-theme='light'] .today-item[data-game='eternalreturn'] {
   --accent: #5b3fc4;
   --accent-strong: #4a31a6;
   --on-accent: #ffffff;
@@ -499,6 +516,7 @@ pre {
 }
 
 /* 사이드바 아래 "일퀘 체크"·"업데이트 기록"·"개인정보·안내": 메뉴와 같은 줄 모양으로, 게임 이름 줄 바로 위 */
+.sidebar-today,
 .sidebar-checklist,
 .sidebar-updates,
 .sidebar-privacy {
@@ -513,12 +531,14 @@ pre {
   text-decoration: none;
 }
 
+.sidebar-today:hover,
 .sidebar-checklist:hover,
 .sidebar-updates:hover,
 .sidebar-privacy:hover {
   color: var(--text);
 }
 
+.sidebar-today[aria-current='page'],
 .sidebar-checklist[aria-current='page'],
 .sidebar-updates[aria-current='page'],
 .sidebar-privacy[aria-current='page'] {
@@ -527,7 +547,8 @@ pre {
   box-shadow: inset 4px 0 0 var(--accent);
 }
 
-/* 일퀘 체크 아래로 이어 붙인다 (사이드바 칸 사이 간격 22px을 없앤다) */
+/* 오늘 한눈에 아래로 이어 붙인다 (사이드바 칸 사이 간격 22px을 없앤다) */
+.sidebar-checklist,
 .sidebar-updates,
 .sidebar-privacy {
   margin-top: -22px;
@@ -2087,6 +2108,26 @@ button.more {
     display: none;
   }
 
+  /* 오늘 한눈에는 날마다 여는 화면이라 머리글에 남긴다: 밝기 버튼 앞에 글자 링크로 */
+  .sidebar-today {
+    order: 1;
+    align-self: auto;
+    margin-top: 0;
+    padding: 6px 0 4px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+
+  .sidebar-today[aria-current='page'] {
+    box-shadow: none;
+    border-bottom-color: var(--accent);
+  }
+
+  .theme-toggle {
+    order: 2;
+  }
+
   .footer-updates {
     display: block;
   }
@@ -2133,7 +2174,7 @@ button.more {
     font-size: 1.3rem;
   }
 
-  .theme-toggle {
+  .sidebar-today {
     margin-left: auto;
   }
 
@@ -3648,5 +3689,91 @@ a.limbus-title:hover {
 @media (prefers-reduced-motion: reduce) {
   .plan-result {
     transition: none;
+  }
+}
+
+/* 오늘 한눈에: 날짜마다 묶고, 줄마다 시각 · 게임 · 종류 · 이름 */
+.today {
+  display: grid;
+  gap: 20px;
+}
+
+.today .card {
+  display: grid;
+  gap: 12px;
+}
+
+.today-date {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.today-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.today-item {
+  display: grid;
+  grid-template-columns: 5.2em minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.today-item:first-child {
+  border-top: 0;
+}
+
+.today-item p {
+  margin: 0;
+}
+
+.today-time {
+  padding-top: 1px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* "오전 10:00" 아래에 작게 "까지" (한 줄에 쓰면 시각 칸을 넘는다) */
+.today-until {
+  display: block;
+  font-size: 0.8rem;
+}
+
+/* 게임 이름은 그 게임의 강조색 막대와 함께 (색만으로 구분하지 않게 이름을 같이 쓴다) */
+.today-game {
+  padding-left: 7px;
+  border-left: 3px solid var(--accent);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.today-tentative {
+  padding: 0 5px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.today-detail {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.today .more {
+  justify-self: start;
+}
+
+@media (max-width: 560px) {
+  .today-item {
+    grid-template-columns: 4.6em minmax(0, 1fr);
+    gap: 0 8px;
   }
 }

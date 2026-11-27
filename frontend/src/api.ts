@@ -1,3 +1,4 @@
+import type { Agenda } from './agenda'
 import type {
   AnalysisReport,
   BroadcastList,
@@ -114,6 +115,9 @@ export const fetchLimbusRewards = (signal?: AbortSignal) => request<LimbusReward
 
 /** 게임별 새 소식 번호 (리딤코드·쿠폰, 다가오는 특별방송, 림버스 우편 보상) */
 export const fetchNews = (signal?: AbortSignal) => request<NewsSummary>('/api/news', { signal })
+
+/** 오늘 한눈에: 여러 게임의 다가오는 마감·시작 (서버가 받아 둔 목록에서 고른 것) */
+export const fetchAgenda = (signal?: AbortSignal) => request<Agenda>('/api/agenda', { signal })
 
 /** 뽑기 계획: 지금 스택에서 pulls번 더 뽑으면 원하는 픽업을 얻을 확률. 값을 비우면 그 게임의 첫 배너 기본값으로 계산한다 */
 export const fetchPlan = (

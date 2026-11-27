@@ -38,6 +38,7 @@ import { RecruitmentCalculator } from './components/RecruitmentCalculator'
 import { SavePanel } from './components/SavePanel'
 import { SummaryCard } from './components/SummaryCard'
 import { ThemeToggle } from './components/ThemeToggle'
+import { TodayPanel } from './components/TodayPanel'
 import { grade, percent } from './format'
 import { useIconIndex } from './icons'
 import { useTheme } from './theme'
@@ -65,7 +66,7 @@ function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: homePage(game) }
-  return (page === 'records' || page === 'plan' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
+  return (page === 'records' || page === 'plan' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -490,6 +491,7 @@ export default function App() {
   const updates = page === 'updates'
   const privacy = page === 'privacy'
   const checklist = page === 'checklist'
+  const today = page === 'today'
   const general = isGeneralPage(page)
   // 운 계산 방법·아이콘 출처는 운 분석·가챠 기록 화면에서만 (리딤코드·특별방송 화면 맨 아래까지 길어지지 않게)
   const luckPage = page === 'luck' || page === 'records'
@@ -513,6 +515,9 @@ export default function App() {
         <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={lockGames} onSelect={selectSite} news={gameNews} />
         <PageNav game={shown} current={page} className="site-nav" news={newsByPage(news, shown)} />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        <a className="sidebar-today" href={pageHash(shown, 'today')} aria-current={today ? 'page' : undefined}>
+          오늘 한눈에
+        </a>
         <a className="sidebar-checklist" href={pageHash(shown, 'checklist')} aria-current={checklist ? 'page' : undefined}>
           일퀘 체크
         </a>
@@ -577,6 +582,12 @@ export default function App() {
               <p className="lead">그동안 바뀐 것들이에요. 최근 것이 위에 있어요.</p>
             </div>
           )}
+          {today && (
+            <div className="intro">
+              <h1>오늘 한눈에</h1>
+              <p className="lead">여러 게임의 다가오는 마감과 시작을 날짜순으로 모았어요.</p>
+            </div>
+          )}
           {checklist && (
             <div className="intro">
               <h1>일퀘 체크</h1>
@@ -632,6 +643,8 @@ export default function App() {
 
           {updates ? (
             <ChangelogPanel />
+          ) : today ? (
+            <TodayPanel />
           ) : checklist ? (
             <ChecklistPanel />
           ) : privacy ? (
