@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { fetchCodes } from '../api'
 import { josa } from '../format'
 import type { RedeemCodes, SiteGame } from '../types'
+import { isUsed, loadUsed, setUsed } from '../usedCodes'
 
 interface Props {
   game: SiteGame
@@ -40,9 +41,9 @@ function dateOnly(expiresAt: string): boolean {
   return time % 86_400_000 === 0
 }
 
-type CodeRowProps = RedeemCodes['codes'][number] & { precise: boolean; redeemLabel: string }
+type CodeRowProps = RedeemCodes['codes'][number] & { precise: boolean; redeemLabel: string; used: boolean; onUsed: (used: boolean) => void }
 
-function CodeRow({ code, rewards, redeemUrl, expiresAt, noticeUrl, precise, redeemLabel }: CodeRowProps) {
+function CodeRow({ code, rewards, redeemUrl, expiresAt, noticeUrl, precise, redeemLabel, used, onUsed }: CodeRowProps) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -54,12 +55,17 @@ function CodeRow({ code, rewards, redeemUrl, expiresAt, noticeUrl, precise, rede
     }
   }
   return (
-    <li className="code-row">
+    <li className={used ? 'code-row used' : 'code-row'}>
       <div className="code-main">
         <code className="code-value">{code}</code>
         {rewards.length > 0 && <span className="code-rewards">{rewards.join(' · ')}</span>}
         {expiresAt && <span className="code-expiry">{precise || !dateOnly(expiresAt) ? preciseExpiryLabel(expiresAt) : expiryLabel(expiresAt)}</span>}
       </div>
+      {/* 이미 쓴 코드를 표시해 둔다 (이 브라우저에만). 이름에 코드를 넣어 화면 낭독기에서 어느 코드인지 들리게 한다 */}
+      <label className="code-used">
+        <input type="checkbox" checked={used} onChange={(event) => onUsed(event.target.checked)} aria-label={`${code} 썼어요`} />
+        <span aria-hidden="true">썼어요</span>
+      </label>
       <div className="code-actions">
         {/* 이름에 코드를 넣되, 복사한 뒤에는 화면 낭독기에서도 "복사됨"이 들리게 이름도 바꾼다 */}
         <button type="button" className="ghost" onClick={copy} aria-label={`${code} ${copied ? '복사됨' : '복사'}`}>
@@ -94,6 +100,8 @@ export function CodesPanel({ game, label }: Props) {
   const term = coupon ? '쿠폰' : '코드'
   const [data, setData] = useState<RedeemCodes | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // 쓴 코드 표시 (이 브라우저에만 저장)
+  const [used, setUsedCodes] = useState(loadUsed)
 
   useEffect(() => {
     let current = true
@@ -106,6 +114,8 @@ export function CodesPanel({ game, label }: Props) {
       current = false
     }
   }, [game])
+
+  const usedCount = data ? data.codes.filter((item) => isUsed(used, game, item.code)).length : 0
 
   return (
     <section className="card codes" aria-labelledby="codes-title">
@@ -126,12 +136,29 @@ export function CodesPanel({ game, label }: Props) {
         <p className="hint">최근 확인에 실패해서 예전에 받아 둔 목록을 보여 주고 있어요. 그 사이 만료된 {josa(term, '이', '가')} 있을 수 있어요.</p>
       )}
       {data?.checkedAt && data.codes.length === 0 && <p className="muted">지금 쓸 수 있는 {josa(term, '이', '가')} 없어요.</p>}
+      {data && usedCount > 0 && (
+        <p className="code-summary" aria-live="polite">
+          안 쓴 {term} <b>{data.codes.length - usedCount}개</b> · 쓴 {term} {usedCount}개
+        </p>
+      )}
       {data && data.codes.length > 0 && (
         <ul className="code-list">
           {data.codes.map((item) => (
-            <CodeRow key={item.code} {...item} precise={coupon} redeemLabel={blueArchive ? '쿠폰 등록' : '교환하기'} />
+            <CodeRow
+              key={item.code}
+              {...item}
+              precise={coupon}
+              redeemLabel={blueArchive ? '쿠폰 등록' : '교환하기'}
+              used={isUsed(used, game, item.code)}
+              onUsed={(on) => setUsedCodes((current) => setUsed(current, game, item.code, on))}
+            />
           ))}
         </ul>
+      )}
+      {data && data.codes.length > 0 && (
+        <p className="hint">
+          이미 쓴 {josa(term, '은', '는')} <b>썼어요</b>에 체크해 두면 흐리게 보여요. 체크는 이 브라우저에만 저장돼요.
+        </p>
       )}
       {blueArchive ? (
         <p className="hint">

@@ -20,6 +20,7 @@ import { BatchCard } from './components/BatchCard'
 import { BroadcastsPanel } from './components/BroadcastsPanel'
 import { ChangelogPanel } from './components/ChangelogPanel'
 import { ChecklistPanel } from './components/ChecklistPanel'
+import { InstallLine } from './components/InstallHint'
 import { PrivacyPanel } from './components/PrivacyPanel'
 import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
@@ -42,6 +43,7 @@ import { ThemeToggle } from './components/ThemeToggle'
 import { TodayPanel } from './components/TodayPanel'
 import { grade, percent } from './format'
 import { useIconIndex } from './icons'
+import { openTarget } from './install'
 import { useTheme } from './theme'
 import { newsByPage, totalNews } from './news'
 import { useNews } from './useNews'
@@ -71,6 +73,12 @@ function parseHash(): { game: SiteGame; page: Page } | null {
     hasPage(game, page)
     ? { game, page }
     : null
+}
+
+/** 홈 화면 아이콘의 바로 가기(/?open=today 등)로 열었을 때의 화면. 그 게임에 없는 화면(길티기어의 리딤코드 등)이면 null */
+function openedPage(game: SiteGame): Page | null {
+  const target = openTarget()
+  return target && hasPage(game, target) ? target : null
 }
 
 function stored(key: string): string | null {
@@ -116,7 +124,7 @@ export default function App() {
   const [commentLoading, setCommentLoading] = useState(false)
   const [commentError, setCommentError] = useState<string | null>(null)
   /** 운 분석(메인) 또는 가챠 기록. 불러온 결과는 두 화면이 같이 쓴다 */
-  const [page, setPage] = useState<Page>(() => parseHash()?.page ?? homePage(startSite))
+  const [page, setPage] = useState<Page>(() => parseHash()?.page ?? openedPage(startSite) ?? homePage(startSite))
   // 리딤코드·쿠폰, 특별방송, 림버스 우편 보상 중 이 브라우저에서 아직 안 본 것
   const news = useNews(shown, page)
   const [theme, toggleTheme] = useTheme()
@@ -145,7 +153,9 @@ export default function App() {
 
   useEffect(() => {
     const hash = pageHash(shown, page)
-    if (window.location.hash !== hash) history.replaceState(null, '', hash)
+    // 바로 가기로 열었으면 물음표 뒤(?open=)는 지운다: 새로 고치거나 주소를 복사해도 지금 화면 그대로
+    if (openTarget()) history.replaceState(null, '', window.location.pathname + hash)
+    else if (window.location.hash !== hash) history.replaceState(null, '', hash)
   }, [shown, page])
 
   // 메뉴로 화면을 바꾸면, 불러온 결과가 있으면 결과로, 없으면 맨 위로 간다 (처음 열 때는 그대로)
@@ -885,6 +895,7 @@ export default function App() {
               {!checklist && !updates && ' · '}
               {!updates && <a href={pageHash(shown, 'updates')}>업데이트 기록</a>}
             </p>
+            <InstallLine />
             {!privacy && (
               <p className="footer-privacy">
                 {general && '비공식 팬 사이트예요. '}저장하는 정보와 지우는 방법은 <a href={pageHash(shown, 'privacy')}>개인정보·안내</a>에 있어요.

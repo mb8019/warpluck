@@ -17,6 +17,7 @@ import {
 } from '../agenda'
 import { fetchAgenda } from '../api'
 import { loadChecklist } from '../checklist'
+import { isUsed, loadUsed } from '../usedCodes'
 import { pageHash } from './Navigation'
 import type { SiteGame } from '../types'
 
@@ -85,8 +86,11 @@ export function TodayPanel() {
   const horizon = far ? FAR : NEAR
   const all = useMemo(() => {
     if (!agenda) return []
+    // 이미 썼다고 체크해 둔 코드·쿠폰의 마감은 알릴 필요가 없다
+    const used = loadUsed()
+    const items = agenda.items.filter((item) => !(item.kind === 'code-end' && isUsed(used, item.game, item.title)))
     // 고난이도 초기화 중 공식 일정이 없는 것은 일퀘 체크의 규칙으로 더한다
-    return upcoming([...agenda.items, ...localResets(now, FAR, loadChecklist())], now, FAR)
+    return upcoming([...items, ...localResets(now, FAR, loadChecklist())], now, FAR)
   }, [agenda, now])
   const games = AGENDA_GAMES.filter((game) => all.some((item) => item.game === game))
   const shown = all.filter((item) => !hidden.includes(item.game) && Date.parse(item.at) - now <= horizon)
@@ -145,7 +149,8 @@ export function TodayPanel() {
             </button>
           )}
           <p className="hint">
-            리딤코드·쿠폰은 기한을 아는 것만 나와요 (호요버스 코드는 대부분 기한이 공개되지 않아요). 블루 아카이브의 <b>예상</b>은 아직 한국
+            리딤코드·쿠폰은 기한을 아는 것만 나오고 (호요버스 코드는 대부분 기한이 공개되지 않아요), 리딤코드 화면에서 <b>썼어요</b>에 체크한 것은
+            빠져요. 블루 아카이브의 <b>예상</b>은 아직 한국
             공지가 없는 일정이에요. 원신·젠레스·명조의 고난이도 초기화는 <a href={pageHash('genshin', 'checklist')}>일퀘 체크</a>와 같은 규칙으로
             계산하고, 젠레스·명조는 그 화면에서 기준일을 맞출 수 있어요. 시각은 한국 시간이에요.
           </p>

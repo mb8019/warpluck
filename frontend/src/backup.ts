@@ -29,6 +29,7 @@ export interface BackupFile {
 const LABELS: [prefix: string, label: string][] = [
   ['warpluck.bluearchive', '블루 아카이브 모집 기록'],
   ['warpluck.checklist', '일퀘 체크'],
+  ['warpluck.codes', '쓴 리딤코드 표시'],
   ['warpluck.seen', '새 소식 본 기록'],
 ]
 const SETTINGS = '화면 설정'

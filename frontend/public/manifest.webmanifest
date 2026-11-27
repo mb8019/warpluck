@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "워프럭",
+  "short_name": "워프럭",
+  "description": "원신·스타레일·젠레스·명조 뽑기 운, 리딤코드·쿠폰, 특별방송, 다가오는 일정을 한곳에서 보는 비공식 팬 사이트",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111318",
+  "theme_color": "#111318",
+  "icons": [
+    { "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "오늘 한눈에",
+      "description": "여러 게임의 다가오는 마감과 일정",
+      "url": "/?open=today",
+      "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "리딤코드·쿠폰",
+      "description": "지금 쓸 수 있는 코드",
+      "url": "/?open=codes",
+      "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "일퀘 체크",
+      "description": "일일·주간 숙제 체크",
+      "url": "/?open=checklist",
+      "icons": [{ "src": "/app-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

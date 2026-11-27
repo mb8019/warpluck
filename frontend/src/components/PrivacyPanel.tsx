@@ -3,6 +3,7 @@ import { deleteSaved, startAnalysis, waitForJob } from '../api'
 import { applyBackup, backupDateLabel, backupFileName, clearLocal as clearLocalData, describeBackup, makeBackup, MAX_BACKUP_BYTES, readBackup, type BackupFile } from '../backup'
 import { HOYO_GAMES, hoyoLinksIn } from '../batch'
 import { GAME_ORDER, GUIDES } from '../games'
+import { InstallSection } from './InstallHint'
 import type { GameSlug, JobView, SiteGame } from '../types'
 
 /** 이 브라우저 자료를 파일로 내보내고 가져오는 단계 */
@@ -266,7 +267,7 @@ export function PrivacyPanel({ game }: Props) {
       <section className="card privacy-section" aria-labelledby="privacy-backup">
         <h2 id="privacy-backup">이 브라우저 자료 백업</h2>
         <p>
-          블루 아카이브 모집 기록과 일퀘 체크는 이 브라우저에만 있어서, 브라우저 자료를 지우거나 기기를 바꾸면 사라져요. 파일로 내보내 두면 다른
+          블루 아카이브 모집 기록, 일퀘 체크, 쓴 리딤코드 표시는 이 브라우저에만 있어서, 브라우저 자료를 지우거나 기기를 바꾸면 사라져요. 파일로 내보내 두면 다른
           브라우저나 기기에서 가져올 수 있어요. 파일은 서버로 보내지 않아요.
         </p>
         <div className="privacy-actions">
@@ -313,7 +314,7 @@ export function PrivacyPanel({ game }: Props) {
       <section className="card privacy-section" aria-labelledby="privacy-local">
         <h2 id="privacy-local">이 브라우저에 남은 것 지우기</h2>
         <p>
-          고른 게임, 밝게·어둡게 보기, 일퀘 체크, 블루 아카이브 모집 기록, 길티기어 마지막 검색어 같은 것은 서버가 아니라 이 브라우저에만 저장돼요.
+          고른 게임, 밝게·어둡게 보기, 일퀘 체크, 쓴 리딤코드 표시, 블루 아카이브 모집 기록, 길티기어 마지막 검색어 같은 것은 서버가 아니라 이 브라우저에만 저장돼요.
         </p>
         {localCleared === 'done' ? (
           <p className="privacy-done" aria-live="polite">
@@ -335,6 +336,8 @@ export function PrivacyPanel({ game }: Props) {
           </button>
         )}
       </section>
+
+      <InstallSection />
 
       <section className="card privacy-section" aria-labelledby="privacy-ask">
         <h2 id="privacy-ask">문의</h2>

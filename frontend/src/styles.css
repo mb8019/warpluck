@@ -2034,6 +2034,18 @@ button.more {
   color: inherit;
 }
 
+/* 홈 화면에 추가: 버튼과 한 줄 설명 */
+.footer-install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.footer p.footer-install {
+  margin: 10px 0 8px;
+}
+
 @media (max-width: 560px) {
   .history-counts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2303,7 +2315,7 @@ button.more {
 
 .code-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: start;
   gap: 2px 16px;
   padding: 12px 0;
@@ -2335,6 +2347,50 @@ button.more {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+/* 쓴 코드 표시: 코드마다 체크 칸 하나. 쓴 코드는 줄을 긋고 흐린 글자색으로 (투명도로 흐리면 글자 대비가 모자란다) */
+.code-used {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.code-used input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-strong);
+}
+
+.code-row.used .code-value {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+
+.code-row.used .code-rewards,
+.code-row.used .code-expiry {
+  color: var(--faint);
+}
+
+.code-row.used .code-used {
+  color: var(--text);
+}
+
+.code-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.code-summary b {
+  color: var(--text);
 }
 
 .code-redeem {
@@ -3456,9 +3512,17 @@ a.limbus-title:hover {
 }
 
 @media (max-width: 560px) {
+  /* 첫 줄은 코드와 버튼, 그 아래 보상·기한 옆에 썼어요 칸 */
   .code-row {
-    grid-template-areas: 'code actions' 'rewards rewards' 'expiry expiry';
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'code actions' 'rewards used' 'expiry used';
     align-items: center;
+  }
+
+  .code-used {
+    grid-area: used;
+    justify-self: end;
+    align-self: start;
   }
 
   .code-main {

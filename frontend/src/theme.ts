@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from 'react'
 export type Theme = 'light' | 'dark'
 
 const STORAGE_KEY = 'warpluck.theme'
+/** 주소창·상태 표시줄 색: 화면 바탕색(styles.css의 --bg)과 같다. index.html의 스크립트도 같은 값을 쓴다 */
+const BAR_COLOR: Record<Theme, string> = { dark: '#111318', light: '#f3efe5' }
 const LIGHT_QUERY = '(prefers-color-scheme: light)'
 
 function stored(): Theme | null {
@@ -31,6 +33,7 @@ export function useTheme(): [Theme, () => void] {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOR[theme])
   }, [theme])
 
   useEffect(() => {
