@@ -3886,7 +3886,7 @@ a.limbus-title:hover {
   gap: 4px 20px;
 }
 
-.stat-tiles dd.text {
+.stats dd.text {
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0;
@@ -4159,5 +4159,112 @@ a.limbus-title:hover {
 }
 
 .stats-table tbody th {
+  font-weight: 600;
+}
+
+/* 블루 아카이브 청휘석 계획 */
+.pyro,
+.pyro-targets {
+  display: grid;
+  gap: 14px;
+}
+
+.pyro-packs {
+  display: grid;
+  gap: 6px;
+}
+
+.pyro-packs .field-label {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.pyro-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 모집 한 줄: 학생 | 청휘석 막대와 글 | 고르는 단추. 좁은 화면에서는 학생과 단추가 위, 막대가 아래 */
+.pyro-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.pyro-row.chosen {
+  border-top-color: var(--text);
+}
+
+.pyro-student {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+@media (max-width: 700px) {
+  .pyro-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pyro-choose {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .pyro-meter {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+.pyro-group + .pyro-group {
+  margin-top: 6px;
+}
+
+/* 묶음 머리: 확정·예상, 기간, 며칠 남았는지 */
+.pyro-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.pyro-meter {
+  display: grid;
+  gap: 4px;
+}
+
+/* 막대: 천장까지 드는 청휘석 가운데 모이는 만큼. 색만으로 알리지 않게 아래에 글과 표시를 같이 둔다 */
+.pyro-meter.enough .meter,
+.pyro-meter.enough .pyro-verdict span {
+  color: var(--good);
+}
+
+.pyro-meter.short .meter,
+.pyro-meter.short .pyro-verdict span {
+  color: var(--poor);
+}
+
+.pyro-numbers,
+.pyro-verdict {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pyro-numbers {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.pyro-verdict {
   font-weight: 600;
 }

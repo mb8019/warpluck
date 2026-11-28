@@ -23,6 +23,7 @@ import { ChecklistPanel } from './components/ChecklistPanel'
 import { PageMain } from './components/ErrorBoundary'
 import { InstallLine } from './components/InstallHint'
 import { PrivacyPanel } from './components/PrivacyPanel'
+import { PyroxenePlan } from './components/PyroxenePlan'
 import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
@@ -588,6 +589,12 @@ export default function App() {
               <p className="lead">한국 서버에 열릴 모집과 이벤트 일정이에요.</p>
             </div>
           )}
+          {blueArchive && page === 'plan' && (
+            <div className="intro">
+              <h1>청휘석 계획</h1>
+              <p className="lead">가진 청휘석과 한 달 수입으로, 다가오는 픽업 모집에서 천장(200스택)까지 갈 수 있는지 봐요.</p>
+            </div>
+          )}
           {blueArchive && page === 'codes' && (
             <div className="intro">
               <h1>쿠폰</h1>
@@ -679,6 +686,7 @@ export default function App() {
             <>
               {page === 'luck' && <RecruitmentCalculator />}
               {page === 'futures' && <FuturesPanel />}
+              {page === 'plan' && <PyroxenePlan />}
               {page === 'codes' && <CodesPanel game={BLUE_ARCHIVE.slug} label={BLUE_ARCHIVE.label} />}
             </>
           ) : (

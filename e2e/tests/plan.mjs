@@ -58,9 +58,9 @@ await run(
     const rows = await page.locator('.plan-table tbody tr').allInnerTexts()
     expect(rows.length === 5 && rows[4].includes('100%') && rows[4].includes('180회'), rows.join(' | '))
     expect(rows[0].includes(`${d.needed[0].pulls}회`) && rows[0].includes((d.needed[0].pulls * 160).toLocaleString()), rows[0])
-    // 게임 탭에는 뽑기 계획이 있는 네 게임만
+    // 게임 탭에는 계획 화면이 있는 게임만: 뽑기 계획의 네 게임과 블루 아카이브(청휘석 계획)
     const tabs = await page.locator('.game-switcher .game-tab').allInnerTexts()
-    expect(tabs.length === 4, `tabs ${tabs}`)
+    expect(tabs.length === 5 && tabs[4] === '블루 아카이브', `tabs ${tabs}`)
     const v = await axe(page)
     expect(v.length === 0, `axe ${v}`)
     expect((await overflow(page)) <= 0, 'overflow')
@@ -190,17 +190,24 @@ await run('address, back button and games without a plan page', async (page) => 
   await page.locator('.game-switcher .game-tab[data-game="wuwa"]').click()
   await page.waitForTimeout(300)
   expect(page.url().endsWith('#wuwa/plan'), page.url())
-  // 없는 주소(#bluearchive/plan)로 바꾸면 지금 화면에 그대로 있고 주소도 되돌린다 (다른 없는 주소와 같은 규칙)
+  // 없는 주소(#ggst/plan)로 바꾸면 지금 화면에 그대로 있고 주소도 되돌린다 (다른 없는 주소와 같은 규칙)
   await page.evaluate(() => {
-    window.location.hash = '#bluearchive/plan'
+    window.location.hash = '#ggst/plan'
   })
   await page.waitForTimeout(300)
   expect(page.url().endsWith('#wuwa/plan'), `after unknown hash: ${page.url()}`)
   expect((await page.locator('h1').innerText()) === '뽑기 계획', 'left the page')
+  // 블루 아카이브에는 자기 계획 화면(청휘석 계획)이 있어서 그리로 간다
   await page.locator('.game-select-button').click()
   await page.getByRole('option', { name: /블루 아카이브/ }).click()
   await page.waitForTimeout(300)
-  expect(page.url().endsWith('#bluearchive'), page.url())
+  expect(page.url().endsWith('#bluearchive/plan'), page.url())
+  expect((await page.locator('h1').innerText()) === '청휘석 계획', `h1 ${await page.locator('h1').innerText()}`)
+  // 계획 화면이 없는 게임으로 바꾸면 그 게임의 첫 화면으로
+  await page.locator('.game-select-button').click()
+  await page.getByRole('option', { name: /길티기어/ }).click()
+  await page.waitForTimeout(300)
+  expect(page.url().endsWith('#ggst'), page.url())
   return 'ok'
 })
 

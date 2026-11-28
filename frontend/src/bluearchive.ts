@@ -1,4 +1,5 @@
-import type { FutureSchedule, StackKind } from './types'
+import { iconUrl, type IconIndex } from './icons'
+import type { FutureRecruitment, FutureSchedule, StackKind } from './types'
 
 /** 블루 아카이브 모집 스택(한국 서버 11/10 개편 뒤): 100번째는 ★3 확정(픽업 50%), 200번째는 픽업 확정 */
 export const HALF_PITY = 100
@@ -161,3 +162,52 @@ export function paidPulls(pulls: number, mileage: number): { paid: number; free:
 
 /** 기록 줄마다 붙일 id (화면 목록의 key) */
 export const newEntryId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+/** 모집 종류 이름 (몰루로그와 같은 말) */
+export function recruitmentLabel({ type, rerun }: Pick<FutureRecruitment, 'type' | 'rerun'>): string {
+  switch (type) {
+    case 'usual':
+      return rerun ? '복각' : '신규'
+    case 'limited':
+      return rerun ? '한정 복각' : '한정 신규'
+    case 'fes':
+      return rerun ? '페스 복각' : '페스 신규'
+    case 'recollect':
+      return '리콜렉트'
+    case 'archive':
+      return '아카이브'
+    case 'encore':
+      return '앙코르'
+    case 'given':
+      return '배포'
+    case 'premium_dash':
+      return '프리미엄'
+    default:
+      return rerun ? '복각' : '모집'
+  }
+}
+
+const KST = 'Asia/Seoul'
+
+/** "11월 17일 (화)" (한국 시간) */
+export const dayLabel = (iso: string) =>
+  new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: KST })
+
+/** 한국 시간 날짜 열쇠 (같은 날 시작하는 일정을 묶는다) */
+export const dayKey = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: KST })
+
+/** 오늘부터 며칠 뒤인지 (한국 시간 날짜 기준) */
+export function daysFromToday(iso: string, now: number): number {
+  const day = (value: number | string) => Date.parse(`${new Date(value).toLocaleDateString('sv-SE', { timeZone: KST })}T00:00:00Z`)
+  return Math.round((day(iso) - day(now)) / 86_400_000)
+}
+
+/**
+ * 학생 그림: 함께 배포하는 아이콘에 있으면 그것, 없는 새 학생이면 서버가 몰루로그에서 받아 둔 그림.
+ * 아이콘 목록을 받기 전에는 아무것도 묻지 않는다 (받고 나서 두 번 그리지 않게)
+ */
+export function studentIcon(icons: IconIndex | null, studentId: string | null, student: string): string | null {
+  const bundled = iconUrl(icons, 'bluearchive', studentId, student)
+  if (bundled || !icons || !studentId || !/^\d{4,6}$/.test(studentId)) return bundled
+  return `/api/bluearchive/students/${studentId}.webp`
+}
