@@ -4197,6 +4197,73 @@ a.limbus-title:hover {
   list-style: none;
 }
 
+/* 모으는 청휘석: 항목 한 줄씩. 이름 | 숫자 칸과 단위 | 설명(과 단추). 좁은 화면에서는 설명이 아래로 */
+.pyro-income {
+  display: grid;
+  gap: 6px;
+}
+
+.pyro-income-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pyro-income .field-label {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.pyro-income-row {
+  display: grid;
+  grid-template-columns: 5.5em 13.5em minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.pyro-income-amount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pyro-income-amount .text-input.number-input {
+  width: 6.5em;
+  padding: 7px 10px;
+  font-size: 1rem;
+}
+
+.pyro-income-per {
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pyro-income-about {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pyro-counted {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--faint);
+}
+
+@media (max-width: 700px) {
+  .pyro-income-row {
+    grid-template-columns: 5.5em minmax(0, 1fr);
+  }
+
+  .pyro-income-about {
+    grid-column: 1 / -1;
+  }
+}
+
 /* 모집 한 줄: 학생 | 청휘석 막대와 글 | 고르는 단추. 좁은 화면에서는 학생과 단추가 위, 막대가 아래 */
 .pyro-row {
   display: grid;

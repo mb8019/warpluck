@@ -611,7 +611,7 @@ export default function App() {
           {blueArchive && page === 'plan' && (
             <div className="intro">
               <h1>청휘석 계획</h1>
-              <p className="lead">가진 청휘석과 한 달 수입으로, 다가오는 픽업 모집에서 천장(200스택)까지 갈 수 있는지 봐요.</p>
+              <p className="lead">가진 청휘석과 앞으로 모으는 청휘석으로, 다가오는 픽업 모집에서 천장(200스택)까지 갈 수 있는지 봐요.</p>
             </div>
           )}
           {blueArchive && page === 'codes' && (
