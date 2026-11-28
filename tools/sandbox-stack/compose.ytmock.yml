@@ -1,0 +1,6 @@
+# 유튜브를 로컬 흉내 서버(172.17.0.1:9010)로 돌린다 (방송 시작 시각을 읽는 흐름을 끝까지 보려고)
+services:
+  backend:
+    environment:
+      WARPLUCK_BROADCASTS_YOUTUBE_URL: "http://172.17.0.1:9010"
+      WARPLUCK_NOTIFY_YOUTUBE_FEED_URL: "http://172.17.0.1:9010/feeds/videos.xml"

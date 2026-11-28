@@ -1,0 +1,20 @@
+# 테스트 스택: 저장소 docker-compose.yml 위에 덮어쓴다. 백엔드는 로컬에서 만든 jar, 바깥 요청은 172.17.0.1:40326 프록시 전달기로
+services:
+  backend:
+    build: !reset null
+    image: warpluck-test-backend
+    environment:
+      JAVA_TOOL_OPTIONS: "-Djavax.net.ssl.trustStore=/certs/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=172.17.0.1 -Dhttps.proxyPort=40326 -Dhttp.nonProxyHosts=localhost|127.0.0.1|db|172.17.0.1"
+      WARPLUCK_DISCORD_WEBHOOK_URL: "http://172.17.0.1:9009/api/webhooks/1/test-token"
+      WARPLUCK_DISCORD_ROLES: "genshin=100000000000000001,starrail=100000000000000002,zzz=100000000000000003,wuwa=100000000000000004,bluearchive=100000000000000005,limbus=100000000000000006,eternalreturn=100000000000000007"
+      WARPLUCK_SITE_URL: "http://localhost:8000"
+    volumes:
+      - /etc/ssl/certs/java/cacerts:/certs/cacerts:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+  db:
+    ports:
+      - "127.0.0.1:5433:5432"
+  frontend:
+    build: !reset null
+    image: warpluck-test-frontend

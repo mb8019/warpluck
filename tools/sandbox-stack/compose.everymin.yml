@@ -1,0 +1,5 @@
+# 알림 확인을 1분마다 (일정 알림이 실제로 도는지 보기 위해)
+services:
+  backend:
+    environment:
+      WARPLUCK_NOTIFY_CRON: "0 * * * * *"

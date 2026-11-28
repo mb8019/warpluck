@@ -15,6 +15,7 @@ npx playwright install chromium     # 처음 한 번
 node run.mjs                        # http://localhost:8000 에 전부
 ```
 
+- 도커 안에서 빌드가 안 되는 곳(바깥 접속이 프록시로만 되는 컨테이너)에서는 1번 대신 `tools/sandbox-stack/up.sh`로 띄워요 (미리 만든 jar·dist를 써요. 설명은 그 폴더의 README).
 - 다른 주소: `node run.mjs https://사이트주소` (실제 사이트에도 돌릴 수 있어요. 서버에 남는 것은 없고, 잘못된 기록 URL로 분석을 한 번 시도해요.)
 - 일부만: `node run.mjs --only used,install` / 빼고: `node run.mjs --skip sweep,apifail`
 - 목록 보기: `node run.mjs --list`
