@@ -3,9 +3,13 @@ package io.github.mb8019.warpluck.analysis;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 
@@ -17,6 +21,8 @@ import io.github.mb8019.warpluck.luck.LuckCalculator.WeightedScore;
 
 @Service
 public class AnalysisService {
+
+    private static final Pattern MONTH = Pattern.compile("\\d{4}-(0[1-9]|1[0-2])");
 
     private final PityAnalyzer analyzer;
 
@@ -32,6 +38,9 @@ public class AnalysisService {
     /** @param gapIds 바로 앞의 기록이 빠졌을 수 있는 기록 id (저장된 기록과 새 기록 사이가 끊긴 곳) */
     public AnalysisReport analyze(Game game, Collection<GachaRecord> records, boolean fullHistory, Set<String> gapIds) {
         List<PoolReport> pools = new ArrayList<>();
+        // 달 → [뽑은 횟수, 최고 등급 수, 그 아래 등급 수], 달 → 배너별 횟수 (달 이름순 = 시간순)
+        Map<String, int[]> monthCounts = new TreeMap<>();
+        Map<String, Map<String, Integer>> monthBanners = new TreeMap<>();
         int analyzed = 0;
         for (BannerType banner : game.banners()) {
             List<GachaRecord> bannerRecords = records.stream()
@@ -39,7 +48,25 @@ public class AnalysisService {
                     .toList();
             analyzed += bannerRecords.size();
             pools.add(analyzer.analyze(game, banner, bannerRecords, fullHistory, gapIds));
+            for (GachaRecord record : bannerRecords) {
+                String month = monthOf(record.time());
+                if (month == null) {
+                    continue;
+                }
+                int[] counts = monthCounts.computeIfAbsent(month, key -> new int[3]);
+                counts[0]++;
+                if (game.isTop(record.rank())) {
+                    counts[1]++;
+                } else if (game.isSecond(record.rank())) {
+                    counts[2]++;
+                }
+                monthBanners.computeIfAbsent(month, key -> new LinkedHashMap<>()).merge(banner.key(), 1, Integer::sum);
+            }
         }
+        List<MonthStat> months = monthCounts.entrySet().stream()
+                .map(entry -> new MonthStat(entry.getKey(), entry.getValue()[0], entry.getValue()[1], entry.getValue()[2],
+                        Map.copyOf(monthBanners.get(entry.getKey()))))
+                .toList();
         LuckScore overall = overallOf(pools);
         // 상시 배너는 픽업이 없어서 운의 결이 다르다: 상시를 뺀 종합도 따로 낸다
         LuckScore withoutStandard = overallOf(pools.stream().filter(pool -> !isStandard(game, pool)).toList());
@@ -50,7 +77,12 @@ public class AnalysisService {
                 .map(AnalysisService::maskUid)
                 .orElse(null);
         return new AnalysisReport(game.slug(), uid, fullHistory, analyzed, List.copyOf(pools), overall, withoutStandard,
-                summarize(game, pools, overall));
+                summarize(game, pools, overall), months);
+    }
+
+    /** 기록 시각("2026-11-27 12:01:00")의 달("2026-11"). 모양이 다르면 null */
+    static String monthOf(String time) {
+        return time != null && time.length() >= 7 && MONTH.matcher(time).lookingAt() ? time.substring(0, 7) : null;
     }
 
     private static boolean isStandard(Game game, PoolReport pool) {

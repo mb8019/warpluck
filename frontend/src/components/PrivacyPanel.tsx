@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { deleteSaved, startAnalysis, waitForJob } from '../api'
 import { applyBackup, backupDateLabel, backupFileName, clearLocal as clearLocalData, describeBackup, makeBackup, MAX_BACKUP_BYTES, readBackup, type BackupFile } from '../backup'
 import { HOYO_GAMES, hoyoLinksIn } from '../batch'
+import { saveBlob } from '../download'
 import { GAME_ORDER, GUIDES } from '../games'
 import { InstallSection } from './InstallHint'
 import type { GameSlug, JobView, SiteGame } from '../types'
@@ -124,15 +125,7 @@ export function PrivacyPanel({ game }: Props) {
       return
     }
     const name = backupFileName()
-    const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = name
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    // 내려받기가 시작된 뒤에 지운다
-    window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    saveBlob(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }), name)
     setBackup({ kind: 'exported', name })
   }
 

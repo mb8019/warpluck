@@ -1,16 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { fetchPlan } from '../api'
 import { josa } from '../format'
+import { WALLET } from '../games'
 import { pageHash } from './Navigation'
 import type { AnalysisReport, GameInfo, GameSlug, PlanOption, PullPlan } from '../types'
 
-/** 뽑기 1회에 드는 재화 (네 게임 모두 160) */
-const WALLET: Record<GameSlug, { currency: string; perPull: number }> = {
-  genshin: { currency: '원석', perPull: 160 },
-  starrail: { currency: '성옥', perPull: 160 },
-  zzz: { currency: '폴리크롬', perPull: 160 },
-  wuwa: { currency: '별의 소리', perPull: 160 },
-}
 const MAX_PULLS = 2000
 /** 입력을 멈추고 이만큼 뒤에 계산한다 (글자를 칠 때마다 묻지 않게) */
 const DEBOUNCE_MS = 200

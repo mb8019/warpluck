@@ -87,6 +87,16 @@ export interface PoolReport {
   fiftyFifty: FiftyFifty | null
 }
 
+/** 한 달 동안의 뽑기 수 (모든 등급을 센다). 달은 게임 서버 시간 기준 "2026-11" */
+export interface MonthStat {
+  month: string
+  pulls: number
+  topCount: number
+  secondCount: number
+  /** 배너 키 → 그 달에 그 배너에서 뽑은 수 */
+  byBanner: Record<string, number>
+}
+
 // AI 코멘트 요청에 그대로 돌려보내므로 내용은 신경 쓰지 않는다
 export type LuckSummary = Record<string, unknown>
 
@@ -100,6 +110,8 @@ export interface AnalysisReport {
   /** 상시 배너를 뺀 종합 (남는 배너에 계산할 기록이 없으면 null) */
   overallWithoutStandard: LuckScore | null
   summary: LuckSummary
+  /** 달별 뽑기 수 (오래된 달부터, 뽑은 달만). 예전 서버 응답에는 없을 수 있다 */
+  months?: MonthStat[]
 }
 
 export interface FetchProgress {

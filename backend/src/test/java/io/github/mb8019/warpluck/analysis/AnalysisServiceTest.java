@@ -46,6 +46,49 @@ class AnalysisServiceTest {
 
     @ParameterizedTest
     @EnumSource(Game.class)
+    void monthsCountEveryPullOnceInTimeOrder(Game game) {
+        List<GachaRecord> records = simulator.simulate(game, 3L);
+        AnalysisReport report = service.analyze(game, records, true);
+
+        // 달마다 센 횟수를 모두 더하면 분석한 기록 수와 같다 (가장 낮은 등급까지 센다)
+        assertThat(report.months().stream().mapToInt(MonthStat::pulls).sum()).isEqualTo(report.recordCount());
+        assertThat(report.months()).extracting(MonthStat::month).isSorted().doesNotHaveDuplicates()
+                .allMatch(month -> month.matches("\\d{4}-\\d{2}"));
+        // 최고 등급·그 아래 등급 수는 배너별 기록과 맞는다
+        assertThat(report.months().stream().mapToInt(MonthStat::topCount).sum())
+                .isEqualTo(report.pools().stream().mapToInt(pool -> pool.fiveStars().size()).sum());
+        assertThat(report.months().stream().mapToInt(MonthStat::secondCount).sum())
+                .isEqualTo(report.pools().stream().mapToInt(PoolReport::fourStarCount).sum());
+        // 배너별 횟수: 달 안에서 더하면 그 달의 횟수, 배너로 더하면 그 배너의 횟수
+        assertThat(report.months()).allSatisfy(month ->
+                assertThat(month.byBanner().values().stream().mapToInt(Integer::intValue).sum()).isEqualTo(month.pulls()));
+        for (PoolReport pool : report.pools()) {
+            assertThat(report.months().stream().mapToInt(month -> month.byBanner().getOrDefault(pool.banner(), 0)).sum())
+                    .isEqualTo(pool.totalPulls());
+        }
+    }
+
+    @Test
+    void monthIsReadFromTheRecordTimeAndOddTimesAreLeftOut() {
+        assertThat(AnalysisService.monthOf("2026-11-27 12:01:00")).isEqualTo("2026-11");
+        assertThat(AnalysisService.monthOf("2026-01-01 00:00:00")).isEqualTo("2026-01");
+        assertThat(AnalysisService.monthOf("2026-13-01 00:00:00")).isNull();
+        assertThat(AnalysisService.monthOf("2026/11/27")).isNull();
+        assertThat(AnalysisService.monthOf("2026-1")).isNull();
+        assertThat(AnalysisService.monthOf("")).isNull();
+        assertThat(AnalysisService.monthOf(null)).isNull();
+
+        // 시각이 이상한 기록은 달 통계에서만 빠지고 분석에는 들어간다
+        List<GachaRecord> records = new ArrayList<>(simulator.simulate(Game.STAR_RAIL, 5L));
+        GachaRecord first = records.get(0);
+        records.set(0, new GachaRecord(first.id(), first.uid(), first.gachaType(), first.gachaId(), first.itemId(), first.name(), first.itemType(),
+                first.rank(), "not a time"));
+        AnalysisReport report = service.analyze(Game.STAR_RAIL, records, true);
+        assertThat(report.months().stream().mapToInt(MonthStat::pulls).sum()).isEqualTo(report.recordCount() - 1);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Game.class)
     void overallPercentileOfSimulatedPlayersIsNotBiased(Game game) {
         double sum = 0;
         int players = 300;

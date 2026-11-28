@@ -32,6 +32,14 @@ export interface GameGuide {
   thirdRarity: string
 }
 
+/** 뽑기 한 번에 드는 재화 */
+export const WALLET: Record<GameSlug, { currency: string; perPull: number }> = {
+  genshin: { currency: '원석', perPull: 160 },
+  starrail: { currency: '성옥', perPull: 160 },
+  zzz: { currency: '폴리크롬', perPull: 160 },
+  wuwa: { currency: '별의 소리', perPull: 160 },
+}
+
 export const GUIDES: Record<GameSlug, GameGuide> = {
   genshin: {
     slug: 'genshin',

@@ -75,6 +75,25 @@ class GachaSimulatorTest {
                 .allMatch(record -> record.name().startsWith("[샘플] "));
     }
 
+    /** 달별 통계가 볼 만하도록 샘플 기록은 여러 달에 걸치고, 배너 안에서는 시간이 거꾸로 가지 않는다 */
+    @ParameterizedTest
+    @EnumSource(Game.class)
+    void sampleRecordsSpreadOverManyMonthsInOrder(Game game) {
+        for (long seed : List.of(1L, 7L, 42L)) {
+            List<GachaRecord> records = simulator.simulate(game, seed);
+            assertThat(records.stream().map(record -> record.time().substring(0, 7)).distinct().count()).isGreaterThanOrEqualTo(5);
+            // 모두 같은 때(2026년 11월)에 끝나고, 그 뒤로는 넘어가지 않는다
+            assertThat(records).allMatch(record -> record.time().compareTo("2026-11-15 21:00:00") <= 0);
+            assertThat(records.stream().map(GachaRecord::id).distinct().count()).isEqualTo(records.size());
+            records.stream().collect(java.util.stream.Collectors.groupingBy(GachaRecord::gachaType)).values().forEach(banner -> {
+                assertThat(banner).extracting(GachaRecord::time).isSorted();
+                assertThat(banner.getLast().time()).isEqualTo("2026-11-15 21:00:00");
+            });
+            // 시간만 바꿨을 뿐 뽑기 결과는 같은 씨앗이면 늘 같다
+            assertThat(simulator.simulate(game, seed)).isEqualTo(records);
+        }
+    }
+
     /** 프론트엔드의 아이콘 목록(tools/icons/build_icons.py로 만든 것)에 샘플 아이템이 다 있어야 기록 화면에 그림이 나온다 */
     @ParameterizedTest
     @EnumSource(Game.class)

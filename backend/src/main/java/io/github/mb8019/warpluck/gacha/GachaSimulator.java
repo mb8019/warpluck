@@ -1,5 +1,6 @@
 package io.github.mb8019.warpluck.gacha;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -80,11 +81,19 @@ public class GachaSimulator {
     }
 
     public List<GachaRecord> simulate(Game game, long seed) {
+        // 한 번 미리 돌려 배너마다 쉬는 날이 얼마나 되는지 세고, 그걸로 기록이 여러 달에 걸치도록 시간을 정해 다시 돌린다.
+        // 두 번 모두 같은 난수를 쓰므로 뽑기 결과는 같다
+        Clock rehearsal = new Clock(List.of());
+        simulate(game, seed, rehearsal);
+        return simulate(game, seed, new Clock(rehearsal.spans()));
+    }
+
+    private List<GachaRecord> simulate(Game game, long seed, Clock clock) {
         // 이웃한 seed끼리 첫 난수가 비슷한 java.util.Random의 약점을 피하려고 섞는다
         Random random = new Random(seed * 0x9E3779B97F4A7C15L + game.ordinal());
-        Clock clock = new Clock(LocalDateTime.of(2026, 4, 1, 12, 0));
         List<GachaRecord> records = new ArrayList<>();
         for (BannerType banner : game.banners()) {
+            clock.nextBanner();
             records.addAll(simulateBanner(game, banner, pullsFor(banner, random), random, clock));
         }
         return records;
@@ -194,12 +203,36 @@ public class GachaSimulator {
         };
     }
 
+    /**
+     * 샘플 기록의 시간. 실제 플레이처럼 몇 분 간격으로 몰아서 뽑다가 가끔 며칠씩 쉰다.
+     * 배너마다 따로 흐르고 모두 END 무렵에 끝나서, 많이 뽑은 배너일수록 더 오래전부터 이어진다 (달별 통계가 볼 만하도록 일곱 달에서 열여섯 달쯤)
+     */
     private static final class Clock {
-        private LocalDateTime time;
+        /** 샘플 기록이 끝나는 때 */
+        private static final LocalDateTime END = LocalDateTime.of(2026, 11, 15, 21, 0);
+        /** 난수(0~89)가 이보다 작으면 쉰다. 쉬는 길이는 (난수 + 1) × REST_MINUTES */
+        private static final int REST_BELOW = 3;
+        private static final long REST_MINUTES = Duration.ofDays(10).toMinutes();
+
+        /** 미리 돌려서 잰 배너별 전체 길이(분). 비어 있으면 미리 돌리는 중 */
+        private final List<Long> known;
+        private final List<Long> spans = new ArrayList<>();
+        private LocalDateTime time = END;
         private long id = 1_775_000_000_000_000_000L;
 
-        Clock(LocalDateTime start) {
-            this.time = start;
+        Clock(List<Long> known) {
+            this.known = known;
+        }
+
+        /** 다음 배너로: 그 배너의 마지막 기록이 END에 오도록 시작 시간을 잡는다 */
+        void nextBanner() {
+            int banner = spans.size();
+            spans.add(0L);
+            time = END.minusMinutes(banner < known.size() ? known.get(banner) : 0);
+        }
+
+        List<Long> spans() {
+            return List.copyOf(spans);
         }
 
         String nextId() {
@@ -207,7 +240,10 @@ public class GachaSimulator {
         }
 
         String nextTime(Random random) {
-            time = time.plusMinutes(random.nextInt(90));
+            int step = random.nextInt(90);
+            long minutes = step < REST_BELOW ? (step + 1) * REST_MINUTES : step;
+            spans.set(spans.size() - 1, spans.getLast() + minutes);
+            time = time.plusMinutes(minutes);
             return time.format(TIME_FORMAT);
         }
     }

@@ -39,6 +39,7 @@ import { ProgressCard } from './components/ProgressCard'
 import { RecruitmentCalculator } from './components/RecruitmentCalculator'
 import { SavePanel } from './components/SavePanel'
 import { ShareCard } from './components/ShareCard'
+import { StatsPanel } from './components/StatsPanel'
 import { SummaryCard } from './components/SummaryCard'
 import { ThemeToggle } from './components/ThemeToggle'
 import { TodayPanel } from './components/TodayPanel'
@@ -804,6 +805,15 @@ export default function App() {
                       <a className="cross-link" href={pageHash(slug, 'luck')}>
                         이 기록의 운 분석 보기
                       </a>
+                      {/* 다른 기록을 불러오면 고른 해와 안내는 처음으로 */}
+                      <StatsPanel
+                        key={`stats-${slug}-${report.recordCount}-${report.pools.length}`}
+                        game={game}
+                        report={report}
+                        pools={scoredPools}
+                        icons={icons}
+                        demo={source.kind === 'demo'}
+                      />
                       <HistoryPanel key={`${slug}-${report.recordCount}-${report.pools.length}`} game={game} pools={scoredPools} icons={icons} />
                     </>
                   ) : (
