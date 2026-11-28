@@ -116,8 +116,12 @@ for (const [label, options] of [
       )
       await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.getByRole('button', { name: '새로 고침' }).click()])
       await page.goto(`${BASE}/#bluearchive`, { waitUntil: 'networkidle' })
-      const body = await page.locator('body').innerText()
-      expect(body.includes('호시노') || body.includes('57'), 'ba page does not show the restored record')
+      // 화면 조각을 받는 동안에는 안내 한 줄이 먼저 나올 수 있어서, 기록이 보일 때까지 잠깐 기다린다
+      const shown = await page
+        .waitForFunction(() => /호시노|57/.test(document.body.innerText), null, { timeout: 5000 })
+        .then(() => true)
+        .catch(() => false)
+      expect(shown, 'ba page does not show the restored record')
       return name
     },
     options,

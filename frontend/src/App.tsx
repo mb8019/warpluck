@@ -18,34 +18,37 @@ import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
 import { BatchCard } from './components/BatchCard'
-import { BroadcastsPanel } from './components/BroadcastsPanel'
-import { ChangelogPanel } from './components/ChangelogPanel'
-import { ChecklistPanel } from './components/ChecklistPanel'
 import { PageMain } from './components/ErrorBoundary'
+import {
+  BroadcastsPanel,
+  ChangelogPanel,
+  ChecklistPanel,
+  CodesPanel,
+  ComparePanel,
+  FuturesPanel,
+  GgstNewsPanel,
+  GgstPanel,
+  HistoryPanel,
+  LimbusPanel,
+  PlanPanel,
+  PrivacyPanel,
+  PyroxenePlan,
+  RecruitmentCalculator,
+  ShareCard,
+  StatsPanel,
+  TodayPanel,
+  preloadPanels,
+} from './panels'
 import { InstallLine } from './components/InstallHint'
-import { PrivacyPanel } from './components/PrivacyPanel'
-import { PyroxenePlan } from './components/PyroxenePlan'
 import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
-import { HistoryPanel } from './components/HistoryPanel'
 import { hasPage, homePage, isGeneralPage, PageNav, pageHash, pageTitle, type Page } from './components/Navigation'
-import { CodesPanel } from './components/CodesPanel'
-import { ComparePanel } from './components/ComparePanel'
-import { FuturesPanel } from './components/FuturesPanel'
-import { GgstNewsPanel } from './components/GgstNewsPanel'
-import { GgstPanel } from './components/GgstPanel'
-import { LimbusPanel } from './components/LimbusPanel'
-import { PlanPanel } from './components/PlanPanel'
 import { InputPanel } from './components/InputPanel'
 import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
-import { RecruitmentCalculator } from './components/RecruitmentCalculator'
 import { SavePanel } from './components/SavePanel'
-import { ShareCard } from './components/ShareCard'
-import { StatsPanel } from './components/StatsPanel'
 import { SummaryCard } from './components/SummaryCard'
 import { ThemeToggle } from './components/ThemeToggle'
-import { TodayPanel } from './components/TodayPanel'
 import { grade, percent } from './format'
 import { useIconIndex } from './icons'
 import { gameName } from './agenda'
@@ -140,6 +143,11 @@ export default function App() {
   const [batch, setBatch] = useState<BatchEntry[] | null>(null)
   // 게임을 바꾸면 이전 요청의 결과가 늦게 와도 무시한다
   const generation = useRef(0)
+
+  // 첫 화면이 뜬 뒤 쉬는 틈에 나머지 화면 조각을 미리 받아 둔다
+  useEffect(() => {
+    preloadPanels()
+  }, [])
 
   useEffect(() => {
     fetchGames()

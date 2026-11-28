@@ -304,6 +304,17 @@ pre {
   padding: 15vh 20px 40px;
 }
 
+/* 따로 받는 화면 조각을 못 받았을 때 그 자리에 나오는 안내 (panels.tsx) */
+.piece-failed {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.piece-failed p {
+  margin: 0;
+}
+
 /* 화면 틀: 왼쪽 사이드바(오른쪽 끝에 겹줄) + 본문 한 단. 좁은 화면에서는 사이드바가 위쪽 머리글이 된다 */
 .shell {
   display: grid;
