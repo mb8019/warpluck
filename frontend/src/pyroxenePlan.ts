@@ -38,7 +38,8 @@ export interface PlanSettings {
 }
 
 const STORAGE_KEY = 'warpluck.bluearchive.plan.v1'
-const MAX_CHOSEN = 100
+/** 기억해 두는 고른 모집 수 (넘치면 오래된 것부터 버린다) */
+export const MAX_CHOSEN = 100
 
 export const defaultSettings = (): PlanSettings => ({
   pyroxene: 0,
@@ -65,7 +66,7 @@ export function loadSettings(): PlanSettings {
       monthly: clampInt(parsed.monthly, MAX_MONTHLY, base.monthly),
       packs: { monthly: packs.monthly === true, half: packs.half === true },
       chosen: Array.isArray(parsed.chosen)
-        ? parsed.chosen.filter((key): key is string => typeof key === 'string' && key.length <= 80).slice(0, MAX_CHOSEN)
+        ? parsed.chosen.filter((key): key is string => typeof key === 'string' && key.length <= 80).slice(-MAX_CHOSEN)
         : [],
     }
   } catch {
@@ -120,7 +121,8 @@ export function planTargets(schedule: FutureSchedule, now: number): PlanTarget[]
       const until = recruitment.until ?? content.endAt
       const start = Date.parse(since)
       if (Number.isNaN(start) || (until && !(Date.parse(until) > now))) continue
-      const key = `${recruitment.studentId ?? recruitment.student}@${since}`.slice(0, 80)
+      // 학생 번호는 나중에 붙기도 해서(한국 서버에 아직 없는 학생) 이름으로 부른다
+      const key = `${recruitment.student}@${since}`.slice(0, 80)
       if (targets.has(key)) continue
       targets.set(key, {
         key,
@@ -141,6 +143,35 @@ export function planTargets(schedule: FutureSchedule, now: number): PlanTarget[]
   return [...targets.values()].sort(
     (a, b) => Date.parse(a.since) - Date.parse(b.since) || end(a) - end(b) || (a.kind === b.kind ? 0 : a.kind === 'SPECIAL' ? -1 : 1),
   )
+}
+
+/** 예상 일정은 공지가 나오면서 며칠 당겨지거나 밀린다: 고른 모집은 같은 학생의 가장 가까운 시작일(이 안에서)로 다시 찾는다 */
+const SHIFT_MS = 7 * DAY_MS
+
+/**
+ * 기억해 둔 "뽑을게요"가 지금 일정의 어느 모집인지. 기억은 "학생@시작하는 때"이고(예전에는 학생 번호로 적었다),
+ * 날짜가 조금 바뀌었어도 같은 학생의 가장 가까운 모집으로 본다. 일정에서 사라진 모집은 빠진다
+ */
+export function chosenTargets(targets: PlanTarget[], chosen: string[]): Set<string> {
+  const found = new Set<string>()
+  for (const entry of chosen) {
+    const at = entry.lastIndexOf('@')
+    if (at < 1) continue
+    const who = entry.slice(0, at)
+    const when = Date.parse(entry.slice(at + 1))
+    let best: PlanTarget | null = null
+    let bestGap = Number.POSITIVE_INFINITY
+    for (const target of targets) {
+      if (target.student !== who && target.studentId !== who) continue
+      const gap = Math.abs(Date.parse(target.since) - when)
+      if (gap <= SHIFT_MS && gap < bestGap) {
+        best = target
+        bestGap = gap
+      }
+    }
+    if (best) found.add(best.key)
+  }
+  return found
 }
 
 export interface PlanRow {
@@ -207,10 +238,11 @@ export function planRows(targets: PlanTarget[], settings: PlanSettings, record: 
   const stack: Record<StackKind, number> = { SPECIAL: record.SPECIAL.current, NORMAL: record.NORMAL.current }
   /** 기간(시작하는 때)마다 지금까지 쌓인 마일리지와 남은 보상 티켓 */
   const periods = new Map<string, { mileage: number; banked: number }>()
+  const picked = chosenTargets(targets, settings.chosen)
   let spent = 0
   let owned = settings.tickets
   return targets.map((target) => {
-    const chosen = settings.chosen.includes(target.key)
+    const chosen = picked.has(target.key)
     const end = Date.parse(target.until ?? target.since)
     const days = Math.max(0, Math.floor((end - now) / DAY_MS))
     const available = Math.max(0, settings.pyroxene + Math.floor(perDay * days) - spent)

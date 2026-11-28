@@ -8,6 +8,7 @@ import {
   linkJobs,
   lookupUid,
   saveJob,
+  setListing,
   startAnalysis,
   unlinkJob,
   waitForJob,
@@ -29,6 +30,7 @@ import { GameSwitcher } from './components/GameSwitcher'
 import { HistoryPanel } from './components/HistoryPanel'
 import { hasPage, homePage, isGeneralPage, PageNav, pageHash, pageTitle, type Page } from './components/Navigation'
 import { CodesPanel } from './components/CodesPanel'
+import { ComparePanel } from './components/ComparePanel'
 import { FuturesPanel } from './components/FuturesPanel'
 import { GgstNewsPanel } from './components/GgstNewsPanel'
 import { GgstPanel } from './components/GgstPanel'
@@ -73,7 +75,7 @@ function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: homePage(game) }
-  return (page === 'records' || page === 'plan' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
+  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -499,10 +501,13 @@ export default function App() {
   }
 
   const scoredPools = report?.pools.filter((pool) => pool.totalPulls > 0) ?? []
+  const saveKey = source?.kind === 'url' ? source.job.id : 'uid'
   // 리딤코드·쿠폰, 가챠 기록, 특별방송 화면의 게임 탭에는 그 화면이 있는 게임만 둔다 (리딤코드에서는 길티기어, 가챠 기록에서는 블아·길티기어,
   // 특별방송에서는 길티기어·림버스가 빠진다). 사이드바 드롭다운은 늘 모든 게임
   const tabGames =
-    page === 'codes' || page === 'records' || page === 'plan' || page === 'broadcasts' ? SITE_GAME_ORDER.filter((game) => hasPage(game, page)) : SITE_GAME_ORDER
+    page === 'codes' || page === 'records' || page === 'compare' || page === 'plan' || page === 'broadcasts'
+      ? SITE_GAME_ORDER.filter((game) => hasPage(game, page))
+      : SITE_GAME_ORDER
   // 리딤코드·특별방송은 불러오는 중에도 다른 게임으로 바꿀 수 있다 (분석 결과와 상관없는 화면)
   const lockGames = busy && page !== 'codes' && page !== 'plan' && page !== 'broadcasts' && !isGeneralPage(page)
   const broadcasts = page === 'broadcasts'
@@ -562,6 +567,12 @@ export default function App() {
             <div className="intro">
               <h1>가챠 기록</h1>
               <p className="lead">배너마다 최고 등급과 그 아래 등급을 최신순으로 보여 줘요.</p>
+            </div>
+          )}
+          {extra === null && page === 'compare' && (
+            <div className="intro">
+              <h1>운 비교</h1>
+              <p className="lead">UID로 저장한 계정들을 골라, 누가 더 운이 좋았는지 나란히 봐요.</p>
             </div>
           )}
           {extra === null && page === 'plan' && (
@@ -703,6 +714,8 @@ export default function App() {
 
               {page === 'plan' && game && <PlanPanel key={slug} game={game} report={report} />}
 
+              {page === 'compare' && game && <ComparePanel key={slug} game={game} />}
+
               {game && luckPage && (
                 <InputPanel
                   key={slug}
@@ -744,10 +757,13 @@ export default function App() {
                 <section className="results" aria-label="결과">
                   <SummaryCard game={game} report={report} />
                   <SavePanel
+                    // 다른 결과로 바뀌면 적다 만 메모와 "지울까요?"를 그 결과로 가져가지 않는다
+                    key={saveKey}
                     game={game}
                     source={source}
                     busy={busy}
-                    onSave={() => updateSaved(saveJob)}
+                    onSave={(memo) => updateSaved((id) => saveJob(id, { listed: true, memo }))}
+                    onListing={(listed, memo) => updateSaved((id) => setListing(id, { listed, memo }))}
                     onDelete={() => updateSaved(deleteSaved)}
                   />
                   <AiComment comment={comment} loading={commentLoading} error={commentError} />
@@ -802,10 +818,13 @@ export default function App() {
               {report && game && source && page === 'records' && (
                 <section className="results" aria-label="결과">
                   <SavePanel
+                    // 다른 결과로 바뀌면 적다 만 메모와 "지울까요?"를 그 결과로 가져가지 않는다
+                    key={saveKey}
                     game={game}
                     source={source}
                     busy={busy}
-                    onSave={() => updateSaved(saveJob)}
+                    onSave={(memo) => updateSaved((id) => saveJob(id, { listed: true, memo }))}
+                    onListing={(listed, memo) => updateSaved((id) => setListing(id, { listed, memo }))}
                     onDelete={() => updateSaved(deleteSaved)}
                   />
                   {scoredPools.length > 0 ? (

@@ -68,6 +68,20 @@ class AnalysisServiceTest {
         }
     }
 
+    /** 가져온 파일에 앞날의 날짜가 섞여 있어도 달별 통계가 그 달까지 늘어지지 않는다 (기록 자체는 그대로 센다) */
+    @Test
+    void monthsFarInTheFutureAreNotCounted() {
+        List<GachaRecord> records = new java.util.ArrayList<>(simulator.simulate(Game.STAR_RAIL, 3L));
+        GachaRecord any = records.getFirst();
+        records.add(new GachaRecord("1999999999999999999", any.uid(), any.gachaType(), any.gachaId(), any.itemId(), any.name(), any.itemType(),
+                any.rank(), "2099-01-01 00:00:00"));
+        AnalysisReport report = service.analyze(Game.STAR_RAIL, records, true);
+
+        assertThat(report.recordCount()).isEqualTo(records.size());
+        assertThat(report.months()).extracting(MonthStat::month).doesNotContain("2099-01").allMatch(month -> month.compareTo("2027-12") <= 0);
+        assertThat(report.months().stream().mapToInt(MonthStat::pulls).sum()).isEqualTo(records.size() - 1);
+    }
+
     @Test
     void monthIsReadFromTheRecordTimeAndOddTimesAreLeftOut() {
         assertThat(AnalysisService.monthOf("2026-11-27 12:01:00")).isEqualTo("2026-11");

@@ -33,6 +33,7 @@ const TESTS = [
   ['backup', ['node', 'tests/backup.mjs'], '브라우저 자료 내보내기·가져오기'],
   ['plan', ['node', 'tests/plan.mjs'], '뽑기 계획'],
   ['pyroxene', ['node', 'tests/pyroxene.mjs'], '블루 아카이브 청휘석 계획'],
+  ['compare', ['node', 'tests/compare.mjs'], '운 비교: 저장한 UID 목록(메모), 순위·표, 저장할 때 메모'],
   ['today', ['node', 'tests/today.mjs'], '오늘 한눈에'],
   ['share', ['node', 'tests/share.mjs'], '결과 공유 카드'],
   ['stats', ['node', 'tests/stats.mjs'], '기록 통계: 달별 차트, 표, 내보내기, 결산 카드'],

@@ -1,6 +1,6 @@
 import type { SiteGame } from '../types'
 
-export type Page = 'luck' | 'records' | 'plan' | 'codes' | 'futures' | 'broadcasts' | 'today' | 'checklist' | 'updates' | 'privacy' | 'news'
+export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'codes' | 'futures' | 'broadcasts' | 'today' | 'checklist' | 'updates' | 'privacy' | 'news'
 
 /**
  * 게임마다 있는 화면. 블루 아카이브는 기록을 불러올 수 없어서 가챠 기록 대신 미래시가 있고, 코드는 "쿠폰"이라 부른다.
@@ -41,6 +41,7 @@ export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
   return [
     { page: 'luck', label: '운 분석' },
     { page: 'records', label: '가챠 기록' },
+    { page: 'compare', label: '운 비교' },
     { page: 'plan', label: '뽑기 계획' },
     { page: 'codes', label: '리딤코드' },
     { page: 'broadcasts', label: '특별방송' },
@@ -69,7 +70,7 @@ export function pageTitle(game: SiteGame, gameName: string, page: Page): string 
 /** 게임의 첫 화면 (메뉴의 첫 칸. 대부분 운 분석, 이터널 리턴은 쿠폰) */
 export const homePage = (game: SiteGame): Page => pagesOf(game)[0]?.page ?? 'luck'
 
-/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/plan = 뽑기 계획(블루 아카이브는 청휘석 계획), #게임/codes = 리딤코드, #게임/broadcasts = 특별방송, #게임/checklist = 일퀘 체크, #게임/updates = 업데이트 기록, #게임/privacy = 개인정보·안내, #ggst/news = 길티기어 새소식, #bluearchive/futures = 미래시, #limbus/futures = 발푸밤·일정 */
+/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/compare = 운 비교, #게임/plan = 뽑기 계획(블루 아카이브는 청휘석 계획), #게임/codes = 리딤코드, #게임/broadcasts = 특별방송, #게임/checklist = 일퀘 체크, #게임/updates = 업데이트 기록, #게임/privacy = 개인정보·안내, #ggst/news = 길티기어 새소식, #bluearchive/futures = 미래시, #limbus/futures = 발푸밤·일정 */
 export const pageHash = (game: SiteGame, page: Page) => (page === 'luck' ? `#${game}` : `#${game}/${page}`)
 
 interface Props {

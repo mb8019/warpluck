@@ -230,6 +230,46 @@ await run('what was typed and chosen is kept in this browser only', async (page)
   return JSON.stringify(stored)
 })
 
+await run('a chosen recruitment stays chosen when its predicted date moves, and old names still work', async (page, context) => {
+  // 예전 방식으로 기억된 것(학생 번호@시작하는 때)과 이름으로 기억된 것
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('warpluck.bluearchive.plan.v1'))
+      localStorage.setItem(
+        'warpluck.bluearchive.plan.v1',
+        JSON.stringify({ pyroxene: 12000, tickets: 0, monthly: 10000, packs: {}, chosen: ['10123@2026-12-08T02:00:00Z', '안나@2026-12-22T02:00:00Z', '사라진학생@2026-12-22T02:00:00Z'] }),
+      )
+  })
+  // 공지가 나오면서 다음 이벤트가 이틀 밀렸고, 세이아에 학생 번호가 붙어 있다
+  const moved = JSON.parse(JSON.stringify(FUTURES))
+  const shift = (iso) => new Date(Date.parse(iso) + 2 * 86_400_000).toISOString().replace('.000Z', 'Z')
+  for (const item of moved.contents.filter((c) => c.id === 'c')) {
+    item.startAt = shift(item.startAt)
+    for (const r of item.recruitments) r.since = shift(r.since)
+  }
+  moved.contents.find((c) => c.id === 'b').recruitments[0].studentId = '10123'
+  await context.unroute('**/api/bluearchive/futures')
+  await context.route('**/api/bluearchive/futures', (route) => route.fulfill({ json: moved }))
+  await open(page)
+  await page.locator('.pyro-row').first().waitFor()
+  let seen = await rows(page)
+  expect(seen['세이아(수영복)'].chosen, 'a mark remembered by student number was lost')
+  expect(seen['안나'].chosen, 'a mark was lost when the predicted date moved two days')
+  expect(!seen['호시노(임전)'].chosen && !seen['하스미(수영복)'].chosen, 'other recruitments got marked')
+  await page.getByText('2개 뽑기로 함').waitFor()
+  // 하나를 더 고르면 지금 일정의 이름으로 다시 적고, 사라진 모집은 정리한다
+  await choose(page, '카스미(수영복)')
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('warpluck.bluearchive.plan.v1')).chosen)
+  expect(
+    JSON.stringify([...stored].sort()) === JSON.stringify(['세이아(수영복)@2026-12-08T02:00:00Z', '안나@2026-12-24T02:00:00Z', '카스미(수영복)@2026-12-08T02:00:00Z'].sort()),
+    `stored ${JSON.stringify(stored)}`,
+  )
+  // 고른 것을 다시 누르면 빠진다
+  await choose(page, '안나')
+  seen = await rows(page)
+  expect(!seen['안나'].chosen && seen['세이아(수영복)'].chosen && seen['카스미(수영복)'].chosen, 'toggling off did not work')
+  return JSON.stringify(stored)
+})
+
 await run(
   'the schedule failing leaves the calculator usable',
   async (page) => {

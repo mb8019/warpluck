@@ -2,6 +2,7 @@ import type { Agenda } from './agenda'
 import type {
   AnalysisReport,
   BroadcastList,
+  CompareResult,
   EndgameSchedule,
   FutureSchedule,
   GgstNews,
@@ -13,6 +14,8 @@ import type {
   JobView,
   LimbusNews,
   LimbusRewardList,
+  ListedPlayer,
+  Listing,
   LuckSummary,
   NewsSummary,
   PlayerView,
@@ -94,7 +97,61 @@ export const fetchGames = () =>
 export const startAnalysis = (game: GameSlug, url: string, fullHistory: boolean) =>
   request<JobView>(`/api/games/${game}/analyze`, json({ url, fullHistory }))
 
-export const saveJob = (id: string) => request<JobView>(`/api/jobs/${encodeURIComponent(id)}/save`, { method: 'POST' })
+/** UID로 저장한다. listing을 주면 운 비교 목록에 올릴지와 메모도 같이 정한다 */
+export const saveJob = (id: string, listing?: Listing) =>
+  request<JobView>(`/api/jobs/${encodeURIComponent(id)}/save`, listing ? json(listing) : { method: 'POST' })
+
+/** 저장한 계정을 운 비교 목록에 올리거나 내리고 메모를 바꾼다 (기록 URL로 불러온 사람만 할 수 있다) */
+export const setListing = (id: string, listing: Listing) =>
+  request<JobView>(`/api/jobs/${encodeURIComponent(id)}/listing`, json(listing, 'PUT'))
+
+const isText = (value: unknown): value is string => typeof value === 'string'
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const isOptional = <T>(value: unknown, check: (value: unknown) => value is T) => value === null || value === undefined || check(value)
+
+/** 화면이 그리는 칸이 약속한 모양인지 본다. 아니면 그리다 깨지는 대신 그 화면의 오류 안내가 나온다 */
+const shaped =
+  <T>(ok: (data: T) => boolean) =>
+  (data: T): T => {
+    let fine = false
+    try {
+      fine = ok(data)
+    } catch {
+      // 빠진 칸을 읽다 난 오류도 모양이 틀린 것이다
+    }
+    if (!fine) throw new Error(BAD_RESPONSE)
+    return data
+  }
+
+const listedShape = (player: ListedPlayer) =>
+  !!player && isText(player.key) && isText(player.uid) && isOptional(player.memo, isText) && isText(player.updatedAt)
+
+/** 운 비교 목록 (UID는 가려져 있다) */
+export const fetchListedPlayers = (game: GameSlug, signal?: AbortSignal) =>
+  request<{ players: ListedPlayer[] }>(`/api/games/${game}/players`, { signal })
+    .then(withLists('players'))
+    .then(shaped((data) => data.players.every(listedShape)))
+
+/** 목록에서 고른 계정(keys)의 운을 나란히 본다 */
+export const comparePlayers = (game: GameSlug, keys: string[]) =>
+  request<CompareResult>(`/api/games/${game}/compare`, json({ keys }))
+    .then(withLists('players'))
+    .then(
+      shaped((data) =>
+        data.players.every(
+          (player) =>
+            listedShape(player) &&
+            isCount(player.recordCount) &&
+            (player.overall == null ||
+              (isCount(player.overall.topPercent) && isCount(player.overall.fiveStarCount) && isOptional(player.overall.averagePity, isCount))) &&
+            (player.duels == null || (isCount(player.duels.played) && isCount(player.duels.won))) &&
+            Array.isArray(player.pools) &&
+            player.pools.every(
+              (pool) => !!pool && isText(pool.banner) && isCount(pool.totalPulls) && isCount(pool.topCount) && isOptional(pool.topPercent, isCount),
+            ),
+        ),
+      ),
+    )
 
 export const deleteSaved = (id: string) =>
   request<JobView>(`/api/jobs/${encodeURIComponent(id)}/saved`, { method: 'DELETE' })

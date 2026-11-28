@@ -1,5 +1,9 @@
 package io.github.mb8019.warpluck.store;
 
+import java.security.SecureRandom;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.Base64;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Collection;
@@ -27,6 +31,8 @@ import io.github.mb8019.warpluck.game.Game;
 /** UID별로 저장한 뽑기 기록. id가 같으면 같은 뽑기이므로 새 id만 추가한다. */
 @Repository
 public class GachaRecordStore {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final JdbcClient jdbc;
     private final JdbcTemplate jdbcTemplate;
@@ -158,6 +164,75 @@ public class GachaRecordStore {
                         rs.getObject("updated_at", OffsetDateTime.class).toInstant(), rs.getInt("record_count"),
                         rs.getBoolean("refetch_full")))
                 .optional();
+    }
+
+    /** 저장한 계정이 운 비교 목록에 어떻게 올라 있는지. 저장한 적이 없으면 비어 있다 */
+    public Optional<PlayerListing> listing(Game game, String uid) {
+        return jdbc.sql("select listed, memo, list_key from player where game = :game and uid = :uid")
+                .param("game", game.slug()).param("uid", uid)
+                .query((rs, row) -> new PlayerListing(rs.getBoolean("listed"), rs.getString("memo"), rs.getString("list_key")))
+                .optional();
+    }
+
+    /**
+     * 저장한 계정을 운 비교 목록에 올리거나 내리고 메모를 바꾼다. 목록에서 쓸 무작위 이름이 없으면 올릴 때 붙인다
+     * (내렸다 다시 올려도 같은 이름을 쓴다). 저장한 적이 없는 계정이면 아무것도 하지 않는다
+     */
+    @Transactional
+    public Optional<PlayerListing> setListing(Game game, String uid, boolean listed, String memo) {
+        Optional<PlayerListing> current = jdbc.sql("select listed, memo, list_key from player where game = :game and uid = :uid for update")
+                .param("game", game.slug()).param("uid", uid)
+                .query((rs, row) -> new PlayerListing(rs.getBoolean("listed"), rs.getString("memo"), rs.getString("list_key")))
+                .optional();
+        if (current.isEmpty()) {
+            return Optional.empty();
+        }
+        String key = current.get().key() != null || !listed ? current.get().key() : newListKey();
+        jdbc.sql("update player set listed = :listed, memo = :memo, list_key = :key where game = :game and uid = :uid")
+                .param("listed", listed).param("memo", memo).param("key", key).param("game", game.slug()).param("uid", uid)
+                .update();
+        return Optional.of(new PlayerListing(listed, memo, key));
+    }
+
+    /**
+     * 운 비교 목록에 올린 계정 (최근에 저장한 것부터). 목록에서 쓸 이름이 아직 없는 계정(이 기능 전에 저장했거나
+     * 방금 저장한 계정)에는 여기서 이름을 붙인다
+     */
+    @Transactional
+    public List<ListedPlayer> listed(Game game, int limit) {
+        List<String> unnamed = jdbc.sql("select uid from player where game = :game and listed and list_key is null")
+                .param("game", game.slug()).query(String.class).list();
+        for (String uid : unnamed) {
+            // 동시에 붙이려는 요청이 있어도 먼저 붙은 이름을 덮어쓰지 않는다
+            jdbc.sql("update player set list_key = :key where game = :game and uid = :uid and list_key is null")
+                    .param("key", newListKey()).param("game", game.slug()).param("uid", uid)
+                    .update();
+        }
+        return jdbc.sql("select list_key, uid, memo, updated_at from player where game = :game and listed and list_key is not null "
+                        + "order by updated_at desc, uid limit :limit")
+                .param("game", game.slug()).param("limit", limit)
+                .query(GachaRecordStore::listedPlayer)
+                .list();
+    }
+
+    /** 목록의 이름이 가리키는 계정 (목록에서 내렸거나 지웠으면 비어 있다) */
+    public Optional<ListedPlayer> listedByKey(Game game, String key) {
+        return jdbc.sql("select list_key, uid, memo, updated_at from player where game = :game and list_key = :key and listed")
+                .param("game", game.slug()).param("key", key)
+                .query(GachaRecordStore::listedPlayer)
+                .optional();
+    }
+
+    private static ListedPlayer listedPlayer(ResultSet rs, int row) throws SQLException {
+        return new ListedPlayer(rs.getString("list_key"), rs.getString("uid"), rs.getString("memo"),
+                rs.getObject("updated_at", OffsetDateTime.class).toInstant());
+    }
+
+    /** 추측할 수 없는 무작위 이름 (URL에 그대로 쓸 수 있는 22글자) */
+    private static String newListKey() {
+        byte[] bytes = new byte[16];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     /** 처음부터 끝까지 다시 받아 합쳤으니 빈 곳이 채워졌다: 다음부터는 저장된 기록에서 멈춰도 된다 */

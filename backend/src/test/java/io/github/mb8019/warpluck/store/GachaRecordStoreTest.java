@@ -185,4 +185,72 @@ class GachaRecordStoreTest {
     private static String id(int n) {
         return Long.toString(1_700_000_000_000_000_000L + n);
     }
+
+    @Test
+    void aSavedPlayerIsListedWithANameThatStaysTheSame() {
+        String uid = "810000091";
+        assertThat(store.listing(Game.STAR_RAIL, uid)).isEmpty();
+        assertThat(store.setListing(Game.STAR_RAIL, uid, true, "없는 계정")).isEmpty();
+
+        // 저장하면 목록에 올라간다. 목록에서 쓸 이름은 목록을 처음 낼 때 붙는다 (이 기능 전에 저장한 계정도 같은 길로 붙는다)
+        store.save(Game.STAR_RAIL, uid, range(uid, "11", 1, 10), false);
+        assertThat(store.listing(Game.STAR_RAIL, uid)).contains(new PlayerListing(true, null, null));
+        ListedPlayer first = store.listed(Game.STAR_RAIL, 100).stream().filter(player -> player.uid().equals(uid)).findFirst().orElseThrow();
+        assertThat(first.key()).matches("[A-Za-z0-9_-]{22}");
+        assertThat(first.memo()).isNull();
+        // 다시 내도 같은 이름이고, 한 계정은 한 줄만 나온다
+        assertThat(store.listed(Game.STAR_RAIL, 100)).filteredOn(player -> player.uid().equals(uid))
+                .singleElement()
+                .satisfies(player -> assertThat(player.key()).isEqualTo(first.key()));
+
+        PlayerListing listed = store.setListing(Game.STAR_RAIL, uid, true, "민수 본계").orElseThrow();
+        assertThat(listed).isEqualTo(new PlayerListing(true, "민수 본계", first.key()));
+        assertThat(store.listedByKey(Game.STAR_RAIL, listed.key())).map(ListedPlayer::uid).contains(uid);
+        // 다른 게임의 목록에는 없다
+        assertThat(store.listedByKey(Game.GENSHIN, listed.key())).isEmpty();
+        assertThat(store.listed(Game.GENSHIN, 100)).noneMatch(player -> player.uid().equals(uid));
+
+        // 기록을 더 저장해도(다시 불러와 최신으로 만들어도) 같은 줄 그대로다: 두 줄이 되지 않고 이름과 메모도 그대로
+        store.save(Game.STAR_RAIL, uid, range(uid, "11", 5, 20), false);
+        store.mergeIfSaved(Game.STAR_RAIL, uid, range(uid, "11", 15, 30), false);
+        assertThat(store.listing(Game.STAR_RAIL, uid)).contains(listed);
+        assertThat(store.listed(Game.STAR_RAIL, 100)).filteredOn(player -> player.uid().equals(uid))
+                .singleElement()
+                .satisfies(player -> {
+                    assertThat(player.key()).isEqualTo(first.key());
+                    assertThat(player.memo()).isEqualTo("민수 본계");
+                });
+        assertThat(store.findPlayer(Game.STAR_RAIL, uid).orElseThrow().recordCount()).isEqualTo(30);
+
+        // 메모만 지우기, 목록에서 내리기: 이름은 그대로 두어 다시 올리면 같은 이름을 쓴다
+        assertThat(store.setListing(Game.STAR_RAIL, uid, true, null).orElseThrow()).isEqualTo(new PlayerListing(true, null, listed.key()));
+        assertThat(store.setListing(Game.STAR_RAIL, uid, false, "내린 뒤 메모").orElseThrow().key()).isEqualTo(listed.key());
+        assertThat(store.listed(Game.STAR_RAIL, 100)).noneMatch(player -> player.uid().equals(uid));
+        assertThat(store.listedByKey(Game.STAR_RAIL, listed.key())).isEmpty();
+        // 내린 계정은 기록을 더 저장해도 다시 올라가지 않는다
+        store.save(Game.STAR_RAIL, uid, range(uid, "11", 31, 35), false);
+        assertThat(store.listed(Game.STAR_RAIL, 100)).noneMatch(player -> player.uid().equals(uid));
+        assertThat(store.setListing(Game.STAR_RAIL, uid, true, "다시").orElseThrow().key()).isEqualTo(listed.key());
+
+        // 저장을 지우면 목록에서도 사라진다
+        store.delete(Game.STAR_RAIL, uid);
+        assertThat(store.listedByKey(Game.STAR_RAIL, listed.key())).isEmpty();
+        assertThat(store.listing(Game.STAR_RAIL, uid)).isEmpty();
+        assertThat(store.listed(Game.STAR_RAIL, 100)).noneMatch(player -> player.uid().equals(uid));
+    }
+
+    @Test
+    void theListShowsTheMostRecentlySavedFirstAndEveryNameIsDifferent() {
+        List<String> uids = List.of("810000092", "810000093", "810000094");
+        for (String uid : uids) {
+            store.save(Game.ZZZ, uid, List.of(), false);
+        }
+        // 가운데 계정을 다시 저장하면 맨 위로 온다
+        store.save(Game.ZZZ, uids.get(1), List.of(), false);
+        List<ListedPlayer> listed = store.listed(Game.ZZZ, 100).stream().filter(player -> uids.contains(player.uid())).toList();
+        assertThat(listed).extracting(ListedPlayer::uid).first().isEqualTo(uids.get(1));
+        assertThat(listed).extracting(ListedPlayer::key).doesNotHaveDuplicates().hasSize(3);
+        assertThat(store.listed(Game.ZZZ, 1)).hasSize(1);
+        uids.forEach(uid -> store.delete(Game.ZZZ, uid));
+    }
 }

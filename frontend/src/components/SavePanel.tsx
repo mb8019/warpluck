@@ -1,18 +1,36 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { formatDate } from '../format'
+import { pageHash } from './Navigation'
 import type { GameInfo, ResultSource } from '../types'
 
 interface Props {
   game: GameInfo
   source: ResultSource
   busy: boolean
-  onSave: () => void
+  /** UID로 저장한다. 운 비교 목록에 올리고, 적은 메모를 같이 저장한다 */
+  onSave: (memo: string) => void
+  /** 저장한 계정을 운 비교 목록에 올리거나 내리고 메모를 바꾼다 */
+  onListing: (listed: boolean, memo: string) => void
   onDelete: () => void
 }
 
-/** UID로 저장하기 / 저장 상태 / 저장 삭제. 기록 URL로 받아온 결과만 저장할 수 있다 */
-export function SavePanel({ game, source, busy, onSave, onDelete }: Props) {
+/** 메모 글자 수 상한 (서버와 같다) */
+const MEMO_MAX = 30
+
+/** UID로 저장하기 / 저장 상태 / 운 비교 목록과 메모 / 저장 삭제. 기록 URL로 받아온 결과만 저장할 수 있다 */
+export function SavePanel({ game, source, busy, onSave, onListing, onDelete }: Props) {
+  const id = useId()
   const [confirming, setConfirming] = useState(false)
+  const saved = source.kind === 'url' ? source.job.saved : null
+  /** 서버에 저장된 메모 (다듬어진 값) */
+  const stored = saved?.memo ?? ''
+  const [memo, setMemo] = useState(stored)
+  const [seen, setSeen] = useState(stored)
+  // 저장하거나 고쳐서 서버의 메모가 바뀌면 칸을 그 값으로 다시 채운다 (칸을 새로 만들지 않아 초점이 그대로 있다)
+  if (seen !== stored) {
+    setSeen(stored)
+    setMemo(stored)
+  }
 
   if (source.kind === 'uid') {
     return (
@@ -31,7 +49,30 @@ export function SavePanel({ game, source, busy, onSave, onDelete }: Props) {
   if (source.kind !== 'url' || !source.job.savable) {
     return null
   }
-  const saved = source.job.saved
+  /** 목록에 보이는 가린 UID (81****678) */
+  const masked = source.job.report?.uid
+  const memoField = (
+    <div className="save-memo">
+      <label className="field-label" htmlFor={`${id}-memo`}>
+        메모 <span className="muted">(선택)</span>
+      </label>
+      <input
+        id={`${id}-memo`}
+        className="text-input name-input"
+        type="text"
+        maxLength={MEMO_MAX}
+        placeholder="예: 민수 본계"
+        autoComplete="off"
+        value={memo}
+        onChange={(event) => setMemo(event.target.value)}
+        aria-describedby={`${id}-memo-note`}
+      />
+      <span className="plan-note" id={`${id}-memo-note`}>
+        <a href={pageHash(game.slug, 'compare')}>운 비교</a>에서 계정을 고를 때 UID 아래에 보여요. 누구나 볼 수 있으니 실명이나 연락처는 적지 마세요.
+      </span>
+    </div>
+  )
+
   if (!saved) {
     return (
       <section className="card save-panel">
@@ -41,14 +82,20 @@ export function SavePanel({ game, source, busy, onSave, onDelete }: Props) {
             저장하면 다음부터 UID만 입력해도 결과를 볼 수 있어요. 불러올 때마다 새 기록이 쌓여서, 서버가 주는 기간보다 긴
             {` ${game.pullTerm}`} 기록으로 분석해요.
           </p>
-          <p className="hint">UID를 아는 사람은 누구나 이 분석 결과를 볼 수 있어요. 언제든 지울 수 있어요.</p>
+          <p className="hint">
+            UID를 아는 사람은 누구나 이 분석 결과를 볼 수 있어요. 저장하면 운 비교 목록에 가린 UID{masked ? `(${masked})` : ''}와 메모가 올라가요.
+            목록에서 내리거나 언제든 지울 수 있어요.
+          </p>
+          {memoField}
         </div>
-        <button type="button" className="primary" disabled={busy} onClick={onSave}>
+        <button type="button" className="primary" disabled={busy} onClick={() => onSave(memo)}>
           UID로 저장하기
         </button>
       </section>
     )
   }
+  const listed = saved.listed === true
+  const changed = memo.trim() !== stored
   return (
     <section className="card save-panel saved">
       <div className="save-text">
@@ -57,6 +104,33 @@ export function SavePanel({ game, source, busy, onSave, onDelete }: Props) {
           {saved.addedRecords > 0 ? ` (이번에 ${saved.addedRecords.toLocaleString()}개 추가)` : ''}
         </p>
         <p className="hint">다음부터 "UID로 보기"에서 바로 볼 수 있어요. 마지막 업데이트 {formatDate(saved.updatedAt)}</p>
+        <p className="save-listing">
+          {listed ? (
+            <>
+              <b>운 비교 목록에 올라 있어요.</b> 목록에는 가린 UID{masked ? `(${masked})` : ''}
+              {saved.memo ? `와 메모 "${saved.memo}"` : '만'} 보여요.
+            </>
+          ) : (
+            <>운 비교 목록에서 내려 둔 계정이에요. 올리면 가린 UID{masked ? `(${masked})` : ''}와 메모가 목록에 보여요.</>
+          )}
+        </p>
+        {memoField}
+        <div className="confirm">
+          {listed ? (
+            <>
+              <button type="button" className="ghost" disabled={busy || !changed} onClick={() => onListing(true, memo)}>
+                메모 저장
+              </button>
+              <button type="button" className="ghost" disabled={busy} onClick={() => onListing(false, memo)}>
+                목록에서 내리기
+              </button>
+            </>
+          ) : (
+            <button type="button" className="ghost" disabled={busy} onClick={() => onListing(true, memo)}>
+              운 비교 목록에 올리기
+            </button>
+          )}
+        </div>
       </div>
       {confirming ? (
         <div className="confirm">

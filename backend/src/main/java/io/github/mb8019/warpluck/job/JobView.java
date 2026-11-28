@@ -6,6 +6,7 @@ import java.util.List;
 import io.github.mb8019.warpluck.analysis.AnalysisReport;
 import io.github.mb8019.warpluck.gacha.FetchProgress;
 import io.github.mb8019.warpluck.store.LinkedPlayer;
+import io.github.mb8019.warpluck.store.PlayerListing;
 
 /**
  * @param progress 진행 중일 때의 상태
@@ -32,7 +33,13 @@ public record JobView(
     /**
      * @param storedRecords 저장소에 있는 전체 기록 수
      * @param addedRecords  이번에 새로 추가된 기록 수
+     * @param listed        운 비교 목록에 올렸는지
+     * @param memo          목록에서 UID 아래에 보여 줄 메모 (없으면 null)
      */
-    public record Saved(Instant updatedAt, int storedRecords, int addedRecords) {
+    public record Saved(Instant updatedAt, int storedRecords, int addedRecords, boolean listed, String memo) {
+
+        Saved with(PlayerListing listing) {
+            return new Saved(updatedAt, storedRecords, addedRecords, listing.listed(), listing.memo());
+        }
     }
 }

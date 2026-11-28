@@ -33,6 +33,7 @@ import io.github.mb8019.warpluck.gacha.HoyoGachaClient;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.store.GachaRecordStore;
 import io.github.mb8019.warpluck.store.LinkedPlayer;
+import io.github.mb8019.warpluck.store.PlayerListing;
 import io.github.mb8019.warpluck.store.SaveResult;
 import io.github.mb8019.warpluck.store.StoredHistory;
 import io.github.mb8019.warpluck.store.StoredPlayer;
@@ -120,7 +121,8 @@ public class JobService {
                     analyzed = history.records();
                     gapIds = history.gapIds();
                     fullHistory = merged.get().fullHistory();
-                    saved = new JobView.Saved(Instant.now(), analyzed.size(), merged.get().addedRecords());
+                    PlayerListing listing = store.listing(job.game, uid).orElse(PlayerListing.NONE);
+                    saved = new JobView.Saved(Instant.now(), analyzed.size(), merged.get().addedRecords(), listing.listed(), listing.memo());
                 }
                 // 저장할 때는 이번에 받은 기록만 있으면 된다 (저장된 기록 전체를 30분 동안 들고 있지 않는다)
                 records.put(job.id, fetchedRecords);
@@ -199,8 +201,11 @@ public class JobService {
         return view(find(id));
     }
 
-    /** 받아온 기록을 UID로 저장한다. 이후에는 UID만 입력해도 결과를 볼 수 있다 */
-    public JobView save(String id) {
+    /**
+     * 받아온 기록을 UID로 저장한다. 이후에는 UID만 입력해도 결과를 볼 수 있다.
+     * listing이 있으면 운 비교 목록에 올릴지와 메모도 같이 정한다 (없으면 이미 저장돼 있던 대로 두고, 처음 저장이면 목록에 올린다)
+     */
+    public JobView save(String id, PlayerListing listing) {
         AnalysisJob job = findDone(id);
         List<GachaRecord> held = records.get(id).orElseThrow(() -> new UserFacingException(HttpStatus.CONFLICT,
                 "저장할 수 있는 시간이 지났어요. 기록 URL로 다시 불러온 뒤 저장해 주세요."));
@@ -210,7 +215,25 @@ public class JobService {
         }
         SaveResult result = store.save(job.game, job.uid, held, job.fullHistory && !job.truncated);
         int stored = store.findPlayer(job.game, job.uid).map(StoredPlayer::recordCount).orElse(0);
-        job.saved = new JobView.Saved(Instant.now(), stored, result.addedRecords());
+        PlayerListing now = (listing == null
+                ? store.listing(job.game, job.uid)
+                : store.setListing(job.game, job.uid, listing.listed(), listing.memo())).orElse(PlayerListing.NONE);
+        job.saved = new JobView.Saved(Instant.now(), stored, result.addedRecords(), now.listed(), now.memo());
+        return view(job);
+    }
+
+    /**
+     * 저장한 계정을 운 비교 목록에 올리거나 내리고 메모를 바꾼다. 같은 계정의 기록을 받아온 작업에서만 할 수 있다
+     * (기록 URL로 계정 주인임을 확인한 사람만 작업 id를 안다)
+     */
+    public JobView listing(String id, boolean listed, String memo) {
+        AnalysisJob job = findDone(id);
+        if (job.uid == null || job.saved == null) {
+            throw new UserFacingException(HttpStatus.CONFLICT, "먼저 UID로 저장해 주세요.");
+        }
+        PlayerListing now = store.setListing(job.game, job.uid, listed, memo).orElseThrow(() -> new UserFacingException(HttpStatus.CONFLICT,
+                "저장 기록이 지워졌어요. 기록 URL로 다시 불러온 뒤 저장해 주세요."));
+        job.saved = job.saved.with(now);
         return view(job);
     }
 

@@ -7,7 +7,7 @@ const routes =
   process.argv.length > 3
     ? process.argv.slice(3)
     : [
-        ...HOYO.flatMap((g) => [`#${g}`, `#${g}/records`, `#${g}/plan`, `#${g}/codes`, `#${g}/broadcasts`]),
+        ...HOYO.flatMap((g) => [`#${g}`, `#${g}/records`, `#${g}/compare`, `#${g}/plan`, `#${g}/codes`, `#${g}/broadcasts`]),
         '#bluearchive',
         '#bluearchive/futures',
         '#bluearchive/plan',

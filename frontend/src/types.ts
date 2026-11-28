@@ -126,6 +126,54 @@ export interface SavedInfo {
   updatedAt: string
   storedRecords: number
   addedRecords: number
+  /** 운 비교 목록에 올렸는지 (예전 서버 응답에는 없을 수 있다) */
+  listed?: boolean
+  /** 운 비교 목록에서 UID 아래에 보이는 메모 */
+  memo?: string | null
+}
+
+/** 운 비교 목록에 올릴지와 메모 (저장하거나 고칠 때 보낸다) */
+export interface Listing {
+  listed: boolean
+  memo: string
+}
+
+/** 운 비교 목록의 계정 하나. UID는 가려져 있고(81****678), 비교를 청할 때는 key를 쓴다 */
+export interface ListedPlayer {
+  key: string
+  uid: string
+  memo: string | null
+  updatedAt: string
+}
+
+export interface ComparedPool {
+  banner: string
+  label: string
+  totalPulls: number
+  topCount: number
+  /** 그 배너의 운 (계산할 기록이 없으면 null) */
+  topPercent: number | null
+}
+
+/** 운 비교에 나온 계정 하나 */
+export interface ComparedPlayer {
+  /** 목록에서 그 계정을 가리키는 이름 */
+  key: string
+  /** 가린 UID */
+  uid: string
+  memo: string | null
+  updatedAt: string
+  recordCount: number
+  fullHistory: boolean
+  overall: LuckScore | null
+  /** 픽업 승부 전적 (한 번도 없으면 null) */
+  duels: { played: number; won: number } | null
+  pools: ComparedPool[]
+}
+
+export interface CompareResult {
+  /** 그사이 목록에서 내렸거나 지운 계정은 빠져 있다 */
+  players: ComparedPlayer[]
 }
 
 /** 같은 묶음으로 이어진 다른 게임 계정 (세 게임 한 번에 불러와 연결했을 때) */

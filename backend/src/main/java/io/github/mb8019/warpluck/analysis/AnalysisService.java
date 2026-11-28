@@ -1,5 +1,7 @@
 package io.github.mb8019.warpluck.analysis;
 
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -41,6 +43,9 @@ public class AnalysisService {
         // 달 → [뽑은 횟수, 최고 등급 수, 그 아래 등급 수], 달 → 배너별 횟수 (달 이름순 = 시간순)
         Map<String, int[]> monthCounts = new TreeMap<>();
         Map<String, Map<String, Integer>> monthBanners = new TreeMap<>();
+        // 다음 달보다 뒤의 달은 잘못된 날짜로 본다 (가져온 파일에 엉뚱한 날짜가 있으면 달별 통계가 그 달까지 길게 늘어진다).
+        // 게임 서버 시간은 UTC보다 하루까지 앞설 수 있어서 한 달의 여유를 둔다
+        String lastMonth = YearMonth.now(ZoneOffset.UTC).plusMonths(1).toString();
         int analyzed = 0;
         for (BannerType banner : game.banners()) {
             List<GachaRecord> bannerRecords = records.stream()
@@ -50,7 +55,7 @@ public class AnalysisService {
             pools.add(analyzer.analyze(game, banner, bannerRecords, fullHistory, gapIds));
             for (GachaRecord record : bannerRecords) {
                 String month = monthOf(record.time());
-                if (month == null) {
+                if (month == null || month.compareTo(lastMonth) > 0) {
                     continue;
                 }
                 int[] counts = monthCounts.computeIfAbsent(month, key -> new int[3]);
@@ -185,7 +190,8 @@ public class AnalysisService {
         return name.substring(0, end);
     }
 
-    static String maskUid(String uid) {
+    /** UID를 가린다: 앞 두 자리와 뒤 세 자리만 남긴다 (812345678 → 81****678) */
+    public static String maskUid(String uid) {
         if (uid.length() <= 5) {
             return "*".repeat(uid.length());
         }

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -51,7 +52,7 @@ import tools.jackson.databind.ObjectMapper;
 // API 키가 환경 변수에 있어도 테스트에서 실제 Claude를 부르지 않게 비운다.
 // 한 테스트에서 같은 계정을 여러 번 불러오므로 IP당 불러오기 제한은 넉넉히 둔다
 @SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.limbus.enabled=false", "warpluck.enka.enabled=false", "warpluck.hoyo.requests-per-minute=100",
-        "warpluck.ai.requests-per-minute=100", "warpluck.codes.enabled=false"})
+        "warpluck.ai.requests-per-minute=100", "warpluck.codes.enabled=false", "warpluck.uid-misses-per-hour=1000"})
 @AutoConfigureMockMvc
 class GameControllerTest {
 
@@ -281,6 +282,126 @@ class GameControllerTest {
         mockMvc.perform(post("/api/jobs/" + third + "/save"))
                 .andExpect(jsonPath("$.saved.storedRecords").value(120));
         mockMvc.perform(delete("/api/jobs/" + third + "/saved"));
+    }
+
+    @Test
+    void savedAccountsAreOnTheCompareListWithAMaskedUidAndTheOwnerCanTakeThemOff() throws Exception {
+        serve(history(120));
+        String job = startAnalysis();
+        // 본문 없이 저장해도(여러 게임을 한꺼번에 저장할 때, 예전 화면) 목록에 올라간다. 메모만 없다
+        mockMvc.perform(post("/api/jobs/" + job + "/save"))
+                .andExpect(jsonPath("$.saved.listed").value(true))
+                .andExpect(jsonPath("$.saved.memo").value(nullValue()));
+        mockMvc.perform(get("/api/games/starrail/players"))
+                .andExpect(jsonPath("$.players[?(@.uid == '81****678')]", hasSize(1)))
+                .andExpect(jsonPath("$.players[?(@.uid == '81****678' && @.memo == null)]", hasSize(1)));
+
+        // 메모와 함께 저장: 줄바꿈과 이어진 공백은 다듬는다
+        mockMvc.perform(post("/api/jobs/" + job + "/save").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"listed\":true,\"memo\":\"  민수\\n본계  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saved.listed").value(true))
+                .andExpect(jsonPath("$.saved.memo").value("민수 본계"));
+        String list = mockMvc.perform(get("/api/games/starrail/players"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.players[?(@.uid == '81****678')].memo").value("민수 본계"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        // 목록에는 UID 전체가 나가지 않는다
+        assertThat(list).doesNotContain("812345678");
+        String key = ((List<String>) JsonPath.read(list, "$.players[?(@.uid == '81****678')].key")).getFirst();
+        assertThat(key).matches("[A-Za-z0-9_-]{22}");
+        // 다른 게임의 목록에는 없다
+        mockMvc.perform(get("/api/games/genshin/players")).andExpect(jsonPath("$.players[?(@.uid == '81****678')]", hasSize(0)));
+
+        // 다시 불러오면(이미 저장된 계정) 새 기록이 더해질 뿐이다: 목록에는 여전히 한 줄이고, 이름과 메모도 그대로다
+        serve(history(160).subList(40, 160));
+        String again = startAnalysis();
+        mockMvc.perform(get("/api/jobs/" + again))
+                .andExpect(jsonPath("$.saved.storedRecords").value(160))
+                .andExpect(jsonPath("$.saved.listed").value(true))
+                .andExpect(jsonPath("$.saved.memo").value("민수 본계"));
+        mockMvc.perform(get("/api/games/starrail/players"))
+                .andExpect(jsonPath("$.players[?(@.uid == '81****678')]", hasSize(1)))
+                .andExpect(jsonPath("$.players[?(@.uid == '81****678')].key").value(key));
+        // 본문 없이 다시 저장해도 그대로 둔다
+        mockMvc.perform(post("/api/jobs/" + again + "/save"))
+                .andExpect(jsonPath("$.saved.listed").value(true))
+                .andExpect(jsonPath("$.saved.memo").value("민수 본계"));
+
+        // 메모 고치기, 너무 긴 메모는 거절
+        mockMvc.perform(put("/api/jobs/" + again + "/listing").contentType(MediaType.APPLICATION_JSON).content("{\"listed\":true,\"memo\":\"부계\"}"))
+                .andExpect(jsonPath("$.saved.memo").value("부계"));
+        mockMvc.perform(put("/api/jobs/" + again + "/listing").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"listed\":true,\"memo\":\"" + "가".repeat(31) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("30자까지")));
+        mockMvc.perform(get("/api/games/starrail/players")).andExpect(jsonPath("$.players[?(@.uid == '81****678')].memo").value("부계"));
+
+        // 목록에서 고른 계정의 비교: UID는 가려서, 메모와 함께
+        String compared = mockMvc.perform(post("/api/games/starrail/compare").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"keys\":[\"" + key + "\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.players", hasSize(1)))
+                .andExpect(jsonPath("$.players[0].uid").value("81****678"))
+                .andExpect(jsonPath("$.players[0].memo").value("부계"))
+                .andExpect(jsonPath("$.players[0].key").value(key))
+                .andExpect(jsonPath("$.players[0].recordCount").value(160))
+                .andExpect(jsonPath("$.players[0].overall.fiveStarCount").value(4))
+                .andExpect(jsonPath("$.players[0].pools[0].banner").value("CHARACTER_EVENT"))
+                .andExpect(jsonPath("$.players[0].pools[0].totalPulls").value(160))
+                .andExpect(jsonPath("$.players[0].pools[0].topCount").value(4))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(compared).doesNotContain("812345678");
+
+        // 같은 계정을 두 번 넣어도 한 번만, 모르는 이름(모양은 맞는)은 말없이 뺀다
+        mockMvc.perform(post("/api/games/starrail/compare").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"keys\":[\"" + key + "\",\"" + key + "\",\"AAAAAAAAAAAAAAAAAAAAAA\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.players", hasSize(1)))
+                .andExpect(jsonPath("$.players[0].key").value(key));
+        // 이름 모양이 아닌 것(UID, 짧은 글, 제어 문자·한글·이모지)은 DB까지 가지 않고 거절한다. UID로는 비교를 청할 수 없다
+        for (String odd : List.of("812345678", "no-such-name", "키키키키키키키키키키키키키키키키키키키키키키", "\\u0000AAAAAAAAAAAAAAAAAAAAA",
+                "\\u202eAAAAAAAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAAAAAAA😀", "' or 1=1 -- AAAAAAAAAAA")) {
+            mockMvc.perform(post("/api/games/starrail/compare").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"keys\":[\"" + key + "\",\"" + odd + "\"]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail", containsString("올바르지 않아요")));
+        }
+        mockMvc.perform(post("/api/games/starrail/compare").contentType(MediaType.APPLICATION_JSON).content("{\"keys\":[null]}"))
+                .andExpect(status().isBadRequest());
+        // 다른 게임에서는 그 이름이 통하지 않는다
+        mockMvc.perform(post("/api/games/genshin/compare").contentType(MediaType.APPLICATION_JSON).content("{\"keys\":[\"" + key + "\"]}"))
+                .andExpect(jsonPath("$.players", hasSize(0)));
+
+        // 잘못된 요청
+        mockMvc.perform(post("/api/games/starrail/compare").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail", containsString("골라 주세요")));
+        mockMvc.perform(post("/api/games/starrail/compare").contentType(MediaType.APPLICATION_JSON).content("{\"keys\":[]}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/games/starrail/compare").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"keys\":[" + java.util.stream.IntStream.range(0, 9)
+                                .mapToObj(i -> "\"AAAAAAAAAAAAAAAAAAAAA" + i + "\"").collect(java.util.stream.Collectors.joining(",")) + "]}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/games/honkai3/compare").contentType(MediaType.APPLICATION_JSON).content("{\"keys\":[\"" + key + "\"]}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/games/honkai3/players")).andExpect(status().isNotFound());
+
+        // 목록에서 내리면 목록과 비교에서 빠진다 (UID를 아는 사람은 UID로 보기에서 여전히 볼 수 있다)
+        mockMvc.perform(put("/api/jobs/" + again + "/listing").contentType(MediaType.APPLICATION_JSON).content("{\"listed\":false}"))
+                .andExpect(jsonPath("$.saved.listed").value(false));
+        mockMvc.perform(get("/api/games/starrail/players")).andExpect(jsonPath("$.players[?(@.uid == '81****678')]", hasSize(0)));
+        mockMvc.perform(post("/api/games/starrail/compare").contentType(MediaType.APPLICATION_JSON).content("{\"keys\":[\"" + key + "\"]}"))
+                .andExpect(jsonPath("$.players", hasSize(0)));
+        mockMvc.perform(get("/api/games/starrail/players/812345678")).andExpect(status().isOk());
+
+        // 저장을 지운 뒤에는 올릴 수 없다
+        mockMvc.perform(delete("/api/jobs/" + again + "/saved")).andExpect(status().isOk());
+        mockMvc.perform(put("/api/jobs/" + again + "/listing").contentType(MediaType.APPLICATION_JSON).content("{\"listed\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("먼저 UID로 저장")));
+        mockMvc.perform(put("/api/jobs/no-such-job/listing").contentType(MediaType.APPLICATION_JSON).content("{\"listed\":true}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

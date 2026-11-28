@@ -5,7 +5,7 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright')
 const BASE = process.argv[2] ?? 'http://localhost:8000'
 const HOYO = ['genshin', 'starrail', 'zzz', 'wuwa']
 const ROUTES = [
-  ...HOYO.flatMap((g) => [`#${g}`, `#${g}/records`, `#${g}/plan`, `#${g}/codes`, `#${g}/broadcasts`]),
+  ...HOYO.flatMap((g) => [`#${g}`, `#${g}/records`, `#${g}/compare`, `#${g}/plan`, `#${g}/codes`, `#${g}/broadcasts`]),
   '#bluearchive',
   '#bluearchive/futures',
   '#bluearchive/plan',

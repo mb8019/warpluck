@@ -3,8 +3,10 @@ import { fetchFutures } from '../api'
 import { dayLabel, daysFromToday, HARD_PITY, loadRecord, paidPulls, PYROXENE_PER_PULL, recruitmentLabel, STACK_LABEL, studentIcon } from '../bluearchive'
 import { useIconIndex } from '../icons'
 import {
+  chosenTargets,
   DEFAULT_MONTHLY,
   loadSettings,
+  MAX_CHOSEN,
   MAX_MONTHLY,
   MAX_PYROXENE,
   MAX_TICKETS,
@@ -132,8 +134,13 @@ export function PyroxenePlan() {
   // 처음에는 가까운 일정만 보여 준다. 뒤쪽 모집을 골라 두었으면 거기까지는 펼친다
   const lastChosen = groups.reduce((last, group, index) => (group.some((row) => row.chosen) ? index : last), -1)
   const shown = all ? groups.length : Math.max(FIRST_GROUPS, lastChosen + 1)
-  const toggle = (key: string) =>
-    update({ chosen: settings.chosen.includes(key) ? settings.chosen.filter((item) => item !== key) : [...settings.chosen, key] })
+  const toggle = (key: string) => {
+    // 지금 일정에 있는 모집의 이름으로 다시 적는다: 날짜가 바뀐 모집은 새 이름으로 옮기고, 지나간 모집은 정리한다
+    const picked = chosenTargets(targets, settings.chosen)
+    const next = [...picked].filter((item) => item !== key)
+    if (!picked.has(key)) next.push(key)
+    update({ chosen: next.slice(-MAX_CHOSEN) })
+  }
 
   return (
     <>

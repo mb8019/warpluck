@@ -84,7 +84,8 @@ export function BatchCard({ entries, current, page, busy, onSaveAll, onLink, onU
             {/* 하나만 남으면 아래 저장 칸의 "UID로 저장하기"와 헷갈리지 않게 게임 이름을 붙인다 */}
             {unsaved.length === 1 ? `${GUIDES[unsaved[0].game].short} UID로 저장하기` : `${unsaved.length}개 게임 모두 UID로 저장하기`}
           </button>
-          <p className="hint">게임마다 그 게임 UID로 저장해요. UID를 아는 사람은 누구나 분석 결과를 볼 수 있고, 언제든 지울 수 있어요.</p>
+          <p className="hint">게임마다 그 게임 UID로 저장해요. UID를 아는 사람은 누구나 분석 결과를 볼 수 있고, 언제든 지울 수 있어요. 저장한 계정은 운 비교 목록에 가린
+            UID로 올라가요. 메모를 붙이거나 목록에서 내리려면 게임마다 결과의 저장 칸에서 해 주세요.</p>
         </div>
       )}
       {!running && unsaved.length === 0 && saved.length >= 2 && !linked && (

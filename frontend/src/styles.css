@@ -4268,3 +4268,199 @@ a.limbus-title:hover {
 .pyro-verdict {
   font-weight: 600;
 }
+
+/* 저장 칸의 메모와 운 비교 목록 안내 */
+.save-memo {
+  display: grid;
+  gap: 4px;
+  max-width: 30em;
+  margin-top: 4px;
+}
+
+.save-memo .field-label {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.save-listing {
+  font-size: 0.95rem;
+}
+
+/* 운 비교: 계정 고르기 */
+.compare-pick,
+.compare-result {
+  display: grid;
+  gap: 14px;
+}
+
+.compare-list {
+  display: grid;
+  max-height: 22rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+
+/* 한 줄: 고르는 칸 | UID와 그 아래 메모 | 저장한 때 */
+.compare-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.compare-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.compare-who {
+  display: grid;
+  min-width: 0;
+}
+
+.compare-uid {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-memo {
+  font-size: 0.9rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.compare-memo.none {
+  color: var(--faint);
+}
+
+.compare-when {
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* 운 비교: 순위 한 줄은 순위 | 이름 | 막대와 상위 % */
+.compare-rank {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare-row {
+  display: grid;
+  grid-template-columns: 2ch minmax(120px, 220px) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.compare-place {
+  font-size: 1.2rem;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.compare-row .compare-uid {
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.compare-score {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.compare-score .meter,
+.compare-score .meter-fill {
+  display: block;
+}
+
+/* 글은 글 색으로: 막대만 등급 색을 쓴다 */
+.compare-value {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-scroll {
+  max-height: none;
+  margin-top: 0;
+}
+
+.compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-table caption {
+  padding-bottom: 6px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 7px 14px 7px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.compare-table thead th {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.compare-table .sub {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.compare-best {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .compare-option {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .compare-when {
+    grid-column: 2;
+  }
+
+  .compare-row {
+    grid-template-columns: 2ch minmax(0, 1fr);
+  }
+
+  .compare-score {
+    grid-column: 1 / -1;
+  }
+}
