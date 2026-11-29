@@ -4197,10 +4197,10 @@ a.limbus-title:hover {
   list-style: none;
 }
 
-/* 모으는 청휘석: 항목 한 줄씩. 이름 | 숫자 칸과 단위 | 설명(과 단추). 좁은 화면에서는 설명이 아래로 */
+/* 모으는 청휘석: 항목 한 칸씩 (이름 | 숫자 칸과 단위). 단추가 딸린 칸은 한 줄을 다 쓴다. 설명은 아래에 접어 둔다 */
 .pyro-income {
   display: grid;
-  gap: 6px;
+  gap: 10px;
 }
 
 .pyro-income-head {
@@ -4215,13 +4215,26 @@ a.limbus-title:hover {
   font-size: 0.9rem;
 }
 
-.pyro-income-row {
+.pyro-income-grid {
   display: grid;
-  grid-template-columns: 5.5em 13.5em minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17em), 1fr));
+  gap: 8px 24px;
+}
+
+.pyro-income-field {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.pyro-income-field.wide {
+  grid-column: 1 / -1;
+}
+
+.pyro-income-field .field-label {
+  flex: 0 0 5em;
 }
 
 .pyro-income-amount {
@@ -4231,21 +4244,46 @@ a.limbus-title:hover {
 }
 
 .pyro-income-amount .text-input.number-input {
-  width: 6.5em;
-  padding: 7px 10px;
+  width: 6em;
+  padding: 6px 10px;
   font-size: 1rem;
 }
 
 .pyro-income-per {
+  min-width: 4.6em;
   font-size: 0.85rem;
   color: var(--muted);
   white-space: nowrap;
 }
 
-.pyro-income-about {
+.pyro-income-field .chip {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 0.85rem;
+}
+
+.pyro-about {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.pyro-about summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pyro-about summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pyro-about ul {
   display: grid;
-  gap: 6px;
-  min-width: 0;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 1.2em;
 }
 
 .pyro-counted {
@@ -4254,13 +4292,74 @@ a.limbus-title:hover {
   color: var(--faint);
 }
 
+/* 내 목표: 뽑기로 한 모집의 상태와, 모자랄 때 채우는 방법 */
+.pyro-goals {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+}
+
+.pyro-goals h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.pyro-goals ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pyro-goal {
+  display: grid;
+  grid-template-columns: minmax(0, 23em) minmax(0, 1fr);
+  gap: 2px 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pyro-goal-name {
+  font-weight: 600;
+}
+
+.pyro-goal-name .sub {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.pyro-goal-verdict {
+  font-weight: 600;
+}
+
+.pyro-goal.enough .pyro-goal-verdict span {
+  color: var(--good);
+}
+
+.pyro-goal.short .pyro-goal-verdict span {
+  color: var(--poor);
+}
+
+.pyro-goal-ways {
+  grid-column: 2;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.pyro-goal-hint {
+  margin: 0;
+}
+
 @media (max-width: 700px) {
-  .pyro-income-row {
-    grid-template-columns: 5.5em minmax(0, 1fr);
+  .pyro-goal {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .pyro-income-about {
-    grid-column: 1 / -1;
+  .pyro-goal-ways {
+    grid-column: 1;
   }
 }
 

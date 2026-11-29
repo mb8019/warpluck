@@ -3,8 +3,10 @@ import { fetchFutures } from '../api'
 import { dayLabel, daysFromToday, HARD_PITY, loadRecord, paidPulls, PYROXENE_PER_PULL, recruitmentLabel, STACK_LABEL, studentIcon } from '../bluearchive'
 import { useIconIndex } from '../icons'
 import {
+  ARENA_RANKS,
   chosenTargets,
   DEFAULT_INCOME,
+  goalAdvice,
   incomeTimes,
   loadSettings,
   MAX_CHOSEN,
@@ -20,6 +22,7 @@ import {
   RAID_TIERS,
   raidTotal,
   saveSettings,
+  type GoalAdvice,
   type Income,
   type PackKind,
   type PlanRow,
@@ -101,32 +104,29 @@ function NumberField({ label, note, ...input }: FieldProps) {
   )
 }
 
-interface IncomeRowProps extends Omit<InputProps, 'id' | 'describedBy' | 'max'> {
+interface IncomeFieldProps extends Omit<InputProps, 'id' | 'describedBy' | 'max'> {
   label: string
-  /** "하루에", "한 시즌에" */
+  /** "하루", "한 시즌" */
   per: string
-  note: ReactNode
+  /** 단추들 (등급·순위로 채우기). 있으면 한 줄을 다 쓴다 */
   children?: ReactNode
 }
 
-/** 수입 한 줄: 이름 | 숫자 칸과 단위 | 설명 (과 단추) */
-function IncomeRow({ label, per, note, children, ...input }: IncomeRowProps) {
+/** 수입 한 칸: 이름, 숫자 칸과 단위, 그리고 있으면 채우는 단추들. 설명은 아래 "숫자는 이렇게 정했어요"에 모아 둔다 */
+function IncomeField({ label, per, children, ...input }: IncomeFieldProps) {
   const id = useId()
   return (
-    <div className="pyro-income-row">
+    <div className={children ? 'pyro-income-field wide' : 'pyro-income-field'}>
       <label className="field-label" htmlFor={id}>
         {label}
       </label>
       <span className="pyro-income-amount">
-        <NumberInput id={id} describedBy={`${id}-note`} max={MAX_INCOME} {...input} />
-        <span className="pyro-income-per">개 / {per}</span>
-      </span>
-      <div className="pyro-income-about">
-        <span className="plan-note" id={`${id}-note`}>
-          {note}
+        <NumberInput id={id} describedBy={`${id}-per`} max={MAX_INCOME} {...input} />
+        <span className="pyro-income-per" id={`${id}-per`}>
+          개 / {per}
         </span>
-        {children}
-      </div>
+      </span>
+      {children}
     </div>
   )
 }
@@ -231,71 +231,79 @@ export function PyroxenePlan() {
               기본값으로
             </button>
           </div>
-          <p className="plan-note">
-            꾸준히 받는 것만 세요. 메인 스토리와 임무처럼 한 번만 받는 것은 넣지 않았어요. 순위에 따라 다른 값은 내 것에 맞게 고쳐 주세요.
-          </p>
-          <IncomeRow label="일일 임무" per="하루" note="일일 임무를 다 했을 때예요." value={income.daily} onChange={(daily) => earn({ daily })} />
-          <IncomeRow label="주간 임무" per="한 주" note="주간 임무를 다 했을 때예요." value={income.weekly} onChange={(weekly) => earn({ weekly })} />
-          <IncomeRow
-            label="전술 대회"
-            per="하루"
-            note="일일 보상이에요. 순위에 따라 달라요 (1위 45개, 3~10위 35개, 11~100위 30개). 내가 받는 수를 적어 주세요."
-            value={income.arena}
-            onChange={(arena) => earn({ arena })}
-          />
-          <IncomeRow
-            label="총력전"
-            per="한 시즌"
-            note={`순위 보상에 누적 점수 보상 ${RAID_SCORE}개를 더한 값이에요. 등급을 누르면 채워져요.`}
-            value={income.raid}
-            step={50}
-            onChange={(raid) => earn({ raid })}
-          >
-            <span className="chip-row" role="group" aria-label="총력전 등급으로 채우기">
-              {RAID_TIERS.map((tier) => (
-                <button
-                  key={tier.key}
-                  type="button"
-                  className="chip"
-                  aria-pressed={income.raid === raidTotal(tier.rank)}
-                  onClick={() => earn({ raid: raidTotal(tier.rank) })}
-                >
-                  {tier.label}
-                  <span className="chip-count">{count(raidTotal(tier.rank))}</span>
+          <div className="pyro-income-grid">
+            <IncomeField label="일일 임무" per="하루" value={income.daily} onChange={(daily) => earn({ daily })} />
+            <IncomeField label="주간 임무" per="한 주" value={income.weekly} onChange={(weekly) => earn({ weekly })} />
+            <IncomeField label="출석" per="10일" step={10} value={income.attendance} onChange={(attendance) => earn({ attendance })} />
+            <IncomeField label="전술 대회" per="하루" value={income.arena} onChange={(arena) => earn({ arena })}>
+              <span className="chip-row" role="group" aria-label="전술 대회 순위로 채우기">
+                {ARENA_RANKS.map((rank) => (
+                  <button key={rank.label} type="button" className="chip" aria-pressed={income.arena === rank.daily} onClick={() => earn({ arena: rank.daily })}>
+                    {rank.label}
+                    <span className="chip-count">{rank.daily}</span>
+                  </button>
+                ))}
+              </span>
+            </IncomeField>
+            <IncomeField label="총력전" per="한 시즌" step={50} value={income.raid} onChange={(raid) => earn({ raid })}>
+              <span className="chip-row" role="group" aria-label="총력전 등급으로 채우기">
+                {RAID_TIERS.map((tier) => (
+                  <button
+                    key={tier.key}
+                    type="button"
+                    className="chip"
+                    aria-pressed={income.raid === raidTotal(tier.rank)}
+                    onClick={() => earn({ raid: raidTotal(tier.rank) })}
+                  >
+                    {tier.label}
+                    <span className="chip-count">{count(raidTotal(tier.rank))}</span>
+                  </button>
+                ))}
+              </span>
+            </IncomeField>
+            <IncomeField label="대결전" per="한 시즌" step={50} value={income.elim} onChange={(elim) => earn({ elim })}>
+              <span className="chip-row" role="group" aria-label="대결전 순위 보상">
+                <button type="button" className="chip" aria-pressed={income.elimTicket} onClick={() => earn({ elimTicket: !income.elimTicket })}>
+                  10회 모집 티켓도 받아요
                 </button>
-              ))}
-            </span>
-          </IncomeRow>
-          <IncomeRow
-            label="대결전"
-            per="한 시즌"
-            note="누적 점수 보상이에요. 순위 보상은 등급과 상관없이 10회 모집 티켓 1장이에요 (방어 타입마다 한 번 이상 깨야 받아요)."
-            value={income.elim}
-            step={50}
-            onChange={(elim) => earn({ elim })}
-          >
-            <span className="chip-row" role="group" aria-label="대결전 순위 보상">
-              <button type="button" className="chip" aria-pressed={income.elimTicket} onClick={() => earn({ elimTicket: !income.elimTicket })}>
-                10회 모집 티켓도 받아요
-              </button>
-            </span>
-          </IncomeRow>
-          <IncomeRow
-            label="이벤트"
-            per="하나"
-            note="스테이지 첫 클리어와 3성 보상이에요 (퀘스트 360개 + 챌린지 180개). 복각 이벤트도 다시 받아요."
-            value={income.event}
-            step={10}
-            onChange={(event) => earn({ event })}
-          />
-          <IncomeRow
-            label="그 밖에"
-            per="한 달"
-            note="출석, 점검 보상, 쿠폰처럼 위에 없는 것을 더하고 싶을 때 적어요."
-            value={income.extra}
-            step={100}
-            onChange={(extra) => earn({ extra })}
-          />
+              </span>
+            </IncomeField>
+            <IncomeField label="참가 임무" per="열린 날" value={income.join} onChange={(join) => earn({ join })} />
+            <IncomeField label="이벤트" per="하나" step={10} value={income.event} onChange={(event) => earn({ event })} />
+            <IncomeField label="점검 보상" per="한 번" step={10} value={income.maintenance} onChange={(maintenance) => earn({ maintenance })} />
+            <IncomeField label="그 밖에" per="한 달" step={100} value={income.extra} onChange={(extra) => earn({ extra })} />
+          </div>
+          <details className="pyro-about">
+            <summary>숫자는 이렇게 정했어요</summary>
+            <ul>
+              <li>꾸준히 받는 것만 세요. 메인 스토리, 임무, 업적처럼 한 번만 받는 것은 넣지 않았어요.</li>
+              <li>
+                <b>일일·주간 임무, 출석</b>: 다 했을 때 받는 수예요. 출석은 10일에 150개(5일째 50개, 10일째 100개)예요.
+              </li>
+              <li>
+                <b>전술 대회</b>: 일일 보상이에요. 순위에 따라 달라서, 순위 단추를 누르거나 내가 받는 수를 적어 주세요.
+              </li>
+              <li>
+                <b>총력전</b>: 순위 보상(플래티넘 1,200 · 골드 1,000 · 실버 800 · 브론즈 600)에 누적 점수 보상 {RAID_SCORE}개를 더한 값이에요.
+              </li>
+              <li>
+                <b>대결전</b>: 누적 점수 보상 {RAID_SCORE}개예요. 순위 보상은 등급과 상관없이 10회 모집 티켓 1장이에요 (방어 타입마다 한 번 이상 깨야 받아요).
+              </li>
+              <li>
+                <b>참가 임무</b>: 총력전이나 종합전술시험이 열린 날 한 번 참가하면 받는 일일 임무예요.
+              </li>
+              <li>
+                <b>이벤트</b>: 스토리·퀘스트·챌린지 첫 클리어와 이벤트 임무를 더한 어림이에요. 이벤트마다 800~2,400개쯤으로 달라요. 챌린지를 다 못 깨면
+                줄여 주세요. 복각 이벤트도 다시 받아요.
+              </li>
+              <li>
+                <b>점검 보상</b>: 정기 점검 한 번에 받는 수예요. 점검 시간에 따라 360~600개로 달라요. 새 이벤트나 복각이 시작하는 날에 점검이 있다고 봐요.
+              </li>
+              <li>
+                <b>그 밖에</b>: 쿠폰, 웹 이벤트, 기념 보상처럼 위에 없는 것을 한 달 치로 적어요.
+              </li>
+            </ul>
+          </details>
         </div>
 
         <div className="pyro-packs" role="group" aria-labelledby="pyro-packs-title">
@@ -318,7 +326,8 @@ export function PyroxenePlan() {
           </div>
           <p className="plan-note">
             기본은 안 산 것으로 계산해요. 샀으면 눌러 주세요. 30일마다 계속 산다고 보고 모으는 양에 더해요 (월간: 바로 {PACKS.monthly.instant}개 + 매일{' '}
-            {PACKS.monthly.daily}개, 하프: 바로 {PACKS.half.instant}개 + 매일 {PACKS.half.daily}개).
+            {PACKS.monthly.daily}개, 하프: 바로 {PACKS.half.instant}개 + 매일 {PACKS.half.daily}개). 살 때 바로 받은 것은 지금 가진 청휘석에 들어 있다고
+            보고, 매일 받는 것과 다시 살 때 받는 것만 더해요.
           </p>
         </div>
 
@@ -376,6 +385,23 @@ export function PyroxenePlan() {
         {schedule && !schedule.checkedAt && <p className="muted">지금은 일정을 받아 오지 못했어요. 잠시 후 다시 확인해 주세요.</p>}
         {schedule?.checkedAt && rows.length === 0 && <p className="muted">미래시에 다가오는 픽업 모집이 없어요.</p>}
 
+        {chosen.length > 0 ? (
+          <section className="pyro-goals" aria-labelledby="pyro-goals-title">
+            <h3 id="pyro-goals-title">내 목표</h3>
+            <ul>
+              {chosen.map((row) => (
+                <GoalItem key={row.target.key} row={row} advice={row.short > 0 ? goalAdvice(targets, settings, record, now, times, row.target.key) : null} />
+              ))}
+            </ul>
+          </section>
+        ) : (
+          rows.length > 0 && (
+            <p className="hint pyro-goal-hint">
+              꼭 뽑을 학생에 <b>뽑을게요</b>를 눌러 목표로 정하면, 그 전 모집에 몇 번까지 써도 되는지 알려 드려요.
+            </p>
+          )
+        )}
+
         {groups.slice(0, shown).map((group) => {
           const first = group[0].target
           const status = first.started ? '진행 중' : first.confirmed ? '확정' : '예상'
@@ -403,23 +429,60 @@ export function PyroxenePlan() {
 
         <p className="hint">
           <b>뽑을게요</b>를 누른 모집은 천장까지 간다고 보고(가장 나쁜 경우) 그만큼을 뒤의 모집에서 빼요. 실제로는 그 전에 나오는 일이 더 많아요.
-          스택은 한정 픽업과 일반 모집이 따로 이어지고, 모집 마일리지 보상의 10회 모집 티켓은 먼저 쓴다고 봐요. <b>예상</b> 일정은 날짜가 바뀔 수
-          있어요.
+          스택은 한정 픽업과 일반 모집이 따로 이어지고, 모집 마일리지 보상의 10회 모집 티켓은 먼저 쓴다고 봐요. 목표 앞의 모집에는 목표를 지키면서
+          뽑을 수 있는 횟수를 알려 줘요: 그 모집 하나만 더 뽑을 때의 횟수라서, 여러 모집에 나눠 뽑으려면 하나를 <b>뽑을게요</b>로 정한 뒤 다시 보세요.
+          같은 스택(한정끼리, 일반끼리)의 모집에서 뽑다가 픽업이 나오면 스택이 0으로 돌아가서 목표까지 더 들어요. 그 경우까지 쳐서 계산해요.{' '}
+          <b>예상</b> 일정은 날짜가 바뀔 수 있어요.
         </p>
         <p className="hint">
-          청휘석은 그 모집이 끝나는 날까지 모이는 양이에요. 일일 임무와 전술 대회는 날수만큼, 주간 임무는 꽉 찬 주만큼 더해요. 총력전·대결전은 미래시
-          일정에서 끝난 다음 날에, 이벤트는 시작하는 날에 더해요. 이미 시작한 이벤트와, 지금 진행 중인 총력전·대결전의 누적 점수 보상은 받은 것으로
-          보고 더하지 않아요. 대결전의 10회 모집 티켓은 받은 뒤 50일 안에 있는 모집에만 써요.
+          청휘석은 그 모집이 끝나는 날까지 모이는 양이에요. 일일 임무·출석·전술 대회는 날수만큼, 주간 임무는 꽉 찬 주만큼 더해요. 총력전·대결전은
+          미래시 일정에서 끝난 다음 날에, 이벤트와 점검 보상은 이벤트가 시작하는 날에, 참가 임무는 총력전·종합전술시험이 열린 날마다 더해요. 이미
+          시작한 이벤트와, 지금 진행 중인 총력전·대결전의 누적 점수 보상은 받은 것으로 보고 더하지 않아요. 대결전의 10회 모집 티켓은 받은 뒤 50일
+          안에 있는 모집에만 써요.
         </p>
       </section>
     </>
   )
 }
 
+/** 패키지 묶음을 부르는 이름: "월간 청휘석 패키지를", "월간과 하프 월간 패키지를 둘 다" */
+const packNames = (kinds: PackKind[]) => (kinds.length > 1 ? '월간과 하프 월간 패키지를 둘 다' : `${PACKS[kinds[0]].label}를`)
+
+/** 목표 한 줄: 갈 수 있는지, 모자라면 어떻게 채울 수 있는지 */
+function GoalItem({ row, advice }: { row: PlanRow; advice: GoalAdvice | null }) {
+  const { target } = row
+  const ways: string[] = []
+  if (advice) {
+    ways.push(advice.perDay === null ? '모집이 끝나기까지 더 모을 날이 없어요' : `하루 ${count(advice.perDay)}개씩 더 모으면 돼요`)
+    if (advice.packs) {
+      // 30일이 넘게 남았으면 그동안 다시 사는 것까지 친 것이다
+      const buy = row.days > 30 ? '30일마다 계속 사면' : '지금 사면'
+      ways.push(
+        advice.packs.short === 0
+          ? `${packNames(advice.packs.kinds)} ${buy} 갈 수 있어요`
+          : `${advice.packs.kinds.length > 1 ? '패키지를 다' : packNames(advice.packs.kinds)} 사도 ${count(advice.packs.short)}개 모자라요`,
+      )
+    }
+  }
+  return (
+    <li className={row.short === 0 ? 'pyro-goal enough' : 'pyro-goal short'}>
+      <span className="pyro-goal-name">
+        {target.student}
+        <span className="sub"> {dayLabel(target.since)}{target.until ? ` ~ ${dayLabel(target.until)}` : ' ~'}</span>
+      </span>
+      <span className="pyro-goal-verdict">
+        <span aria-hidden="true">{row.short === 0 ? '✓' : '△'}</span>{' '}
+        {row.short === 0
+          ? `천장까지 갈 수 있어요 · ${count(row.after)}개 남아요`
+          : `천장까지 ${count(row.short)}개(모집 ${Math.ceil(row.short / PYROXENE_PER_PULL)}회) 모자라요`}
+      </span>
+      {ways.length > 0 && <span className="pyro-goal-ways">{ways.join(' · ')}</span>}
+    </li>
+  )
+}
+
 function TargetRow({ row, icon, onToggle }: { row: PlanRow; icon: string | null; onToggle: () => void }) {
   const { target } = row
-  const enough = row.short === 0
-  const share = row.cost > 0 ? Math.min(1, row.available / row.cost) : 1
   const free = row.mileagePulls + row.ticketPulls
   /** 모이는 청휘석에 들어간 일정 수: "총력전 1번 · 이벤트 2개" */
   const seasons = [
@@ -427,6 +490,21 @@ function TargetRow({ row, icon, onToggle }: { row: PlanRow; icon: string | null;
     row.counted.elims > 0 && `대결전 ${row.counted.elims}번`,
     row.counted.events > 0 && `이벤트 ${row.counted.events}개`,
   ].filter((part): part is string => Boolean(part))
+  // 뒤에 목표가 없으면 가진 것을 다 쓸 수 있다. 있으면 그 목표를 지키면서 뽑을 수 있는 횟수(spare)를 천장까지의 횟수와 견준다
+  const enough = row.spare === null ? row.short === 0 : row.spare >= row.pulls
+  const share = row.spare === null ? (row.cost > 0 ? Math.min(1, row.available / row.cost) : 1) : Math.min(1, row.spare / row.pulls)
+  const verdict =
+    row.spare === null
+      ? enough
+        ? `천장까지 갈 수 있어요 · ${count(row.after)}개 남아요`
+        : `천장까지 ${count(row.short)}개(모집 ${Math.ceil(row.short / PYROXENE_PER_PULL)}회) 모자라요`
+      : enough
+        ? `목표(${row.guard})를 지키면서 천장까지 갈 수 있어요`
+        : row.spare > 0
+          ? `목표(${row.guard})를 지키려면 여기서는 ${count(row.spare)}회까지 뽑을 수 있어요`
+          : row.guardShort
+            ? `목표(${row.guard})가 이미 모자라요. 여기서 뽑으면 더 모자라요`
+            : `여기서 뽑으면 목표(${row.guard})가 모자라요`
   return (
     <li className={row.chosen ? 'pyro-row chosen' : 'pyro-row'}>
       <div className="pyro-student">
@@ -441,10 +519,7 @@ function TargetRow({ row, icon, onToggle }: { row: PlanRow; icon: string | null;
           <div className="meter-fill" style={{ width: `${share * 100}%` }} />
         </div>
         <p className="pyro-verdict">
-          <span aria-hidden="true">{enough ? '✓' : '△'}</span>{' '}
-          {enough
-            ? `천장까지 갈 수 있어요 · ${count(row.after)}개 남아요`
-            : `천장까지 ${count(row.short)}개(모집 ${Math.ceil(row.short / PYROXENE_PER_PULL)}회) 모자라요`}
+          <span aria-hidden="true">{enough ? '✓' : '△'}</span> {verdict}
         </p>
         <p className="pyro-numbers">
           모이는 청휘석 {count(row.available)}개 / 천장까지 {count(row.cost)}개
@@ -455,6 +530,9 @@ function TargetRow({ row, icon, onToggle }: { row: PlanRow; icon: string | null;
           </span>
         </p>
         {seasons.length > 0 && <p className="pyro-counted">그때까지 {seasons.join(' · ')}</p>}
+        {row.spare !== null && !row.guardShort && !enough && row.guardSameStack && (
+          <p className="pyro-counted">목표와 같은 스택이라, 여기서 픽업이 나와 스택이 0으로 돌아가는 경우까지 쳤어요.</p>
+        )}
       </div>
       <button type="button" className="chip pyro-choose" aria-pressed={row.chosen} onClick={onToggle}>
         {row.chosen ? '뽑기로 했어요' : '뽑을게요'}
