@@ -567,7 +567,7 @@ class BroadcastServiceTest {
         assertThat(wuwa.stale()).isFalse();
         assertThat(wuwa.broadcasts()).extracting(Broadcast::id).containsExactly("wuwa-3.8", "wuwa-3.7");
         // 처음 받을 때 지난 방송을 채우려고 한 번(아는 방송이 셋보다 적다), RSS가 안 된 뒤로 한 번
-        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(2);
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR")).isEqualTo(2);
     }
 
     /** 방송 영상이 하나도 없는 채널 목록 (하루에 여러 편을 올려 방송 영상이 RSS에서 밀려난 때) */
@@ -586,7 +586,7 @@ class BroadcastServiceTest {
         watchPages.put("Ic8dDOPKdlE", Fixtures.text("youtube-watch-Ic8dDOPKdlE.html"));
         watchPages.put("nMa_e5ChL6w", ENDED);
         watchPages.put("URrFKyAoPw4", live("2026-08-08T11:00:00+00:00"));
-        responder = key -> key.equals("youtube.test/channel/" + WUWA_CHANNEL + "/streams") ? Fixtures.text("youtube-streams-wuwa.html")
+        responder = key -> key.equals("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR") ? Fixtures.text("youtube-streams-wuwa.html")
                 : key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
         BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
         service.tick();
@@ -596,18 +596,50 @@ class BroadcastServiceTest {
                 tuple("wuwa-3.7", Instant.parse("2026-09-19T11:00:12Z"), "https://www.youtube.com/watch?v=nMa_e5ChL6w"),
                 tuple("wuwa-3.6", Instant.parse("2026-08-08T11:00:00Z"), "https://www.youtube.com/watch?v=URrFKyAoPw4"));
         assertThat(watchRequests("ZrlP-SqEKbE")).isZero();
-        // 채운 방송은 기억해 두니 라이브 탭을 다시 열지 않는다
+        // 채운 방송은 기억해 두고, RSS에 방송이 없는 동안 라이브 탭은 하루에 한 번만 다시 본다
         for (int i = 1; i <= 4; i++) {
             now = NOW.plus(Duration.ofMinutes(31L * i));
             service.tick();
         }
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR")).isEqualTo(1);
         now = NOW.plus(Duration.ofDays(2));
         service.tick();
-        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(1);
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR")).isEqualTo(2);
         assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::id).containsExactly("wuwa-3.8", "wuwa-3.7", "wuwa-3.6");
         // 끝난 방송의 영상 페이지는 한 번만 연다
         assertThat(watchRequests("nMa_e5ChL6w")).isEqualTo(1);
         assertThat(watchRequests("URrFKyAoPw4")).isEqualTo(1);
+    }
+
+    @Test
+    void wuwaShowsNewestBroadcastsEvenWhenOldOnesAreRemembered() {
+        // 2026-11-28: 예전에 고른 옛 방송(2.6·2.7·3.1·3.2)만 기억해 두고 "셋 넘게 안다"며 라이브 탭을 다시 열지 않아서
+        // 최근 방송(3.3~3.8)이 빠지고 옛 방송이 보였다
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(List.of(
+                yt("oldvideo026", "『명조:워더링 웨이브』 2.6 버전 프리뷰 특별 방송", "2025-08-14T02:00:00Z"),
+                yt("oldvideo027", "『명조:워더링 웨이브』 2.7 버전 프리뷰 특별 방송", "2025-09-24T02:00:00Z"),
+                yt("oldvideo031", "『명조:워더링 웨이브』 3.1 버전 프리뷰 특별 방송", "2026-01-21T02:00:00Z"),
+                yt("oldvideo032", "『명조:워더링 웨이브』 3.2 버전 프리뷰 특별 방송", "2026-03-11T02:00:00Z"))));
+        for (String id : List.of("oldvideo026", "oldvideo027", "oldvideo031", "oldvideo032")) {
+            watchPages.put(id, ENDED);
+        }
+        watchPages.put("Ic8dDOPKdlE", Fixtures.text("youtube-watch-Ic8dDOPKdlE.html"));
+        watchPages.put("nMa_e5ChL6w", ENDED);
+        watchPages.put("URrFKyAoPw4", live("2026-08-08T11:00:00+00:00"));
+        responder = key -> key.equals("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR") ? Fixtures.text("youtube-streams-wuwa.html")
+                : key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+        service.tick();
+        // 옛 방송은 기억만 하고 RSS에서는 빠진다 (방송 영상이 하나도 없는 날)
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(otherVideos()));
+        now = NOW.plus(BroadcastService.PAST_EVERY).plus(Duration.ofMinutes(31));
+        for (int i = 0; i < 4; i++) {
+            now = now.plus(Duration.ofMinutes(31));
+            service.tick();
+        }
+
+        // 라이브 탭에서 찾은 최근 방송이 기억해 둔 옛 방송보다 앞에 온다
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::id).startsWith("wuwa-3.8", "wuwa-3.7", "wuwa-3.6");
     }
 
     @Test
@@ -621,10 +653,10 @@ class BroadcastServiceTest {
         }
         assertThat(service.list("wuwa").broadcasts()).isEmpty();
         assertThat(service.list("wuwa").stale()).isFalse();
-        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(1);
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR")).isEqualTo(1);
         now = NOW.plus(BroadcastService.PAST_EVERY).plus(Duration.ofMinutes(31));
         service.tick();
-        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(2);
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR")).isEqualTo(2);
     }
 
     private static BroadcastVideos videoStore() throws IOException {
@@ -725,7 +757,7 @@ class BroadcastServiceTest {
         watchPages.put("Ic8dDOPKdlE", Fixtures.text("youtube-watch-Ic8dDOPKdlE.html"));
         watchPages.put("nMa_e5ChL6w", ENDED);
         watchPages.put("URrFKyAoPw4", live("2026-08-08T11:00:00+00:00"));
-        responder = key -> key.equals("youtube.test/channel/" + WUWA_CHANNEL + "/streams") ? Fixtures.text("youtube-streams-wuwa.html")
+        responder = key -> key.equals("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR") ? Fixtures.text("youtube-streams-wuwa.html")
                 : key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
         BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
         service.tick();
@@ -742,10 +774,10 @@ class BroadcastServiceTest {
         // 라이브 탭은 한 시간에 한 번만 (그 사이에는 받아 둔 목록)
         now = NOW.plus(Duration.ofMinutes(31));
         service.tick();
-        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(1);
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR")).isEqualTo(1);
         now = NOW.plus(Duration.ofMinutes(61));
         service.tick();
-        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams")).isEqualTo(2);
+        assertThat(count("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR")).isEqualTo(2);
     }
 
     // ---- 다른 게임: 공식 유튜브 예약 라이브로 공지를 채운다

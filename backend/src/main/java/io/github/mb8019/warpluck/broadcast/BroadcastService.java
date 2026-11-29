@@ -481,7 +481,12 @@ public class BroadcastService implements SchedulingConfigurer {
         String newestNotice = notices.stream().map(b -> b.id().substring(b.id().lastIndexOf('-') + 1)).filter(v -> v.matches("\\d{1,2}\\.\\d{1,2}"))
                 .max(BroadcastService::compareVersions).orElse(null);
         // 보여 주는 만큼만 (오래된 방송 영상은 열지 않는다)
-        for (YoutubeBroadcasts.Candidate candidate : YoutubeBroadcasts.candidates(source, videos).stream().limit(HoyolabNews.KEEP).toList()) {
+        List<YoutubeBroadcasts.Candidate> picked = YoutubeBroadcasts.candidates(source, videos);
+        if (YoutubeBroadcasts.versioned(source)) {
+            // 새 버전부터 (기억해 둔 옛 방송이 새 방송보다 먼저 자리를 차지하지 않게)
+            picked = picked.stream().sorted((a, b) -> compareVersions(b.version(), a.version())).toList();
+        }
+        for (YoutubeBroadcasts.Candidate candidate : picked.stream().limit(HoyolabNews.KEEP).toList()) {
             if (YoutubeBroadcasts.versioned(source)) {
                 String id = game + "-" + candidate.version();
                 int index = indexOf(merged, b -> b.id().equals(id));
@@ -528,20 +533,18 @@ public class BroadcastService implements SchedulingConfigurer {
         if (!WUWA.equals(source)) {
             return fresh;
         }
-        List<YoutubeFeed.Video> known = new ArrayList<>(fresh);
         Set<String> ids = new HashSet<>();
         fresh.forEach(video -> ids.add(video.id()));
-        broadcastVideos.getOrDefault(source, Map.of()).values().stream()
-                .filter(seen -> !seen.at().isBefore(now.minus(BROADCAST_MEMORY)) && ids.add(seen.video().id()))
-                .forEach(seen -> known.add(seen.video()));
+        // RSS에 있는 방송만 센다. 기억해 둔 방송은 세지 않는다: 2026-11-28에 예전에 잘못 고른 옛 방송(2.6~3.2)을 기억해 두고는
+        // "셋 넘게 안다"며 라이브 탭을 다시 열지 않아서 최근 방송(3.3~3.8)이 빠져 있었다. 그래서 RSS에 방송이 모자라면 하루에 한 번은 연다
         Set<String> versions = new HashSet<>();
-        YoutubeBroadcasts.candidates(source, known).forEach(candidate -> versions.add(candidate.version()));
+        YoutubeBroadcasts.candidates(source, fresh).forEach(candidate -> versions.add(candidate.version()));
         Instant last = pastAt.get(source);
         if (versions.size() >= PAST_WANTED || last != null && now.isBefore(last.plus(PAST_EVERY)) || youtubePaused(now)) {
             return fresh;
         }
         pastAt.put(source, now);
-        URI uri = URI.create(base(properties.youtubeUrl()) + "/channel/" + channel + "/streams");
+        URI uri = streamsUri(source, channel);
         List<YoutubeFeed.Video> streams = YoutubeBroadcasts.streamsPage(page(uri, YoutubeBroadcasts.LANGUAGES.get(source), now), now);
         Map<String, YoutubeFeed.Video> byId = new HashMap<>();
         streams.forEach(video -> byId.putIfAbsent(video.id(), video));
@@ -730,6 +733,18 @@ public class BroadcastService implements SchedulingConfigurer {
     }
 
     /**
+     * 채널 "라이브" 탭 주소. 화면 언어(hl)와 지역(gl)을 정해 둔다: 정하지 않으면 유튜브가 제목을 자동 번역해서 주는데
+     * ("『Myeongjo: Wuthering Wave』 Version 3.8 Preview Special Broadcast", 버전 번호가 틀린 것도 있다) 그러면 방송을 알아보지 못한다
+     */
+    private URI streamsUri(String source, String channel) {
+        String language = YoutubeBroadcasts.LANGUAGES.getOrDefault(source, "ko-KR,ko;q=0.9");
+        String tag = language.split(",")[0].strip();
+        String hl = tag.split("-")[0];
+        String gl = tag.contains("-") ? tag.substring(tag.indexOf('-') + 1) : "KR";
+        return URI.create(base(properties.youtubeUrl()) + "/channel/" + channel + "/streams?hl=" + hl + "&gl=" + gl);
+    }
+
+    /**
      * RSS를 받지 못했을 때 채널 "라이브" 탭 페이지의 라이브. 채널마다 한 시간에 한 번만 연다 (그 사이에는 마지막으로 받은 목록을 쓴다)
      */
     private Optional<List<YoutubeFeed.Video>> streamsPage(String source, String channel, Instant now) {
@@ -738,7 +753,7 @@ public class BroadcastService implements SchedulingConfigurer {
             return Optional.empty();
         }
         streamsAt.put(source, now);
-        URI uri = URI.create(base(properties.youtubeUrl()) + "/channel/" + channel + "/streams");
+        URI uri = streamsUri(source, channel);
         List<YoutubeFeed.Video> videos = YoutubeBroadcasts.streamsPage(page(uri, YoutubeBroadcasts.LANGUAGES.get(source), now), now);
         if (videos.isEmpty()) {
             return Optional.empty();
