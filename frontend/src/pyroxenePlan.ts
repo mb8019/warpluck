@@ -1,4 +1,4 @@
-import { HARD_PITY, PYROXENE_PER_PULL, STACK_TYPES, TICKET_MILEAGE, type RecruitmentRecord } from './bluearchive'
+import { HALF_PITY, HALF_PITY_RATE, HARD_PITY, PICKUP_RATE, PYROXENE_PER_PULL, STACK_TYPES, TICKET_MILEAGE, type RecruitmentRecord } from './bluearchive'
 import type { FutureSchedule, StackKind } from './types'
 
 /**
@@ -124,7 +124,12 @@ export interface PlanSettings {
   packs: Record<PackKind, boolean>
   /** 뽑기로 고른 모집 (PlanTarget.key) */
   chosen: string[]
+  /** 목표마다 뽑을 횟수 (PlanTarget.key → 평균만큼 또는 정한 횟수). 없으면 천장까지 */
+  plans: Record<string, GoalPlan>
 }
+
+/** 목표에서 뽑을 횟수: 평균만큼(픽업이 나올 때까지 평균 횟수) 또는 직접 정한 횟수. 천장까지는 적지 않는다 */
+export type GoalPlan = 'average' | number
 
 const STORAGE_KEY = 'warpluck.bluearchive.plan.v1'
 /** 저장값의 판. 2: 출석·참가 임무·점검 보상 칸이 생기고 이벤트 기본값이 900이 된 뒤 */
@@ -138,10 +143,23 @@ export const defaultSettings = (): PlanSettings => ({
   income: { ...DEFAULT_INCOME },
   packs: { monthly: false, half: false },
   chosen: [],
+  plans: {},
 })
 
 const clampInt = (value: unknown, max: number, fallback: number) =>
   typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(0, Math.round(value))) : fallback
+
+/** 저장해 둔 "목표마다 뽑을 횟수": 모양이 맞는 것만 남긴다 */
+function readPlans(value: unknown): Record<string, GoalPlan> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const plans: Record<string, GoalPlan> = {}
+  for (const [key, plan] of Object.entries(value as Record<string, unknown>).slice(-MAX_CHOSEN)) {
+    if (key.length > 80) continue
+    if (plan === 'average') plans[key] = plan
+    else if (typeof plan === 'number' && Number.isFinite(plan)) plans[key] = Math.min(HARD_PITY, Math.max(1, Math.round(plan)))
+  }
+  return plans
+}
 
 /** 이 브라우저에 저장해 둔 계획. 없거나 망가졌으면 기본값 */
 export function loadSettings(): PlanSettings {
@@ -180,6 +198,7 @@ export function loadSettings(): PlanSettings {
       chosen: Array.isArray(parsed.chosen)
         ? parsed.chosen.filter((key): key is string => typeof key === 'string' && key.length <= 80).slice(-MAX_CHOSEN)
         : [],
+      plans: readPlans(parsed.plans),
     }
   } catch {
     return base
@@ -403,6 +422,36 @@ export function chosenTargets(targets: PlanTarget[], chosen: string[]): Set<stri
   return found
 }
 
+/**
+ * 모집마다 정해 둔 뽑을 횟수 (PlanTarget.key → 횟수). 기억은 "학생@시작하는 때"다.
+ * 지금 일정에 그대로 있는 것은 그 모집 것이고, 예상 일정이 며칠 바뀌어 이름이 안 맞는 것은 같은 학생의 가장 가까운 모집
+ * (아직 정해 둔 것이 없는 모집)으로 본다. 고른 모집을 찾는 방식과 같다
+ */
+export function plansByTarget(targets: PlanTarget[], plans: Record<string, GoalPlan>): Map<string, GoalPlan> {
+  const found = new Map<string, GoalPlan>()
+  const keys = new Set(targets.map((target) => target.key))
+  for (const [entry, plan] of Object.entries(plans)) if (keys.has(entry)) found.set(entry, plan)
+  for (const [entry, plan] of Object.entries(plans)) {
+    if (keys.has(entry)) continue
+    const at = entry.lastIndexOf('@')
+    if (at < 1) continue
+    const who = entry.slice(0, at)
+    const when = Date.parse(entry.slice(at + 1))
+    let best: PlanTarget | null = null
+    let bestGap = Number.POSITIVE_INFINITY
+    for (const target of targets) {
+      if (target.student !== who || found.has(target.key)) continue
+      const gap = Math.abs(Date.parse(target.since) - when)
+      if (gap <= SHIFT_MS && gap < bestGap) {
+        best = target
+        bestGap = gap
+      }
+    }
+    if (best) found.set(best.key, plan)
+  }
+  return found
+}
+
 export interface PlanRow {
   target: PlanTarget
   chosen: boolean
@@ -425,6 +474,12 @@ export interface PlanRow {
   guardSameStack: boolean
   /** 천장(200스택)까지 남은 모집 횟수 */
   pulls: number
+  /** 여기서 뽑으려는 횟수: 목표는 정해 둔 횟수(천장·평균·직접), 다른 모집은 천장까지. cost·short·after는 이 횟수 기준이다 */
+  want: number
+  /** 그날까지 모이는 것으로 뽑을 수 있는 횟수 (want를 넘지 않는다) */
+  can: number
+  /** 그만큼 뽑는 동안 픽업 학생이 나올 확률 (0~1). 목표 앞의 모집은 목표를 지키면서 뽑을 수 있는 횟수(spare) 기준 */
+  chance: number
   /** 그중 모집 마일리지 보상 티켓으로 하는 횟수 */
   mileagePulls: number
   /** 그중 모집 티켓으로 하는 횟수 (가지고 있던 것과 대결전에서 받는 것) */
@@ -459,15 +514,55 @@ function recruit(pulls: number, mileage: number, banked: number): { paid: number
   return { paid, free, left: tickets }
 }
 
-/** 청휘석 budget과 가진 티켓 owned로 할 수 있는 모집 횟수 (최대 limit) */
+/**
+ * 청휘석 budget과 가진 티켓 owned로 할 수 있는 모집 횟수 (최대 limit). 한 번씩 뽑아 본다:
+ * 마일리지 보상 티켓이 있으면 그것부터, 없으면 가진 티켓, 그것도 없으면 청휘석
+ */
 function reachable(limit: number, mileage: number, banked: number, owned: number, budget: number): number {
+  let tickets = banked
+  let held = owned
+  let pyroxene = budget
+  let current = mileage
   let pulls = 0
-  for (let next = 1; next <= limit; next++) {
-    const paid = Math.max(0, recruit(next, mileage, banked).paid - owned)
-    if (paid * PYROXENE_PER_PULL > budget) break
-    pulls = next
+  while (pulls < limit) {
+    if (tickets > 0) tickets--
+    else if (held > 0) held--
+    else if (pyroxene >= PYROXENE_PER_PULL) pyroxene -= PYROXENE_PER_PULL
+    else break
+    pulls++
+    current++
+    if (TICKET_MILEAGE.includes(current)) tickets += 10
   }
   return pulls
+}
+
+/** stack번째까지 쌓인 스택에서 다음 모집(position번째)에 픽업 학생이 나올 확률: 200번째는 확정, 100번째는 ★3 확정에 그 반 */
+const rateAt = (position: number) => (position >= HARD_PITY ? 1 : position === HALF_PITY ? HALF_PITY_RATE : PICKUP_RATE)
+
+/** 지금 스택 stack에서 pulls회를 뽑는 동안 픽업 학생이 나올 확률 (0~1) */
+export function pickupChance(stack: number, pulls: number): number {
+  let miss = 1
+  for (let position = stack + 1; position <= stack + pulls && miss > 0; position++) miss *= 1 - rateAt(position)
+  return 1 - miss
+}
+
+/** 지금 스택 stack에서 픽업 학생이 나올 때까지 뽑는 횟수의 평균 (올림) */
+export function averagePulls(stack: number): number {
+  // 평균 = k회까지 안 나왔을 확률을 k = 0부터 모두 더한 값
+  let miss = 1
+  let mean = 0
+  for (let position = stack + 1; position <= HARD_PITY && miss > 0; position++) {
+    mean += miss
+    miss *= 1 - rateAt(position)
+  }
+  return Math.max(1, Math.ceil(mean))
+}
+
+/** 목표에서 뽑을 횟수: 천장까지(기본), 평균만큼, 직접 정한 횟수. 천장까지 남은 횟수를 넘지 않는다 */
+export function plannedPulls(plan: GoalPlan | undefined, stack: number): number {
+  const toCeiling = HARD_PITY - stack
+  if (plan === undefined) return toCeiling
+  return Math.min(toCeiling, plan === 'average' ? averagePulls(stack) : Math.max(1, plan))
 }
 
 /** 모집 티켓 한 묶음: 쓸 수 있는 기간과 남은 횟수 */
@@ -481,6 +576,8 @@ interface TicketBatch {
 interface Slot {
   target: PlanTarget
   chosen: boolean
+  /** 목표에서 뽑기로 정해 둔 횟수 (없으면 천장까지) */
+  plan: GoalPlan | undefined
   start: number
   end: number
   days: number
@@ -567,6 +664,7 @@ function prepare(targets: PlanTarget[], settings: PlanSettings, now: number, tim
   const joinDays = (until: number) => joinable.filter((from) => from < until).length
 
   const picked = chosenTargets(targets, settings.chosen)
+  const planned = plansByTarget(targets, settings.plans)
   const slots = targets.map((target): Slot => {
     const end = Date.parse(target.until ?? target.since)
     const days = Math.max(0, Math.floor((end - now) / DAY_MS))
@@ -586,6 +684,7 @@ function prepare(targets: PlanTarget[], settings: PlanSettings, now: number, tim
     return {
       target,
       chosen: picked.has(target.key),
+      plan: planned.get(target.key),
       start: Math.max(now, Date.parse(target.since)),
       end,
       days,
@@ -638,12 +737,17 @@ function spend(
     // 이 모집 기간에 쓸 수 있는 티켓: 기한이 먼저 끝나는 것부터 쓴다
     const usable = batches.filter((batch) => batch.left > 0 && batch.from <= slot.end && batch.until >= slot.start).sort((a, b) => a.until - b.until)
     const owned = usable.reduce((sum, batch) => sum + batch.left, 0)
-    const pulls = HARD_PITY - stack[target.kind]
+    const before = stack[target.kind]
+    const pulls = HARD_PITY - before
+    // 목표는 정해 둔 횟수만큼(기본은 천장까지), 다른 모집은 천장까지 뽑는다고 보고 견준다
+    const want = chosen ? plannedPulls(slot.plan, before) : pulls
     const period = periods.get(target.since) ?? { mileage: target.started ? record.mileage : 0, banked: 0 }
-    const { paid, free } = recruit(pulls, period.mileage, period.banked)
+    const { paid, free } = recruit(want, period.mileage, period.banked)
     const ticketPulls = Math.min(owned, paid)
     const cost = (paid - ticketPulls) * PYROXENE_PER_PULL
     const short = Math.max(0, cost - available)
+    // 뽑아 보는 중에는 목표가 모자라는지만 보면 된다 (몇 번까지 되는지는 화면에 보여 줄 때만 센다)
+    const can = short === 0 ? want : probe && !chosen ? 0 : reachable(want, period.mileage, period.banked, owned, available)
     /** done회를 뽑는다: 티켓을 먼저 쓰고 나머지는 청휘석으로. 청휘석이 모자라면 false */
     const pull = (done: number): boolean => {
       const used = recruit(done, period.mileage, period.banked)
@@ -661,10 +765,10 @@ function spend(
     }
     if (chosen) {
       if (probe && index > probe.index && short > 0) return { rows, failed: target.student }
-      // 모자라면 가진 만큼만 뽑고 스택을 그만큼 올린다
-      const done = short > 0 ? reachable(pulls, period.mileage, period.banked, owned, available) : pulls
-      pull(done)
-      stack[target.kind] = short > 0 ? stack[target.kind] + done : 0
+      // 모자라면 가진 만큼만 뽑고 스택을 그만큼 올린다. 뽑으려던 만큼 다 뽑았으면 픽업이 나온 것으로 보고 스택을 0으로 돌린다:
+      // 천장까지 뽑았으면 확정이고, 그보다 적게 뽑기로 한 목표도 뒤의 모집에는 그쪽이 가장 나쁜 경우다 (안 나오면 스택이 이어져 덜 든다)
+      pull(can)
+      stack[target.kind] = short > 0 ? before + can : 0
     } else if (probe && index === probe.index && probe.pulls > 0) {
       if (!pull(probe.pulls)) return { rows, failed: 'self' }
       stack[target.kind] = 0
@@ -680,6 +784,9 @@ function spend(
       guardShort: false,
       guardSameStack: false,
       pulls,
+      want,
+      can,
+      chance: pickupChance(before, can),
       mileagePulls: free,
       ticketPulls,
       cost,
@@ -706,6 +813,7 @@ export function planRows(targets: PlanTarget[], settings: PlanSettings, record: 
     const already = probe(0)
     if (already !== null) {
       row.spare = 0
+      row.chance = 0
       row.guard = already
       row.guardShort = true
       continue
@@ -730,6 +838,7 @@ export function planRows(targets: PlanTarget[], settings: PlanSettings, record: 
     if (stopped === 'self') continue
     const goal = rows.find((other, at) => at > index && other.chosen && (stopped === null || other.target.student === stopped))
     row.spare = most
+    row.chance = pickupChance(HARD_PITY - row.pulls, most)
     row.guard = goal?.target.student ?? stopped
     row.guardSameStack = goal?.target.kind === row.target.kind
   }

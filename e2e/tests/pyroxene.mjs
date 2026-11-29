@@ -1,5 +1,6 @@
 // 블루 아카이브 청휘석 계획: 가진 청휘석과 항목별로 모으는 양(일일·주간 임무, 출석, 전술 대회, 총력전, 대결전, 참가 임무,
-// 이벤트, 점검 보상)으로 다가오는 픽업 모집마다 천장까지 갈 수 있는지, 목표를 정하면 그 전 모집에 얼마나 써도 되는지.
+// 이벤트, 점검 보상)으로 다가오는 픽업 모집마다 몇 번 뽑을 수 있고 픽업이 나올 확률이 얼마인지, 천장까지 갈 수 있는지,
+// 목표를 정하면 그 전 모집에 얼마나 써도 되는지. 모으는 양은 접혀 있고 결과(모집 목록)가 먼저 보인다.
 // 브라우저 시계를 고정하고 미래시 응답을 흉내 내서, 언제 돌려도 같은 숫자가 나온다.
 // 쓰는 법: node tests/pyroxene.mjs <base>
 import { createRequire } from 'node:module'
@@ -68,13 +69,13 @@ const FUTURES = {
 /** 운 분석에 적어 둔 스택: 한정 50, 일반 150, 이번 기간 마일리지 10 */
 const RECORD = { SPECIAL: { pickups: [], current: 50 }, NORMAL: { pickups: [], current: 150 }, mileage: 10 }
 
-async function run(name, fn, options = {}, futures = (route) => route.fulfill({ json: FUTURES })) {
+async function run(name, fn, options = {}, futures = (route) => route.fulfill({ json: FUTURES }), record = RECORD) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', ...options })
   await context.clock.install({ time: new Date(NOW) })
   await context.route('**/api/bluearchive/futures', futures)
   await context.addInitScript((record) => {
     if (!localStorage.getItem('warpluck.bluearchive.v1')) localStorage.setItem('warpluck.bluearchive.v1', JSON.stringify(record))
-  }, RECORD)
+  }, record)
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(`pageerror ${e}`))
@@ -94,29 +95,60 @@ async function run(name, fn, options = {}, futures = (route) => route.fulfill({ 
   await context.close()
 }
 
-const open = async (page) => {
+/** 모으는 양(접혀 있다)을 펼친다 */
+const unfold = async (page) => {
+  if ((await page.locator('.pyro-earn').getAttribute('open')) === null) await page.locator('.pyro-earn > summary').click()
+}
+/** 화면을 연다. 모으는 양의 칸과 요약을 읽고 고칠 수 있게 펼쳐 둔다 (earn: false면 처음 모습 그대로) */
+const open = async (page, { earn = true } = {}) => {
   await page.goto(`${BASE}/#bluearchive/plan`, { waitUntil: 'networkidle' })
   await page.locator('.pyro').waitFor()
+  if (earn) await unfold(page)
 }
-/** 모집 줄을 학생 이름으로 읽는다 */
+/** 새로 고친다 (모으는 양은 다시 접히므로 펼친다) */
+const reopen = async (page) => {
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('.pyro-row').first().waitFor()
+  await unfold(page)
+}
+/** 모집 줄을 학생 이름으로 읽는다. 숫자가 같은 학생은 한 줄에 묶여 있어서, 같은 줄의 학생은 글이 같다 (row는 몇째 줄인지) */
 const rows = (page) =>
   page.evaluate(() =>
     Object.fromEntries(
-      [...document.querySelectorAll('.pyro-row')].map((row) => [
-        row.querySelector('.student-name').textContent,
-        {
-          text: row.querySelector('.pyro-meter').innerText.replace(/\s+/g, ' '),
-          enough: row.querySelector('.pyro-meter').classList.contains('enough'),
-          chosen: row.querySelector('.pyro-choose').getAttribute('aria-pressed') === 'true',
-          type: row.querySelector('.recruit-type').textContent,
-          fill: Math.round(parseFloat(row.querySelector('.meter-fill').style.width)),
-        },
-      ]),
+      [...document.querySelectorAll('.pyro-row')].flatMap((row, index) =>
+        [...row.querySelectorAll('.pyro-student')].map((student) => [
+          student.querySelector('.student-name').textContent,
+          {
+            row: index,
+            text: row.querySelector('.pyro-meter').innerText.replace(/\s+/g, ' '),
+            enough: row.querySelector('.pyro-meter').classList.contains('enough'),
+            chosen: student.querySelector('.pyro-choose').getAttribute('aria-pressed') === 'true',
+            type: student.querySelector('.recruit-type').textContent,
+            fill: Math.round(parseFloat(row.querySelector('.meter-fill').style.width)),
+          },
+        ]),
+      ),
     ),
   )
+/** 펼친 "모으는 양"의 요약 칸 */
 const summary = (page) =>
   page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.pyro-summary > div')].map((tile) => [tile.querySelector('dt').textContent.trim(), tile.querySelector('dd').innerText.replace(/\s+/g, ' ')])))
 const choose = (page, student) => page.getByRole('button', { name: new RegExp(`\\(${student.replace(/[()]/g, '\\$&')}\\)`) }).click()
+/** "내 목표"에 적힌 글: 학생 이름 → 판정과 채우는 방법 (얼마나 뽑을지 고르는 칸의 글은 빼고) */
+const goals = (page) =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll('.pyro-goal')].map((item) => [
+        item.querySelector('.pyro-goal-name').firstChild.textContent,
+        [item.querySelector('.pyro-goal-name'), item.querySelector('.pyro-goal-verdict'), item.querySelector('.pyro-goal-ways')]
+          .map((part) => (part ? part.innerText.replace(/\s+/g, ' ') : ''))
+          .join(' ')
+          .trim(),
+      ]),
+    ),
+  )
+/** 목표에서 얼마나 뽑을지 고르는 칸 */
+const planOf = (page, student) => page.getByLabel(`${student}에서 뽑을 횟수`, { exact: true })
 
 await run('lists pickup recruitments by period, without given, recollect, non-pickup or ended ones', async (page) => {
   await open(page)
@@ -139,6 +171,39 @@ await run('lists pickup recruitments by period, without given, recollect, non-pi
   return names.join(', ')
 })
 
+await run('the results come first: what is earned is folded into one line, and equal recruitments share a row', async (page) => {
+  await open(page, { earn: false })
+  await page.locator('.pyro-row').first().waitFor()
+  // 모으는 양은 접혀 있고 한 줄에 한 달 어림이 보인다
+  expect((await page.locator('.pyro-earn').getAttribute('open')) === null, 'what is earned should start folded')
+  const line = (await page.locator('.pyro-earn > summary').innerText()).replace(/\s+/g, ' ')
+  expect(line.includes('모으는 양') && line.includes('한 달에 약 7,520개 + 티켓 10회') && line.includes('고치기'), `the folded line: ${line}`)
+  expect(!(await page.getByLabel('일일 임무', { exact: true }).isVisible()) && !(await page.getByRole('button', { name: /^월간 청휘석 패키지/ }).isVisible()), 'the income fields show while folded')
+  // 가진 것과 지금 스택은 늘 보인다
+  expect(await page.getByLabel('지금 가진 청휘석').isVisible(), 'the pyroxene field is hidden')
+  const stacks = (await page.locator('.pyro-stacks').innerText()).replace(/\s+/g, ' ')
+  expect(stacks.includes('한정 픽업 50') && stacks.includes('일반 150') && stacks.includes('운 분석에서 고치기'), `stacks: ${stacks}`)
+  // 첫 모집 줄이 첫 화면 안에 있다 (1280×900)
+  const top = await page.locator('.pyro-row').first().evaluate((row) => Math.round(row.getBoundingClientRect().top + window.scrollY))
+  expect(top < 800, `the first recruitment starts at ${top}px, below the first screen`)
+  // 숫자가 같은 학생은 한 줄에: 같은 기간의 한정 둘(세이아·하스미)은 한 줄, 일반(카스미)은 다른 줄
+  let seen = await rows(page)
+  expect(seen['세이아(수영복)'].row === seen['하스미(수영복)'].row && seen['세이아(수영복)'].row !== seen['카스미(수영복)'].row, JSON.stringify(Object.fromEntries(Object.entries(seen).map(([name, row]) => [name, row.row]))))
+  expect(seen['호시노(임전)'].row !== seen['안나'].row, 'a limited and a normal recruitment were merged')
+  expect((await page.locator('.pyro-row').count()) === 6 && (await page.locator('.pyro-student').count()) === 7, `rows ${await page.locator('.pyro-row').count()} students ${await page.locator('.pyro-student').count()}`)
+  // 한 줄에 묶여 있어도 학생마다 고를 수 있고, 고르면 그 학생만 따로 떨어진다
+  await page.getByLabel('지금 가진 청휘석').fill('14000')
+  await choose(page, '하스미(수영복)')
+  seen = await rows(page)
+  expect(seen['하스미(수영복)'].chosen && !seen['세이아(수영복)'].chosen && seen['하스미(수영복)'].row !== seen['세이아(수영복)'].row, 'choosing one student of a shared row')
+  // 펼치면 칸이 나오고 다시 접을 수 있다
+  await page.locator('.pyro-earn > summary').click()
+  expect(await page.getByLabel('일일 임무', { exact: true }).isVisible(), 'the income fields did not open')
+  await page.locator('.pyro-earn > summary').click()
+  expect(!(await page.getByLabel('일일 임무', { exact: true }).isVisible()), 'the income fields did not fold again')
+  return line
+})
+
 /** 기본값: 수입 칸에 처음 들어 있는 글 */
 const DEFAULTS = [['일일 임무', '20'], ['주간 임무', '120'], ['출석', '150'], ['전술 대회', '20'], ['총력전', '1650'], ['대결전', '650'], ['참가 임무', '10'], ['이벤트', '900'], ['점검 보상', '440'], ['그 밖에', '']]
 
@@ -159,7 +224,6 @@ await run('counts what gathers by the end of each recruitment, source by source,
   expect(top['하루에'] === '약 251개', `per day ${top['하루에']}`)
   // 하루에는 청휘석만, 천장까지의 날수는 티켓 10회(1,200개어치)까지 쳐서: 19,200 ÷ (8,720 ÷ 30)
   expect(top['천장 한 번 (200스택)'].startsWith('19,200개') && top['천장 한 번 (200스택)'].includes('약 67일 (티켓 포함)'), `ceiling ${top['천장 한 번 (200스택)']}`)
-  expect(top['지금 스택'].includes('한정 픽업 50') && top['지금 스택'].includes('일반 150'), `stacks ${top['지금 스택']}`)
   await page.getByLabel('지금 가진 청휘석').fill('14000')
   await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
   let seen = await rows(page)
@@ -194,9 +258,12 @@ await run('counts what gathers by the end of each recruitment, source by source,
   // 그 뒤 170·270·330에서 10장씩 (350은 마지막 모집에 받아서 못 쓴다) → 티켓 40회, 160회 × 120
   expect(seen['하스미(수영복)'].text.includes('모이는 청휘석 2,350개 / 천장까지 19,200개'), seen['하스미(수영복)'].text)
   expect(seen['하스미(수영복)'].text.includes('모집 200회, 그중 티켓 40회'), seen['하스미(수영복)'].text)
-  expect(seen['하스미(수영복)'].text.includes('천장까지 16,850개(모집 141회) 모자라요') && !seen['하스미(수영복)'].enough, seen['하스미(수영복)'].text)
+  // 모자라면 몇 번까지 뽑을 수 있고 그 안에 나올 확률이 얼마인지 말한다. 2,350개로: 넘겨받은 티켓 10회, 청휘석 10회(1,200개),
+  // 마일리지 170의 티켓 10회, 남은 1,150개로 9회 → 39회. 0스택에서 39회 안에 나올 확률 1 − 0.993^39 = 24%
+  expect(seen['하스미(수영복)'].text.includes('39회 뽑을 수 있어요 · 나올 확률 약 24% · 천장까지 161회 모자라요') && !seen['하스미(수영복)'].enough, seen['하스미(수영복)'].text)
   expect(seen['하스미(수영복)'].fill === 12, `meter ${seen['하스미(수영복)'].fill}%`)
-  expect(seen['카스미(수영복)'].text.includes('모이는 청휘석 2,350개 / 천장까지 3,600개') && seen['카스미(수영복)'].text.includes('1,250개(모집 11회) 모자라요'), seen['카스미(수영복)'].text)
+  // 카스미도 같은 39회 (일반 150스택이라 천장까지 50회 가운데)
+  expect(seen['카스미(수영복)'].text.includes('모이는 청휘석 2,350개 / 천장까지 3,600개') && seen['카스미(수영복)'].text.includes('39회 뽑을 수 있어요 · 나올 확률 약 24% · 천장까지 11회 모자라요'), seen['카스미(수영복)'].text)
   // 대결전 티켓은 세이아에 썼으니 페스에는 없다
   expect(seen['호시노(임전)'].text.includes('모이는 청휘석 6,420개 / 천장까지 19,200개') && seen['호시노(임전)'].text.includes('한정 픽업 0스택에서 모집 200회'), seen['호시노(임전)'].text)
   expect(seen['안나'].text.includes('모이는 청휘석 6,420개 / 천장까지 6,000개') && seen['안나'].text.includes('420개 남아요'), seen['안나'].text)
@@ -302,10 +369,6 @@ await run('monthly packages are off by default and add to what is earned when pr
   return top['한 달에 모으는 양']
 })
 
-/** "내 목표"에 적힌 글: 학생 이름 → 그 줄의 글 */
-const goals = (page) =>
-  page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.pyro-goal')].map((item) => [item.querySelector('.pyro-goal-name').firstChild.textContent, item.innerText.replace(/\s+/g, ' ')])))
-
 await run('a goal shows whether it can be reached and how many pulls the recruitments before it can take', async (page) => {
   await open(page)
   await page.getByLabel('지금 가진 청휘석').fill('14000')
@@ -325,7 +388,8 @@ await run('a goal shows whether it can be reached and how many pulls the recruit
   expect(seen['카스미(수영복)'].text.includes('목표(호시노(임전))를 지키면서 천장까지 갈 수 있어요'), seen['카스미(수영복)'].text)
   // 같은 한정 스택인 세이아: 뽑다가 픽업이 나오면 스택이 0으로 돌아가서 목표가 150회가 아니라 200회(19,200개)가 든다.
   // 세이아에서 대결전 티켓 10회를 먼저 쓰고 청휘석으로 13회까지: 20,820 − 13×120 = 19,260 ≥ 19,200 → 23회
-  expect(seen['세이아(수영복)'].text.includes('목표(호시노(임전))를 지키려면 여기서는 23회까지 뽑을 수 있어요') && !seen['세이아(수영복)'].enough, seen['세이아(수영복)'].text)
+  // 50스택에서 23회 안에 나올 확률: 1 − 0.993^23 = 15%
+  expect(seen['세이아(수영복)'].text.includes('목표(호시노(임전))를 지키려면 여기서는 23회까지 뽑을 수 있어요 · 나올 확률 약 15%') && !seen['세이아(수영복)'].enough, seen['세이아(수영복)'].text)
   expect(seen['세이아(수영복)'].fill === 15, `meter ${seen['세이아(수영복)'].fill}% (23 of 150)`)
   expect(seen['세이아(수영복)'].text.includes('목표와 같은 스택이라') && !seen['카스미(수영복)'].text.includes('같은 스택'), 'the same-stack note')
   expect(seen['세이아(수영복)'].text.includes('모이는 청휘석 16,750개 / 천장까지 14,400개'), 'the numbers under the verdict should stay')
@@ -336,17 +400,114 @@ await run('a goal shows whether it can be reached and how many pulls the recruit
   // 가진 티켓 30회를 더하면: 세이아에서 티켓 40회를 다 쓰고 청휘석으로 13회까지 → 53회
   await page.getByLabel('모집 티켓 (횟수)').fill('30')
   seen = await rows(page)
-  expect(seen['세이아(수영복)'].text.includes('여기서는 53회까지 뽑을 수 있어요'), seen['세이아(수영복)'].text)
+  // 53회면 100스택(50%)을 지난다: 1 − 0.993^52 × 0.5 = 65%
+  expect(seen['세이아(수영복)'].text.includes('여기서는 53회까지 뽑을 수 있어요 · 나올 확률 약 65%'), seen['세이아(수영복)'].text)
   await page.getByLabel('모집 티켓 (횟수)').fill('')
+
+  // 목표에서 얼마나 뽑을지 고른다: 기본은 천장까지(50스택이라 150회), 평균만큼(50스택에서 나올 때까지 평균 67.9 → 68회), 횟수 정하기.
+  // 평균만큼 뽑아도 꼭 나오는 것은 아니라서 그때의 확률도 적는다: 1 − 0.993^67 × 0.5 = 69%
+  const plan = planOf(page, '호시노(임전)')
+  expect((await plan.inputValue()) === 'ceiling', `the plan starts at ${await plan.inputValue()}`)
+  const choices = (await plan.locator('option').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()).join(' | ')
+  expect(choices === '천장까지 (150회 · 확정) | 평균만큼 (약 68회 · 확률 약 69%) | 횟수 정하기', `plan choices: ${choices}`)
+  await plan.selectOption('average')
+  mine = await goals(page)
+  // 68회: 대결전 티켓 10회를 빼고 58회 × 120 = 6,960개. 50스택에서 68회(100스택을 지난다): 1 − 0.993^67 × 0.5 = 69%
+  expect(mine['호시노(임전)'].includes('68회 뽑을 수 있어요 · 나올 확률 약 69% · 13,860개 남아요'), mine['호시노(임전)'])
+  seen = await rows(page)
+  expect(seen['호시노(임전)'].text.includes('모이는 청휘석 20,820개 / 68회에 6,960개') && seen['호시노(임전)'].text.includes('한정 픽업 50스택에서 모집 68회, 그중 티켓 10회'), seen['호시노(임전)'].text)
+  // 목표가 덜 쓰니 앞 모집의 여유가 늘어난다. 세이아에서 픽업이 나와 스택이 0이 되면 호시노의 평균은 91회(청휘석 81회)로 바뀐다:
+  // 세이아에서 112회(티켓 10회 + 마일리지 티켓 10회 + 청휘석 92회 = 11,040개)까지 → 20,820 − 11,040 = 9,780 ≥ 81 × 120
+  expect(seen['세이아(수영복)'].text.includes('여기서는 112회까지 뽑을 수 있어요 · 나올 확률 약 77%'), seen['세이아(수영복)'].text)
+  // 뒤의 모집은 목표가 다 뽑은 것(픽업이 나온 것)으로 보고 남은 것으로 센다: 13,860개. 같은 기간이라 마일리지는 68에서 이어진다
+  expect(seen['안나'].text.includes('모이는 청휘석 13,860개'), seen['안나'].text)
+  // 횟수를 직접 정한다: 처음에는 100회가 들어 있고, 30회로 고치면 티켓 10회를 빼고 20회 × 120 = 2,400개. 1 − 0.993^30 = 19%
+  await plan.selectOption('custom')
+  const amount = page.getByLabel('호시노(임전)에서 뽑을 횟수 (회)', { exact: true })
+  expect((await amount.inputValue()) === '100', `the count starts at ${await amount.inputValue()}`)
+  await amount.fill('30')
+  mine = await goals(page)
+  expect(mine['호시노(임전)'].includes('30회 뽑을 수 있어요 · 나올 확률 약 19% · 18,420개 남아요'), mine['호시노(임전)'])
+  // 천장보다 많이 적으면 천장까지로 본다 (50스택이라 150회). 적힌 수도 바로 그 횟수로 바뀐다 (적힌 수와 계산이 따로 놀지 않게)
+  await amount.fill('999')
+  mine = await goals(page)
+  expect(mine['호시노(임전)'].includes('천장까지 갈 수 있어요 · 6,420개 남아요'), `over the ceiling: ${mine['호시노(임전)']}`)
+  expect((await amount.inputValue()) === '150', `the count after typing over the ceiling: ${await amount.inputValue()}`)
+  // 이미 가장 큰 값일 때 숫자를 더 쳐도(150 → 1507) 적힌 수는 150 그대로다
+  await amount.focus()
+  await amount.press('End')
+  await page.keyboard.type('7')
+  expect((await amount.inputValue()) === '150', `typing past the ceiling: ${await amount.inputValue()}`)
+  // 한 글자씩 지워서 다시 적을 수 있다: 150 → 15 → 1 → 빈칸. 비어 있는 동안 칸이 멋대로 채워지지 않고(0회 목표는 없으니) 계산은 마지막 횟수 그대로다
+  await amount.focus()
+  await amount.press('End')
+  await amount.press('Backspace')
+  expect((await amount.inputValue()) === '15', `after one backspace: ${await amount.inputValue()}`)
+  await amount.press('Backspace')
+  await amount.press('Backspace')
+  expect((await amount.inputValue()) === '', `the count could not be emptied: ${await amount.inputValue()}`)
+  mine = await goals(page)
+  expect(mine['호시노(임전)'].includes('1회 뽑을 수 있어요 · 나올 확률 약 1%'), `while the count is empty: ${mine['호시노(임전)']}`)
+  // 빈칸에는 지금 계산에 쓰는 횟수가 흐리게 보인다 (0이 아니다)
+  expect((await amount.getAttribute('placeholder')) === '1', `placeholder while empty: ${await amount.getAttribute('placeholder')}`)
+  // 이어서 45를 친다: 티켓 10회를 빼고 35회 × 120 = 4,200개. 1 − 0.993^45 = 27%
+  await page.keyboard.type('45')
+  mine = await goals(page)
+  expect((await amount.inputValue()) === '45' && mine['호시노(임전)'].includes('45회 뽑을 수 있어요 · 나올 확률 약 27% · 16,620개 남아요'), `after typing 45: ${await amount.inputValue()} ${mine['호시노(임전)']}`)
+  // 0을 적어도 마찬가지로 전의 횟수 그대로고, 비워 둔 채 칸을 떠나면 그 횟수가 다시 적힌다
+  await amount.fill('0')
+  expect((await goals(page))['호시노(임전)'].includes('45회 뽑을 수 있어요'), 'a count of 0 should not be taken')
+  await amount.fill('')
+  await amount.blur()
+  expect((await amount.inputValue()) === '45', `the count after leaving it empty: ${await amount.inputValue()}`)
+  expect((await goals(page))['호시노(임전)'].includes('45회 뽑을 수 있어요 · 나올 확률 약 27% · 16,620개 남아요'), 'the plan changed by leaving the field empty')
+  // 한 글자씩 지워서 비운 채 떠나도 지우기 전의 횟수로 돌아간다: 지우는 동안 지나간 4회가 남지 않는다
+  await amount.focus()
+  await amount.press('End')
+  await amount.press('Backspace')
+  expect((await amount.inputValue()) === '4' && (await goals(page))['호시노(임전)'].includes('4회 뽑을 수 있어요'), `after erasing one digit: ${await amount.inputValue()}`)
+  await amount.press('Backspace')
+  expect((await amount.inputValue()) === '' && (await amount.getAttribute('placeholder')) === '4', `erased: "${await amount.inputValue()}" placeholder ${await amount.getAttribute('placeholder')}`)
+  await amount.blur()
+  expect((await amount.inputValue()) === '45', `the count after erasing and leaving: ${await amount.inputValue()}`)
+  expect((await goals(page))['호시노(임전)'].includes('45회 뽑을 수 있어요 · 나올 확률 약 27% · 16,620개 남아요'), `the plan after erasing and leaving: ${(await goals(page))['호시노(임전)']}`)
+  // 숫자가 아닌 글(-)만 남기고 떠나도 그 글이 남지 않고 횟수가 다시 적힌다
+  await amount.focus()
+  await amount.press('ControlOrMeta+a')
+  await page.keyboard.type('-')
+  await amount.blur()
+  const left = await amount.evaluate((input) => ({ value: input.value, bad: input.validity.badInput }))
+  expect(left.value === '45' && !left.bad, `after junk in the count: ${JSON.stringify(left)}`)
+  // 정한 횟수는 이 브라우저에 남고, 목표에서 빼면 같이 지워진다
+  await amount.fill('30')
+  let kept = await page.evaluate(() => JSON.parse(localStorage.getItem('warpluck.bluearchive.plan.v1')).plans)
+  expect(JSON.stringify(kept) === JSON.stringify({ '호시노(임전)@2026-12-22T02:00:00Z': 30 }), `stored plans ${JSON.stringify(kept)}`)
+  await reopen(page)
+  await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
+  expect((await planOf(page, '호시노(임전)').inputValue()) === 'custom' && (await page.getByLabel('호시노(임전)에서 뽑을 횟수 (회)', { exact: true }).inputValue()) === '30', 'the plan was not kept after a reload')
+  await choose(page, '호시노(임전)')
+  kept = await page.evaluate(() => JSON.parse(localStorage.getItem('warpluck.bluearchive.plan.v1')).plans)
+  expect(JSON.stringify(kept) === '{}', `plans after dropping the goal ${JSON.stringify(kept)}`)
+  await choose(page, '호시노(임전)')
+  expect((await planOf(page, '호시노(임전)').inputValue()) === 'ceiling', 'a goal chosen again should start at the ceiling')
+  // 평균만큼으로 정한 목표가 모자랄 때: 91회 가운데 몇 회까지 되는지 말한다
+  await page.getByLabel('지금 가진 청휘석').fill('')
+  await planOf(page, '호시노(임전)').selectOption('average')
+  mine = await goals(page)
+  // 6,820개로: 티켓 10회 + 청휘석 56회(6,720개) = 66회. 68회에는 티켓을 빼고 58회 × 120 = 6,960개가 든다 → 140개 모자람
+  expect(mine['호시노(임전)'].includes('68회에 140개 모자라요 · 68회 가운데 66회까지 뽑을 수 있어요 (나올 확률 약 68%)'), mine['호시노(임전)'])
+  await planOf(page, '호시노(임전)').selectOption('ceiling')
+  await page.getByLabel('지금 가진 청휘석').fill('14000')
   // 청휘석이 넉넉해 보여도 같은 스택이면 다 뽑을 수는 없다: 23,180개면 목표에 15,600개가 남지만,
   // 세이아를 천장까지(14,400개) 뽑으면 목표는 0스택에서 19,200개가 든다. 청휘석으로 90회 + 대결전 티켓 10회 + 마일리지 티켓 10회 = 110회까지
   await page.getByLabel('지금 가진 청휘석').fill('23180')
   seen = await rows(page)
-  expect(seen['세이아(수영복)'].text.includes('여기서는 110회까지 뽑을 수 있어요') && !seen['세이아(수영복)'].text.includes('천장까지 갈 수 있어요'), seen['세이아(수영복)'].text)
+  expect(seen['세이아(수영복)'].text.includes('여기서는 110회까지 뽑을 수 있어요 · 나올 확률 약 77%') && !seen['세이아(수영복)'].text.includes('천장까지 갈 수 있어요'), seen['세이아(수영복)'].text)
   // 그 말대로 세이아까지 목표로 정하면(천장까지 150회) 호시노가 모자란다고 나온다
   await choose(page, '세이아(수영복)')
   mine = await goals(page)
-  expect(mine['호시노(임전)'].includes('천장까지 3,600개(모집 30회) 모자라요'), mine['호시노(임전)'])
+  // 호시노는 0스택에서 200회: 남는 15,600개로 130회, 그사이 마일리지 70·130·150의 티켓 30회 → 160회. 1 − 0.993^159 × 0.5 = 84%
+  expect(mine['호시노(임전)'].includes('천장까지 3,600개 모자라요 · 200회 가운데 160회까지 뽑을 수 있어요 (나올 확률 약 84%)'), mine['호시노(임전)'])
   await choose(page, '세이아(수영복)')
 
   // 목표 때문이 아니라 그 모집에 쓸 청휘석이 없어서 못 뽑는 것이면 목표 탓을 하지 않는다
@@ -356,8 +517,9 @@ await run('a goal shows whether it can be reached and how many pulls the recruit
   seen = await rows(page)
   mine = await goals(page)
   expect(mine['칸나'].includes('천장까지 갈 수 있어요 · 12,855개 남아요'), mine['칸나'])
-  // 한정 스택인 세이아는 일반 스택 목표와 상관없고, 2,750개밖에 안 모여서 자기 천장(14,400개)에 못 간다: 보통 줄처럼 모자라는 양만 말한다
-  expect(seen['세이아(수영복)'].text.includes('천장까지 11,650개(모집 98회) 모자라요') && !seen['세이아(수영복)'].text.includes('목표'), seen['세이아(수영복)'].text)
+  // 한정 스택인 세이아는 일반 스택 목표와 상관없고, 2,750개밖에 안 모여서 자기 천장(14,400개)에 못 간다: 보통 줄처럼 말한다.
+  // 대결전 티켓 10회 + 청휘석 22회 = 32회. 50스택에서 32회 안에 나올 확률 1 − 0.993^32 = 20%
+  expect(seen['세이아(수영복)'].text.includes('32회 뽑을 수 있어요 · 나올 확률 약 20% · 천장까지 118회 모자라요') && !seen['세이아(수영복)'].text.includes('목표'), seen['세이아(수영복)'].text)
   // 같은 일반 스택인 세나는 다르다: 한 번이라도 뽑다가 픽업이 나오면 스택이 150에서 0으로 돌아가서,
   // 칸나가 50회가 아니라 200회(티켓 20회를 빼고 16,800개)가 든다. 모이는 것은 16,455개라 한 번도 안전하지 않다
   expect(seen['세나(사복)'].text.includes('여기서 뽑으면 목표(칸나)가 모자라요') && seen['세나(사복)'].fill === 0, seen['세나(사복)'].text)
@@ -369,7 +531,8 @@ await run('a goal shows whether it can be reached and how many pulls the recruit
   mine = await goals(page)
   // 13,750개 모이고 14,400개 든다 → 650개 모자람. 20일 남았으니 하루 33개.
   // 패키지는 작은 것부터 사 본다: 하프는 바로 176 + 20×20 = 576이라 모자라고, 월간은 바로 392 + 40×20 = 1,192라 된다
-  expect(mine['세이아(수영복)'].includes('천장까지 650개(모집 6회) 모자라요'), mine['세이아(수영복)'])
+  // 13,750개로 114회 + 대결전 티켓 10회 + 마일리지 70·130의 티켓 20회 = 144회. 1 − 0.993^143 × 0.5 = 82%
+  expect(mine['세이아(수영복)'].includes('천장까지 650개 모자라요 · 150회 가운데 144회까지 뽑을 수 있어요 (나올 확률 약 82%)'), mine['세이아(수영복)'])
   expect(mine['세이아(수영복)'].includes('하루 33개씩 더 모으면 돼요') && mine['세이아(수영복)'].includes('월간 청휘석 패키지를 지금 사면 갈 수 있어요'), mine['세이아(수영복)'])
   expect(!mine['세이아(수영복)'].includes('하프'), `the half pack is not enough here: ${mine['세이아(수영복)']}`)
   seen = await rows(page)
@@ -387,12 +550,14 @@ await run('a goal shows whether it can be reached and how many pulls the recruit
   // 많이 모자라면 패키지를 다 사도 모자란다고 알려 준다: 둘 다 사면 바로 568 + 60×20 = 1,768
   await page.getByLabel('지금 가진 청휘석').fill('2000')
   mine = await goals(page)
-  expect(mine['세이아(수영복)'].includes('천장까지 9,650개(모집 81회) 모자라요') && mine['세이아(수영복)'].includes('하루 483개씩 더 모으면 돼요'), mine['세이아(수영복)'])
+  // 4,750개로 39회 + 대결전 티켓 10회 = 49회 (마일리지 70에 못 미친다). 100스택 앞이라 1 − 0.993^49 = 29%
+  expect(mine['세이아(수영복)'].includes('천장까지 9,650개 모자라요 · 150회 가운데 49회까지 뽑을 수 있어요 (나올 확률 약 29%)') && mine['세이아(수영복)'].includes('하루 483개씩 더 모으면 돼요'), mine['세이아(수영복)'])
   expect(mine['세이아(수영복)'].includes('패키지를 다 사도 7,882개 모자라요'), mine['세이아(수영복)'])
   // 월간 패키지를 이미 샀으면(매일 40개씩 800개가 더 모인다) 하프만 권한다
   await page.getByRole('button', { name: /^월간 청휘석 패키지/ }).click()
   mine = await goals(page)
-  expect(mine['세이아(수영복)'].includes('천장까지 8,850개') && mine['세이아(수영복)'].includes('하프 월간 청휘석 패키지를 사도 8,274개 모자라요'), mine['세이아(수영복)'])
+  // 5,550개로 46회 + 티켓 10회 = 56회: 100스택(50%)을 지나서 1 − 0.993^55 × 0.5 = 66%
+  expect(mine['세이아(수영복)'].includes('천장까지 8,850개 모자라요 · 150회 가운데 56회까지 뽑을 수 있어요 (나올 확률 약 66%)') && mine['세이아(수영복)'].includes('하프 월간 청휘석 패키지를 사도 8,274개 모자라요'), mine['세이아(수영복)'])
   expect(!mine['세이아(수영복)'].includes('다 사도'), 'a pack that is already bought was suggested')
   await page.getByRole('button', { name: /^월간 청휘석 패키지/ }).click()
 
@@ -424,6 +589,228 @@ await run('a goal shows whether it can be reached and how many pulls the recruit
   return JSON.stringify(mine)
 })
 
+await run('the average choice says its odds, which stay low when the stack is already high', async (page) => {
+  await open(page)
+  await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
+  await choose(page, '칸나')
+  // 일반 150스택이라 천장까지 50회. 나올 때까지 평균은 (1 − 0.993^50) ÷ 0.007 = 42.3 → 43회인데,
+  // 43회 안에 나올 확률은 1 − 0.993^43 = 26%뿐이다 (평균이 천장 가까이여도 "평균만큼"이 거의 확정이라는 뜻이 아니다)
+  const plan = planOf(page, '칸나')
+  const choices = (await plan.locator('option').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()).join(' | ')
+  expect(choices === '천장까지 (50회 · 확정) | 평균만큼 (약 43회 · 확률 약 26%) | 횟수 정하기', `plan choices: ${choices}`)
+  let mine = await goals(page)
+  expect(mine['칸나'].includes('천장까지 갈 수 있어요 · 12,855개 남아요'), mine['칸나'])
+  // 평균만큼이면 7회 덜 뽑는다: 840개가 더 남는다
+  await plan.selectOption('average')
+  mine = await goals(page)
+  expect(mine['칸나'].includes('43회 뽑을 수 있어요 · 나올 확률 약 26% · 13,695개 남아요'), mine['칸나'])
+  // 횟수 정하기는 천장까지 남은 횟수를 넘지 않는 데서 시작한다 (100회가 아니라 50회)
+  await plan.selectOption('custom')
+  const amount = page.getByLabel('칸나에서 뽑을 횟수 (회)', { exact: true })
+  expect((await amount.inputValue()) === '50', `the count starts at ${await amount.inputValue()}`)
+  mine = await goals(page)
+  expect(mine['칸나'].includes('천장까지 갈 수 있어요 · 12,855개 남아요'), mine['칸나'])
+  return choices
+})
+
+await run('choosing with the keyboard keeps the focus on the button, even when a shared row splits or joins again', async (page) => {
+  await open(page, { earn: false })
+  await page.locator('.pyro-row').first().waitFor()
+  const button = (student) => page.getByRole('button', { name: new RegExp(`\\(${student.replace(/[()]/g, '\\$&')}\\)`) })
+  /** 지금 초점이 있는 곳: "뽑을게요" 단추면 "학생:눌림", 아니면 요소 이름 */
+  const focused = () =>
+    page.evaluate(() => {
+      const element = document.activeElement
+      return element?.classList.contains('pyro-choose') ? `${element.closest('.pyro-student').querySelector('.student-name').textContent}:${element.getAttribute('aria-pressed')}` : String(element?.tagName)
+    })
+  // 세이아·하스미는 한 줄에 묶여 있다. 둘째 학생을 키보드로 고르면 그 학생이 줄에서 떨어져 나오는데(단추가 새로 그려진다), 초점은 그 단추에 남는다
+  let seen = await rows(page)
+  expect(seen['세이아(수영복)'].row === seen['하스미(수영복)'].row, 'the two students should share a row first')
+  await button('하스미(수영복)').focus()
+  await page.keyboard.press('Enter')
+  await page.getByText('1개 뽑기로 함').waitFor()
+  expect((await focused()) === '하스미(수영복):true', `focus after choosing: ${await focused()}`)
+  seen = await rows(page)
+  expect(seen['세이아(수영복)'].row !== seen['하스미(수영복)'].row, 'the chosen student should leave the shared row')
+  // 다시 눌러 빼면 줄이 다시 묶인다: 그래도 초점은 그 단추에 남는다
+  await page.keyboard.press('Space')
+  await page.getByText('눌러 목표로 정하면').waitFor()
+  expect((await focused()) === '하스미(수영복):false', `focus after dropping: ${await focused()}`)
+  seen = await rows(page)
+  expect(seen['세이아(수영복)'].row === seen['하스미(수영복)'].row, 'the two students should share a row again')
+  // 첫 학생도, 묶이지 않은 줄의 학생도 마찬가지
+  for (const student of ['세이아(수영복)', '카스미(수영복)', '세나(사복)']) {
+    await button(student).focus()
+    await page.keyboard.press('Enter')
+    expect((await focused()) === `${student}:true`, `focus after choosing ${student}: ${await focused()}`)
+    await page.keyboard.press('Enter')
+    expect((await focused()) === `${student}:false`, `focus after dropping ${student}: ${await focused()}`)
+  }
+  // 마우스로 눌러도 초점이 사라지지 않는다
+  await button('하스미(수영복)').click()
+  expect((await focused()) === '하스미(수영복):true', `focus after a click: ${await focused()}`)
+  return await focused()
+})
+
+await run(
+  'a stack close to the ceiling: the average is the ceiling, and the choice says so',
+  async (page) => {
+    await open(page)
+    await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
+    // 일반 190스택: 천장까지 10회. 평균은 (1 − 0.993^10) ÷ 0.007 = 9.7 → 10회로 천장과 같다: "확률 확정"이 아니라 "확정"
+    await choose(page, '세나(사복)')
+    let choices = (await planOf(page, '세나(사복)').locator('option').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()).join(' | ')
+    expect(choices === '천장까지 (10회 · 확정) | 평균만큼 (10회 · 확정) | 횟수 정하기', `choices at 190: ${choices}`)
+    await planOf(page, '세나(사복)').selectOption('average')
+    expect((await goals(page))['세나(사복)'].includes('천장까지'), `the average at 190 is the ceiling: ${(await goals(page))['세나(사복)']}`)
+    // 한정 182스택: 천장까지 18회. 평균은 (1 − 0.993^18) ÷ 0.007 = 17.0 → 17회, 그 안에 나올 확률은 1 − 0.993^17 = 11%
+    await choose(page, '세이아(수영복)')
+    choices = (await planOf(page, '세이아(수영복)').locator('option').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim()).join(' | ')
+    expect(choices === '천장까지 (18회 · 확정) | 평균만큼 (약 17회 · 확률 약 11%) | 횟수 정하기', `choices at 182: ${choices}`)
+    expect(!/확률 확정|NaN/.test(await page.locator('.pyro-goals').innerText()), 'odd wording')
+    return choices
+  },
+  {},
+  undefined,
+  { SPECIAL: { pickups: [], current: 182 }, NORMAL: { pickups: [], current: 190 }, mileage: 0 },
+)
+
+await run('dropping a far goal keeps its row in place, and junk in a number field does not stay', async (page) => {
+  await open(page)
+  await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
+  await choose(page, '칸나')
+  await reopen(page)
+  // 새로 고치면 고른 모집이 있는 기간까지만 펼쳐 둔다 ("더 보기"를 누르지 않았다). 그 목표를 키보드로 빼도 그 줄은 그대로 있고 초점도 남는다
+  const far = page.getByRole('button', { name: /\(칸나\)/ })
+  expect((await far.getAttribute('aria-pressed')) === 'true', 'the far goal should be shown after a reload')
+  await far.focus()
+  await page.keyboard.press('Enter')
+  await page.getByText('눌러 목표로 정하면').waitFor()
+  const state = await page.evaluate(() => {
+    const element = document.activeElement
+    return element?.classList.contains('pyro-choose') ? `${element.closest('.pyro-student').querySelector('.student-name').textContent}:${element.getAttribute('aria-pressed')}` : String(element?.tagName)
+  })
+  expect(state === '칸나:false', `after dropping the far goal: ${state}`)
+  expect((await rows(page))['칸나'] !== undefined, 'the row of the dropped goal went away')
+  // 숫자가 아닌 글(-)만 적고 떠나면 지워진다 (값은 0인데 글이 남아 보이지 않게)
+  const extra = page.getByLabel('그 밖에', { exact: true })
+  await extra.focus()
+  await page.keyboard.type('-')
+  await extra.blur()
+  const left = await extra.evaluate((input) => ({ value: input.value, bad: input.validity.badInput }))
+  expect(left.value === '' && !left.bad, `junk left in the field: ${JSON.stringify(left)}`)
+  return state
+})
+
+for (const width of [320, 375, 720, 860, 1000, 1280]) {
+  await run(
+    `${width}px: a goal with its own count keeps the verdict readable`,
+    async (page) => {
+      await open(page, { earn: false })
+      await page.locator('.pyro-row').first().waitFor()
+      await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
+      await choose(page, '호시노(임전)')
+      await planOf(page, '호시노(임전)').selectOption('average')
+      // 가장 긴 판정 글: "68회에 140개 모자라요 · 68회 가운데 66회까지 뽑을 수 있어요 (나올 확률 약 68%)"
+      await page.locator('.pyro-goal-verdict', { hasText: '68회 가운데 66회까지' }).waitFor()
+      await planOf(page, '호시노(임전)').selectOption('custom')
+      await page.getByLabel('호시노(임전)에서 뽑을 횟수 (회)', { exact: true }).fill('68')
+      await page.locator('.pyro-goal-verdict', { hasText: '68회 가운데 66회까지' }).waitFor()
+      const box = await page.locator('.pyro-goal').evaluate((goal) => {
+        const verdict = goal.querySelector('.pyro-goal-verdict')
+        const style = getComputedStyle(verdict)
+        const select = goal.querySelector('select')
+        const count = goal.querySelector('.pyro-goal-count input')
+        const name = goal.querySelector('.pyro-goal-name')
+        return {
+          goal: Math.round(goal.getBoundingClientRect().width),
+          verdict: Math.round(verdict.getBoundingClientRect().width),
+          lines: Math.round(verdict.getBoundingClientRect().height / parseFloat(style.lineHeight)),
+          below: verdict.getBoundingClientRect().top >= Math.max(name.getBoundingClientRect().bottom, select.getBoundingClientRect().bottom, count.getBoundingClientRect().bottom) - 0.5,
+          selectFont: parseFloat(getComputedStyle(select).fontSize),
+          countFont: parseFloat(getComputedStyle(count).fontSize),
+          // 고르는 칸에서 가장 긴 글("평균만큼 (약 68회 · 확률 약 69%)")의 폭과, 칸에서 글이 쓸 수 있는 폭 (화살표 자리 24px을 뺀다)
+          text: Math.ceil(
+            Math.max(
+              ...[...select.options].map((option) => {
+                const pen = document.createElement('canvas').getContext('2d')
+                const font = getComputedStyle(select)
+                pen.font = `${font.fontWeight} ${font.fontSize} ${font.fontFamily}`
+                return pen.measureText(option.textContent.replace(/\s+/g, ' ').trim()).width
+              }),
+            ),
+          ),
+          room: Math.floor(select.clientWidth - parseFloat(getComputedStyle(select).paddingLeft) - parseFloat(getComputedStyle(select).paddingRight) - 24),
+          inside: [select, count, verdict].every((part) => part.getBoundingClientRect().right <= goal.getBoundingClientRect().right + 0.5),
+        }
+      })
+      // 판정은 이름과 고르는 칸 아래 줄을 통째로 쓴다 (옆에 끼어 찌그러지지 않는다): 세 줄을 넘지 않는다
+      expect(box.below && box.verdict >= box.goal - 1 && box.lines <= 3, `verdict ${JSON.stringify(box)}`)
+      expect(box.inside, `a part sticks out of the goal: ${JSON.stringify(box)}`)
+      // 고르는 칸의 글이 잘리지 않는다
+      expect(box.text <= box.room, `the choice is cut off: text ${box.text}px in ${box.room}px`)
+      // 고르는 칸과 횟수 칸의 글자는 16px 아래로 내려가지 않는다 (아이폰은 그보다 작은 칸에 초점이 가면 화면을 확대한다)
+      expect(box.selectFont >= 16 && box.countFont >= 16, `font sizes ${JSON.stringify(box)}`)
+      expect((await overflow(page)) <= 0, `overflow ${await overflow(page)}`)
+      await page.screenshot({ path: out(`goal-${width}.png`), fullPage: false })
+      return JSON.stringify(box)
+    },
+    { viewport: { width, height: 900 } },
+  )
+}
+
+/** 같은 학생의 모집이 나흘 사이로 두 번 있는 일정 (예상 일정이 며칠 밀려도 따라가는 범위 안이다) */
+const TWICE = {
+  checkedAt: NOW,
+  stale: false,
+  contents: [
+    { ...content('t1', '첫 모집', '2026-12-08T02:00:00Z', '2026-12-22T02:00:00Z', true, [recruit('limited', '쌍둥이', '2026-12-08T02:00:00Z', '2026-12-22T02:00:00Z')]), type: 'pickup' },
+    { ...content('t2', '둘째 모집', '2026-12-12T02:00:00Z', '2026-12-26T02:00:00Z', true, [recruit('limited', '쌍둥이', '2026-12-12T02:00:00Z', '2026-12-26T02:00:00Z')]), type: 'pickup' },
+  ],
+}
+
+await run(
+  'the same student listed twice: each recruitment keeps its own count',
+  async (page) => {
+    await open(page)
+    await page.locator('.pyro-row').first().waitFor()
+    const buttons = page.getByRole('button', { name: /\(쌍둥이\)/ })
+    const plans = page.getByLabel('쌍둥이에서 뽑을 횟수', { exact: true })
+    const counts = page.getByLabel('쌍둥이에서 뽑을 횟수 (회)', { exact: true })
+    const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('warpluck.bluearchive.plan.v1')))
+    expect((await buttons.count()) === 2, `buttons ${await buttons.count()}`)
+    await buttons.nth(0).click()
+    await buttons.nth(1).click()
+    await page.getByText('2개 뽑기로 함').waitFor()
+    // 첫 모집은 30회로, 둘째 모집은 평균만큼
+    await plans.nth(0).selectOption('custom')
+    await counts.nth(0).fill('30')
+    await plans.nth(1).selectOption('average')
+    let kept = await stored()
+    expect(
+      JSON.stringify(Object.entries(kept.plans).sort()) === JSON.stringify([['쌍둥이@2026-12-08T02:00:00Z', 30], ['쌍둥이@2026-12-12T02:00:00Z', 'average']].sort()),
+      `stored plans ${JSON.stringify(kept.plans)}`,
+    )
+    await reopen(page)
+    expect((await plans.nth(0).inputValue()) === 'custom' && (await counts.nth(0).inputValue()) === '30' && (await plans.nth(1).inputValue()) === 'average', 'the two plans were mixed up after a reload')
+    // 첫 모집을 목표에서 빼면 그 횟수만 지워진다. 남은 목표(둘째 모집)는 평균만큼 그대로다
+    await buttons.nth(0).click()
+    await page.getByText('1개 뽑기로 함').waitFor()
+    kept = await stored()
+    expect(JSON.stringify(kept.plans) === JSON.stringify({ '쌍둥이@2026-12-12T02:00:00Z': 'average' }) && JSON.stringify(kept.chosen) === JSON.stringify(['쌍둥이@2026-12-12T02:00:00Z']), JSON.stringify(kept))
+    expect((await plans.count()) === 1 && (await plans.first().inputValue()) === 'average', 'the remaining goal lost its plan')
+    // 첫 모집을 다시 고르면 천장까지에서 시작한다 (둘째 모집의 "평균만큼"이 옮겨 붙지 않는다)
+    await buttons.nth(0).click()
+    await page.getByText('2개 뽑기로 함').waitFor()
+    expect((await plans.nth(0).inputValue()) === 'ceiling' && (await plans.nth(1).inputValue()) === 'average', `plans after choosing again: ${await plans.nth(0).inputValue()} ${await plans.nth(1).inputValue()}`)
+    await reopen(page)
+    expect((await plans.nth(0).inputValue()) === 'ceiling' && (await plans.nth(1).inputValue()) === 'average', 'the plans were mixed up after the second reload')
+    return JSON.stringify(kept.plans)
+  },
+  {},
+  (route) => route.fulfill({ json: TWICE }),
+)
+
 await run('what was typed and chosen is kept in this browser only', async (page) => {
   const sent = []
   page.on('request', (request) => {
@@ -438,9 +825,10 @@ await run('what was typed and chosen is kept in this browser only', async (page)
   await page.getByRole('button', { name: '10회 모집 티켓도 받아요' }).click()
   await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
   await choose(page, '츠무기')
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.locator('.pyro-row').first().waitFor()
+  await planOf(page, '츠무기').selectOption('average')
+  await reopen(page)
   expect((await page.getByLabel('지금 가진 청휘석').inputValue()) === '24000', 'pyroxene was not kept')
+  expect((await planOf(page, '츠무기').inputValue()) === 'average', 'the plan for the goal was not kept')
   expect((await page.getByLabel('모집 티켓 (횟수)').inputValue()) === '10', 'tickets were not kept')
   expect((await page.getByRole('button', { name: /^하프 월간 청휘석 패키지/ }).getAttribute('aria-pressed')) === 'true', 'the pack was not kept')
   expect((await page.getByLabel('총력전', { exact: true }).inputValue()) === '1450' && (await page.getByRole('button', { name: /^실버/ }).getAttribute('aria-pressed')) === 'true', 'the tier was not kept')
@@ -454,15 +842,22 @@ await run('what was typed and chosen is kept in this browser only', async (page)
   expect(stored.pyroxene === 24000 && stored.packs.half === true && stored.packs.monthly === false && stored.chosen.length === 1, JSON.stringify(stored))
   expect(stored.income.raid === 1450 && stored.income.arena === 35 && stored.income.elimTicket === false && stored.income.daily === 20, JSON.stringify(stored.income))
   expect(stored.income.attendance === 150 && stored.income.join === 10 && stored.income.event === 900 && stored.income.maintenance === 440 && stored.v === 2, JSON.stringify(stored))
+  expect(JSON.stringify(stored.plans) === JSON.stringify({ '츠무기@2027-01-19T02:00:00Z': 'average' }), JSON.stringify(stored.plans))
   // 이상한 저장값으로도 열린다: 넘치는 값은 범위 안으로, 못 읽는 값은 기본값으로
   await page.evaluate(() =>
     localStorage.setItem(
       'warpluck.bluearchive.plan.v1',
-      '{"pyroxene":"많이","tickets":-5,"income":{"daily":1e99,"weekly":"x","raid":-3,"elim":null,"elimTicket":"no","event":[540],"attendance":{},"join":"10","maintenance":true},"packs":7,"chosen":[1,null,{}]}',
+      '{"pyroxene":"많이","tickets":-5,"income":{"daily":1e99,"weekly":"x","raid":-3,"elim":null,"elimTicket":"no","event":[540],"attendance":{},"join":"10","maintenance":true},"packs":7,"chosen":[1,null,{},"안나@2026-12-22T02:00:00Z","에리나@2027-01-05T02:00:00Z","세나(사복)@2026-11-24T02:00:00Z"],"plans":{"안나@2026-12-22T02:00:00Z":"many","에리나@2027-01-05T02:00:00Z":1e9,"세나(사복)@2026-11-24T02:00:00Z":-5,"없는학생@2026-12-22T02:00:00Z":7,"x":null,"안나":3}}',
     ),
   )
-  await page.reload({ waitUntil: 'networkidle' })
-  await page.locator('.pyro-row').first().waitFor()
+  await reopen(page)
+  // 목표 계획의 이상한 값: 못 읽는 것은 천장까지로, 너무 큰 수는 천장까지 남은 횟수로, 0보다 작은 수는 1회로
+  expect((await planOf(page, '안나').inputValue()) === 'ceiling', `a broken plan: ${await planOf(page, '안나').inputValue()}`)
+  // (에리나의 천장까지 남은 횟수는 앞의 목표들에 따라 달라지므로, 고르는 칸에 적힌 "천장까지 (N회 · 확정)"과 견준다)
+  const ceiling = /천장까지 \((\d+)회 · 확정\)/.exec(await planOf(page, '에리나').locator('option').first().innerText())?.[1]
+  const huge = await page.getByLabel('에리나에서 뽑을 횟수 (회)', { exact: true }).inputValue()
+  expect((await planOf(page, '에리나').inputValue()) === 'custom' && ceiling !== undefined && huge === ceiling, `a huge plan should stop at the ceiling: ${huge} of ${ceiling}`)
+  expect((await page.getByLabel('세나(사복)에서 뽑을 횟수 (회)', { exact: true }).inputValue()) === '1', 'a negative plan should become one pull')
   const field = (label) => page.getByLabel(label, { exact: true })
   expect((await field('일일 임무').inputValue()) === '99999' && (await field('주간 임무').inputValue()) === '120', 'broken daily or weekly')
   expect((await field('총력전').inputValue()) === '' && (await field('대결전').inputValue()) === '650' && (await field('이벤트').inputValue()) === '900', 'broken raid numbers')
@@ -472,8 +867,7 @@ await run('what was typed and chosen is kept in this browser only', async (page)
   // 예전 저장값(한 달 수입 한 칸)과 수입 칸이 아예 다른 모양인 값: 항목은 기본값으로 시작하고 나머지는 그대로
   for (const income of ['', ',"income":7', ',"income":null', ',"income":[1,2]']) {
     await page.evaluate((extra) => localStorage.setItem('warpluck.bluearchive.plan.v1', `{"pyroxene":5000,"tickets":20,"monthly":13000${extra},"packs":{"half":true},"chosen":[]}`), income)
-    await page.reload({ waitUntil: 'networkidle' })
-    await page.locator('.pyro-row').first().waitFor()
+    await reopen(page)
     const top = await summary(page)
     expect(top['한 달에 모으는 양'].startsWith('약 8,300개'), `old settings (${income}): ${top['한 달에 모으는 양']}`)
     expect((await page.getByLabel('지금 가진 청휘석').inputValue()) === '5000' && (await page.getByLabel('모집 티켓 (횟수)').inputValue()) === '20', 'old settings lost what I have')
@@ -490,8 +884,7 @@ await run('what was typed and chosen is kept in this browser only', async (page)
     [previous(540, ',"v":2'), '540', '300'],
   ]) {
     await page.evaluate((value) => localStorage.setItem('warpluck.bluearchive.plan.v1', value), saved)
-    await page.reload({ waitUntil: 'networkidle' })
-    await page.locator('.pyro-row').first().waitFor()
+    await reopen(page)
     for (const [label, value] of [['전술 대회', '30'], ['총력전', '1850'], ['이벤트', event], ['그 밖에', extra], ['출석', '150'], ['참가 임무', '10'], ['점검 보상', '440']])
       expect((await field(label).inputValue()) === value, `previous version (${saved.slice(-30)}): ${label} is ${await field(label).inputValue()}`)
     expect((await page.getByRole('button', { name: '10회 모집 티켓도 받아요' }).getAttribute('aria-pressed')) === 'false', 'previous version: the ticket choice')
@@ -505,7 +898,15 @@ await run('a chosen recruitment stays chosen when its predicted date moves, and 
     if (!localStorage.getItem('warpluck.bluearchive.plan.v1'))
       localStorage.setItem(
         'warpluck.bluearchive.plan.v1',
-        JSON.stringify({ pyroxene: 12000, tickets: 0, packs: {}, chosen: ['10123@2026-12-08T02:00:00Z', '안나@2026-12-22T02:00:00Z', '사라진학생@2026-12-22T02:00:00Z'] }),
+        JSON.stringify({
+          pyroxene: 12000,
+          tickets: 0,
+          packs: {},
+          chosen: ['10123@2026-12-08T02:00:00Z', '안나@2026-12-22T02:00:00Z', '사라진학생@2026-12-22T02:00:00Z'],
+          // 뽑을 횟수도 "학생@시작하는 때"로 기억한다: 날짜가 이틀 밀려도 따라가고, 사라진 모집 것은 정리된다
+          plans: { '안나@2026-12-22T02:00:00Z': 'average', '사라진학생@2026-12-22T02:00:00Z': 20 },
+          v: 2,
+        }),
       )
   })
   // 공지가 나오면서 다음 이벤트가 이틀 밀렸고, 세이아에 학생 번호가 붙어 있다
@@ -525,8 +926,21 @@ await run('a chosen recruitment stays chosen when its predicted date moves, and 
   expect(seen['안나'].chosen, 'a mark was lost when the predicted date moved two days')
   expect(!seen['호시노(임전)'].chosen && !seen['하스미(수영복)'].chosen, 'other recruitments got marked')
   await page.getByText('2개 뽑기로 함').waitFor()
+  expect((await planOf(page, '안나').inputValue()) === 'average' && (await planOf(page, '세이아(수영복)').inputValue()) === 'ceiling', 'the plan did not follow the moved date')
+  // 뽑을 횟수만 바꿔도 고른 모집까지 지금 일정의 이름으로 다시 적는다 (고른 것과 횟수가 서로 다른 이름으로 남으면,
+  // 날짜가 더 밀렸을 때 목표에서는 빠졌는데 횟수만 남아 있다가 다른 모집에 붙는다). 사라진 모집 것은 둘 다 정리한다
+  await planOf(page, '세이아(수영복)').selectOption('custom')
+  const renamed = await page.evaluate(() => JSON.parse(localStorage.getItem('warpluck.bluearchive.plan.v1')))
+  expect(JSON.stringify([...renamed.chosen].sort()) === JSON.stringify(['세이아(수영복)@2026-12-08T02:00:00Z', '안나@2026-12-24T02:00:00Z'].sort()), `chosen after changing a plan ${JSON.stringify(renamed.chosen)}`)
+  expect(
+    JSON.stringify(Object.entries(renamed.plans).sort()) === JSON.stringify([['세이아(수영복)@2026-12-08T02:00:00Z', 100], ['안나@2026-12-24T02:00:00Z', 'average']].sort()),
+    `plans after changing a plan ${JSON.stringify(renamed.plans)}`,
+  )
+  await planOf(page, '세이아(수영복)').selectOption('ceiling')
   // 하나를 더 고르면 지금 일정의 이름으로 다시 적고, 사라진 모집은 정리한다
   await choose(page, '카스미(수영복)')
+  const plans = await page.evaluate(() => JSON.parse(localStorage.getItem('warpluck.bluearchive.plan.v1')).plans)
+  expect(JSON.stringify(plans) === JSON.stringify({ '안나@2026-12-24T02:00:00Z': 'average' }), `stored plans ${JSON.stringify(plans)}`)
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('warpluck.bluearchive.plan.v1')).chosen)
   expect(
     JSON.stringify([...stored].sort()) === JSON.stringify(['세이아(수영복)@2026-12-08T02:00:00Z', '안나@2026-12-24T02:00:00Z', '카스미(수영복)@2026-12-08T02:00:00Z'].sort()),

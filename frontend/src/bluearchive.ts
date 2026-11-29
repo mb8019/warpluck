@@ -4,6 +4,10 @@ import type { FutureRecruitment, FutureSchedule, StackKind } from './types'
 /** 블루 아카이브 모집 스택(한국 서버 11/10 개편 뒤): 100번째는 ★3 확정(픽업 50%), 200번째는 픽업 확정 */
 export const HALF_PITY = 100
 export const HARD_PITY = 200
+/** 모집 1회에 픽업 학생이 나올 확률 (학생당 0.7%. 서버의 RecruitmentLuck와 같은 값) */
+export const PICKUP_RATE = 0.007
+/** 100번째 모집(★3 확정)에서 그것이 픽업 학생일 확률 */
+export const HALF_PITY_RATE = 0.5
 /** 모집 1회에 드는 청휘석 */
 export const PYROXENE_PER_PULL = 120
 /** 모집 마일리지 초회 보상 중 10회 모집 티켓을 주는 마일리지 (반복 보상에는 티켓이 없다). 공지 기준 */

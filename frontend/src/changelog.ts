@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-11-30',
+    items: [
+      {
+        kind: 'improve',
+        text: '블루 아카이브 청휘석 계획에서 결과가 먼저 보여요. 모으는 양은 한 줄로 접어 두었고("고치기"를 누르면 펼쳐져요), 숫자가 같은 학생들은 한 줄로 묶었어요. 모집마다 몇 번 뽑을 수 있는지와 그 안에 픽업 학생이 나올 확률도 알려 줘요 (1회 0.7%, 100스택 50%, 200스택 확정). 목표는 천장까지 말고 평균만큼이나 정한 횟수만 뽑기로 바꿀 수 있어요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-29',
     items: [
       {
