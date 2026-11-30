@@ -147,6 +147,19 @@ const goals = (page) =>
       ]),
     ),
   )
+/** 날짜별 청휘석 표("표로 보기")를 읽는다: 모집이 끝나는 날 → [그날 가진 양, 목표에 쓰는 양, 남는 양] */
+const balanceTable = async (page) => {
+  const table = page.locator('.pyro-balance-table')
+  if ((await table.getAttribute('open')) === null) await table.locator('summary').click()
+  return page.evaluate(() =>
+    Object.fromEntries([...document.querySelectorAll('.pyro-balance-table tbody tr')].map((row) => [row.querySelector('th').textContent, [...row.querySelectorAll('td')].map((cell) => cell.innerText.replace(/\s+/g, ' ').trim())])),
+  )
+}
+/** 그래프에서 지금 가리키는 때의 글 (화면 낭독기가 읽는 글) */
+const chartSays = (page) => page.locator('.pyro-chart').getAttribute('aria-valuetext')
+/** 그래프에 적힌 목표 이름 */
+const chartLabels = (page) => page.locator('.pyro-chart .plan-label').allTextContents()
+
 /** 목표에서 얼마나 뽑을지 고르는 칸 */
 const planOf = (page, student) => page.getByLabel(`${student}에서 뽑을 횟수`, { exact: true })
 
@@ -702,7 +715,7 @@ await run('dropping a far goal keeps its row in place, and junk in a number fiel
   return state
 })
 
-for (const width of [320, 375, 720, 860, 1000, 1280]) {
+for (const width of [320, 375, 720, 860, 900, 1000, 1100, 1160, 1280]) {
   await run(
     `${width}px: a goal with its own count keeps the verdict readable`,
     async (page) => {
@@ -753,7 +766,23 @@ for (const width of [320, 375, 720, 860, 1000, 1280]) {
       expect(box.selectFont >= 16 && box.countFont >= 16, `font sizes ${JSON.stringify(box)}`)
       expect((await overflow(page)) <= 0, `overflow ${await overflow(page)}`)
       await page.screenshot({ path: out(`goal-${width}.png`), fullPage: false })
-      return JSON.stringify(box)
+      // 그래프: 가진 것 옆에 둘 때도 좁아지지 않는다 (480px은 되거나, 그보다 좁은 화면에서는 카드 폭을 다 쓴다).
+      // 표는 숫자가 길 때로 잰다 (가진 것 30,000개: "36,820개", "호시노(임전)에 6,960개")
+      await page.getByLabel('지금 가진 청휘석').fill('30000')
+      await balanceTable(page)
+      const graph = await page.locator('.pyro-balance').evaluate((group) => {
+        const scroll = group.querySelector('.table-scroll')
+        return {
+          chart: Math.round(group.querySelector('.pyro-chart').getBoundingClientRect().width),
+          card: Math.round(group.closest('.card').getBoundingClientRect().width),
+          sideways: scroll.scrollWidth - scroll.clientWidth,
+        }
+      })
+      expect(graph.chart >= Math.min(480, graph.card - 2), `the chart is squeezed: ${JSON.stringify(graph)}`)
+      // 표: 휴대폰 폭에서도 남는 양까지 옆으로 밀지 않고 보인다
+      expect(graph.sideways <= 1, `the table needs sideways scrolling: ${JSON.stringify(graph)}`)
+      expect((await overflow(page)) <= 0, `overflow with the table open ${await overflow(page)}`)
+      return JSON.stringify({ ...box, ...graph })
     },
     { viewport: { width, height: 900 } },
   )
@@ -809,6 +838,392 @@ await run(
   },
   {},
   (route) => route.fulfill({ json: TWICE }),
+)
+
+await run('the balance chart rises with what gathers and falls where a goal spends, with the same numbers in a table', async (page) => {
+  await open(page, { earn: false })
+  await page.locator('.pyro-row').first().waitFor()
+  await page.getByLabel('지금 가진 청휘석').fill('14000')
+  // 목표가 없을 때: 모이기만 한다. 모집이 끝나는 날마다 그날까지 모이는 양은 위의 수입 테스트에서 손으로 구한 수와 같다:
+  // 12/8 330 · 12/22 2,750 · 1/5 6,820 · 1/19 9,880 · 2/9 16,455.
+  // 2/2(62일): 55×62 + 주간 8번 960 + 총력전 2번 3,300 + 대결전 650(2/3 것은 아직) + 참가 임무 28일 280 + 이벤트 4개 5,360 = 13,960
+  let table = await balanceTable(page)
+  const plain = (date, gathered) => JSON.stringify(table[date]) === JSON.stringify([`${gathered}개`, '-', `${gathered}개`])
+  expect(JSON.stringify(Object.keys(table)) === JSON.stringify(['오늘', '12월 8일 (화)', '12월 22일 (화)', '1월 5일 (화)', '1월 19일 (화)', '2월 2일 (화)', '2월 9일 (화)']), `table rows ${Object.keys(table)}`)
+  expect(plain('오늘', '14,000'), `today ${table['오늘']}`)
+  for (const [date, gathered] of [['12월 8일 (화)', '14,330'], ['12월 22일 (화)', '16,750'], ['1월 5일 (화)', '20,820'], ['1월 19일 (화)', '23,880'], ['2월 2일 (화)', '27,960'], ['2월 9일 (화)', '30,455']])
+    expect(plain(date, gathered), `${date} without a goal: ${table[date]}`)
+  const heads = (await page.locator('.pyro-balance-table thead th').allTextContents()).join(' | ')
+  expect(heads === '모집이 끝나는 날 | 그날 가진 양 | 목표에 쓰는 양 | 남는 양', `table heads ${heads}`)
+  expect((await page.locator('.pyro-balance').innerText()).includes('목표를 정하면 그 모집에 쓰는 만큼 줄어드는 것도 보여요'), 'the note without a goal')
+  expect((await chartLabels(page)).length === 0 && (await page.locator('.pyro-chart circle.plan-dot').count()) === 0, 'marks without a goal')
+  // 가로축은 한국 시간 날짜: 70일이 안 되면 두 주마다
+  const axis = (await page.locator('.pyro-chart .plan-axis').allTextContents()).join(' ')
+  expect(axis.includes('오늘') && axis.includes('12/15') && axis.includes('1/12') && axis.includes('1만') && !/NaN|undefined/.test(axis), `axis ${axis}`)
+
+  // 호시노를 목표로: 1/5에 20,820개에서 14,400개를 쓰고 6,420개가 남는다. 그 뒤는 그만큼 낮게 이어진다
+  await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
+  await choose(page, '호시노(임전)')
+  table = await balanceTable(page)
+  expect(JSON.stringify(table['1월 5일 (화)']) === JSON.stringify(['20,820개', '호시노(임전)에 14,400개', '6,420개']), `the goal's day ${table['1월 5일 (화)']}`)
+  expect(plain('12월 22일 (화)', '16,750'), `before the goal ${table['12월 22일 (화)']}`)
+  for (const [date, left] of [['1월 19일 (화)', '9,480'], ['2월 2일 (화)', '13,560'], ['2월 9일 (화)', '16,055']]) expect(plain(date, left), `${date} after the goal: ${table[date]}`)
+  expect((await page.locator('.pyro-balance').innerText()).includes('목표로 정한 모집이 끝나는 날에 그 목표에 쓰는 만큼 줄어요'), 'the note with a goal')
+  expect(JSON.stringify(await chartLabels(page)) === JSON.stringify(['✓ 호시노(임전)']) && (await page.locator('.pyro-chart circle.plan-dot').count()) === 1, `labels ${await chartLabels(page)}`)
+  // 표의 수는 목표 칸·모집 줄의 수와 같다
+  const mine = await goals(page)
+  const seen = await rows(page)
+  expect(mine['호시노(임전)'].includes('6,420개 남아요') && seen['호시노(임전)'].text.includes('모이는 청휘석 20,820개 / 천장까지 14,400개'), 'the table disagrees with the goal')
+
+  // 키보드로 살펴본다: Home은 오늘, 방향키는 하루씩(하루에 55개), End는 마지막 날
+  const chart = page.locator('.pyro-chart')
+  await chart.focus()
+  expect((await chartSays(page)) === '12월 1일 (화) 14,000개', `before any key: ${await chartSays(page)}`)
+  // 처음 누른 방향키가 바로 다음 날로 간다 (오늘에 머물면 화면 낭독기가 아무 말도 하지 않는다)
+  await page.keyboard.press('ArrowRight')
+  expect((await chartSays(page)) === '12월 2일 (수) 14,055개', `the first key: ${await chartSays(page)}`)
+  await page.keyboard.press('Home')
+  expect((await chartSays(page)) === '12월 1일 (화) 14,000개', `home: ${await chartSays(page)}`)
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
+  expect((await chartSays(page)) === '12월 4일 (금) 14,165개', `three days on: ${await chartSays(page)}`)
+  let tip = (await chart.locator('.plan-tooltip').innerText()).replace(/\n/g, ' | ')
+  expect(tip === '14,165개 | 12월 4일 (금)', `tooltip ${tip}`)
+  expect((await chartLabels(page)).length === 0, 'the goal name should step aside while pointing')
+  await page.keyboard.press('ArrowLeft')
+  expect((await chartSays(page)) === '12월 3일 (목) 14,110개', `back a day: ${await chartSays(page)}`)
+  // Page Up은 일곱 칸: 12/3에서 12/10으로. 9일 치 495 + 주간 120 + 12/8에 시작한 이벤트와 점검 보상 1,340 = 1,955
+  await page.keyboard.press('PageUp')
+  expect((await chartSays(page)) === '12월 10일 (목) 15,955개', `seven on: ${await chartSays(page)}`)
+  // 위·아래 방향키도 한 칸: 12/9는 8일 치 440 + 120 + 1,340 = 1,900
+  await page.keyboard.press('ArrowDown')
+  expect((await chartSays(page)) === '12월 9일 (수) 15,900개', `one back: ${await chartSays(page)}`)
+  // 모집이 끝나는 날(12/8)은 끝나는 때 하나만 있다: 표와 같은 14,330개 (같은 날짜에 다른 양이 또 나오지 않는다)
+  await page.keyboard.press('ArrowLeft')
+  expect((await chartSays(page)) === '12월 8일 (화) 14,330개', `the day a recruitment ends: ${await chartSays(page)}`)
+  await page.keyboard.press('ArrowLeft')
+  expect((await chartSays(page)) === '12월 7일 (월) 14,330개', `the day before: ${await chartSays(page)}`)
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowUp')
+  expect((await chartSays(page)) === '12월 10일 (목) 15,955개', `three on: ${await chartSays(page)}`)
+  await page.keyboard.press('PageDown')
+  expect((await chartSays(page)) === '12월 3일 (목) 14,110개', `seven back: ${await chartSays(page)}`)
+  await page.keyboard.press('End')
+  expect((await chartSays(page)) === '2월 9일 (화) 16,055개', `end: ${await chartSays(page)}`)
+  // 목표에 쓰는 때까지 뒤로 간다
+  for (let i = 0; i < 80 && !(await chartSays(page)).includes('써요'); i++) await page.keyboard.press('ArrowLeft')
+  expect((await chartSays(page)) === '1월 5일 (화) 6,420개 · 20,820개에서 호시노(임전)에 14,400개 써요', `the goal's day: ${await chartSays(page)}`)
+  tip = (await chart.locator('.plan-tooltip').innerText()).replace(/\n/g, ' | ')
+  expect(tip === '6,420개 | 1월 5일 (화) | 20,820개에서 호시노(임전)에 14,400개 써요', `tooltip on the goal's day ${tip}`)
+  await page.keyboard.press('Escape')
+  expect((await chart.locator('.plan-tooltip').count()) === 0 && (await chartLabels(page)).length === 1, 'escape should put the chart back')
+
+  // 마우스로 내려가는 자리 근처를 가리키면 그때를 보여 준다 (하루 간격의 점 사이에 끼어 있어도)
+  const dot = await chart.locator('circle.plan-dot').boundingBox()
+  await page.mouse.move(dot.x + dot.width / 2 + 3, dot.y - 30)
+  tip = (await chart.locator('.plan-tooltip').innerText()).replace(/\n/g, ' | ')
+  expect(tip.includes('20,820개에서 호시노(임전)에 14,400개 써요'), `hover near the drop: ${tip}`)
+  const box = await chart.boundingBox()
+  const tipBox = await chart.locator('.plan-tooltip').boundingBox()
+  expect(tipBox.x >= box.x - 1 && tipBox.x + tipBox.width <= box.x + box.width + 1, `the tooltip leaves the chart: ${JSON.stringify(tipBox)} in ${JSON.stringify(box)}`)
+  await page.mouse.move(5, 5)
+  expect((await chart.locator('.plan-tooltip').count()) === 0, 'the tooltip should go away with the pointer')
+
+  // 모자라는 목표: 가진 것이 0이면 6,820개로 68회 가운데 66회(티켓 10회 + 청휘석 56회 = 6,720개)를 뽑고 100개가 남는다
+  await page.getByLabel('지금 가진 청휘석').fill('')
+  await planOf(page, '호시노(임전)').selectOption('average')
+  table = await balanceTable(page)
+  expect(JSON.stringify(table['1월 5일 (화)']) === JSON.stringify(['6,820개', '호시노(임전)에 6,720개 (△ 68회 가운데 66회)', '100개']), `a short goal ${table['1월 5일 (화)']}`)
+  expect(JSON.stringify(await chartLabels(page)) === JSON.stringify(['△ 호시노(임전)']), `label of a short goal ${await chartLabels(page)}`)
+  await chart.focus()
+  await page.keyboard.press('End')
+  for (let i = 0; i < 80 && !(await chartSays(page)).includes('써요'); i++) await page.keyboard.press('ArrowLeft')
+  expect((await chartSays(page)) === '1월 5일 (화) 100개 · 6,820개에서 호시노(임전)에 6,720개 써요 · △ 호시노(임전): 68회 가운데 66회까지 뽑아요', `a short goal read aloud: ${await chartSays(page)}`)
+  await page.keyboard.press('Escape')
+  await planOf(page, '호시노(임전)').selectOption('ceiling')
+  await choose(page, '호시노(임전)')
+
+  // 같은 날 끝나는 목표 둘: 세이아에 14,400개(16,750 → 2,350), 이어서 하스미는 0스택 200회 가운데 39회
+  // (넘겨받은 티켓 10회, 청휘석 10회, 마일리지 170의 티켓 10회, 청휘석 9회 → 청휘석 19회 = 2,280개) → 70개
+  await page.getByLabel('지금 가진 청휘석').fill('14000')
+  await choose(page, '세이아(수영복)')
+  await choose(page, '하스미(수영복)')
+  table = await balanceTable(page)
+  expect(
+    JSON.stringify(table['12월 22일 (화)']) === JSON.stringify(['16,750개', '세이아(수영복)에 14,400개 · 하스미(수영복)에 2,280개 (△ 200회 가운데 39회)', '70개']),
+    `two goals on a day ${table['12월 22일 (화)']}`,
+  )
+  // 그 뒤는 70개에서 다시 모인다: 1/5까지 4,070개
+  expect(plain('1월 5일 (화)', '4,140'), `after both goals ${table['1월 5일 (화)']}`)
+  expect(JSON.stringify(await chartLabels(page)) === JSON.stringify(['✓ 세이아(수영복)', '△ 하스미(수영복)']), `labels of two goals ${await chartLabels(page)}`)
+  await chart.focus()
+  await page.keyboard.press('Home')
+  for (let i = 0; i < 80 && !(await chartSays(page)).includes('써요'); i++) await page.keyboard.press('ArrowRight')
+  expect(
+    (await chartSays(page)) === '12월 22일 (화) 70개 · 16,750개에서 세이아(수영복)에 14,400개, 하스미(수영복)에 2,280개 써요 · △ 하스미(수영복): 200회 가운데 39회까지 뽑아요',
+    `two goals read aloud: ${await chartSays(page)}`,
+  )
+  await page.keyboard.press('Escape')
+  // 목표가 셋을 넘으면 이름은 적지 않고 점만 찍는다 (가리키면 나온다)
+  await choose(page, '세나(사복)')
+  await choose(page, '칸나')
+  expect((await chartLabels(page)).length === 0 && (await page.locator('.pyro-chart circle.plan-dot').count()) === 4, `four goals: labels ${await chartLabels(page)}`)
+  expect(!/NaN|undefined|Infinity/.test(await page.locator('.pyro-balance').innerText()) && !/NaN/.test(await page.locator('.pyro-chart path.plan-line').getAttribute('d')), 'broken numbers in the chart')
+  return JSON.stringify(table['12월 22일 (화)'])
+})
+
+for (const width of [375, 1280]) {
+  await run(
+    `${width}px: a goal's name on the chart sits by its own drop, or is left out`,
+    async (page) => {
+      await open(page, { earn: false })
+      await page.locator('.pyro-row').first().waitFor()
+      await page.getByLabel('지금 가진 청휘석').fill('30000')
+      await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
+      // 두 주 간격으로 끝나는 목표 둘 (12/22, 1/5). 둘 다 갈 수 있다 (위의 목표 테스트: 18,350개·3,220개 남음)
+      await choose(page, '세이아(수영복)')
+      await choose(page, '호시노(임전)')
+      await page.getByText('2개 뽑기로 함').waitFor()
+      const marks = await page.locator('.pyro-chart').evaluate((chart) => ({
+        drops: [...chart.querySelectorAll('circle.plan-dot')].map((dot) => Number(dot.getAttribute('cx'))),
+        labels: [...chart.querySelectorAll('.plan-label')].map((label) => {
+          const box = label.getBBox()
+          return { text: label.textContent, left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height }
+        }),
+        width: chart.getBoundingClientRect().width,
+      }))
+      const owner = { '✓ 세이아(수영복)': 0, '✓ 호시노(임전)': 1 }
+      expect(marks.drops.length === 2 && marks.labels.every((label) => label.text in owner), `marks ${JSON.stringify(marks)}`)
+      for (const label of marks.labels) {
+        const own = marks.drops[owner[label.text]]
+        const other = marks.drops[1 - owner[label.text]]
+        // 이름은 자기 목표가 내려가는 자리 바로 옆에서 시작하거나 끝난다
+        expect(Math.abs(label.left - own) <= 10 || Math.abs(label.right - own) <= 10, `"${label.text}" is not next to its drop: ${JSON.stringify(label)} drop ${own}`)
+        // 다른 목표가 내려가는 자리를 넘지 않고, 그래프 밖으로 나가지 않는다
+        expect(!(label.left < other && other < label.right), `"${label.text}" crosses the other drop: ${JSON.stringify(label)} other ${other}`)
+        expect(label.left >= 0 && label.right <= marks.width + 1, `"${label.text}" leaves the chart: ${JSON.stringify(label)}`)
+      }
+      // 두 이름이 옆으로 겹치지 않는다 (겹치면 아래 것이 위 목표의 둘째 줄로 읽힌다)
+      if (marks.labels.length === 2) expect(marks.labels[0].right <= marks.labels[1].left || marks.labels[1].right <= marks.labels[0].left, `the names overlap sideways: ${JSON.stringify(marks.labels)}`)
+      // 넓은 화면에서는 둘 다 적고, 좁은 화면에서는 자리가 되는 것만 적는다 (못 적은 이름은 가리키면 나온다)
+      expect(width >= 1280 ? marks.labels.length === 2 : marks.labels.length >= 1, `labels at ${width}px: ${marks.labels.map((label) => label.text)}`)
+      await page.locator('.pyro-chart').focus()
+      await page.keyboard.press('Home')
+      for (let i = 0; i < 80 && !(await chartSays(page)).includes('써요'); i++) await page.keyboard.press('ArrowRight')
+      expect((await chartSays(page)) === '12월 22일 (화) 18,350개 · 32,750개에서 세이아(수영복)에 14,400개 써요', `the first goal read aloud: ${await chartSays(page)}`)
+      await page.keyboard.press('Escape')
+      await page.screenshot({ path: out(`chart-names-${width}.png`), fullPage: false })
+      return marks.labels.map((label) => label.text).join(' | ')
+    },
+    { viewport: { width, height: 900 } },
+  )
+}
+
+/** 그래프의 가장자리: 그릴 날이 없는 일정, 한 주가 안 되는 일정, 같은 날 다른 때에 끝나는 모집 */
+const oneBanner = (student, since, until) => ({
+  checkedAt: NOW,
+  stale: false,
+  contents: [{ ...content('one', '모집 하나', since, until, true, [recruit('usual', student, since, until)]), type: 'pickup' }],
+})
+
+await run(
+  'no chart when every recruitment has started and none has an end date',
+  async (page) => {
+    await open(page)
+    await page.locator('.pyro-row').first().waitFor()
+    // 모집은 보이지만 그릴 날이 없다: 제목과 표만 남지 않고 그래프 묶음이 통째로 없다
+    expect((await page.locator('.pyro-row').count()) === 1 && (await page.locator('.pyro-balance').count()) === 0, `rows ${await page.locator('.pyro-row').count()} chart groups ${await page.locator('.pyro-balance').count()}`)
+    return 'ok'
+  },
+  {},
+  (route) => route.fulfill({ json: oneBanner('끝모름', '2026-11-24T02:00:00Z', null) }),
+)
+
+await run(
+  'a schedule shorter than a week still names its last day on the chart',
+  async (page) => {
+    await open(page)
+    await page.locator('.pyro-row').first().waitFor()
+    await page.getByLabel('지금 가진 청휘석').fill('1000')
+    const axis = (await page.locator('.pyro-chart .plan-axis').allTextContents()).join(' ')
+    expect(axis.includes('오늘') && axis.includes('12/4'), `axis ${axis}`)
+    // 12/4 낮 11시까지 이틀 치(23시간이 모자라 사흘은 아니다): 1,000 + 55×2 = 1,110
+    const table = await balanceTable(page)
+    expect(JSON.stringify(table) === JSON.stringify({ 오늘: ['1,000개', '-', '1,000개'], '12월 4일 (금)': ['1,110개', '-', '1,110개'] }), JSON.stringify(table))
+    return axis
+  },
+  {},
+  (route) => route.fulfill({ json: oneBanner('사흘', '2026-11-24T02:00:00Z', '2026-12-04T02:00:00Z') }),
+)
+
+await run(
+  'two recruitments ending at different hours of one day are told apart by the hour',
+  async (page) => {
+    await open(page)
+    await page.locator('.pyro-row').first().waitFor()
+    await page.getByLabel('지금 가진 청휘석').fill('1000')
+    const table = await balanceTable(page)
+    // 12/22 낮 11시, 11시 30분, 오후 5시 (한국 시간): 날짜가 같아서 시각까지 적고, 정각이 아니면 분까지 적는다
+    expect(JSON.stringify(Object.keys(table)) === JSON.stringify(['오늘', '12월 22일 (화) 오전 11시', '12월 22일 (화) 오전 11:30', '12월 22일 (화) 오후 5시']), `rows ${Object.keys(table)}`)
+    const chart = page.locator('.pyro-chart')
+    await chart.focus()
+    await page.keyboard.press('End')
+    expect((await chartSays(page)).startsWith('12월 22일 (화) 오후 5시 '), `the last stop: ${await chartSays(page)}`)
+    await page.keyboard.press('ArrowLeft')
+    expect((await chartSays(page)).startsWith('12월 22일 (화) 오전 11:30 '), `the stop before: ${await chartSays(page)}`)
+    await page.keyboard.press('ArrowLeft')
+    expect((await chartSays(page)).startsWith('12월 22일 (화) 오전 11시 '), `the first stop of that day: ${await chartSays(page)}`)
+    await page.keyboard.press('ArrowLeft')
+    expect((await chartSays(page)).startsWith('12월 21일 (월) ') && !(await chartSays(page)).includes('시 '), `a plain day: ${await chartSays(page)}`)
+    return Object.keys(table).join(' | ')
+  },
+  {},
+  (route) =>
+    route.fulfill({
+      json: {
+        checkedAt: NOW,
+        stale: false,
+        contents: [
+          { ...content('m1', '아침에 끝나는 모집', '2026-12-08T02:00:00Z', '2026-12-22T02:00:00Z', true, [recruit('usual', '아침', '2026-12-08T02:00:00Z', '2026-12-22T02:00:00Z')]), type: 'pickup' },
+          { ...content('m2', '저녁에 끝나는 모집', '2026-12-08T02:00:00Z', '2026-12-22T08:00:00Z', true, [recruit('usual', '저녁', '2026-12-08T02:00:00Z', '2026-12-22T08:00:00Z')]), type: 'pickup' },
+          { ...content('m3', '낮에 끝나는 모집', '2026-12-08T02:00:00Z', '2026-12-22T02:30:00Z', true, [recruit('usual', '낮', '2026-12-08T02:00:00Z', '2026-12-22T02:30:00Z')]), type: 'pickup' },
+        ],
+      },
+    }),
+)
+
+/** 이름을 적을 자리가 까다로운 일정: 긴 이름의 목표(20일 뒤), 짧은 이름의 목표 둘(36일·37일 뒤), 70일 뒤까지 */
+const NAMES = {
+  checkedAt: NOW,
+  stale: false,
+  contents: [
+    { ...content('n1', '모집 1', '2026-11-24T03:00:00Z', '2026-12-21T02:00:00Z', true, [recruit('usual', '가나다라마바사', '2026-11-24T03:00:00Z', '2026-12-21T02:00:00Z')]), type: 'pickup' },
+    { ...content('n2', '모집 2', '2026-11-25T03:00:00Z', '2027-01-06T02:00:00Z', true, [recruit('usual', '하', '2026-11-25T03:00:00Z', '2027-01-06T02:00:00Z')]), type: 'pickup' },
+    { ...content('n3', '모집 3', '2026-11-26T03:00:00Z', '2027-01-07T02:00:00Z', true, [recruit('usual', '차', '2026-11-26T03:00:00Z', '2027-01-07T02:00:00Z')]), type: 'pickup' },
+    { ...content('n4', '모집 4', '2026-11-27T03:00:00Z', '2027-02-09T02:00:00Z', true, [recruit('usual', '마지막', '2026-11-27T03:00:00Z', '2027-02-09T02:00:00Z')]), type: 'pickup' },
+  ],
+}
+
+await run(
+  'a name is never put where it reads as an earlier goal\'s, and stacked names stay above the axis',
+  async (page) => {
+    await open(page, { earn: false })
+    await page.locator('.pyro-row').first().waitFor()
+    await page.getByLabel('지금 가진 청휘석').fill('30000')
+    for (const student of ['가나다라마바사', '하', '차']) await choose(page, student)
+    await page.getByText('3개 뽑기로 함').waitFor()
+    const read = () =>
+      page.locator('.pyro-chart').evaluate((chart) => ({
+        drops: [...chart.querySelectorAll('circle.plan-dot')].map((dot) => Number(dot.getAttribute('cx'))),
+        zero: Number(chart.querySelector('line.plan-grid').getAttribute('y1')),
+        labels: [...chart.querySelectorAll('.plan-label')].map((label) => {
+          const box = label.getBBox()
+          return { text: label.textContent, anchor: label.getAttribute('text-anchor'), left: box.x, right: box.x + box.width, bottom: box.y + box.height }
+        }),
+      }))
+    const marks = await read()
+    const named = (student) => marks.labels.find((label) => label.text.endsWith(` ${student}`))
+    expect(marks.drops.length === 3, `drops ${JSON.stringify(marks.drops)}`)
+    // 긴 이름은 오른쪽에도(다음 목표가 내려가는 자리에 걸린다) 왼쪽에도(세로축에 걸린다) 자리가 없어서 적지 않는다.
+    // 그러면 "하"는 왼쪽에 적을 수 있어도 적지 않는다: 긴 이름 목표의 바로 오른쪽이라 그 목표의 이름으로 읽힌다
+    expect(named('가나다라마바사') === undefined, `the long name should not fit: ${JSON.stringify(marks.labels)}`)
+    expect(named('하') === undefined, `"하" reads as the first goal's name: ${JSON.stringify(marks.labels)}`)
+    // 마지막 목표는 내려가는 자리의 오른쪽에서 시작한다
+    expect(named('차')?.anchor === 'start' && Math.abs(named('차').left - marks.drops[2]) <= 10, `"차": ${JSON.stringify(named('차'))} drop ${marks.drops[2]}`)
+
+    return JSON.stringify(marks.labels.map((label) => label.text))
+  },
+  { viewport: { width: 375, height: 900 } },
+  (route) => route.fulfill({ json: NAMES }),
+)
+
+await run('three goals ending on one day with little saved: their names stay above the axis', async (page) => {
+  await open(page, { earn: false })
+  await page.locator('.pyro-row').first().waitFor()
+  // 가진 것 0개: 12/22에 2,750개에서 세 목표가 다 쓴다. 그 뒤로 16,455개까지 모이므로 12/22의 자리는 그래프 아래쪽이다
+  for (const student of ['세이아(수영복)', '하스미(수영복)', '카스미(수영복)']) await choose(page, student)
+  await page.getByText('3개 뽑기로 함').waitFor()
+  const marks = await page.locator('.pyro-chart').evaluate((chart) => ({
+    zero: Number(chart.querySelector('line.plan-grid').getAttribute('y1')),
+    labels: [...chart.querySelectorAll('.plan-label')].map((label) => {
+      const box = label.getBBox()
+      return { text: label.textContent, top: box.y, bottom: box.y + box.height }
+    }),
+  }))
+  expect(marks.labels.length === 3, `labels ${JSON.stringify(marks.labels)}`)
+  for (const label of marks.labels) expect(label.bottom <= marks.zero + 1 && label.top >= 0, `"${label.text}" leaves the plot: ${JSON.stringify(label)} zero line ${marks.zero}`)
+  // 줄끼리 겹치지 않는다
+  const tops = marks.labels.map((label) => label.top).sort((a, b) => a - b)
+  expect(tops[1] - tops[0] >= 14 && tops[2] - tops[1] >= 14, `lines overlap: ${tops}`)
+  return JSON.stringify(marks.labels.map((label) => label.text))
+})
+
+await run(
+  'a recruitment listed with an end more than two years away counts as open-ended, so rows and chart agree',
+  async (page) => {
+    await open(page, { earn: false })
+    await page.locator('.pyro-row').first().waitFor()
+    await page.getByLabel('지금 가진 청휘석').fill('30000')
+    await choose(page, '긴모집')
+    await choose(page, '가까운학생')
+    await page.getByText('2개 뽑기로 함').waitFor()
+    // 긴 모집(내일 시작, 2029년까지)은 끝나는 날을 모르는 것으로 본다: 시작하는 날(12/2)에 그때까지 모인 것으로 뽑는다.
+    // 12/2 낮 11시(23시간 뒤라 하루 치가 아직 없다): 30,000개. 일반 150스택에서 50회(마일리지 70에 못 미쳐 티켓 없음) 6,000개 → 24,000개
+    // 12/30(28일 23시간): 55×28 + 주간 4번 480 + 14일마다 이은 이벤트 2개 2,680 + 참가 임무 14일 140(15일 뒤 끝나는 종합전술시험 7일, 30일 뒤 받는 총력전 7일)
+    //  = 4,840 → 30,000 + 4,840 − 6,000 = 28,840개. 0스택에서 200회, 마일리지 티켓 40회를 빼고 160회 19,200개 → 9,640개
+    const table = await balanceTable(page)
+    expect(
+      JSON.stringify(table) ===
+        JSON.stringify({ 오늘: ['30,000개', '-', '30,000개'], '12월 2일 (수)': ['30,000개', '긴모집에 6,000개', '24,000개'], '12월 30일 (수)': ['28,840개', '가까운학생에 19,200개', '9,640개'] }),
+      JSON.stringify(table),
+    )
+    const seen = await rows(page)
+    expect(seen['가까운학생'].text.includes('모이는 청휘석 28,840개 / 천장까지 19,200개') && seen['가까운학생'].text.includes('9,640개 남아요'), seen['가까운학생'].text)
+    expect(seen['긴모집'].text.includes('모이는 청휘석 30,000개 / 천장까지 6,000개'), seen['긴모집'].text)
+    // 먼 날짜는 화면 어디에도 적지 않는다
+    expect(!/2029|2028/.test(await page.locator('main').innerText()), 'the far date is shown')
+    return JSON.stringify(table)
+  },
+  {},
+  (route) =>
+    route.fulfill({
+      json: {
+        checkedAt: NOW,
+        stale: false,
+        contents: [
+          { ...content('long', '늘 열린 모집', '2026-12-02T02:00:00Z', '2029-02-09T02:00:00Z', true, [recruit('usual', '긴모집', '2026-12-02T02:00:00Z', '2029-02-09T02:00:00Z')]), type: 'pickup' },
+          { ...content('near', '가까운 모집', '2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z', true, [recruit('usual', '가까운학생', '2026-12-16T02:00:00Z', '2026-12-30T02:00:00Z')]), type: 'pickup' },
+        ],
+      },
+    }),
+)
+
+await run(
+  'a goal that has started with no end date spends today: the table has one row for today',
+  async (page) => {
+    await open(page, { earn: false })
+    await page.locator('.pyro-row').first().waitFor()
+    await page.getByLabel('지금 가진 청휘석').fill('30000')
+    await choose(page, '끝모름')
+    // 이미 시작했고 끝나는 날을 모르는 목표는 오늘 가진 것으로 뽑는다: 일반 150스택에서 50회(마일리지 10에서 60까지라 티켓 없음) 6,000개
+    const table = await balanceTable(page)
+    expect(JSON.stringify(Object.keys(table)) === JSON.stringify(['오늘', '12월 22일 (화)']), `rows ${Object.keys(table)}`)
+    expect(JSON.stringify(table['오늘']) === JSON.stringify(['30,000개', '끝모름에 6,000개', '24,000개']), `today ${table['오늘']}`)
+    expect((await chartSays(page)) === '12월 1일 (화) 24,000개 · 30,000개에서 끝모름에 6,000개 써요', `today read aloud: ${await chartSays(page)}`)
+    return JSON.stringify(table['오늘'])
+  },
+  {},
+  (route) =>
+    route.fulfill({
+      json: {
+        checkedAt: NOW,
+        stale: false,
+        contents: [
+          { ...content('open', '끝을 모르는 모집', '2026-11-24T02:00:00Z', null, true, [recruit('usual', '끝모름', '2026-11-24T02:00:00Z', null)]), type: 'pickup' },
+          { ...content('next', '다음 모집', '2026-12-08T02:00:00Z', '2026-12-22T02:00:00Z', true, [recruit('usual', '다음학생', '2026-12-08T02:00:00Z', '2026-12-22T02:00:00Z')]), type: 'pickup' },
+        ],
+      },
+    }),
 )
 
 await run('what was typed and chosen is kept in this browser only', async (page) => {
@@ -966,6 +1381,7 @@ await run(
     top = await summary(page)
     expect(top['한 달에 모으는 양'].startsWith('약 9,880개') && top['천장 한 번 (200스택)'].includes('약 52일'), JSON.stringify(top))
     expect((await page.locator('.pyro-row').count()) === 0, 'rows without a schedule')
+    expect((await page.locator('.pyro-balance').count()) === 0, 'a chart without a schedule')
     return await page.locator('.pyro-targets [role="alert"]').innerText()
   },
   {},
@@ -1058,6 +1474,27 @@ await run(
     const seen = await rows(page)
     expect(Date.now() - started < 8000, `took ${Date.now() - started}ms`)
     expect(Object.keys(seen).length === 2 && !/NaN|undefined|Infinity|Invalid/.test(await page.locator('main').innerText()), `rows ${Object.keys(seen)}`)
+    // 그래프는 2년 뒤까지만 그린다: 선이 깨지지 않고 가로축 글이 겹치지 않는다
+    const far = await page.locator('.pyro-chart').evaluate((chart) => {
+      const texts = [...chart.querySelectorAll('.plan-axis')].filter((text) => text.getAttribute('text-anchor') !== 'end').map((text) => text.getBoundingClientRect())
+      return {
+        line: chart.querySelector('path.plan-line').getAttribute('d'),
+        overlap: texts.some((a, i) => texts.some((b, j) => i < j && a.left < b.right && b.left < a.right)),
+        ticks: texts.length,
+      }
+    })
+    expect(!/NaN|Infinity/.test(far.line) && !far.overlap && far.ticks >= 3 && far.ticks <= 20, `far chart: ticks ${far.ticks} overlap ${far.overlap}`)
+    // 2년 넘게 먼 모집은 그래프와 표에 넣지 않는다 (모이는 양을 그 앞까지만 세므로 넣으면 수가 어긋난다): 가까운 모집이 끝나는 12/22까지만.
+    // 표의 수는 그 모집 줄에 적힌 "모이는 청휘석"과 같아야 한다
+    let farTable = await balanceTable(page)
+    expect(JSON.stringify(Object.keys(farTable)) === JSON.stringify(['오늘', '12월 22일 (화)']) && !/NaN|Invalid|-\d/.test(JSON.stringify(farTable)), `far table ${JSON.stringify(farTable)}`)
+    const nearRow = seen['가까운학생'].text
+    expect(nearRow.includes(`모이는 청휘석 ${farTable['12월 22일 (화)'][0]}`), `the table and the row disagree: ${farTable['12월 22일 (화)']} / ${nearRow}`)
+    // 먼 모집을 목표로 골라도 마찬가지다: 그래프에는 그 목표가 없고, 0 아래로 내려가지 않는다
+    await choose(page, '먼미래')
+    farTable = await balanceTable(page)
+    expect(JSON.stringify(Object.keys(farTable)) === JSON.stringify(['오늘', '12월 22일 (화)']) && !/NaN|Invalid|-\d/.test(JSON.stringify(farTable)), `far table with a far goal ${JSON.stringify(farTable)}`)
+    expect((await page.locator('.pyro-chart circle.plan-dot').count()) === 0 && farTable['12월 22일 (화)'][1] === '-', `a far goal in the chart: ${JSON.stringify(farTable)}`)
     return `${Date.now() - started}ms`
   },
   {},
@@ -1082,6 +1519,7 @@ await run(
   async (page) => {
     await open(page)
     await page.getByText('미래시에 다가오는 픽업 모집이 없어요.').waitFor({ timeout: 10000 })
+    expect((await page.locator('.pyro-balance').count()) === 0, 'a chart without recruitments')
     return 'ok'
   },
   {},
@@ -1099,6 +1537,32 @@ for (const [label, options] of [
       await page.getByLabel('지금 가진 청휘석').fill('12000')
       await choose(page, '세이아(수영복)')
       await page.getByRole('button', { name: /뒤 일정 더 보기/ }).click()
+      // 그래프의 표도 펼치고, 그래프에서 한 곳을 가리킨 채로 본다
+      await balanceTable(page)
+      if (options.hasTouch) {
+        // 손가락으로 누르면 손을 뗀 뒤에도 그날의 글이 남고(읽을 수 있게), 다른 곳을 누르면 지워진다
+        const box = await page.locator('.pyro-chart').boundingBox()
+        await page.touchscreen.tap(box.x + box.width * 0.6, box.y + box.height / 2)
+        await page.waitForTimeout(200)
+        expect((await page.locator('.pyro-chart .plan-tooltip').count()) === 1, 'the tooltip went away when the finger lifted')
+        const title = await page.locator('#pyro-title').boundingBox()
+        await page.touchscreen.tap(title.x + 5, title.y + 5)
+        await page.waitForTimeout(200)
+        expect((await page.locator('.pyro-chart .plan-tooltip').count()) === 0, 'the tooltip stayed after tapping elsewhere')
+        // 그래프를 누른 채 위로 밀어 화면을 넘기면(누른 것이 아니다) 글이 남지 않는다
+        const touch = await page.context().newCDPSession(page)
+        const from = await page.locator('.pyro-chart').boundingBox()
+        const point = { x: Math.round(from.x + from.width * 0.5), y: Math.round(from.y + from.height / 2) }
+        const before = await page.evaluate(() => scrollY)
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+        for (let step = 1; step <= 8; step++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x, y: point.y - step * 12 }] })
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        await page.waitForTimeout(300)
+        expect((await page.evaluate(() => scrollY)) > before, 'the page did not scroll by the swipe')
+        expect((await page.locator('.pyro-chart .plan-tooltip').count()) === 0, 'the tooltip stuck after a swipe that started on the chart')
+      }
+      await page.locator('.pyro-chart').focus()
+      await page.keyboard.press('End')
       // 막대가 다 움직인 뒤에 본다
       await page.waitForTimeout(600)
       expect((await overflow(page)) <= 0, `overflow ${await overflow(page)}`)

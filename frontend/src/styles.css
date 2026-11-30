@@ -4450,12 +4450,66 @@ a.limbus-title:hover {
 }
 
 /* 맨 위: 가진 청휘석과 티켓, 지금 스택 */
+/* 맨 위: 가진 것(왼쪽) | 날짜별 청휘석 그래프(오른쪽). 좁은 화면에서는 그래프가 아래 */
+.pyro-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 32px;
+  align-items: start;
+}
+
+/* 옆에 두는 것은 그래프가 500px쯤은 될 때부터 (그보다 좁은 화면에서 옆에 두면 그래프가 휴대폰에서보다 좁아진다) */
+@media (min-width: 72em) {
+  .pyro-top.with-chart {
+    grid-template-columns: minmax(0, 21em) minmax(0, 1fr);
+  }
+}
+
 .pyro-have {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 10px 24px;
+}
+
+.pyro-balance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.pyro-balance-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.pyro-balance-head .field-label {
+  margin: 0;
+}
+
+/* 가리키면 나오는 글: 목표 이름이 길면 줄을 바꾼다 (그래프 밖으로 나가지 않게, 너비는 그릴 때 정한다) */
+.pyro-chart .plan-tooltip {
+  white-space: normal;
+}
+
+/* 표: 칸 이름과 목표에 쓰는 양은 길면 줄을 바꾼다 (휴대폰 폭에서도 남는 양까지 한 번에 보이게. 아주 좁으면 표 안에서 옆으로 민다) */
+.pyro-balance-table thead th,
+.pyro-balance-table td.spend {
+  white-space: normal;
+}
+
+.pyro-balance-table td.spend {
+  min-width: 4em;
+}
+
+.pyro-balance-table th,
+.pyro-balance-table td {
+  padding-right: 6px;
 }
 
 /* 두 칸은 좁은 화면에서도 나란히 둔다 (결과가 아래로 밀리지 않게) */

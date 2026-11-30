@@ -5,6 +5,7 @@ import { useIconIndex } from '../icons'
 import {
   ARENA_RANKS,
   averagePulls,
+  balanceSeries,
   chosenTargets,
   DEFAULT_INCOME,
   goalAdvice,
@@ -34,6 +35,7 @@ import {
   type PlanTarget,
 } from '../pyroxenePlan'
 import type { FutureSchedule } from '../types'
+import { BalanceChart, BalanceTable } from './BalanceChart'
 import { ItemIcon } from './ItemIcon'
 import { pageHash } from './Navigation'
 
@@ -238,6 +240,9 @@ export function PyroxenePlan() {
   const targets = schedule ? planTargets(schedule, now) : []
   const rows = planRows(targets, settings, record, now, times)
   const chosen = rows.filter((row) => row.chosen)
+  /** 날짜별 잔고 (일정을 받았고, 그릴 날이 남아 있을 때만: 모집이 모두 시작했고 끝나는 날을 모르면 그릴 것이 없다) */
+  const series = targets.length > 0 ? balanceSeries(targets, settings, record, now, times) : null
+  const balance = series && series.end > series.start ? series : null
   // 같은 기간(시작·끝이 같은 모집)끼리 묶는다
   const groups: PlanRow[][] = []
   for (const row of rows) {
@@ -282,6 +287,7 @@ export function PyroxenePlan() {
         <div className="card-head">
           <h2 id="pyro-title">내 청휘석</h2>
         </div>
+        <div className={balance ? 'pyro-top with-chart' : 'pyro-top'}>
         <div className="pyro-have">
           <div className="plan-fields">
             <NumberField label="지금 가진 청휘석" value={settings.pyroxene} max={MAX_PYROXENE} step={PYROXENE_PER_PULL} onChange={(pyroxene) => update({ pyroxene })} />
@@ -300,6 +306,22 @@ export function PyroxenePlan() {
             </b>{' '}
             <a href={pageHash('bluearchive', 'luck')}>운 분석에서 고치기</a>
           </p>
+        </div>
+        {balance && (
+          <div className="pyro-balance" role="group" aria-labelledby="pyro-balance-title">
+            {/* 설명은 제목 옆에 둔다 (그래프가 차지하는 높이를 줄여 아래의 결과가 덜 밀리게) */}
+            <p className="pyro-balance-head">
+              <span className="field-label" id="pyro-balance-title">
+                날짜별 청휘석
+              </span>
+              <span className="plan-note">
+                {chosen.length > 0 ? '목표로 정한 모집이 끝나는 날에 그 목표에 쓰는 만큼 줄어요.' : '목표를 정하면 그 모집에 쓰는 만큼 줄어드는 것도 보여요.'}
+              </span>
+            </p>
+            <BalanceChart series={balance} />
+            <BalanceTable series={balance} />
+          </div>
+        )}
         </div>
 
         {/* 모으는 양은 한 줄로 접어 둔다: 결과(아래 모집 목록)가 먼저 보이게 */}

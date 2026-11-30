@@ -366,7 +366,10 @@ export function planTargets(schedule: FutureSchedule, now: number): PlanTarget[]
       const kind = kindOf(recruitment.type)
       if (!recruitment.pickup || !kind || !recruitment.student) continue
       const since = recruitment.since ?? content.startAt
-      const until = recruitment.until ?? content.endAt
+      const listed = recruitment.until ?? content.endAt
+      // 끝나는 날이 2년 넘게 먼 것(늘 열려 있는 모집을 먼 날짜로 적은 자료)은 끝나는 날을 모르는 것으로 본다:
+      // 그날까지 모인다고 치면 숫자가 터무니없고, 그 뒤에 시작하는 모집의 숫자까지 그래프와 어긋난다
+      const until = listed && Date.parse(listed) > now + MAX_AHEAD_MS ? null : listed
       const start = Date.parse(since)
       if (Number.isNaN(start) || (until && !(Date.parse(until) > now))) continue
       // 학생 번호는 나중에 붙기도 해서(한국 서버에 아직 없는 학생) 이름으로 부른다
@@ -490,6 +493,8 @@ export interface PlanRow {
   short: number
   /** 고른 모집이면, 천장까지 뽑은 뒤 남는 청휘석 */
   after: number
+  /** 여기서 실제로 쓰는 청휘석: 목표는 뽑는 만큼(모자라면 뽑을 수 있는 만큼), 다른 모집은 0 */
+  spent: number
 }
 
 /**
@@ -589,6 +594,8 @@ interface Prepared {
   slots: Slot[]
   /** 모집 티켓 묶음 (쓸 때마다 복사해서 쓴다) */
   batches: TicketBatch[]
+  /** 그때까지 모이는 청휘석 (모집이 끝나는 때가 아닌 날에도 물어볼 수 있다: 잔고 그래프). 총력전·이벤트는 2년 뒤까지만 센다 */
+  gatheredAt: (time: number) => number
 }
 
 /** 날수에 따라 더 모이는 청휘석 (목표가 모자랄 때 "이만큼 더 모으면"을 계산해 보려고 넣는다) */
@@ -663,10 +670,8 @@ function prepare(targets: PlanTarget[], settings: PlanSettings, now: number, tim
   /** until 전에 참가 임무를 할 수 있는 날수 */
   const joinDays = (until: number) => joinable.filter((from) => from < until).length
 
-  const picked = chosenTargets(targets, settings.chosen)
-  const planned = plansByTarget(targets, settings.plans)
-  const slots = targets.map((target): Slot => {
-    const end = Date.parse(target.until ?? target.since)
+  /** end까지 모이는 청휘석과 그 안에 든 것 */
+  const gatherBy = (end: number): Pick<Slot, 'days' | 'gathered' | 'counted'> => {
     const days = Math.max(0, Math.floor((end - now) / DAY_MS))
     const paidRaids = raids.filter((at) => at <= end)
     const paidElims = elims.filter((at) => at <= end)
@@ -681,15 +686,20 @@ function prepare(targets: PlanTarget[], settings: PlanSettings, now: number, tim
       income.event * started.length +
       // 같은 날 시작하는 이벤트가 둘이어도 점검은 한 번이다
       income.maintenance * new Set(started.map(gameDay)).size
+    return { days, gathered, counted: { raids: paidRaids.length, elims: paidElims.length, events: started.length } }
+  }
+
+  const picked = chosenTargets(targets, settings.chosen)
+  const planned = plansByTarget(targets, settings.plans)
+  const slots = targets.map((target): Slot => {
+    const end = Date.parse(target.until ?? target.since)
     return {
       target,
       chosen: picked.has(target.key),
       plan: planned.get(target.key),
       start: Math.max(now, Date.parse(target.since)),
       end,
-      days,
-      gathered,
-      counted: { raids: paidRaids.length, elims: paidElims.length, events: started.length },
+      ...gatherBy(end),
     }
   })
   // 가지고 있던 티켓은 기한을 모르니 언제든 쓴다고 보고, 대결전에서 받는 티켓은 기한 안의 모집에만 쓴다
@@ -697,7 +707,7 @@ function prepare(targets: PlanTarget[], settings: PlanSettings, now: number, tim
     { left: settings.tickets, from: Number.NEGATIVE_INFINITY, until: Number.POSITIVE_INFINITY },
     ...(income.elimTicket ? elims.map((at) => ({ left: TICKET_PULLS, from: at, until: at + TICKET_VALID_MS })) : []),
   ]
-  return { slots, batches }
+  return { slots, batches, gatheredAt: (time) => gatherBy(time).gathered }
 }
 
 /** 고르지 않은 모집 하나에서 pulls회를 뽑아 보는 경우 */
@@ -748,6 +758,8 @@ function spend(
     const short = Math.max(0, cost - available)
     // 뽑아 보는 중에는 목표가 모자라는지만 보면 된다 (몇 번까지 되는지는 화면에 보여 줄 때만 센다)
     const can = short === 0 ? want : probe && !chosen ? 0 : reachable(want, period.mileage, period.banked, owned, available)
+    /** 이 모집에서 쓴 청휘석 */
+    let here = 0
     /** done회를 뽑는다: 티켓을 먼저 쓰고 나머지는 청휘석으로. 청휘석이 모자라면 false */
     const pull = (done: number): boolean => {
       const used = recruit(done, period.mileage, period.banked)
@@ -755,6 +767,7 @@ function spend(
       const pyroxene = (used.paid - usedOwned) * PYROXENE_PER_PULL
       if (pyroxene > available) return false
       spent += pyroxene
+      here = pyroxene
       for (const batch of usable) {
         const take = Math.min(batch.left, usedOwned)
         batch.left -= take
@@ -792,6 +805,7 @@ function spend(
       cost,
       short,
       after: Math.max(0, available - cost),
+      spent: here,
     })
   }
   return { rows, failed: null }
@@ -843,6 +857,120 @@ export function planRows(targets: PlanTarget[], settings: PlanSettings, record: 
     row.guardSameStack = goal?.target.kind === row.target.kind
   }
   return rows
+}
+
+/** 날짜별 잔고의 한 점 */
+export interface BalancePoint {
+  time: number
+  /** 그때 가진 청휘석: 지금 가진 것 + 그때까지 모이는 것 − 그때까지 끝난 목표에 쓴 것 */
+  balance: number
+  /** 목표에 쓴 바로 뒤의 점이면 그 목표 (BalanceSeries.drops의 번호) */
+  drop: number | null
+}
+
+/** 목표 하나에 쓰는 것 (그 모집이 끝나는 때에 쓴다고 본다: 그때까지 모은 것으로 뽑는다는 계산과 같다) */
+export interface BalanceDrop {
+  key: string
+  student: string
+  time: number
+  /** 쓰기 바로 전과 쓴 뒤의 잔고 */
+  before: number
+  after: number
+  spent: number
+  /** 뽑는 횟수(모자라면 뽑을 수 있는 만큼)와 뽑으려던 횟수 */
+  pulls: number
+  want: number
+  /** 뽑으려던 만큼 뽑기에 모자라는 청휘석 (0이면 다 뽑는다) */
+  short: number
+}
+
+/** 모집이 끝나는 때마다의 잔고 (같은 숫자를 표로 보여 줄 때). 끝나는 때를 모르는 모집은 시작하는 때 */
+export interface BalanceMoment {
+  time: number
+  /** 그때 끝나는 목표 (drops의 번호) */
+  drops: number[]
+  before: number
+  spent: number
+  after: number
+}
+
+export interface BalanceSeries {
+  start: number
+  end: number
+  /** 오늘부터 마지막 모집이 끝나는 때까지 하루 간격의 점. 목표에 쓰는 때에는 쓰기 전과 쓴 뒤 두 점이 같은 때에 있다 */
+  points: BalancePoint[]
+  drops: BalanceDrop[]
+  moments: BalanceMoment[]
+  /** 가장 많을 때의 잔고 */
+  peak: number
+}
+
+/**
+ * 날짜별 잔고: 오늘 가진 청휘석에서 시작해 모이는 대로 늘고, 목표(뽑기로 한 모집)가 끝나는 때에 그 목표에 쓰는 만큼 줄어든다.
+ * 숫자는 planRows와 같은 계산에서 나온다: 목표에 쓰기 바로 전의 잔고는 그 줄의 "모이는 청휘석", 쓰는 양은 그 줄이 청휘석으로 내는 양
+ * (모집이 시작한 순서대로 끝나는 보통의 일정에서)
+ */
+export function balanceSeries(targets: PlanTarget[], settings: PlanSettings, record: RecruitmentRecord, now: number, times: IncomeTimes | null = null): BalanceSeries {
+  const prepared = prepare(targets, settings, now, times)
+  const { rows } = spend(prepared, settings, record)
+  // 끝나는 때가 2년 안인 모집만 그린다. 그보다 먼 날짜는 일정이 잘못 온 것으로 보고 뺀다
+  // (모이는 양을 그 앞까지만 세므로, 그 뒤에 쓰는 것을 넣으면 숫자가 줄의 숫자와 어긋난다)
+  const within = rows.map((row, index) => ({ row, time: Math.max(now, prepared.slots[index].end) })).filter(({ time }) => time <= now + MAX_AHEAD_MS)
+  const end = within.reduce((last, { time }) => Math.max(last, time), now)
+  const goals = within
+    .filter(({ row }) => row.chosen)
+    // 같은 때에 끝나는 목표는 쓰는 순서(시작한 순서)대로
+    .sort((a, b) => a.time - b.time)
+  const stops = new Set<number>([end])
+  for (let time = now; time < end; time += DAY_MS) stops.add(time)
+  for (const { time } of within) stops.add(time)
+  const have = (time: number) => settings.pyroxene + prepared.gatheredAt(time)
+
+  const points: BalancePoint[] = []
+  const drops: BalanceDrop[] = []
+  let used = 0
+  let next = 0
+  for (const time of [...stops].sort((a, b) => a - b)) {
+    const total = have(time)
+    points.push({ time, balance: total - used, drop: null })
+    for (; next < goals.length && goals[next].time === time; next++) {
+      const { row } = goals[next]
+      drops.push({
+        key: row.target.key,
+        student: row.target.student,
+        time,
+        before: total - used,
+        after: total - used - row.spent,
+        spent: row.spent,
+        pulls: row.can,
+        want: row.want,
+        short: row.short,
+      })
+      used += row.spent
+      points.push({ time, balance: total - used, drop: drops.length - 1 })
+    }
+  }
+
+  const byEnd = new Map<number, BalanceMoment>()
+  for (const { time } of within) {
+    if (byEnd.has(time)) continue
+    const at = points.filter((point) => point.time === time)
+    byEnd.set(time, { time, drops: [], before: at[0].balance, spent: 0, after: at[at.length - 1].balance })
+  }
+  for (const [index, drop] of drops.entries()) {
+    const moment = byEnd.get(drop.time)
+    if (!moment) continue
+    moment.drops.push(index)
+    moment.spent += drop.spent
+  }
+  return {
+    start: now,
+    end,
+    points,
+    drops,
+    moments: [...byEnd.values()].sort((a, b) => a.time - b.time),
+    peak: points.reduce((most, point) => Math.max(most, point.balance), 0),
+  }
 }
 
 /** 목표가 모자랄 때 채우는 방법 */
