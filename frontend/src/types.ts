@@ -143,7 +143,10 @@ export interface ListedPlayer {
   key: string
   uid: string
   memo: string | null
+  /** 마지막으로 기록을 저장한 때 */
   updatedAt: string
+  /** 처음 저장한(등록한) 때. 그것을 적기 전에 저장한 계정이면 null (예전 서버는 이 칸을 보내지 않는다) */
+  createdAt?: string | null
 }
 
 export interface ComparedPool {

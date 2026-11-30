@@ -189,7 +189,7 @@ public class GameController {
             throw new UserFacingException(HttpStatus.TOO_MANY_REQUESTS, "조회가 너무 많아요. 1분 뒤에 다시 시도해 주세요.");
         }
         return new ComparePlayers(store.listed(game, MAX_LISTED).stream()
-                .map(player -> new ComparePlayers.Entry(player.key(), AnalysisService.maskUid(player.uid()), player.memo(), player.updatedAt()))
+                .map(player -> new ComparePlayers.Entry(player.key(), AnalysisService.maskUid(player.uid()), player.memo(), player.updatedAt(), player.createdAt()))
                 .toList());
     }
 

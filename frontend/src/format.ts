@@ -42,6 +42,35 @@ export function formatDate(iso: string) {
   return date.toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+/** 날짜만: "2026. 11. 30." */
+export function formatDay(iso: string) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return iso
+  return date.toLocaleDateString('ko-KR', { dateStyle: 'medium' })
+}
+
+/**
+ * iso부터 now까지 꽉 찬 달 수 (8월 31일 → 11월 30일은 2달, 12월 1일부터 3달).
+ * UTC 달력으로 센다: 보는 곳의 시간대에 따라 답이 달라지지 않게. 날짜를 못 읽거나 앞날이면 0
+ */
+export function monthsSince(iso: string, now: number): number {
+  const from = new Date(iso)
+  const to = new Date(now)
+  if (Number.isNaN(from.getTime()) || to.getTime() <= from.getTime()) return 0
+  const months = (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth()
+  // 그 달의 같은 날·같은 시각에 아직 못 미쳤으면 한 달을 뺀다
+  const reached = Date.UTC(
+    to.getUTCFullYear(),
+    to.getUTCMonth(),
+    from.getUTCDate(),
+    from.getUTCHours(),
+    from.getUTCMinutes(),
+    from.getUTCSeconds(),
+    from.getUTCMilliseconds(),
+  )
+  return Math.max(0, to.getTime() < reached ? months - 1 : months)
+}
+
 export const toneOfPity = (pity: number, softPityStart: number): Tone => {
   if (pity <= softPityStart * 0.6) return 'great'
   if (pity < softPityStart) return 'fair'

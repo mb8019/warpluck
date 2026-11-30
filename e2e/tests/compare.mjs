@@ -17,10 +17,11 @@ const overflow = (page) =>
 
 /** 목록: 서버는 UID를 가려서 주고, 비교는 key로 청한다 */
 const LISTED = [
-  { key: 'keyAAAAAAAAAAAAAAAAAAA', uid: '80****011', memo: '민수 본계', updatedAt: '2026-11-28T02:00:00Z' },
-  { key: 'keyBBBBBBBBBBBBBBBBBBB', uid: '80****012', memo: '<b>굵게</b> 지현 & 부계정', updatedAt: '2026-11-26T03:00:00Z' },
+  { key: 'keyAAAAAAAAAAAAAAAAAAA', uid: '80****011', memo: '민수 본계', updatedAt: '2026-11-28T02:00:00Z', createdAt: '2026-10-02T02:00:00Z' },
+  { key: 'keyBBBBBBBBBBBBBBBBBBB', uid: '80****012', memo: '<b>굵게</b> 지현 & 부계정', updatedAt: '2026-11-26T03:00:00Z', createdAt: null },
+  // 등록한 때를 보내지 않는 예전 서버의 줄, 그리고 오랫동안 저장하지 않은 계정
   { key: 'keyCCCCCCCCCCCCCCCCCCC', uid: '80****013', memo: null, updatedAt: '2026-11-19T03:00:00Z' },
-  { key: 'keyDDDDDDDDDDDDDDDDDDD', uid: '80****015', memo: null, updatedAt: '2026-11-15T03:00:00Z' },
+  { key: 'keyDDDDDDDDDDDDDDDDDDD', uid: '80****015', memo: null, updatedAt: '2026-06-15T03:00:00Z', createdAt: '2026-06-15T02:59:00Z' },
   ...Array.from({ length: 6 }, (_, i) => ({ key: `keyMORE${i}AAAAAAAAAAAAAA`, uid: `81****10${i}`, memo: `친구 ${i + 1}`, updatedAt: '2026-11-10T03:00:00Z' })),
 ]
 const luck = (topPercent, fiveStarCount, averagePity) => ({ fiveStarCount, completedPulls: 500, pulls: 520, averagePity, expectedAveragePity: 62.5, topPercent })
@@ -35,6 +36,8 @@ const COMPARED = {
 
 async function run(name, fn, options = {}, mocks = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', ...options })
+  // 시계를 그때에 세워 둔다 (흐르게 두면 화면이 늦게 뜬 만큼 시간이 가서, 1초 차이를 보는 줄이 느린 곳에서 어긋난다)
+  if (mocks.clock) await context.clock.setFixedTime(new Date(mocks.clock))
   const sent = []
   if (!mocks.real) {
     await context.route('**/api/games/starrail/players', mocks.players ?? ((route) => route.fulfill({ json: { players: LISTED } })))
@@ -187,6 +190,84 @@ await run(
   },
   {},
   { players: (route) => route.fulfill({ json: { players: [] } }) },
+)
+
+/** 등록한 날과 오래된 계정 알림을 보는 목록. 지금은 2026-12-01 00:00 UTC (한국 시간 오전 9시)로 둔다 */
+const AGES = [
+  // 그저께 저장: 알림 없음. 등록은 한국 시간으로 3월 6일 0시 30분
+  { key: 'keyAGE1AAAAAAAAAAAAAAA', uid: '80****101', memo: '최근', updatedAt: '2026-11-29T03:00:00Z', createdAt: '2026-03-05T15:30:00Z' },
+  // 꼭 석 달 전(9월 1일 0시)에 저장: 알림
+  { key: 'keyAGE2AAAAAAAAAAAAAAA', uid: '80****102', memo: '꼭 석 달', updatedAt: '2026-09-01T00:00:00Z', createdAt: '2026-05-01T03:00:00Z' },
+  // 석 달에 1초 모자람: 알림 없음. 등록한 때를 적기 전에 저장한 계정
+  { key: 'keyAGE3AAAAAAAAAAAAAAA', uid: '80****103', memo: '1초 모자람', updatedAt: '2026-09-01T00:00:01Z', createdAt: null },
+  // 0.001초 모자람 (서버는 1초보다 잘게 보낸다): 알림 없음
+  { key: 'keyAGE8AAAAAAAAAAAAAAA', uid: '80****108', memo: '조금 모자람', updatedAt: '2026-09-01T00:00:00.001Z', createdAt: null },
+  // 1년 전(2025년 11월 30일)에 저장: 12달이 꽉 찼다. 등록한 때를 보내지 않는 예전 서버의 줄
+  { key: 'keyAGE4AAAAAAAAAAAAAAA', uid: '80****104', memo: '1년', updatedAt: '2025-11-30T00:00:00Z' },
+  // 8월 31일 낮에 저장: 11월에는 31일이 없지만 12월 1일이면 석 달이 꽉 찼다 (9·10·11월)
+  { key: 'keyAGE5AAAAAAAAAAAAAAA', uid: '80****105', memo: '말일', updatedAt: '2026-08-31T12:00:00Z', createdAt: '2026-08-31T12:00:00Z' },
+  // 앞날이나 못 읽는 날짜로 와도 깨지지 않고 알림도 없다
+  { key: 'keyAGE6AAAAAAAAAAAAAAA', uid: '80****106', memo: '앞날', updatedAt: '2027-01-01T00:00:00Z', createdAt: '2027-01-01T00:00:00Z' },
+  { key: 'keyAGE7AAAAAAAAAAAAAAA', uid: '80****107', memo: '이상한 날짜', updatedAt: '어제쯤', createdAt: '언젠가' },
+]
+
+for (const timezoneId of ['Asia/Seoul', 'America/Los_Angeles', 'Pacific/Kiritimati']) {
+  await run(
+    `${timezoneId}: the list says when each account was registered and warns about ones not saved for three months`,
+    async (page) => {
+      await open(page)
+      const rows = Object.fromEntries(
+        await page.locator('.compare-option').evaluateAll((items) =>
+          items.map((item) => [
+            item.querySelector('.compare-memo').textContent,
+            {
+              registered: item.querySelector('.compare-registered').textContent,
+              saved: item.querySelector('.compare-saved').textContent,
+              stale: item.querySelector('.compare-stale')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+            },
+          ]),
+        ),
+      )
+      expect(Object.keys(rows).length === 8, `rows ${Object.keys(rows)}`)
+      // 오래된 계정 알림: 마지막으로 저장한 지 꽉 찬 석 달부터. 어느 시간대에서 보아도 같다
+      const warned = Object.entries(rows).filter(([, row]) => row.stale).map(([memo]) => memo)
+      expect(JSON.stringify(warned) === JSON.stringify(['꼭 석 달', '1년', '말일']), `warned: ${warned}`)
+      expect(rows['꼭 석 달'].stale === '△ 오랫동안 최신화가 안 된 UID예요 (3개월 전에 저장)', rows['꼭 석 달'].stale)
+      expect(rows['1년'].stale === '△ 오랫동안 최신화가 안 된 UID예요 (12개월 전에 저장)', rows['1년'].stale)
+      expect(rows['말일'].stale === '△ 오랫동안 최신화가 안 된 UID예요 (3개월 전에 저장)', rows['말일'].stale)
+      // 등록한 날: 없으면(예전에 저장한 계정, 예전 서버) 모른다고 적는다
+      expect(rows['1초 모자람'].registered === '등록한 날 모름' && rows['1년'].registered === '등록한 날 모름', `${rows['1초 모자람'].registered} / ${rows['1년'].registered}`)
+      expect(rows['최근'].registered.startsWith('등록 2026. 3. ') && rows['최근'].saved.startsWith('마지막 저장 2026. 11. '), JSON.stringify(rows['최근']))
+      if (timezoneId === 'Asia/Seoul') {
+        expect(rows['최근'].registered === '등록 2026. 3. 6.', rows['최근'].registered)
+        expect(rows['최근'].saved === '마지막 저장 2026. 11. 29. 오후 12:00', rows['최근'].saved)
+      }
+      // 못 읽는 날짜는 온 글자 그대로 보이고 화면은 깨지지 않는다
+      expect(rows['이상한 날짜'].registered === '등록 언젠가' && rows['이상한 날짜'].saved === '마지막 저장 어제쯤', JSON.stringify(rows['이상한 날짜']))
+      expect(!/NaN|undefined|Invalid/.test(await page.locator('.compare-list').innerText()), 'broken text in the list')
+      // 알림은 고르는 칸의 이름에도 들어 있어서 화면 낭독기도 읽는다
+      expect((await pick(page, '80****102').count()) === 1 && (await page.getByRole('checkbox', { name: /오랫동안 최신화가 안 된 UID예요/ }).count()) === 3, 'the warning is not part of the checkbox name')
+      // 오래된 계정도 고를 수 있다 (알릴 뿐 막지 않는다)
+      await pick(page, '80****102').check()
+      expect(await pick(page, '80****102').isChecked(), 'a stale account could not be picked')
+      expect((await overflow(page)) <= 0, `overflow ${await overflow(page)}`)
+      return warned.join(', ')
+    },
+    { timezoneId },
+    { players: (route) => route.fulfill({ json: { players: AGES } }), clock: '2026-12-01T00:00:00Z' },
+  )
+}
+
+await run(
+  'a list whose registration time is not text shows the error line, not a broken page',
+  async (page) => {
+    await open(page)
+    await page.locator('.compare-pick [role="alert"]').waitFor({ timeout: 10000 })
+    expect((await page.locator('.crash').count()) === 0 && (await page.locator('.compare-option').count()) === 0, 'the page crashed or drew the broken list')
+    return await page.locator('.compare-pick [role="alert"]').innerText()
+  },
+  {},
+  { players: (route) => route.fulfill({ json: { players: [{ ...LISTED[0], createdAt: 20261130 }] } }) },
 )
 
 await run(
@@ -351,6 +432,8 @@ await run(
         expect(/^[A-Za-z0-9_-]{22}$/.test(player.key), `${game}: key ${player.key}`)
         expect(player.uid.includes('*') && !/^\d+$/.test(player.uid), `${game}: UID is not masked: ${player.uid}`)
         expect(player.memo === null || (typeof player.memo === 'string' && [...player.memo].length <= 30), `${game}: memo ${player.memo}`)
+        // 등록한 때: 없거나(적기 전에 저장한 계정, 아직 예전 서버) 마지막으로 저장한 때보다 늦지 않은 날짜
+        expect(player.createdAt == null || (Date.parse(player.createdAt) <= Date.parse(player.updatedAt) + 1000), `${game}: createdAt ${player.createdAt} updatedAt ${player.updatedAt}`)
       }
     }
     // 모르는 이름으로는 아무것도 나오지 않는다

@@ -292,9 +292,15 @@ class GameControllerTest {
         mockMvc.perform(post("/api/jobs/" + job + "/save"))
                 .andExpect(jsonPath("$.saved.listed").value(true))
                 .andExpect(jsonPath("$.saved.memo").value(nullValue()));
-        mockMvc.perform(get("/api/games/starrail/players"))
+        String firstList = mockMvc.perform(get("/api/games/starrail/players"))
                 .andExpect(jsonPath("$.players[?(@.uid == '81****678')]", hasSize(1)))
-                .andExpect(jsonPath("$.players[?(@.uid == '81****678' && @.memo == null)]", hasSize(1)));
+                .andExpect(jsonPath("$.players[?(@.uid == '81****678' && @.memo == null)]", hasSize(1)))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        // 목록에는 마지막으로 저장한 때와 처음 저장한(등록한) 때가 같이 나간다. 방금 저장했으니 둘이 거의 같다
+        String savedAt = ((List<String>) JsonPath.read(firstList, "$.players[?(@.uid == '81****678')].updatedAt")).getFirst();
+        String registeredAt = ((List<String>) JsonPath.read(firstList, "$.players[?(@.uid == '81****678')].createdAt")).getFirst();
+        assertThat(java.time.Instant.parse(registeredAt)).isBeforeOrEqualTo(java.time.Instant.parse(savedAt))
+                .isBetween(java.time.Instant.now().minusSeconds(60), java.time.Instant.now().plusSeconds(1));
 
         // 메모와 함께 저장: 줄바꿈과 이어진 공백은 다듬는다
         mockMvc.perform(post("/api/jobs/" + job + "/save").contentType(MediaType.APPLICATION_JSON)

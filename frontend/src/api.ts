@@ -124,7 +124,7 @@ const shaped =
   }
 
 const listedShape = (player: ListedPlayer) =>
-  !!player && isText(player.key) && isText(player.uid) && isOptional(player.memo, isText) && isText(player.updatedAt)
+  !!player && isText(player.key) && isText(player.uid) && isOptional(player.memo, isText) && isText(player.updatedAt) && isOptional(player.createdAt, isText)
 
 /** 운 비교 목록 (UID는 가려져 있다) */
 export const fetchListedPlayers = (game: GameSlug, signal?: AbortSignal) =>

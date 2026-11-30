@@ -4709,10 +4709,20 @@ a.limbus-title:hover {
   color: var(--faint);
 }
 
+/* 등록한 날과 마지막으로 저장한 때 (두 줄) */
 .compare-when {
+  display: grid;
+  justify-items: end;
   font-size: 0.82rem;
   color: var(--muted);
   white-space: nowrap;
+}
+
+/* 오랫동안 저장하지 않은 계정: 색만으로 알리지 않게 △와 글로 */
+.compare-stale {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--poor);
 }
 
 /* 운 비교: 순위 한 줄은 순위 | 이름 | 막대와 상위 % */
@@ -4820,8 +4830,13 @@ a.limbus-title:hover {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
+  /* 좁은 화면: 등록한 날과 마지막으로 저장한 때를 한 줄에 잇는다 (줄이 높아지면 목록에 몇 계정만 보인다) */
   .compare-when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
     grid-column: 2;
+    white-space: normal;
   }
 
   .compare-row {

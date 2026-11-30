@@ -24,6 +24,45 @@ class GachaRecordStoreTest {
     @Autowired
     private GachaRecordStore store;
 
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
+    @Test
+    void theListSaysWhenAnAccountWasFirstSavedAndThatDoesNotMoveWhenItIsSavedAgain() throws Exception {
+        String uid = "810000077";
+        java.time.Instant before = java.time.Instant.now().minusSeconds(1);
+        store.save(Game.STAR_RAIL, uid, range(uid, "11", 1, 10), false);
+        ListedPlayer first = store.listed(Game.STAR_RAIL, 100).stream().filter(player -> player.uid().equals(uid)).findFirst().orElseThrow();
+        // 처음 저장한 때 = 등록한 때 (마지막으로 저장한 때는 기록을 다 넣은 뒤라 그보다 조금 늦다)
+        assertThat(first.createdAt()).isBetween(before, java.time.Instant.now().plusSeconds(1));
+        assertThat(first.createdAt()).isBeforeOrEqualTo(first.updatedAt());
+        assertThat(java.time.Duration.between(first.createdAt(), first.updatedAt())).isLessThan(java.time.Duration.ofSeconds(5));
+
+        // 다시 저장하면(최신으로 만들면) 마지막으로 저장한 때만 바뀌고 등록한 때는 그대로다
+        Thread.sleep(20);
+        store.save(Game.STAR_RAIL, uid, range(uid, "11", 5, 20), false);
+        Thread.sleep(20);
+        store.mergeIfSaved(Game.STAR_RAIL, uid, range(uid, "11", 15, 30), false);
+        ListedPlayer later = store.listed(Game.STAR_RAIL, 100).stream().filter(player -> player.uid().equals(uid)).findFirst().orElseThrow();
+        assertThat(later.createdAt()).isEqualTo(first.createdAt());
+        assertThat(later.updatedAt()).isAfter(first.updatedAt());
+        assertThat(store.listedByKey(Game.STAR_RAIL, later.key()).orElseThrow().createdAt()).isEqualTo(first.createdAt());
+
+        // 등록한 때를 적기 전에 저장한 계정(예전 자료)은 비어 있다: 목록은 그대로 나온다
+        jdbc.sql("update player set created_at = null where game = 'starrail' and uid = :uid").param("uid", uid).update();
+        ListedPlayer old = store.listed(Game.STAR_RAIL, 100).stream().filter(player -> player.uid().equals(uid)).findFirst().orElseThrow();
+        assertThat(old.createdAt()).isNull();
+        assertThat(old.updatedAt()).isEqualTo(later.updatedAt());
+        // 그런 계정을 다시 저장해도 등록한 때를 지어내지 않는다
+        store.save(Game.STAR_RAIL, uid, range(uid, "11", 31, 35), false);
+        assertThat(store.listedByKey(Game.STAR_RAIL, old.key()).orElseThrow().createdAt()).isNull();
+
+        // 지웠다가 다시 저장하면 새로 등록한 것이다
+        assertThat(store.delete(Game.STAR_RAIL, uid)).isTrue();
+        store.save(Game.STAR_RAIL, uid, range(uid, "11", 1, 10), false);
+        assertThat(store.listed(Game.STAR_RAIL, 100).stream().filter(player -> player.uid().equals(uid)).findFirst().orElseThrow().createdAt()).isNotNull();
+    }
+
     @Test
     void concurrentSavesOfTheSameUidStoreEachRecordOnce() throws Exception {
         String uid = "810000001";

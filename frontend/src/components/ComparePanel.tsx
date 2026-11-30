@@ -1,13 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { comparePlayers, fetchListedPlayers } from '../api'
 import { bestOf, byLuck, loadPicked, MAX_COMPARED, savePicked, winRate } from '../compare'
-import { formatDate, grade, percent } from '../format'
+import { formatDate, formatDay, grade, monthsSince, percent } from '../format'
 import { pageHash } from './Navigation'
 import type { ComparedPlayer, CompareResult, GameInfo, ListedPlayer } from '../types'
 
 interface Props {
   game: GameInfo
 }
+
+/** 마지막으로 저장한 지 이만큼(달)이 지나면 오래된 계정으로 알린다: 그 뒤에 뽑은 것이 운에 들어 있지 않다 */
+const STALE_MONTHS = 3
 
 /** 계정을 부르는 이름: 메모가 있으면 메모, 없으면 가린 UID */
 const nameOf = (player: { memo: string | null; uid: string }) => player.memo ?? player.uid
@@ -92,6 +95,7 @@ export function ComparePanel({ game }: Props) {
           <ul className="compare-list" aria-label="저장된 계정">
             {listed.map((player) => {
               const checked = picked.includes(player.key)
+              const months = monthsSince(player.updatedAt, Date.now())
               return (
                 <li key={player.key}>
                   <label className="compare-option">
@@ -99,8 +103,16 @@ export function ComparePanel({ game }: Props) {
                     <span className="compare-who">
                       <span className="compare-uid">UID {player.uid}</span>
                       <span className={player.memo ? 'compare-memo' : 'compare-memo none'}>{player.memo ?? '메모 없음'}</span>
+                      {months >= STALE_MONTHS && (
+                        <span className="compare-stale">
+                          <span aria-hidden="true">△</span> 오랫동안 최신화가 안 된 UID예요 ({months}개월 전에 저장)
+                        </span>
+                      )}
                     </span>
-                    <span className="compare-when">{formatDate(player.updatedAt)} 저장</span>
+                    <span className="compare-when">
+                      <span className="compare-registered">{player.createdAt ? `등록 ${formatDay(player.createdAt)}` : '등록한 날 모름'}</span>
+                      <span className="compare-saved">마지막 저장 {formatDate(player.updatedAt)}</span>
+                    </span>
                   </label>
                 </li>
               )

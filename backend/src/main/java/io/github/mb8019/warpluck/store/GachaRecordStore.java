@@ -48,7 +48,8 @@ public class GachaRecordStore {
         // 같은 UID를 동시에 지우는 요청이 끼어들면, 계정 행을 만든 직후 지워져 잠글 행이 없을 수 있다.
         // 다음 문장은 지운 결과를 보므로 다시 만들고 잠그면 된다
         for (int attempt = 1; ; attempt++) {
-            jdbc.sql("insert into player (game, uid, full_history, updated_at) values (:game, :uid, :full, :now) on conflict do nothing")
+            // created_at은 처음 저장할 때만 적는다 (다시 저장할 때는 이 문장이 아무것도 하지 않는다)
+            jdbc.sql("insert into player (game, uid, full_history, updated_at, created_at) values (:game, :uid, :full, :now, :now) on conflict do nothing")
                     .param("game", game.slug()).param("uid", uid).param("full", fullHistory).param("now", now())
                     .update();
             Optional<SaveResult> result = merge(game, uid, records, fullHistory);
@@ -208,7 +209,7 @@ public class GachaRecordStore {
                     .param("key", newListKey()).param("game", game.slug()).param("uid", uid)
                     .update();
         }
-        return jdbc.sql("select list_key, uid, memo, updated_at from player where game = :game and listed and list_key is not null "
+        return jdbc.sql("select list_key, uid, memo, updated_at, created_at from player where game = :game and listed and list_key is not null "
                         + "order by updated_at desc, uid limit :limit")
                 .param("game", game.slug()).param("limit", limit)
                 .query(GachaRecordStore::listedPlayer)
@@ -217,15 +218,16 @@ public class GachaRecordStore {
 
     /** 목록의 이름이 가리키는 계정 (목록에서 내렸거나 지웠으면 비어 있다) */
     public Optional<ListedPlayer> listedByKey(Game game, String key) {
-        return jdbc.sql("select list_key, uid, memo, updated_at from player where game = :game and list_key = :key and listed")
+        return jdbc.sql("select list_key, uid, memo, updated_at, created_at from player where game = :game and list_key = :key and listed")
                 .param("game", game.slug()).param("key", key)
                 .query(GachaRecordStore::listedPlayer)
                 .optional();
     }
 
     private static ListedPlayer listedPlayer(ResultSet rs, int row) throws SQLException {
+        OffsetDateTime created = rs.getObject("created_at", OffsetDateTime.class);
         return new ListedPlayer(rs.getString("list_key"), rs.getString("uid"), rs.getString("memo"),
-                rs.getObject("updated_at", OffsetDateTime.class).toInstant());
+                rs.getObject("updated_at", OffsetDateTime.class).toInstant(), created == null ? null : created.toInstant());
     }
 
     /** 추측할 수 없는 무작위 이름 (URL에 그대로 쓸 수 있는 22글자) */

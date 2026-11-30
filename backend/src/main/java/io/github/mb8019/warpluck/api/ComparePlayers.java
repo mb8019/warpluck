@@ -11,7 +11,8 @@ public record ComparePlayers(List<Entry> players) {
      * @param uid       가린 UID (예: 81****678)
      * @param memo      저장한 사람이 적은 메모 (없으면 null)
      * @param updatedAt 마지막으로 기록을 저장한 때
+     * @param createdAt 처음 저장한(등록한) 때. 이것을 적기 전에 저장한 계정이면 null
      */
-    public record Entry(String key, String uid, String memo, Instant updatedAt) {
+    public record Entry(String key, String uid, String memo, Instant updatedAt, Instant createdAt) {
     }
 }
