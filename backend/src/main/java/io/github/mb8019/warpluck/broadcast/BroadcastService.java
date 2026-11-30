@@ -119,7 +119,8 @@ public class BroadcastService implements SchedulingConfigurer {
      * 명조는 공지가 없어서 RSS에서 밀려난 방송을 찾을 곳이 없다. 아는 방송이 이보다 적으면 채널의 라이브 탭에서 지난 방송을 찾아 채운다
      * (화면이 접어 보여 주는 지난 방송 수와 같다). 라이브 탭은 PAST_EVERY에 한 번만 연다
      */
-    static final int PAST_WANTED = 3;
+    /** 라이브 탭에서 채우는 지난 방송 수: 보여 주는 수와 같게 (적으면 남는 자리에 기억해 둔 옛 방송이 들어가 버전이 건너뛰어 보였다) */
+    static final int PAST_WANTED = HoyolabNews.KEEP;
     static final Duration PAST_EVERY = Duration.ofDays(1);
     private final Map<String, Instant> pastAt = new ConcurrentHashMap<>();
     /** 출처 → 채널 라이브 탭 페이지를 마지막으로 연 때 (RSS가 안 될 때만, 한 시간에 한 번) */
@@ -459,12 +460,16 @@ public class BroadcastService implements SchedulingConfigurer {
     private Optional<List<Broadcast>> withYoutube(String source, List<Broadcast> notices, Instant now, int[] watchBudget) {
         String channel = channel(source);
         Optional<List<YoutubeFeed.Video>> feed = youtube.videos(channel);
+        boolean fromLiveTab = false;
         if (feed.isEmpty()) {
             feed = streamsPage(source, channel, now);
+            fromLiveTab = feed.isPresent();
         }
         List<YoutubeFeed.Video> videos;
         if (feed.isPresent()) {
-            videos = withRemembered(source, withPastStreams(source, channel, List.copyOf(feed.get()), now), now);
+            // 라이브 탭을 방금 받았으면 지난 방송을 채우려고 한 번 더 열지 않는다
+            List<YoutubeFeed.Video> got = List.copyOf(feed.get());
+            videos = withRemembered(source, fromLiveTab ? got : withPastStreams(source, channel, got, now), now);
             lastVideos.put(source, videos);
         } else if (lastVideos.containsKey(source)) {
             videos = lastVideos.get(source);
@@ -550,9 +555,9 @@ public class BroadcastService implements SchedulingConfigurer {
         streams.forEach(video -> byId.putIfAbsent(video.id(), video));
         List<YoutubeFeed.Video> out = new ArrayList<>(fresh);
         int added = 0;
-        // 새 방송부터, 모르는 버전만
+        // 새 방송부터, 모르는 버전만 PAST_WANTED개까지 (RSS에 있는 옛 방송 때문에 새 방송을 덜 채우지 않게 더한 것만 센다)
         for (YoutubeBroadcasts.Candidate candidate : YoutubeBroadcasts.candidates(source, streams)) {
-            if (versions.size() >= PAST_WANTED) {
+            if (added >= PAST_WANTED) {
                 break;
             }
             if (!ids.contains(candidate.videoId()) && versions.add(candidate.version())) {

@@ -642,6 +642,43 @@ class BroadcastServiceTest {
         assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::id).startsWith("wuwa-3.8", "wuwa-3.7", "wuwa-3.6");
     }
 
+    /** 채널 라이브 탭 페이지 (끝난 방송만, 최신 먼저) */
+    private static String streamsPage(String... idAndTitle) {
+        StringBuilder html = new StringBuilder("<html><script>var ytInitialData = {\"items\":[");
+        for (int i = 0; i < idAndTitle.length; i += 2) {
+            html.append("{\"richItemRenderer\":{\"content\":{\"lockupViewModel\":{\"contentImage\":{\"thumbnailViewModel\":{\"overlays\":[")
+                    .append("{\"thumbnailBottomOverlayViewModel\":{\"badges\":[{\"thumbnailBadgeViewModel\":{\"text\":\"1:10:00\"}}]}}]}},")
+                    .append("\"metadata\":{\"lockupMetadataViewModel\":{\"title\":{\"content\":\"").append(idAndTitle[i + 1]).append("\"}}},")
+                    .append("\"contentId\":\"").append(idAndTitle[i]).append("\",\"contentType\":\"LOCKUP_CONTENT_TYPE_VIDEO\"}}}},");
+        }
+        return html.append("]};</script></html>").toString();
+    }
+
+    @Test
+    void wuwaFillsAsManyPastBroadcastsAsItShows() {
+        // 2026-11-30: 라이브 탭에서 셋만 채워서 넷째 자리에 기억해 둔 옛 방송(3.4)이 들어가 3.5가 건너뛰어 보였다
+        when(youtube.videos(WUWA_CHANNEL)).thenReturn(Optional.of(List.of(
+                yt("oldvideo034", "『명조:워더링 웨이브』 3.4 버전 프리뷰 특별 방송", "2026-05-27T02:00:00Z"))));
+        String page = streamsPage("video038aaa", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송",
+                "video037aaa", "『명조:워더링 웨이브』 3.7 버전 프리뷰 특별 방송",
+                "video036aaa", "『명조:워더링 웨이브』 3.6 버전 프리뷰 특별 방송",
+                "video035aaa", "『명조:워더링 웨이브』 3.5 버전 프리뷰 특별 방송",
+                "oldvideo034", "『명조:워더링 웨이브』 3.4 버전 프리뷰 특별 방송");
+        watchPages.put("oldvideo034", live("2026-05-29T11:00:00+00:00"));
+        watchPages.put("video035aaa", live("2026-07-10T11:00:00+00:00"));
+        watchPages.put("video036aaa", live("2026-08-07T11:00:00+00:00"));
+        watchPages.put("video037aaa", live("2026-09-19T11:00:00+00:00"));
+        watchPages.put("video038aaa", live("2026-11-06T11:00:00+00:00"));
+        responder = key -> key.equals("youtube.test/channel/" + WUWA_CHANNEL + "/streams?hl=ko&gl=KR") ? page
+                : key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        BroadcastService service = new BroadcastService(client, properties(true, true), notifier, youtube, clock);
+        for (int i = 0; i < 4; i++) {
+            now = NOW.plus(Duration.ofMinutes(31L * i));
+            service.tick();
+        }
+        assertThat(service.list("wuwa").broadcasts()).extracting(Broadcast::id).containsExactly("wuwa-3.8", "wuwa-3.7", "wuwa-3.6", "wuwa-3.5");
+    }
+
     @Test
     void wuwaOpensTheLiveTabOnceADayWhenItHasNothing() {
         // 라이브 탭에도 방송이 없으면(또는 받지 못하면) 하루에 한 번만 다시 본다
