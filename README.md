@@ -1,5 +1,29 @@
 # 워프럭 (WarpLuck)
 
+가챠 게임의 뽑기 운 분석과 게임 소식을 한곳에 모은 웹 서비스예요. **운영 중: https://warpluck.whitekw.com**
+
+| 뽑기 운 분석 (샘플 기록) | 블루 아카이브 청휘석 계획 |
+| --- | --- |
+| ![뽑기 운 분석 결과 화면](docs/screenshots/luck.jpg) | ![청휘석 계획 화면: 날짜별 청휘석 그래프와 목표](docs/screenshots/pyroxene-plan.jpg) |
+| **운 비교 (예시 자료)** | **리딤코드** |
+| ![운 비교 결과 화면](docs/screenshots/compare.jpg) | ![리딤코드 목록 화면](docs/screenshots/codes.jpg) |
+
+## 한눈에 보기
+
+- **무엇을 하나요:** 뽑기 기록을 넣으면 같은 횟수를 뽑은 사람들 사이에서 내 운이 상위 몇 %인지 계산해요. 다른 사람의 기록을 모으지 않고, 게임이 공개한 확률과 천장 규칙으로 전체 분포를 계산해요. 리딤코드·쿠폰·특별방송 일정도 공식 공지에서 모으고 디스코드로 알려요. 8개 게임을 다뤄요.
+- **기술:** Java 21 · Spring Boot 4 · PostgreSQL 17 · React 19 · TypeScript · Vite · nginx · Docker Compose · GitHub Actions
+- **규모:** 2026년 10월 17일부터 45일 동안 커밋 120개. 서버 테스트 611개, 브라우저 테스트 23가지(`e2e/`).
+- **먼저 볼 만한 곳**
+  - 운 계산: `backend/src/main/java/io/github/mb8019/warpluck/luck/` (설명은 아래 [운 퍼센타일 계산 방식](#운-퍼센타일-계산-방식))
+  - 청휘석 계획 계산: `frontend/src/pyroxenePlan.ts` (목표를 지키면서 뽑을 수 있는 횟수, 날짜별 잔고)
+  - 공지에서 쿠폰과 기한 읽기: `backend/src/main/java/io/github/mb8019/warpluck/codes/`, `eternalreturn/`, `limbus/`
+  - 브라우저 테스트와 로컬 테스트 스택: `e2e/`, `tools/sandbox-stack/`
+  - 쓴 기술 전체와 배포 방법: [docs/STACK_AND_DEPLOY.md](docs/STACK_AND_DEPLOY.md)
+- **만든 방식:** 기획·판단·확인은 직접 하고, 구현은 Claude Code와 함께 했어요. 정해 둔 규칙(하지 않는 것, 올리는 순서, 테스트 방법)과 그때그때 알게 된 것은 [CLAUDE.md](CLAUDE.md)에 적어 두었어요.
+- 커밋 제목 끝의 `(#번호)`는 개발 저장소의 PR 번호예요.
+
+## 소개
+
 **원신 · 붕괴: 스타레일 · 젠레스 존 제로 · 명조**의 뽑기 기록으로 **내 최고 등급(5성 / S급) 운이 같은 만큼 뽑은 유저 중 상위 몇 %인지** 계산하고, AI(Claude)가 결과를 해설해 주는 비공식 팬 사이트입니다. **블루 아카이브**(한국 서버)는 기록 API가 없어서 모집 스택을 직접 적어 운을 계산하고, 미래시와 쿠폰을 모아 보여 줘요 (아래 블루 아카이브 참고). **길티기어 -Strive-**는 닉네임으로 캐릭터별 랭크·승률·상성·최근 경기를 찾아봐요 (아래 길티기어 참고).
 
 - 게임마다 따로 동작해요. 화면 위에서 게임을 고르면 배너 구성, 확률 모델, 용어(기원 / 워프 / 변조 / 튜닝, 5성 / S급)가 모두 그 게임 기준으로 바뀌어요. 주소의 `#genshin`, `#starrail`, `#zzz`, `#wuwa`로 바로 들어갈 수도 있어요.
