@@ -19,6 +19,7 @@ const routes =
         '#limbus/futures',
         '#eternalreturn',
         '#eternalreturn/broadcasts',
+        '#maplestory',
         '#starrail/checklist',
         '#starrail/updates',
         '#starrail/privacy',

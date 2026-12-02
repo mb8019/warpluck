@@ -40,6 +40,7 @@ const ROUTES = [
   '#eternalreturn',
   '#eternalreturn/codes',
   '#eternalreturn/broadcasts',
+  '#maplestory',
   '#starrail/today',
   '#bluearchive/today',
   '#starrail/checklist',

@@ -141,8 +141,11 @@ export const LIMBUS = { slug: 'limbus', label: '림버스 컴퍼니', short: '�
 /** 이터널 리턴: 뽑기 기록이 없어서 쿠폰(공식 공지)과 특별방송만 있다 */
 export const ETERNAL_RETURN = { slug: 'eternalreturn', label: '이터널 리턴', short: '이리' } as const
 
+/** 메이플스토리: 뽑기 기록 대신 스타포스 강화가 있다. 지금은 스타포스 계산기만 있다 */
+export const MAPLESTORY = { slug: 'maplestory', label: '메이플스토리', short: '메이플' } as const
+
 /** 기록을 불러오는 게임이 아닌 게임 (서버의 게임 목록에 없고, 화면을 따로 그린다) */
-export const EXTRA_GAMES = [BLUE_ARCHIVE, GUILTY_GEAR, LIMBUS, ETERNAL_RETURN] as const
+export const EXTRA_GAMES = [BLUE_ARCHIVE, GUILTY_GEAR, LIMBUS, ETERNAL_RETURN, MAPLESTORY] as const
 export type ExtraGame = (typeof EXTRA_GAMES)[number]['slug']
 
 export const extraGame = (slug: SiteGame) => EXTRA_GAMES.find((game) => game.slug === slug) ?? null
@@ -151,7 +154,7 @@ export function isExtraGame(value: string): value is ExtraGame {
   return EXTRA_GAMES.some((game) => game.slug === value)
 }
 
-/** 게임 탭 순서: 기록을 불러오는 게임 다음에 블루 아카이브, 길티기어, 림버스, 이터널 리턴 */
+/** 게임 탭 순서: 기록을 불러오는 게임 다음에 블루 아카이브, 길티기어, 림버스, 이터널 리턴, 메이플스토리 */
 export const SITE_GAME_ORDER: SiteGame[] = [...GAME_ORDER, ...EXTRA_GAMES.map((game) => game.slug)]
 
 export function isSiteGame(value: string): value is SiteGame {

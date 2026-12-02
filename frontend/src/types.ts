@@ -3,7 +3,7 @@
 export type GameSlug = 'genshin' | 'starrail' | 'zzz' | 'wuwa'
 
 /** 사이트의 게임 탭. 블루 아카이브는 기록 API가 없어서 기록을 불러오는 게임(GameSlug)과 따로 다룬다 */
-export type SiteGame = GameSlug | 'bluearchive' | 'ggst' | 'limbus' | 'eternalreturn'
+export type SiteGame = GameSlug | 'bluearchive' | 'ggst' | 'limbus' | 'eternalreturn' | 'maplestory'
 
 export type Outcome = 'WON' | 'LOST' | 'GUARANTEED' | 'UNKNOWN' | 'NONE'
 

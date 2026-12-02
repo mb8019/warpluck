@@ -68,6 +68,7 @@ await run('tab title names the page and the game', async (page) => {
     ['#limbus/futures', '발푸밤·일정 · 림버스 | 워프럭'],
     ['#eternalreturn', '쿠폰 · 이리 | 워프럭'],
     ['#eternalreturn/broadcasts', '특별방송 · 이리 | 워프럭'],
+    ['#maplestory', '스타포스 계산 · 메이플 | 워프럭'],
     ['#starrail/today', '오늘 한눈에 | 워프럭'],
     ['#limbus/checklist', '일퀘 체크 | 워프럭'],
     ['#ggst/updates', '업데이트 기록 | 워프럭'],

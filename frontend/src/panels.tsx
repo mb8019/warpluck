@@ -85,6 +85,7 @@ export const PrivacyPanel = panel(() => import('./components/PrivacyPanel').then
 export const PyroxenePlan = panel(() => import('./components/PyroxenePlan').then((m) => m.PyroxenePlan))
 export const RecruitmentCalculator = panel(() => import('./components/RecruitmentCalculator').then((m) => m.RecruitmentCalculator))
 export const ShareCard = panel(() => import('./components/ShareCard').then((m) => m.ShareCard))
+export const StarforcePanel = panel(() => import('./components/StarforcePanel').then((m) => m.StarforcePanel))
 export const StatsPanel = panel(() => import('./components/StatsPanel').then((m) => m.StatsPanel))
 export const TodayPanel = panel(() => import('./components/TodayPanel').then((m) => m.TodayPanel))
 

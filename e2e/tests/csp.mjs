@@ -17,6 +17,7 @@ const ROUTES = [
   '#limbus/futures',
   '#eternalreturn',
   '#eternalreturn/broadcasts',
+  '#maplestory',
   '#starrail/today',
   '#starrail/checklist',
   '#bluearchive/checklist',

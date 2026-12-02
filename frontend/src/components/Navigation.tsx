@@ -1,12 +1,13 @@
 import type { SiteGame } from '../types'
 
-export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'codes' | 'futures' | 'broadcasts' | 'today' | 'checklist' | 'updates' | 'privacy' | 'news'
+export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'starforce' | 'codes' | 'futures' | 'broadcasts' | 'today' | 'checklist' | 'updates' | 'privacy' | 'news'
 
 /**
  * 게임마다 있는 화면. 블루 아카이브는 기록을 불러올 수 없어서 가챠 기록 대신 미래시가 있고, 코드는 "쿠폰"이라 부른다.
  * 길티기어는 뽑기가 없어서 첫 화면(#ggst)이 전적 검색이고, 공식 공지를 모은 새소식(#ggst/news)이 있다. 림버스 컴퍼니는 기록을 불러올 수 없어서
  * 첫 화면(#limbus)이 최신 소식이고, 발푸르기스의 밤·다가오는 일정(#limbus/futures)이 있다. 이터널 리턴은 쿠폰(#eternalreturn/codes)이
- * 첫 화면이고 특별방송이 있다 (운 분석 화면이 없다: homePage).
+ * 첫 화면이고 특별방송이 있다 (운 분석 화면이 없다: homePage). 메이플스토리는 스타포스 계산(#maplestory/starforce)이 첫 화면이다
+ * (뽑기 계획과 다른 화면이라 이름을 따로 둔다: 뽑기 계획의 게임 탭에 섞이지 않는다).
  * 버전 특별방송이 있는 게임(원신·스타레일·젠레스·명조·블루 아카이브)은 특별방송(#게임/broadcasts)이 있다.
  * 뽑기 기록을 불러오는 게임(원신·스타레일·젠레스·명조)에는 뽑기 계획(#게임/plan)이 있다: 지금 스택에서 몇 번 더 뽑으면 픽업을 얻을 확률
  */
@@ -28,6 +29,9 @@ export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
       { page: 'codes', label: '쿠폰' },
       { page: 'broadcasts', label: '특별방송' },
     ]
+  }
+  if (game === 'maplestory') {
+    return [{ page: 'starforce', label: '스타포스 계산' }]
   }
   if (game === 'bluearchive') {
     return [

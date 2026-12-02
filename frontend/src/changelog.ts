@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-12-02',
+    items: [
+      {
+        kind: 'new',
+        text: '메이플스토리가 생겼어요. 첫 기능은 스타포스 계산이에요: 장비 레벨과 지금 별, 목표 별을 고르면 평균으로 드는 메소, 한 번도 안 터질 확률, 터지는 횟수를 보여 줘요. 파괴 방지, MVP·PC방 할인, 썬데이 메이플 효과도 넣어 볼 수 있어요. 확률은 넥슨 공지의 표 기준이고, 강화 비용은 커뮤니티에 알려진 식이라 게임 화면과 조금 다를 수 있어요.',
+      },
+    ],
+  },
+  {
     date: '2026-11-30',
     items: [
       {

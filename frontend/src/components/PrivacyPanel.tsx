@@ -265,7 +265,7 @@ export function PrivacyPanel({ game }: Props) {
       <section className="card privacy-section" aria-labelledby="privacy-backup">
         <h2 id="privacy-backup">이 브라우저 자료 백업</h2>
         <p>
-          블루 아카이브 모집 기록·청휘석 계획, 일퀘 체크, 리딤코드 사용완료 표시는 이 브라우저에만 있어서, 브라우저 자료를 지우거나 기기를 바꾸면 사라져요. 파일로 내보내 두면 다른
+          블루 아카이브 모집 기록·청휘석 계획, 메이플스토리 스타포스 계산에 적은 값, 일퀘 체크, 리딤코드 사용완료 표시는 이 브라우저에만 있어서, 브라우저 자료를 지우거나 기기를 바꾸면 사라져요. 파일로 내보내 두면 다른
           브라우저나 기기에서 가져올 수 있어요. 파일은 서버로 보내지 않아요.
         </p>
         <div className="privacy-actions">
@@ -312,7 +312,7 @@ export function PrivacyPanel({ game }: Props) {
       <section className="card privacy-section" aria-labelledby="privacy-local">
         <h2 id="privacy-local">이 브라우저에 남은 것 지우기</h2>
         <p>
-          고른 게임, 밝게·어둡게 보기, 일퀘 체크, 리딤코드 사용완료 표시, 블루 아카이브 모집 기록과 청휘석 계획, 운 비교에서 고른 계정, 길티기어 마지막 검색어 같은 것은 서버가 아니라 이 브라우저에만 저장돼요.
+          고른 게임, 밝게·어둡게 보기, 일퀘 체크, 리딤코드 사용완료 표시, 블루 아카이브 모집 기록과 청휘석 계획, 메이플스토리 스타포스 계산에 적은 값, 운 비교에서 고른 계정, 길티기어 마지막 검색어 같은 것은 서버가 아니라 이 브라우저에만 저장돼요.
         </p>
         {localCleared === 'done' ? (
           <p className="privacy-done" aria-live="polite">

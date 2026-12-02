@@ -94,6 +94,14 @@
   --on-accent: #160b33;
 }
 
+/* 메이플스토리: 핑크빈 같은 분홍. 길티기어(빨강)보다 옅고 푸른 기가 돌아 구분된다 */
+:root[data-game='maplestory'],
+.today-item[data-game='maplestory'] {
+  --accent: #ff9ecb;
+  --accent-strong: #ff7fb9;
+  --on-accent: #2e0a1c;
+}
+
 /* 밝은 화면: html[data-theme]은 index.html·theme.ts가 OS 설정이나 오른쪽 위 버튼으로 정한다 */
 :root[data-theme='light'] {
   --bg: #f3efe5;
@@ -168,6 +176,13 @@
 :root[data-theme='light'] .today-item[data-game='eternalreturn'] {
   --accent: #5b3fc4;
   --accent-strong: #4a31a6;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='light'][data-game='maplestory'],
+:root[data-theme='light'] .today-item[data-game='maplestory'] {
+  --accent: #a3246a;
+  --accent-strong: #8a1d59;
   --on-accent: #ffffff;
 }
 
@@ -4846,4 +4861,83 @@ a.limbus-title:hover {
   .compare-score {
     grid-column: 1 / -1;
   }
+}
+
+/* 메이플스토리 스타포스 계산 (틀은 뽑기 계획의 .plan을 같이 쓴다) */
+.starforce-level {
+  width: 6.5em;
+}
+
+.starforce-events {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.starforce-events legend {
+  padding: 0;
+  margin-bottom: 2px;
+}
+
+.starforce-spread caption,
+.starforce-counts caption {
+  padding-bottom: 4px;
+  text-align: left;
+  font-weight: 700;
+}
+
+.starforce-spread th {
+  width: 9em;
+}
+
+.starforce-steps {
+  display: grid;
+  gap: 14px;
+  transition: opacity 0.15s;
+}
+
+.starforce-steps[data-loading] {
+  opacity: 0.6;
+}
+
+/* 좁은 화면에서는 표만 옆으로 민다 (화면 전체가 밀리지 않게) */
+.starforce-scroll {
+  overflow-x: auto;
+}
+
+.starforce-scroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.starforce-table {
+  min-width: 34em;
+}
+
+.starforce-table th,
+.starforce-table td {
+  white-space: nowrap;
+}
+
+.starforce-bar-cell {
+  min-width: 9em;
+}
+
+/* 별마다 드는 메소를 견주는 얇은 막대. 숫자는 같은 칸에 적혀 있다 */
+.starforce-bar {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.starforce-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
 }
