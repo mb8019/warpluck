@@ -46,6 +46,11 @@ public record MapleProperties(
         return enabled && URL.matcher(apiUrl).matches() && KEY.matcher(apiKey).matches();
     }
 
+    /** 방문자의 키로 받는 일(스타포스 기록)을 할 수 있는지: 서버의 키는 없어도 된다 */
+    public boolean usable() {
+        return enabled && URL.matcher(apiUrl).matches();
+    }
+
     /** 키가 로그에 찍히지 않게 한다 (레코드의 기본 toString은 모든 값을 적는다) */
     @Override
     public String toString() {

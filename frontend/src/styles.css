@@ -5142,3 +5142,150 @@ a.limbus-title:hover {
   margin: 0;
 }
 
+
+/* 메이플스토리 스타포스 운 분석 (틀은 뽑기 계획의 .plan을 같이 쓴다) */
+.starforce-luck {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.starforce-luck .sfl-key {
+  flex: 1 1 22em;
+}
+
+.starforce-luck .sfl-key .text-input {
+  width: 100%;
+  max-width: 34em;
+}
+
+.sfl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sfl-progress {
+  display: grid;
+  gap: 6px;
+  font-size: 0.92rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sfl-progress progress {
+  width: 100%;
+  max-width: 34em;
+  height: 8px;
+  accent-color: var(--accent);
+}
+
+.sfl-summary {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+
+.sfl-summary dd.sfl-detail {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.sfl-left {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.sfl-chart {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sfl-row {
+  display: grid;
+  grid-template-columns: 5.6em minmax(0, 1fr) 13.5em;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sfl-star {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sfl-track {
+  position: relative;
+  height: 14px;
+}
+
+.sfl-track::before {
+  content: '';
+  position: absolute;
+  inset: 5px 0;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.sfl-fill {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* 기대 성공률: 막대와 색이 아니라 모양(세로선)으로 가른다 */
+.sfl-mark {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  background: var(--text);
+}
+
+.sfl-nums {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sfl-nums .sub {
+  margin-left: 6px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.sfl-table th,
+.sfl-table td {
+  white-space: nowrap;
+}
+
+.sfl-items tbody th {
+  white-space: normal;
+  min-width: 10em;
+}
+
+.sfl-credit {
+  margin: 0;
+}
+
+@media (max-width: 40em) {
+  .sfl-row {
+    grid-template-columns: 5.6em minmax(0, 1fr);
+  }
+
+  .sfl-nums {
+    grid-column: 1 / -1;
+  }
+}

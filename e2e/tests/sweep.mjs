@@ -41,6 +41,7 @@ const ROUTES = [
   '#eternalreturn/codes',
   '#eternalreturn/broadcasts',
   '#maplestory',
+  '#maplestory/starluck',
   '#maplestory/meso',
   '#maplestory/news',
   '#maplestory/broadcasts',

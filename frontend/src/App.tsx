@@ -37,6 +37,7 @@ import {
   PyroxenePlan,
   RecruitmentCalculator,
   ShareCard,
+  StarforceLuckPanel,
   StarforcePanel,
   StatsPanel,
   TodayPanel,
@@ -81,7 +82,7 @@ function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: homePage(game) }
-  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'starforce' || page === 'meso' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
+  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'starforce' || page === 'starluck' || page === 'meso' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -677,6 +678,12 @@ export default function App() {
               <p className="lead">장비 레벨과 지금 별, 목표 별을 고르면 평균으로 드는 메소와 터질 확률을 보여 줘요.</p>
             </div>
           )}
+          {extra === 'maplestory' && page === 'starluck' && (
+            <div className="intro">
+              <h1>스타포스 운 분석</h1>
+              <p className="lead">내 넥슨 API 키로 스타포스 강화 기록을 받아서, 성공과 파괴가 확률보다 많았는지 적었는지 보여 줘요.</p>
+            </div>
+          )}
           {extra === 'maplestory' && page === 'news' && (
             <div className="intro">
               <h1>소식</h1>
@@ -723,7 +730,7 @@ export default function App() {
           ) : extra === 'eternalreturn' ? (
             <CodesPanel game={ETERNAL_RETURN.slug} label={ETERNAL_RETURN.label} />
           ) : extra === 'maplestory' ? (
-            page === 'meso' ? <MesoPlanPanel /> : page === 'news' ? <MapleNewsPanel /> : <StarforcePanel />
+            page === 'meso' ? <MesoPlanPanel /> : page === 'news' ? <MapleNewsPanel /> : page === 'starluck' ? <StarforceLuckPanel /> : <StarforcePanel />
           ) : blueArchive ? (
             <>
               {page === 'luck' && <RecruitmentCalculator />}
@@ -910,8 +917,9 @@ export default function App() {
               </p>
             ) : extra === 'maplestory' ? (
               <p>
-                비공식 팬 사이트이며 NEXON과 관련이 없어요. 계산은 이 브라우저 안에서만 하고, 적은 값은 이 브라우저에만 남아요. 확률과
-                규칙, 결정 값은 메이플스토리 공식 공지와 가이드에서 가져왔어요. 소식은 넥슨 Open API에서 받아요 (Data based on NEXON Open API).
+                비공식 팬 사이트이며 NEXON과 관련이 없어요. 스타포스 계산과 메소 계획은 이 브라우저 안에서만 계산하고, 적은 값은 이 브라우저에만
+                남아요. 확률과 규칙, 결정 값은 메이플스토리 공식 공지와 가이드에서 가져왔어요. 소식과 스타포스 운 분석의 강화 기록은 넥슨 Open API에서
+                받아요 (Data based on NEXON Open API). 운 분석에 넣은 API 키와 받은 기록은 저장하지 않아요.
               </p>
             ) : extra === 'limbus' ? (
               <p>

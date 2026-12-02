@@ -535,6 +535,17 @@ export interface MapleNews {
   stale: boolean
 }
 
+/** 메이플스토리 스타포스 강화 기록 (/api/maplestory/starforce/history). 방문자의 넥슨 키로 그때 받은 것 */
+export interface StarforceHistory {
+  from: string
+  to: string
+  attempts: import('./starforceLuck').Attempt[]
+  /** 하루의 시도가 너무 많아 다 받지 못했으면 true */
+  truncated?: boolean
+  /** 별 수를 읽지 못해 뺀 시도 수 */
+  unread?: number
+}
+
 /** 한 게임의 새 소식 번호 (/api/news). 아직 받지 못했거나 꺼져 있으면 null (빈 목록과 다르다) */
 export interface NewsGame {
   /** 리딤코드·쿠폰 */

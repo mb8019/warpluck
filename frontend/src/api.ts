@@ -25,6 +25,7 @@ import type {
   RedeemCodes,
   SiteGame,
   StackKind,
+  StarforceHistory,
 } from './types'
 
 /** 서버(nginx 포함)가 받는 파일 크기 상한 */
@@ -220,6 +221,35 @@ export const fetchMapleNews = (signal?: AbortSignal) =>
               isOptional(news.sunday.topic, isText) &&
               Array.isArray(news.sunday.benefits) &&
               news.sunday.benefits.every(isText))),
+      ),
+    )
+
+const TRI = new Set(['yes', 'no', 'unknown'])
+const RESULTS = new Set(['success', 'keep', 'drop', 'destroy'])
+
+/**
+ * 메이플스토리 스타포스 강화 기록: 방문자의 넥슨 키로 from~to(한국 날짜, 한 번에 16일까지)를 받는다.
+ * 키는 이 요청의 본문으로만 보낸다 (주소에 넣지 않고, 브라우저에 저장하지 않는다)
+ */
+export const fetchStarforceHistory = (key: string, from: string, to: string, signal?: AbortSignal) =>
+  request<StarforceHistory>('/api/maplestory/starforce/history', { ...json({ key, from, to }), signal })
+    .then(withLists('attempts'))
+    .then(
+      shaped((history) =>
+        history.attempts.every(
+          (attempt) =>
+            !!attempt &&
+            isText(attempt.at) &&
+            Number.isInteger(attempt.before) &&
+            Number.isInteger(attempt.after) &&
+            RESULTS.has(attempt.result) &&
+            TRI.has(attempt.starCatch) &&
+            TRI.has(attempt.guard) &&
+            TRI.has(attempt.sure) &&
+            isOptional(attempt.cut, isCount) &&
+            isOptional(attempt.skip, isText) &&
+            isText(attempt.item),
+        ),
       ),
     )
 

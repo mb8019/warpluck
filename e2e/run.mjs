@@ -34,6 +34,7 @@ const TESTS = [
   ['plan', ['node', 'tests/plan.mjs'], '뽑기 계획'],
   ['pyroxene', ['node', 'tests/pyroxene.mjs'], '블루 아카이브 청휘석 계획'],
   ['starforce', ['node', 'tests/starforce.mjs'], '메이플스토리 스타포스 계산'],
+  ['starluck', ['node', 'tests/starluck.mjs'], '메이플스토리 스타포스 운 분석'],
   ['meso', ['node', 'tests/meso.mjs'], '메이플스토리 메소 계획'],
   ['maplenews', ['node', 'tests/maplenews.mjs'], '메이플스토리 소식'],
   ['compare', ['node', 'tests/compare.mjs'], '운 비교: 저장한 UID 목록(메모), 순위·표, 저장할 때 메모'],

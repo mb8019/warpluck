@@ -69,6 +69,7 @@ await run('tab title names the page and the game', async (page) => {
     ['#eternalreturn', '쿠폰 · 이리 | 워프럭'],
     ['#eternalreturn/broadcasts', '특별방송 · 이리 | 워프럭'],
     ['#maplestory', '스타포스 계산 · 메이플 | 워프럭'],
+    ['#maplestory/starluck', '스타포스 운 분석 · 메이플 | 워프럭'],
     ['#maplestory/meso', '메소 계획 · 메이플 | 워프럭'],
     ['#maplestory/news', '소식 · 메이플 | 워프럭'],
     ['#maplestory/broadcasts', '특별방송 · 메이플 | 워프럭'],

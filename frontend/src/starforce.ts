@@ -43,9 +43,10 @@ const TRACE_CAP = 22
 const PLAIN_RESTORE = 12
 
 /** 별마다의 지금 확률 (이벤트·파괴 방지 없이). 0과 1 사이 */
-export function odds(star: number): { success: number; destroy: number } {
+export function odds(star: number, caught = true): { success: number; destroy: number } {
   const before = BASE_SUCCESS[star] / 100
-  const success = before * CATCH
+  // 스타캐치가 있던 때(2026-03-19 전)에 스타캐치 없이 한 시도는 표의 확률 그대로다 (운 분석이 지난 기록을 견줄 때 쓴다)
+  const success = before * (caught ? CATCH : 1)
   const destroyBefore = star >= DESTROY_FROM ? BASE_DESTROY[star - DESTROY_FROM] / 100 : 0
   // 성공 확률이 오른 만큼, 남은 확률(유지·파괴)이 같은 비율로 줄어든다
   return { success, destroy: (destroyBefore * (1 - success)) / (1 - before) }

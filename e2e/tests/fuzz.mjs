@@ -37,6 +37,8 @@ const PATHS = [
   '/#maplestory/plan',
   '/#maplestory/starforce/',
   '/#maplestory/meso/',
+  '/#maplestory/starluck/',
+  '/#maplestory/starluck/x',
   '/#ggst/broadcasts',
   '/#starrail/today/',
   '/#__proto__',
