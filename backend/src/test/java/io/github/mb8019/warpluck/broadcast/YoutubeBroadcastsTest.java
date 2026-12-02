@@ -90,6 +90,29 @@ class YoutubeBroadcastsTest {
     }
 
     @Test
+    void mapleStoryBroadcasts() {
+        // 공식 유튜브(@MapleStoryKR)의 실제 제목들: Maple Now·On Air·쇼케이스만 방송이다
+        assertThat(YoutubeBroadcasts.candidates("maplestory", List.of(
+                video("3Dv6YPfzog8", "Maple Now | 김창섭 디렉터 (26.11.12)"),
+                video("1ddYR2UQtZ8", "2026 WINTER SHOWCASE | SELECTION"),
+                video("nuy7q8ie9ow", "메이플스토리 X 블루 아카이브 | 콜라보레이션"),
+                video("aaaaaaaaaa1", "2026 MapleStory SUMMER SHOWCASE - OVERDRIVE"),
+                video("aaaaaaaaaa2", "Maple On Air | 김창섭 디렉터 (26.04.29)"),
+                video("aaaaaaaaaa3", "Maple Now 랜선투어 | 김창섭 디렉터 (26.03.14)"),
+                video("aaaaaaaaaa4", "Maple Now 랜선투어 사전답사 | 김창섭 디렉터 (26.03.12)"),
+                video("aaaaaaaaaa5", "MAPLESTORY ESCAPE 스케치 영상 | 메이플스토리"),
+                video("aaaaaaaaaa6", "Maple Now 하이라이트 | 김창섭 디렉터"))))
+                .extracting(YoutubeBroadcasts.Candidate::videoId, YoutubeBroadcasts.Candidate::version, YoutubeBroadcasts.Candidate::title)
+                .containsExactly(
+                        tuple("3Dv6YPfzog8", null, "Maple Now | 김창섭 디렉터 (26.11.12)"),
+                        tuple("aaaaaaaaaa1", null, "2026 MapleStory SUMMER SHOWCASE - OVERDRIVE"),
+                        tuple("aaaaaaaaaa2", null, "Maple On Air | 김창섭 디렉터 (26.04.29)"),
+                        tuple("aaaaaaaaaa3", null, "Maple Now 랜선투어 | 김창섭 디렉터 (26.03.14)"));
+        assertThat(YoutubeBroadcasts.versioned("maplestory")).isFalse();
+        assertThat(YoutubeBroadcasts.supports("maplestory")).isTrue();
+    }
+
+    @Test
     void skipsShortsOddIdsAndUnknownSources() {
         assertThat(YoutubeBroadcasts.candidates("wuwa", List.of(
                 new YoutubeFeed.Video("Ic8dDOPKdlE", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송", Instant.EPOCH, true, null),

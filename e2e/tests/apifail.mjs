@@ -20,6 +20,7 @@ const ROUTES = [
   '#maplestory',
   '#maplestory/meso',
   '#maplestory/news',
+  '#maplestory/broadcasts',
   '#starrail/today',
   '#starrail/checklist',
   '#bluearchive/checklist',

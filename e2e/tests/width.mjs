@@ -22,6 +22,7 @@ const routes =
         '#maplestory',
         '#maplestory/meso',
         '#maplestory/news',
+        '#maplestory/broadcasts',
         '#starrail/checklist',
         '#starrail/updates',
         '#starrail/privacy',

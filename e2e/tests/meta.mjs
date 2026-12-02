@@ -71,6 +71,7 @@ await run('tab title names the page and the game', async (page) => {
     ['#maplestory', '스타포스 계산 · 메이플 | 워프럭'],
     ['#maplestory/meso', '메소 계획 · 메이플 | 워프럭'],
     ['#maplestory/news', '소식 · 메이플 | 워프럭'],
+    ['#maplestory/broadcasts', '특별방송 · 메이플 | 워프럭'],
     ['#starrail/today', '오늘 한눈에 | 워프럭'],
     ['#limbus/checklist', '일퀘 체크 | 워프럭'],
     ['#ggst/updates', '업데이트 기록 | 워프럭'],

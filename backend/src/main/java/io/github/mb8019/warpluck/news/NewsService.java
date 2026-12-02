@@ -65,6 +65,7 @@ public class NewsService {
         }
         games.put("bluearchive", new NewsSummary.Game(codes(blueArchive.codesForPage()), broadcasts("bluearchive", now), null));
         games.put("eternalreturn", new NewsSummary.Game(codes(eternalReturn.codesForPage()), broadcasts("eternalreturn", now), null));
+        games.put("maplestory", new NewsSummary.Game(null, broadcasts("maplestory", now), null));
         games.put("limbus", new NewsSummary.Game(null, null, rewards(limbusRewards.rewards())));
         return new NewsSummary(games);
     }

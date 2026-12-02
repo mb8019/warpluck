@@ -4,7 +4,9 @@
 # - /watch?v=… : 정해 둔 시작 시각을 담은 최소 페이지 (모르는 영상은 404)
 import http.server, os, sys, urllib.request, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
-STARTS = {'f2T-9DIyuWI': '2026-11-06T11:00:00+00:00', 'fY7pOAzNwq4': '2026-09-25T11:00:00+00:00', 'AyLdwN2PNU4': '2026-08-14T11:00:00+00:00'}
+# 마지막은 메이플스토리 Maple Now (26.11.12): 공식 유튜브 커뮤니티 글의 "방송 일정: 2026년 11월 12일 17시"
+STARTS = {'f2T-9DIyuWI': '2026-11-06T11:00:00+00:00', 'fY7pOAzNwq4': '2026-09-25T11:00:00+00:00', 'AyLdwN2PNU4': '2026-08-14T11:00:00+00:00',
+          '3Dv6YPfzog8': '2026-11-12T08:00:00+00:00'}
 WUWA = 'UCKuq0c-RXYaulECSuu5hFug'
 LOG = open(os.path.join(os.environ.get('STACK_TMP', HERE), 'ytmock.log'), 'a')
 class H(http.server.BaseHTTPRequestHandler):

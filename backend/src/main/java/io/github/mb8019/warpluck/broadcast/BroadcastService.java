@@ -52,7 +52,7 @@ public class BroadcastService implements SchedulingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(BroadcastService.class);
     /** 특별방송 화면이 있는 게임 */
-    public static final List<String> GAMES = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn");
+    public static final List<String> GAMES = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn", "maplestory");
     /** HoYoLAB 게임 번호 */
     private static final Map<String, Integer> GIDS = Map.of("genshin", 2, "starrail", 6, "zzz", 8);
     /** 이터널 리턴 스팀 앱 번호 (공지 주소에 쓴다) */
@@ -67,6 +67,10 @@ public class BroadcastService implements SchedulingConfigurer {
     private static final String BA_KR = "bluearchive-kr";
     private static final String BA_JP = "bluearchive-jp";
     private static final String WUWA = "wuwa";
+    /** 메이플스토리: 공지 게시판에는 방송 예고가 거의 없어서 공식 유튜브(Maple Now, 쇼케이스)만 본다 */
+    private static final String MAPLE = "maplestory";
+    /** 공식 유튜브가 유일한 출처인 게임 */
+    private static final Set<String> YOUTUBE_ONLY = Set.of(WUWA, MAPLE);
     private static final String ETERNAL_RETURN = EternalReturnBroadcasts.GAME;
 
     /**
@@ -214,6 +218,9 @@ public class BroadcastService implements SchedulingConfigurer {
         if (eternalReturnUrl() != null || channel(ETERNAL_RETURN) != null) {
             out.add(ETERNAL_RETURN);
         }
+        if (channel(MAPLE) != null) {
+            out.add(MAPLE);
+        }
         return out;
     }
 
@@ -256,7 +263,7 @@ public class BroadcastService implements SchedulingConfigurer {
                 case BA_KR -> forum(now);
                 case BA_JP -> yostar();
                 // 명조는 공식 공지에 일정이 없어서 유튜브만 본다
-                case WUWA -> Optional.of(List.<Broadcast>of());
+                case WUWA, MAPLE -> Optional.of(List.<Broadcast>of());
                 case ETERNAL_RETURN -> eternalReturn();
                 default -> GIDS.containsKey(source) ? hoyolab(source) : Optional.empty();
             };
@@ -290,7 +297,7 @@ public class BroadcastService implements SchedulingConfigurer {
         List<Broadcast> broadcasts = mine.stream().flatMap(source -> current.byGame().getOrDefault(source, List.of()).stream()).toList();
         Instant checkedAt = mine.stream().map(current.checked()::get).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
         // 명조 채널을 꺼 두면 다른 출처를 마지막으로 받은 때를 쓴다 (빈 목록이 "받는 중"으로 보이지 않게)
-        if (checkedAt == null && WUWA.equals(game) && channel(WUWA) == null) {
+        if (checkedAt == null && YOUTUBE_ONLY.contains(game) && channel(game) == null) {
             checkedAt = current.checked().values().stream().max(Comparator.naturalOrder()).orElse(null);
         }
         boolean stale = mine.stream().anyMatch(current.failed()::contains) || (checkedAt == null && current.attemptedAt() != null);
@@ -473,8 +480,8 @@ public class BroadcastService implements SchedulingConfigurer {
             lastVideos.put(source, videos);
         } else if (lastVideos.containsKey(source)) {
             videos = lastVideos.get(source);
-        } else if (WUWA.equals(source)) {
-            // 명조는 유튜브가 유일한 출처라 한 번도 받지 못했으면 받지 못한 것으로 둔다
+        } else if (YOUTUBE_ONLY.contains(source)) {
+            // 명조·메이플스토리는 유튜브가 유일한 출처라 한 번도 받지 못했으면 받지 못한 것으로 둔다
             return Optional.empty();
         } else {
             videos = List.of();

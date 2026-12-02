@@ -412,6 +412,52 @@ class BroadcastServiceTest {
     }
 
     @Test
+    void mapleStoryBroadcastsComeOnlyFromTheOfficialChannel() {
+        String channel = "UCU_hKD03cUTCvnOJpEmKvCg";
+        Map<String, String> channels = new java.util.HashMap<>(CHANNELS);
+        channels.put("maplestory", channel);
+        Map<String, String> watchPages = new HashMap<>();
+        // 예약된 쇼케이스(12월 12일 오후 4시)와 끝난 Maple Now
+        watchPages.put("mapleShow01", "{\"liveBroadcastDetails\":{\"isLiveNow\":false,\"startTimestamp\":\"2026-12-12T07:00:00+00:00\"}}");
+        watchPages.put("3Dv6YPfzog8", "{\"liveBroadcastDetails\":{\"isLiveNow\":false,\"startTimestamp\":\"2026-11-12T08:00:00+00:00\",\"endTimestamp\":\"2026-11-12T09:30:00+00:00\"}}");
+        responder = key -> key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        when(youtube.videos(channel)).thenReturn(Optional.of(List.of(
+                new YoutubeFeed.Video("mapleShow01", "2026 MapleStory WINTER SHOWCASE - SELECTION", Instant.parse("2026-10-28T02:00:00Z"), false, null),
+                new YoutubeFeed.Video("1ddYR2UQtZ8", "2026 WINTER SHOWCASE | SELECTION", Instant.parse("2026-10-27T09:48:41Z"), false, null),
+                new YoutubeFeed.Video("3Dv6YPfzog8", "Maple Now | 김창섭 디렉터 (26.11.12)", Instant.parse("2026-10-26T09:31:00Z"), false, null))));
+        BroadcastProperties properties = new BroadcastProperties(true, true, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test",
+                null, channels, "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30),
+                Duration.ofSeconds(1));
+        BroadcastService service = new BroadcastService(client, properties, notifier, youtube, clock);
+        service.tick();
+
+        BroadcastList maple = service.list("maplestory");
+        assertThat(maple.stale()).isFalse();
+        assertThat(maple.checkedAt()).isEqualTo(NOW);
+        assertThat(maple.broadcasts()).extracting(Broadcast::game, Broadcast::title, Broadcast::startsAt, Broadcast::watchUrl)
+                .containsExactlyInAnyOrder(
+                        tuple("maplestory", "2026 MapleStory WINTER SHOWCASE - SELECTION", Instant.parse("2026-12-12T07:00:00Z"),
+                                "https://www.youtube.com/watch?v=mapleShow01"),
+                        tuple("maplestory", "Maple Now | 김창섭 디렉터 (26.11.12)", Instant.parse("2026-11-12T08:00:00Z"),
+                                "https://www.youtube.com/watch?v=3Dv6YPfzog8"));
+        // 예고 영상은 열지 않고, 다른 게임 목록에 섞이지 않는다
+        assertThat(watchRequests("1ddYR2UQtZ8")).isZero();
+        assertThat(service.list("genshin").broadcasts()).noneMatch(b -> b.game().equals("maplestory"));
+        assertThat(service.list("wuwa").broadcasts()).noneMatch(b -> b.game().equals("maplestory"));
+    }
+
+    @Test
+    void mapleStoryWithoutAChannelIsAnEmptyListNotAnError() {
+        // 채널을 정하지 않으면(예전 설정) 받으러 가지 않고, 다른 게임을 받은 때를 확인 시각으로 쓴다
+        BroadcastService service = wuwaService();
+        service.tick();
+        BroadcastList maple = service.list("maplestory");
+        assertThat(maple.broadcasts()).isEmpty();
+        assertThat(maple.stale()).isFalse();
+        assertThat(maple.checkedAt()).isNotNull();
+    }
+
+    @Test
     void wuwaBroadcastsFromOfficialChannel() {
         BroadcastService service = wuwaService();
         service.tick();

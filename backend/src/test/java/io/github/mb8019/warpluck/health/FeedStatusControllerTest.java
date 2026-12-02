@@ -35,11 +35,11 @@ class FeedStatusControllerTest {
         FeedStatus status = watcher.check();
 
         // 꺼 둔 기능은 못 받는 것으로 치지 않고, 기록도 남기지 않는다
-        assertThat(status.feeds()).hasSize(17).noneMatch(FeedStatus.Feed::failing).noneMatch(FeedStatus.Feed::enabled);
+        assertThat(status.feeds()).hasSize(18).noneMatch(FeedStatus.Feed::failing).noneMatch(FeedStatus.Feed::enabled);
         mockMvc.perform(get("/api/status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.generatedAt").isString())
-                .andExpect(jsonPath("$.feeds.length()").value(17))
+                .andExpect(jsonPath("$.feeds.length()").value(18))
                 .andExpect(jsonPath("$.feeds[0].id").value("codes-genshin"))
                 .andExpect(jsonPath("$.feeds[0].label").value("원신 리딤코드"))
                 .andExpect(jsonPath("$.feeds[0].enabled").value(false))

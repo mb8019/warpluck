@@ -79,7 +79,9 @@ class NewsServiceTest {
     @Test
     void summarisesWhatEachGameShowsNow() {
         NewsSummary summary = service().summary();
-        assertThat(summary.games()).containsOnlyKeys("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn", "limbus");
+        assertThat(summary.games()).containsOnlyKeys("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn", "maplestory", "limbus");
+        // 메이플스토리는 리딤코드가 없고 특별방송만 있다
+        assertThat(summary.games().get("maplestory").codes()).isNull();
         NewsSummary.Game genshin = summary.games().get("genshin");
         assertThat(genshin.codes()).containsExactly("GENSHINGIFT", "SPRINGCODE");
         assertThat(genshin.broadcasts()).containsExactly("genshin-7.3", "genshin-live", "genshin-unknown");

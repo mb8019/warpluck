@@ -100,7 +100,7 @@ class FeedHealthTest {
 
         assertThat(feeds).extracting(FeedStatus.Feed::id).containsExactly("codes-genshin", "codes-starrail", "codes-zzz", "codes-wuwa",
                 "codes-bluearchive", "codes-eternalreturn", "broadcasts-genshin", "broadcasts-starrail", "broadcasts-zzz", "broadcasts-wuwa",
-                "broadcasts-bluearchive", "broadcasts-eternalreturn", "bluearchive-futures", "starrail-endgame", "limbus-news", "limbus-rewards",
+                "broadcasts-bluearchive", "broadcasts-eternalreturn", "broadcasts-maplestory", "bluearchive-futures", "starrail-endgame", "limbus-news", "limbus-rewards",
                 "ggst-news");
         // 적어 두는 칸이 40자다
         assertThat(feeds).allSatisfy(feed -> assertThat(feed.id().length()).isLessThanOrEqualTo(40));
@@ -133,6 +133,6 @@ class FeedHealthTest {
         when(ggstNews.news()).thenReturn(new GgstNews(List.of(), CHECKED, false));
 
         assertThat(health().feeds()).extracting(FeedStatus.Feed::id).noneMatch(id -> id.startsWith("codes-g") || id.equals("codes-zzz"))
-                .contains("codes-bluearchive", "ggst-news").hasSize(13);
+                .contains("codes-bluearchive", "ggst-news").hasSize(14);
     }
 }

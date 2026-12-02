@@ -36,6 +36,7 @@ export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
       { page: 'starforce', label: '스타포스 계산' },
       { page: 'meso', label: '메소 계획' },
       { page: 'news', label: '소식' },
+      { page: 'broadcasts', label: '특별방송' },
     ]
   }
   if (game === 'bluearchive') {

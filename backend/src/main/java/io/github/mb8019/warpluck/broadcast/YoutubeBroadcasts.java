@@ -43,6 +43,10 @@ final class YoutubeBroadcasts {
                     Pattern.compile("카운트다운|하이라이트|다시\\s*보기|요약|PV|예고"), "프리뷰 특별 방송"),
             "eternalreturn", new Rule(Pattern.compile("개발팀과의\\s*만남|쇼케이스|업데이트\\s*(?:프리뷰|방송)|특별\\s*방송"),
                     Pattern.compile("하이라이트|다시\\s*보기|요약|PV|예고|쇼츠|#shorts", Pattern.CASE_INSENSITIVE), null),
+            // 메이플스토리: "Maple Now | 김창섭 디렉터 (26.11.12)", "Maple On Air | …", "2026 MapleStory SUMMER SHOWCASE - OVERDRIVE".
+            // 쇼케이스 예고 영상("2026 WINTER SHOWCASE | SELECTION")과 사전답사·요약 영상은 방송이 아니다
+            "maplestory", new Rule(Pattern.compile("Maple\\s*(?:Now|On\\s*Air)\\b|MapleStory\\s+(?:SUMMER|WINTER)\\s+SHOWCASE", Pattern.CASE_INSENSITIVE),
+                    Pattern.compile("사전\\s*답사|하이라이트|다시\\s*보기|요약|티저|예고|스케치|쇼츠|#shorts", Pattern.CASE_INSENSITIVE), null),
             "bluearchive-kr", new Rule(Pattern.compile("블루\\s*아카이브.*생방송"),
                     Pattern.compile("하이라이트|다시\\s*보기|요약|PV|예고|모음|쇼츠"), null),
             "bluearchive-jp", new Rule(Pattern.compile("夏のブルアカらいぶ"
@@ -71,7 +75,7 @@ final class YoutubeBroadcasts {
     static final Instant UNKNOWN_PUBLISHED = Instant.EPOCH;
     /** 라이브 탭 페이지를 받을 때의 언어 (영상 제목을 채널이 올린 그대로 받게) */
     static final Map<String, String> LANGUAGES = Map.of("genshin", "ko-KR,ko;q=0.9", "starrail", "ko-KR,ko;q=0.9", "zzz", "ko-KR,ko;q=0.9",
-            "wuwa", "ko-KR,ko;q=0.9", "bluearchive-kr", "ko-KR,ko;q=0.9", "bluearchive-jp", "ja-JP,ja;q=0.9");
+            "wuwa", "ko-KR,ko;q=0.9", "maplestory", "ko-KR,ko;q=0.9", "bluearchive-kr", "ko-KR,ko;q=0.9", "bluearchive-jp", "ja-JP,ja;q=0.9");
 
     private YoutubeBroadcasts() {
     }
