@@ -16,6 +16,7 @@ import io.github.mb8019.warpluck.endgame.EndgameProperties;
 import io.github.mb8019.warpluck.ggst.GgstNewsProperties;
 import io.github.mb8019.warpluck.ggst.GgstProperties;
 import io.github.mb8019.warpluck.limbus.LimbusProperties;
+import io.github.mb8019.warpluck.maplestory.MapleProperties;
 import io.github.mb8019.warpluck.notify.CharacterRevealProperties;
 import io.github.mb8019.warpluck.notify.CodeNotifyProperties;
 import io.github.mb8019.warpluck.notify.YoutubeNotifyProperties;
@@ -130,6 +131,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (limbus company news; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 메이플스토리 공지 (넥슨 Open API. 키는 요청마다 헤더로 붙인다) */
+    @Bean
+    RestClient nexonRestClient(MapleProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (maplestory notices; github.com/mb8019/devops)")
                 .build();
     }
 

@@ -1,0 +1,7 @@
+# 넥슨 Open API를 로컬 흉내 서버(172.17.0.1:9011)로 돌린다 (메이플스토리 소식 화면을 채워서 보려고).
+# 키 값은 흉내 서버용 가짜다: 진짜 넥슨 키는 여기에도 넣지 않는다
+services:
+  backend:
+    environment:
+      WARPLUCK_NEXON_API_URL: "http://172.17.0.1:9011"
+      WARPLUCK_NEXON_API_KEY: "test_mock_key_0123456789"

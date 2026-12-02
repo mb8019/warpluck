@@ -491,6 +491,50 @@ export interface LimbusNews {
   stale: boolean
 }
 
+/** 메이플스토리 진행 중 이벤트 */
+export interface MapleEvent {
+  id: number
+  title: string
+  url: string
+  startsAt: string | null
+  endsAt: string | null
+}
+
+/** 메이플스토리 공지 (점검·패치·업데이트) */
+export interface MapleNotice {
+  id: number
+  title: string
+  url: string
+  postedAt: string
+  kind: 'maintenance' | 'patch' | 'update'
+  done: boolean
+}
+
+/** 썬데이 메이플. 혜택 줄은 공지에 글로 적힌 것만 있어서 비어 있을 때가 많다 */
+export interface MapleSunday {
+  id: number
+  title: string
+  special: boolean
+  /** 그 일요일 (한국 날짜 YYYY-MM-DD) */
+  date: string | null
+  url: string
+  benefits: string[]
+  /** 공지 본문을 읽었는지. false면 혜택이 비어 있어도 "그림뿐"이라고 할 수 없다 (예전 서버는 이 값을 주지 않는다) */
+  benefitsRead?: boolean
+  topic: string | null
+}
+
+/** 메이플스토리 소식 (/api/maplestory/news). available이 false면 서버에 넥슨 API 키가 없는 것 */
+export interface MapleNews {
+  available: boolean
+  sunday: MapleSunday | null
+  events: MapleEvent[]
+  maintenance: MapleNotice[]
+  updates: MapleNotice[]
+  checkedAt: string | null
+  stale: boolean
+}
+
 /** 한 게임의 새 소식 번호 (/api/news). 아직 받지 못했거나 꺼져 있으면 null (빈 목록과 다르다) */
 export interface NewsGame {
   /** 리딤코드·쿠폰 */

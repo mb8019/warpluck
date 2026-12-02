@@ -42,6 +42,7 @@ const ROUTES = [
   '#eternalreturn/broadcasts',
   '#maplestory',
   '#maplestory/meso',
+  '#maplestory/news',
   '#starrail/today',
   '#bluearchive/today',
   '#starrail/checklist',

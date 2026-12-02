@@ -115,6 +115,8 @@
 | `WARPLUCK_LIMBUS_VIDEOS_CRON` | `0 */10 9-23 * * *` | 유튜브 영상 확인 시각. 기본은 오전 9시~밤 11시 10분마다 |
 | `WARPLUCK_YOUTUBE_API_KEY` | (비어 있음) | YouTube Data API v3 키 (무료, 비밀값). 넣으면 영상 목록을 공식 API로 받고, 없거나 실패하면 RSS로 받아요. RSS는 몇 시간씩 404를 주기도 해서 권장해요 (README 참고) |
 | `WARPLUCK_LIMBUS_ENABLED` | `true` | 림버스 컴퍼니 소식 화면(스팀 공지·공식 유튜브를 30분마다 받아 둠) |
+| `WARPLUCK_NEXON_API_KEY` | (비어 있음) | 넥슨 Open API 키 (무료, 비밀값. openapi.nexon.com에서 메이플스토리로 발급). 넣으면 메이플스토리 소식 화면(썬데이 메이플·이벤트·점검)이 켜지고, 없으면 그 화면만 "준비 중"으로 보여요 |
+| `WARPLUCK_MAPLESTORY_ENABLED` | `true` | 메이플스토리 소식 화면 (끄면 넥슨에 묻지 않아요) |
 | `WARPLUCK_WALPURGIS_ALERTS_ENABLED` | `true` | 새 발푸르기스의 밤 공지를 같은 웹후크로 한 번 알릴지 |
 | `WARPLUCK_ETERNALRETURN_ENABLED` | `true` | 이터널 리턴 쿠폰(님블뉴런 스팀 공지 한국어판을 5분마다 읽음, 새 쿠폰·마감 전날은 같은 웹후크로 알림). 특별방송은 `WARPLUCK_BROADCASTS_ENABLED`를 따라요 |
 | `WARPLUCK_LIMBUS_REWARDS_ENABLED` | `true` | 림버스 컴퍼니 게임 내 우편 보상(스팀 공지 한국어판을 30분마다 읽음, `store.steampowered.com`에 나갈 수 있어야 해요) |

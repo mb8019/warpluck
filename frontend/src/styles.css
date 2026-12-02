@@ -5108,3 +5108,37 @@ a.limbus-title:hover {
     grid-column: 1;
   }
 }
+
+/* 메이플스토리 소식 (틀은 림버스 소식의 .limbus를 같이 쓴다) */
+.maple-sunday {
+  display: grid;
+  gap: 10px;
+}
+
+.maple-sunday-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.maple-benefits {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+  font-weight: 700;
+}
+
+.maple-left {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.maple-source {
+  margin: 0;
+}
+

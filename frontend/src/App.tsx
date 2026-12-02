@@ -30,6 +30,7 @@ import {
   GgstPanel,
   HistoryPanel,
   LimbusPanel,
+  MapleNewsPanel,
   MesoPlanPanel,
   PlanPanel,
   PrivacyPanel,
@@ -676,6 +677,12 @@ export default function App() {
               <p className="lead">장비 레벨과 지금 별, 목표 별을 고르면 평균으로 드는 메소와 터질 확률을 보여 줘요.</p>
             </div>
           )}
+          {extra === 'maplestory' && page === 'news' && (
+            <div className="intro">
+              <h1>소식</h1>
+              <p className="lead">이번 썬데이 메이플, 진행 중인 이벤트, 게임 점검과 패치 공지예요.</p>
+            </div>
+          )}
           {extra === 'maplestory' && page === 'meso' && (
             <div className="intro">
               <h1>메소 계획</h1>
@@ -716,7 +723,7 @@ export default function App() {
           ) : extra === 'eternalreturn' ? (
             <CodesPanel game={ETERNAL_RETURN.slug} label={ETERNAL_RETURN.label} />
           ) : extra === 'maplestory' ? (
-            page === 'meso' ? <MesoPlanPanel /> : <StarforcePanel />
+            page === 'meso' ? <MesoPlanPanel /> : page === 'news' ? <MapleNewsPanel /> : <StarforcePanel />
           ) : blueArchive ? (
             <>
               {page === 'luck' && <RecruitmentCalculator />}
@@ -904,7 +911,7 @@ export default function App() {
             ) : extra === 'maplestory' ? (
               <p>
                 비공식 팬 사이트이며 NEXON과 관련이 없어요. 계산은 이 브라우저 안에서만 하고, 적은 값은 이 브라우저에만 남아요. 확률과
-                규칙, 결정 값은 메이플스토리 공식 공지와 가이드에서 가져왔어요.
+                규칙, 결정 값은 메이플스토리 공식 공지와 가이드에서 가져왔어요. 소식은 넥슨 Open API에서 받아요 (Data based on NEXON Open API).
               </p>
             ) : extra === 'limbus' ? (
               <p>

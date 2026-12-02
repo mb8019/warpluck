@@ -13,6 +13,7 @@ import type {
   GeneratedComment,
   JobView,
   LimbusNews,
+  MapleNews,
   LimbusRewardList,
   ListedPlayer,
   Listing,
@@ -198,6 +199,29 @@ export const fetchGgstNews = (signal?: AbortSignal) => request<GgstNews>('/api/g
 /** 림버스 컴퍼니 소식 (서버가 30분마다 받아 둔 것) */
 export const fetchLimbusNews = (signal?: AbortSignal) =>
   request<LimbusNews>('/api/limbus/news', { signal }).then(withLists('announcements', 'videos', 'schedule'))
+
+/** 메이플스토리 소식 (서버가 넥슨 Open API에서 30분마다 받아 둔 것). 줄 하나하나의 모양까지 본다: 화면이 날짜와 제목을 바로 쓴다 */
+export const fetchMapleNews = (signal?: AbortSignal) =>
+  request<MapleNews>('/api/maplestory/news', { signal })
+    .then(withLists('events', 'maintenance', 'updates'))
+    .then(
+      shaped(
+        (news) =>
+          typeof news.available === 'boolean' &&
+          isOptional(news.checkedAt, isText) &&
+          news.events.every((event) => !!event && typeof event.id === 'number' && isText(event.title) && isText(event.url) && isOptional(event.endsAt, isText)) &&
+          [...news.maintenance, ...news.updates].every(
+            (notice) => !!notice && typeof notice.id === 'number' && isText(notice.title) && isText(notice.url) && isText(notice.postedAt) && isText(notice.kind),
+          ) &&
+          (news.sunday === null ||
+            news.sunday === undefined ||
+            (isText(news.sunday.url) &&
+              isOptional(news.sunday.date, isText) &&
+              isOptional(news.sunday.topic, isText) &&
+              Array.isArray(news.sunday.benefits) &&
+              news.sunday.benefits.every(isText))),
+      ),
+    )
 
 /** 림버스 컴퍼니 게임 내 우편 보상 (서버가 30분마다 스팀 공지에서 읽어 둔 것) */
 export const fetchLimbusRewards = (signal?: AbortSignal) =>

@@ -15,9 +15,11 @@ bash tools/sandbox-stack/up.sh down
 | `up.sh` | 이미지 두 개를 만들고 저장소의 `docker-compose.yml` 위에 `compose.test.yml`을 덮어 띄워요. `KEEP_DB=1`(DB 유지), `JAR=경로`(다른 버전의 jar) |
 | `compose.test.yml` | 백엔드·프런트를 위 이미지로 바꾸고, 백엔드의 바깥 요청을 `172.17.0.1:40326`(전달기)으로, 디스코드 웹후크를 가짜 서버로 돌려요 |
 | `compose.ytmock.yml` | 유튜브를 흉내 서버로 (방송 시작 시각을 읽는 흐름) |
+| `compose.nexonmock.yml` | 넥슨 Open API를 흉내 서버로 (메이플스토리 소식 화면을 채워서 볼 때. 안 붙이면 그 화면은 "준비 중") |
 | `compose.everymin.yml` | 디스코드 알림 확인을 1분마다 (알림이 실제로 나가는지 볼 때) |
 | `fwd.py` | 도커 브리지에서 받은 연결을 이 기계의 프록시(`HTTPS_PROXY`)로 넘겨요 |
 | `hook.py` | 가짜 디스코드 웹후크: 받은 본문을 `$STACK_TMP/hook.jsonl`에 남겨요 |
+| `nexonmock.py` | 넥슨 Open API 흉내 서버: 공식 설명서의 모양대로 공지 목록 셋과 썬데이 공지 본문을 답해요(진짜 응답을 옮긴 것이 아니에요). `$STACK_TMP/nexon.off` 파일을 두면 500 |
 | `ytmock.py` | 유튜브 흉내 서버. 명조 라이브 탭 페이지(`wuwa_streams.html`)는 저장소에 넣지 않아서, 없으면 "못 받음"으로 답해요 |
 
 - 임시 파일은 `$STACK_TMP`(기본 `/tmp/warpluck-stack`)에 둬요. 저장소 안에는 아무것도 만들지 않아요.
