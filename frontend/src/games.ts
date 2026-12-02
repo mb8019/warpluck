@@ -141,7 +141,7 @@ export const LIMBUS = { slug: 'limbus', label: '림버스 컴퍼니', short: '�
 /** 이터널 리턴: 뽑기 기록이 없어서 쿠폰(공식 공지)과 특별방송만 있다 */
 export const ETERNAL_RETURN = { slug: 'eternalreturn', label: '이터널 리턴', short: '이리' } as const
 
-/** 메이플스토리: 뽑기 기록 대신 스타포스 강화가 있다. 지금은 스타포스 계산기만 있다 */
+/** 메이플스토리: 뽑기 기록 대신 스타포스 강화가 있다. 스타포스 계산과 보스 결정으로 버는 메소 계획이 있다 */
 export const MAPLESTORY = { slug: 'maplestory', label: '메이플스토리', short: '메이플' } as const
 
 /** 기록을 불러오는 게임이 아닌 게임 (서버의 게임 목록에 없고, 화면을 따로 그린다) */

@@ -29,6 +29,7 @@ export interface BackupFile {
 const LABELS: [prefix: string, label: string][] = [
   ['warpluck.bluearchive.plan', '블루 아카이브 청휘석 계획'],
   ['warpluck.maplestory.starforce', '메이플스토리 스타포스 계산'],
+  ['warpluck.maplestory.meso', '메이플스토리 메소 계획'],
   ['warpluck.bluearchive', '블루 아카이브 모집 기록'],
   ['warpluck.checklist', '일퀘 체크'],
   ['warpluck.codes', '리딤코드 사용완료 표시'],

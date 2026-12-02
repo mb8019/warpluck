@@ -36,6 +36,7 @@ const PATHS = [
   '/#maplestory/records',
   '/#maplestory/plan',
   '/#maplestory/starforce/',
+  '/#maplestory/meso/',
   '/#ggst/broadcasts',
   '/#starrail/today/',
   '/#__proto__',
@@ -54,6 +55,8 @@ const STORAGE = [
   { 'warpluck.bluearchive.v1': '{"records":"none"}' },
   { 'warpluck.bluearchive.v1': 'null' },
   { 'warpluck.hoyoAll': '{"x":1}' },
+  { 'warpluck.maplestory.starforce.v1': '{"level":"x","from":[],"to":{}}', 'warpluck.maplestory.meso.v1': '{"characters":{"length":3},"prices":"x"}' },
+  { 'warpluck.maplestory.meso.v1': 'x'.repeat(200000) },
   { 'warpluck.seen.v1': '{"codes":{"genshin":"x"},"broadcasts":7}' },
 ]
 const browser = await chromium.launch()
@@ -102,7 +105,7 @@ for (const values of STORAGE) {
       for (const [k, x] of Object.entries(v)) localStorage.setItem(k, x)
     } catch {}
   }, values)
-  for (const path of ['/', '/#starrail/checklist', '/#starrail/today', '/#starrail/codes', '/#bluearchive', '/#starrail/privacy'])
+  for (const path of ['/', '/#starrail/checklist', '/#starrail/today', '/#starrail/codes', '/#bluearchive', '/#starrail/privacy', '/#maplestory', '/#maplestory/meso'])
     await check(ctx, `storage ${Object.keys(values)[0]}`, path)
   await ctx.close()
 }

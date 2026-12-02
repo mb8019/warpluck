@@ -80,6 +80,7 @@ export const GgstNewsPanel = panel(() => import('./components/GgstNewsPanel').th
 export const GgstPanel = panel(() => import('./components/GgstPanel').then((m) => m.GgstPanel))
 export const HistoryPanel = panel(() => import('./components/HistoryPanel').then((m) => m.HistoryPanel))
 export const LimbusPanel = panel(() => import('./components/LimbusPanel').then((m) => m.LimbusPanel))
+export const MesoPlanPanel = panel(() => import('./components/MesoPlanPanel').then((m) => m.MesoPlanPanel))
 export const PlanPanel = panel(() => import('./components/PlanPanel').then((m) => m.PlanPanel))
 export const PrivacyPanel = panel(() => import('./components/PrivacyPanel').then((m) => m.PrivacyPanel))
 export const PyroxenePlan = panel(() => import('./components/PyroxenePlan').then((m) => m.PyroxenePlan))

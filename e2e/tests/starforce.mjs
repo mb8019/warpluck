@@ -215,6 +215,13 @@ await run('restore to the star before it broke (hand-calculated)', async (page) 
   await fee.fill('500000000')
   await fee.blur()
   expect((await fee.inputValue()) === '500,000,000', 'fee is not grouped')
+  // 탭으로 다시 들어오면 전체가 선택되고, 그대로 적으면 값이 바뀐다 (뒤에 붙지 않는다)
+  await page.getByLabel('같은 장비 1개 값 (메소)').focus()
+  await page.keyboard.press('Tab')
+  expect(await fee.evaluate((el) => el === document.activeElement), 'tab did not land on the fee field')
+  await page.keyboard.type('5')
+  expect((await fee.inputValue()) === '5', await fee.inputValue())
+  await fee.fill('500000000')
   // 12성부터 다시(장비 1개)로 바꾸면 복구 메소 칸이 없어지고 낮은 별을 다시 거친다
   await page.getByRole('button', { name: '같은 장비 1개로 12성부터 다시' }).click()
   await settled(page)
@@ -391,6 +398,8 @@ for (const width of [320, 360, 390, 768]) {
         }).length,
       )
       expect(out === 0, `${out} controls are cut off`)
+      const clipped = await page.evaluate(() => [...document.querySelectorAll('.starforce .meso-field')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.value))
+      expect(clipped.length === 0, `clipped: ${clipped.join(' | ')}`)
       if (width === 390) await page.screenshot({ path: shot('phone'), fullPage: true })
     },
     { viewport: { width, height: 800 } },

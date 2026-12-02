@@ -20,6 +20,7 @@ const routes =
         '#eternalreturn',
         '#eternalreturn/broadcasts',
         '#maplestory',
+        '#maplestory/meso',
         '#starrail/checklist',
         '#starrail/updates',
         '#starrail/privacy',

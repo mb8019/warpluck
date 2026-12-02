@@ -59,7 +59,8 @@ interface MesoFieldProps {
 
 /**
  * 메소를 적는 칸: 숫자만 받고, 아래에 "12억 3,456만"처럼 읽기 쉽게 다시 보여 준다.
- * 적는 동안에는 적은 그대로 두고(쉼표를 끼워 넣으면 커서가 끝으로 튄다) 칸을 떠나면 쉼표를 넣는다
+ * 고치기 시작하면 적은 그대로 두고(쉼표를 다시 끼워 넣으면 커서가 끝으로 튄다) 칸을 떠나면 쉼표를 넣는다.
+ * 칸에 들어올 때는 글을 바꾸지 않는다: 바꾸면 탭으로 들어와 전체가 선택된 것이 풀려서, 새로 적은 숫자가 뒤에 붙는다
  */
 function MesoField({ id, label, note, value, onChange }: MesoFieldProps) {
   /** 적는 중인 글 (칸 안에 있을 때만) */
@@ -71,17 +72,18 @@ function MesoField({ id, label, note, value, onChange }: MesoFieldProps) {
       </label>
       <input
         id={id}
-        className="text-input number-input"
+        className="text-input number-input meso-field"
         type="text"
         inputMode="numeric"
         autoComplete="off"
         placeholder="0"
         value={typing ?? (value === 0 ? '' : value.toLocaleString('ko-KR'))}
         aria-describedby={`${id}-note`}
-        onFocus={() => setTyping(value === 0 ? '' : String(value))}
         onChange={(event) => {
-          setTyping(event.target.value)
-          onChange(digits(event.target.value, MAX_MESO))
+          const next = digits(event.target.value, MAX_MESO)
+          // 한도를 넘겨 적으면 적힌 수도 한도로 바꾼다 (보이는 수와 계산에 쓰는 수가 달라지지 않게)
+          setTyping(next === MAX_MESO && event.target.value.replace(/[^0-9]/g, '').length > String(MAX_MESO).length ? String(MAX_MESO) : event.target.value)
+          onChange(next)
         }}
         onBlur={() => setTyping(null)}
       />

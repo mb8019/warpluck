@@ -30,6 +30,7 @@ import {
   GgstPanel,
   HistoryPanel,
   LimbusPanel,
+  MesoPlanPanel,
   PlanPanel,
   PrivacyPanel,
   PyroxenePlan,
@@ -79,7 +80,7 @@ function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: homePage(game) }
-  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'starforce' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
+  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'starforce' || page === 'meso' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -675,6 +676,12 @@ export default function App() {
               <p className="lead">장비 레벨과 지금 별, 목표 별을 고르면 평균으로 드는 메소와 터질 확률을 보여 줘요.</p>
             </div>
           )}
+          {extra === 'maplestory' && page === 'meso' && (
+            <div className="intro">
+              <h1>메소 계획</h1>
+              <p className="lead">캐릭터마다 잡는 보스를 고르면 결정을 팔아 일주일에 버는 메소와 목표까지 걸리는 주를 보여 줘요.</p>
+            </div>
+          )}
           {extra === 'limbus' && page === 'luck' && (
             <div className="intro">
               <h1>최신 소식</h1>
@@ -709,7 +716,7 @@ export default function App() {
           ) : extra === 'eternalreturn' ? (
             <CodesPanel game={ETERNAL_RETURN.slug} label={ETERNAL_RETURN.label} />
           ) : extra === 'maplestory' ? (
-            <StarforcePanel />
+            page === 'meso' ? <MesoPlanPanel /> : <StarforcePanel />
           ) : blueArchive ? (
             <>
               {page === 'luck' && <RecruitmentCalculator />}
@@ -896,8 +903,8 @@ export default function App() {
               </p>
             ) : extra === 'maplestory' ? (
               <p>
-                비공식 팬 사이트이며 NEXON과 관련이 없어요. 스타포스 계산은 이 브라우저 안에서만 하고, 적은 값은 이 브라우저에만 남아요.
-                확률과 규칙은 메이플스토리 공식 공지와 가이드에서 가져왔어요.
+                비공식 팬 사이트이며 NEXON과 관련이 없어요. 계산은 이 브라우저 안에서만 하고, 적은 값은 이 브라우저에만 남아요. 확률과
+                규칙, 결정 값은 메이플스토리 공식 공지와 가이드에서 가져왔어요.
               </p>
             ) : extra === 'limbus' ? (
               <p>
