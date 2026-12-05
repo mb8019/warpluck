@@ -1,0 +1,15 @@
+/* CardMaker 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+/* 결과 공유 카드: 만든 그림을 화면 폭에 맞춰 미리 보여 준다 (그림 자체는 1200×630) */
+.share-card {
+  display: grid;
+  gap: 10px;
+}
+
+.share-preview {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  border: 1px solid var(--border);
+}

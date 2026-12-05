@@ -9,6 +9,7 @@ import { ALL, bannerLuck, highlights, historyTable, monthLabel, monthRows, month
 import type { AnalysisReport, GameInfo, PoolReport } from '../types'
 import { CardMaker } from './CardMaker'
 import { MonthChart } from './MonthChart'
+import './StatsPanel.css'
 
 interface Props {
   game: GameInfo

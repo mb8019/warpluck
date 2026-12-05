@@ -4,6 +4,8 @@
  * 가져온 값은 화면마다 읽을 때 다시 걸러서(망가진 값은 버린다) 쓰므로, 여기서는 이름·크기·모양만 확인한다
  */
 
+import { KST, kstDate } from './time'
+
 /** 이 브라우저에 남기는 값은 모두 이 이름으로 시작한다 (고른 게임, 테마, 블루 아카이브 모집 기록, 길티기어 검색어 등) */
 export const LOCAL_PREFIX = 'warpluck.'
 
@@ -14,7 +16,6 @@ const KEY = /^warpluck\.[A-Za-z0-9._-]{1,60}$/
 /** 파일 크기 한도. 실제 자료는 몇 KB다 */
 export const MAX_BACKUP_BYTES = 1024 * 1024
 const MAX_KEYS = 50
-const KST = 'Asia/Seoul'
 
 export interface BackupFile {
   app: typeof APP
@@ -58,7 +59,7 @@ export function makeBackup(now: Date = new Date()): BackupFile | null {
 }
 
 /** "warpluck-backup-2026-11-27.json" (한국 시간 날짜) */
-export const backupFileName = (now: Date = new Date()) => `warpluck-backup-${now.toLocaleDateString('sv-SE', { timeZone: KST })}.json`
+export const backupFileName = (now: Date = new Date()) => `warpluck-backup-${kstDate(now.getTime())}.json`
 
 /** 파일에 무엇이 들어 있는지 ("블루 아카이브 모집 기록", "일퀘 체크", "화면 설정") */
 export function describeBackup(data: Record<string, string>): string[] {

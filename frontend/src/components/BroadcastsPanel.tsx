@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { fetchBroadcasts } from '../api'
 import type { Broadcast, BroadcastList, SiteGame } from '../types'
+import { dayLabel, httpsUrl, KST, kstDate } from '../time'
+import './BroadcastsPanel.css'
+import { CheckedBadge } from './CheckedBadge'
 
-const KST = 'Asia/Seoul'
 /** 시작하고 이 시간 동안은 "방송 중"으로 본다 (버전 방송은 보통 1~2시간) */
 const LIVE_MS = 2 * 60 * 60 * 1000
 /** 지난 방송은 최근 몇 개만 */
@@ -42,25 +44,10 @@ const SOURCES: Partial<Record<SiteGame, { label: string; url: string; youtube?: 
   maplestory: { label: '메이플스토리 공식 유튜브', url: CHANNELS.maplestory },
 }
 
-/** 바깥 링크는 https만 (서버가 고른 주소지만 한 번 더 막는다) */
-const safe = (url: string | null | undefined) => (url && /^https:\/\/[^\s]+$/.test(url) ? url : null)
-
-/** "11월 7일 (토)" */
-const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: KST })
-
 /** "오후 9:00" */
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: KST })
 
 /** 한국 시간 날짜 (YYYY-MM-DD) */
-const dateKey = (time: number) => new Date(time).toLocaleDateString('sv-SE', { timeZone: KST })
-
-/** "3시간 전 확인" */
-function checkedLabel(checkedAt: string, now: number): string {
-  const minutes = Math.max(0, Math.round((now - new Date(checkedAt).getTime()) / 60000))
-  if (minutes < 1) return '방금 확인'
-  if (minutes < 60) return `${minutes}분 전 확인`
-  return `${Math.round(minutes / 60)}시간 전 확인`
-}
 
 type Status = 'live' | 'soon' | 'upcoming' | 'unknown' | 'past'
 
@@ -86,7 +73,7 @@ function statusLabel(broadcast: Broadcast, status: Status, now: number): string 
     const rest = minutes % 60
     return rest === 0 ? `${hours}시간 뒤` : `${hours}시간 ${rest}분 뒤`
   }
-  const days = Math.round((Date.parse(`${dateKey(start)}T00:00:00Z`) - Date.parse(`${dateKey(now)}T00:00:00Z`)) / 86_400_000)
+  const days = Math.round((Date.parse(`${kstDate(start)}T00:00:00Z`) - Date.parse(`${kstDate(now)}T00:00:00Z`)) / 86_400_000)
   return days <= 1 ? '내일' : `${days}일 뒤`
 }
 
@@ -107,8 +94,8 @@ function arrange(broadcasts: Broadcast[], now: number) {
 }
 
 function BroadcastRow({ broadcast, status, now }: { broadcast: Broadcast; status: Status; now: number }) {
-  const watch = safe(broadcast.watchUrl)
-  const notice = safe(broadcast.noticeUrl)
+  const watch = httpsUrl(broadcast.watchUrl)
+  const notice = httpsUrl(broadcast.noticeUrl)
   const label = statusLabel(broadcast, status, now)
   return (
     <li className={`broadcast-row ${status}`}>
@@ -215,7 +202,7 @@ export function BroadcastsPanel({ game }: Props) {
     <section className="card broadcasts" aria-labelledby="broadcasts-title">
       <div className="card-head">
         <h2 id="broadcasts-title">{label} 특별방송</h2>
-        {data?.checkedAt && <span className="badge subtle">{checkedLabel(data.checkedAt, now)}</span>}
+        <CheckedBadge at={data?.checkedAt} now={now} />
       </div>
 
       {!data && !error && <p className="muted">특별방송 일정을 불러오는 중이에요…</p>}

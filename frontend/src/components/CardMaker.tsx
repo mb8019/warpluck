@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CARD_HEIGHT, CARD_WIDTH } from '../cardCanvas'
 import { saveUrl } from '../download'
+import './CardMaker.css'
 
 interface Props {
   /** 제목의 id (한 화면에 카드가 둘 있을 수 있다) */

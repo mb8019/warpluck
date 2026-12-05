@@ -20,8 +20,10 @@ import { loadChecklist } from '../checklist'
 import { isUsed, loadUsed } from '../usedCodes'
 import { pageHash } from './Navigation'
 import type { SiteGame } from '../types'
+import { dateLabel, httpsUrl, KST } from '../time'
+import './TodayPanel.css'
+import { CheckedBadge } from './CheckedBadge'
 
-const KST = 'Asia/Seoul'
 const DAY = 24 * 60 * 60 * 1000
 /** 처음에는 2주 뒤까지만 보여 준다 */
 const NEAR = 14 * DAY
@@ -29,25 +31,10 @@ const FAR = 30 * DAY
 /** 받아 둔 일정을 이만큼마다 새로 받는다 */
 const REFRESH_MS = 10 * 60 * 1000
 
-/** 바깥 링크는 https만 */
-const safe = (url: string | null) => (url && /^https:\/\/[^\s]+$/.test(url) ? url : null)
-
-/** "11월 30일 (월)" */
-const dateLabel = (date: string) =>
-  new Date(`${date}T12:00:00+09:00`).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: KST })
-
 /** "오전 10:00" */
 const timeLabel = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: KST })
 
 const dayWord = (days: number) => (days <= 0 ? '오늘' : days === 1 ? '내일' : `${days}일 뒤`)
-
-/** "3분 전 확인" */
-function checkedLabel(checkedAt: string, now: number): string {
-  const minutes = Math.max(0, Math.round((now - new Date(checkedAt).getTime()) / 60000))
-  if (minutes < 1) return '방금 확인'
-  if (minutes < 60) return `${minutes}분 전 확인`
-  return `${Math.round(minutes / 60)}시간 전 확인`
-}
 
 /**
  * 오늘 한눈에: 리딤코드·쿠폰 마감, 림버스 우편 보상, 블루 아카이브 모집·총력전, 고난이도 초기화, 특별방송을
@@ -115,7 +102,7 @@ export function TodayPanel() {
         <section className="card" aria-labelledby="today-title">
           <div className="card-head">
             <h2 id="today-title">다가오는 일정</h2>
-            <span className="badge subtle">{checkedLabel(agenda.generatedAt, now)}</span>
+            <CheckedBadge at={agenda.generatedAt} now={now} />
           </div>
           {games.length > 0 && (
             <div className="chip-row" role="group" aria-label="보는 게임">
@@ -169,7 +156,7 @@ function whenLabel(item: AgendaItem): string {
 function Row({ item, now }: { item: AgendaItem; now: number }) {
   const at = Date.parse(item.at)
   const live = item.kind === 'broadcast' && at <= now && now < at + LIVE_MS
-  const watch = live ? safe(item.url) : null
+  const watch = live ? httpsUrl(item.url) : null
   return (
     <li className="today-item" data-game={item.game}>
       <span className="today-time">

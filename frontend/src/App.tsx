@@ -148,10 +148,10 @@ export default function App() {
   // 게임을 바꾸면 이전 요청의 결과가 늦게 와도 무시한다
   const generation = useRef(0)
 
-  // 첫 화면이 뜬 뒤 쉬는 틈에 나머지 화면 조각을 미리 받아 둔다
+  // 첫 화면이 뜬 뒤 쉬는 틈에 이 게임의 다른 화면 조각을 미리 받아 둔다 (게임을 바꾸면 그 게임 것을)
   useEffect(() => {
-    preloadPanels()
-  }, [])
+    preloadPanels(shown)
+  }, [shown])
 
   useEffect(() => {
     fetchGames()

@@ -1,0 +1,23 @@
+/* PrivacyPanel 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+.privacy-form {
+  display: grid;
+  gap: 10px;
+}
+
+.privacy-field {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.privacy-field select {
+  justify-self: start;
+  min-width: 10em;
+  padding: 6px 10px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}

@@ -1,0 +1,155 @@
+/* MesoPlanPanel 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+.meso-goal {
+  margin: 0;
+}
+
+.meso-characters {
+  display: grid;
+  gap: 12px;
+}
+
+.meso-character {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.meso-character[data-open] {
+  border-color: var(--muted);
+}
+
+.meso-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.meso-toggle:hover {
+  background: var(--surface);
+}
+
+.meso-toggle:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.meso-character-name {
+  font-weight: 800;
+}
+
+.meso-character-sum {
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.meso-character-body {
+  display: grid;
+  gap: 14px;
+  padding: 4px 14px 14px;
+}
+
+.meso-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.meso-group h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.meso-group h3 .sub {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--faint);
+}
+
+.meso-bosses {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meso-boss {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.meso-boss-name {
+  font-weight: 700;
+}
+
+.meso-boss .chip-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.meso-boss-more {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 0.92rem;
+}
+
+.meso-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meso-inline .plan-select {
+  padding: 5px 6px;
+}
+
+.text-input.meso-price {
+  width: 12.5em;
+  max-width: 100%;
+  padding: 5px 8px;
+}
+
+.meso-boss-value {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.meso-table .starforce-bar-cell {
+  min-width: 7.5em;
+}
+
+.meso-table .cost-value {
+  white-space: nowrap;
+}
+
+/* 좁은 화면: 보스 이름을 난이도 단추 위로 올린다 */
+@media (max-width: 40em) {
+  .meso-boss {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .meso-boss-more {
+    grid-column: 1;
+  }
+}

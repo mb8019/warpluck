@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { fetchFutures } from '../api'
-import { dayLabel, daysFromToday, HARD_PITY, loadRecord, paidPulls, PYROXENE_PER_PULL, recruitmentLabel, STACK_LABEL, studentIcon } from '../bluearchive'
+import { daysFromToday, HARD_PITY, loadRecord, paidPulls, PYROXENE_PER_PULL, recruitmentLabel, STACK_LABEL, studentIcon } from '../bluearchive'
 import { useIconIndex } from '../icons'
 import {
   ARENA_RANKS,
@@ -38,6 +38,8 @@ import type { FutureSchedule } from '../types'
 import { BalanceChart, BalanceTable } from './BalanceChart'
 import { ItemIcon } from './ItemIcon'
 import { pageHash } from './Navigation'
+import './PyroxenePlan.css'
+import { dayLabel } from '../time'
 
 const PACK_KINDS = Object.keys(PACKS) as PackKind[]
 /** 처음에 보여 주는 기간 묶음 수 (나머지는 "더 보기") */

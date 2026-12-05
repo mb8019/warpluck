@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fetchGgstPlayer, searchGgst } from '../api'
 import type { GgstCharacterStats, GgstMatch, GgstMatchup, GgstProfile, GgstRank, GgstSearch } from '../types'
+import './GgstPanel.css'
+import { KST } from '../time'
 
 /** 마지막으로 찾은 닉네임 (다시 열면 칸에 채워 둔다) */
 const LAST_QUERY = 'warpluck.ggst.query'
 const MAX_QUERY = 40
 /** 강한·약한 상대로 꼽을 최소 경기 수 */
 const MIN_MATCHUP_GAMES = 5
-const KST = 'Asia/Seoul'
 const PLATFORM: Record<string, string> = { PC: 'PC', PS: 'PlayStation', XB: 'Xbox' }
 
 const count = new Intl.NumberFormat('ko-KR')

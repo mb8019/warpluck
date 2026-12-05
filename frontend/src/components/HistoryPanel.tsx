@@ -4,6 +4,7 @@ import { GUIDES } from '../games'
 import { displayName, iconUrl, isBangboo, type IconIndex } from '../icons'
 import type { GameInfo, HistoryPull, PoolReport } from '../types'
 import { ItemIcon } from './ItemIcon'
+import './HistoryPanel.css'
 
 const PAGE = 30
 

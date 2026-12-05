@@ -3,6 +3,7 @@ import { CLEARS, clearKey, PRICES_AS_OF, type Clear, type Period } from '../mapl
 import { income, MAX_CHARACTERS, MAX_MESO, MAX_NAME, MAX_PARTY, priceKey, priceOf, WEEKLY_KILLS, WEEKLY_SALES, type Character, type MesoPlan, type Pick } from '../mesoPlan'
 import { loadMesoPlan, newId, saveMesoPlan, tidyName } from '../mesoStore'
 import { meso } from '../starforce'
+import './MesoPlanPanel.css'
 
 /** 칸에 적은 글에서 숫자만 남긴다 */
 const digits = (text: string) => {

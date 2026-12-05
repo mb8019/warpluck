@@ -1,16 +1,27 @@
 import { lazy, Suspense, useState, type ComponentType } from 'react'
+import { GAME_ORDER } from './games'
+import type { SiteGame } from './types'
 
 /**
  * 첫 화면(운 분석)에 없는 화면들은 따로 떼어 둔다: 처음 받는 스크립트가 작아져서 첫 화면이 빨리 뜬다.
- * 떼어 둔 조각은 첫 화면이 뜬 뒤 쉬는 틈에 미리 받아 두므로(preloadPanels), 메뉴를 눌렀을 때는 기다리지 않는다
+ * 떼어 둔 조각 가운데 지금 게임의 메뉴에 있는 것과 모든 게임에 있는 것(오늘 한눈에 등)은 첫 화면이 뜬 뒤 쉬는 틈에
+ * 미리 받아 두므로(preloadPanels), 메뉴를 눌렀을 때는 기다리지 않는다. 다른 게임의 조각은 그 게임으로 바꿀 때 받는다
  */
 
-const loaders: (() => Promise<unknown>)[] = []
+/** 조각을 쓰는 게임 (null이면 모든 게임) */
+type Games = readonly SiteGame[] | null
+const ALL: Games = null
+/** 운 분석·가챠 기록이 있는 게임 (원신·스타레일·젠레스·명조) */
+const GACHA: Games = GAME_ORDER
+
+const loaders: { games: Games; first: readonly SiteGame[]; load: () => Promise<unknown> }[] = []
 
 /**
  * 조각을 받지 못했을 때 그 자리에 보여 주는 안내. 연결이 끊겼거나, 새 버전이 올라가 예전 조각이 서버에서 없어진 경우다.
  * 스스로 새로 고치지는 않는다: 적던 주소나 화면에 있던 분석 결과가 사라지기 때문이다. 나머지 화면은 그대로 두고 누를지 맡긴다.
- * 브라우저는 한 번 못 받은 스크립트를 같은 화면에서 다시 받아 주지 않아서(크롬), 다시 받으려면 새로 고쳐야 한다
+ * 브라우저는 한 번 못 받은 스크립트를 같은 화면에서 다시 받아 주지 않아서(크롬), 다시 받으려면 새로 고쳐야 한다.
+ * 그 화면의 CSS도 마찬가지다: 빌드 도구는 한 번 넣은 CSS 링크를 기억해서, 다시 받아 보면 CSS는 받은 것으로 치고 스크립트만 받는다
+ * (모양 없이 화면이 나온다). 그래서 한 번 못 받은 조각은 이 페이지에서는 계속 이 안내를 보여 준다
  */
 function PieceFailed() {
   return (
@@ -26,21 +37,17 @@ function PieceFailed() {
   )
 }
 
-/** 떼어 둔 화면: 조각을 받는 동안에는 그 자리에 한 줄 안내를 보여 준다 (제목과 메뉴는 그대로 둔다) */
-function panel<P extends object>(load: () => Promise<ComponentType<P>>): ComponentType<P> {
+/**
+ * 떼어 둔 화면: 조각을 받는 동안에는 그 자리에 한 줄 안내를 보여 준다 (제목과 메뉴는 그대로 둔다).
+ * games: 이 조각을 메뉴에 둔 게임 (그 게임을 볼 때 미리 받는다). first: 이 조각이 첫 화면인 게임 (게임을 고르려 할 때 미리 받는다)
+ */
+function panel<P extends object>(games: Games, load: () => Promise<ComponentType<P>>, first: readonly SiteGame[] = []): ComponentType<P> {
   /** 이미 받아 둔 화면 */
   let ready: ComponentType<P> | null = null
+  /** 조각은 한 번만 받는다. 못 받았으면 그 실패를 그대로 둔다 (위 PieceFailed의 설명) */
   let pending: Promise<ComponentType<P>> | null = null
-  /** 조각은 한 번만 받는다. 못 받았으면 다음에 다시 받아 본다 */
-  const fetchOnce = () =>
-    (pending ??= load().then(
-      (component) => (ready = component),
-      (error: unknown) => {
-        pending = null
-        throw error
-      },
-    ))
-  loaders.push(fetchOnce)
+  const fetchOnce = () => (pending ??= load().then((component) => (ready = component)))
+  loaders.push({ games, first, load: fetchOnce })
   return function Panel(props: P) {
     // 화면이 놓일 때 한 번 정한다: 이미 받아 둔 조각이면 바로 그리고(안내가 한 번 깜빡이지 않게),
     // 아니면 받는 동안 안내를 보여 준다. 못 받으면 오류를 던지지 않고 그 자리에 안내를 그린다:
@@ -70,39 +77,53 @@ function panel<P extends object>(load: () => Promise<ComponentType<P>>): Compone
   }
 }
 
-export const BroadcastsPanel = panel(() => import('./components/BroadcastsPanel').then((m) => m.BroadcastsPanel))
-export const ChangelogPanel = panel(() => import('./components/ChangelogPanel').then((m) => m.ChangelogPanel))
-export const ChecklistPanel = panel(() => import('./components/ChecklistPanel').then((m) => m.ChecklistPanel))
-export const CodesPanel = panel(() => import('./components/CodesPanel').then((m) => m.CodesPanel))
-export const ComparePanel = panel(() => import('./components/ComparePanel').then((m) => m.ComparePanel))
-export const FuturesPanel = panel(() => import('./components/FuturesPanel').then((m) => m.FuturesPanel))
-export const GgstNewsPanel = panel(() => import('./components/GgstNewsPanel').then((m) => m.GgstNewsPanel))
-export const GgstPanel = panel(() => import('./components/GgstPanel').then((m) => m.GgstPanel))
-export const HistoryPanel = panel(() => import('./components/HistoryPanel').then((m) => m.HistoryPanel))
-export const LimbusPanel = panel(() => import('./components/LimbusPanel').then((m) => m.LimbusPanel))
-export const MapleNewsPanel = panel(() => import('./components/MapleNewsPanel').then((m) => m.MapleNewsPanel))
-export const MesoPlanPanel = panel(() => import('./components/MesoPlanPanel').then((m) => m.MesoPlanPanel))
-export const PlanPanel = panel(() => import('./components/PlanPanel').then((m) => m.PlanPanel))
-export const PrivacyPanel = panel(() => import('./components/PrivacyPanel').then((m) => m.PrivacyPanel))
-export const PyroxenePlan = panel(() => import('./components/PyroxenePlan').then((m) => m.PyroxenePlan))
-export const RecruitmentCalculator = panel(() => import('./components/RecruitmentCalculator').then((m) => m.RecruitmentCalculator))
-export const ShareCard = panel(() => import('./components/ShareCard').then((m) => m.ShareCard))
-export const StarforceLuckPanel = panel(() => import('./components/StarforceLuckPanel').then((m) => m.StarforceLuckPanel))
-export const StarforcePanel = panel(() => import('./components/StarforcePanel').then((m) => m.StarforcePanel))
-export const StatsPanel = panel(() => import('./components/StatsPanel').then((m) => m.StatsPanel))
-export const TodayPanel = panel(() => import('./components/TodayPanel').then((m) => m.TodayPanel))
+export const BroadcastsPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn', 'maplestory'], () => import('./components/BroadcastsPanel').then((m) => m.BroadcastsPanel))
+export const ChangelogPanel = panel(ALL, () => import('./components/ChangelogPanel').then((m) => m.ChangelogPanel))
+export const ChecklistPanel = panel(ALL, () => import('./components/ChecklistPanel').then((m) => m.ChecklistPanel))
+export const CodesPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn'], () => import('./components/CodesPanel').then((m) => m.CodesPanel), ['eternalreturn'])
+export const ComparePanel = panel(GACHA, () => import('./components/ComparePanel').then((m) => m.ComparePanel))
+export const FuturesPanel = panel(['bluearchive'], () => import('./components/FuturesPanel').then((m) => m.FuturesPanel))
+export const GgstNewsPanel = panel(['ggst'], () => import('./components/GgstNewsPanel').then((m) => m.GgstNewsPanel))
+export const GgstPanel = panel(['ggst'], () => import('./components/GgstPanel').then((m) => m.GgstPanel), ['ggst'])
+export const HistoryPanel = panel(GACHA, () => import('./components/HistoryPanel').then((m) => m.HistoryPanel))
+export const LimbusPanel = panel(['limbus'], () => import('./components/LimbusPanel').then((m) => m.LimbusPanel), ['limbus'])
+export const MapleNewsPanel = panel(['maplestory'], () => import('./components/MapleNewsPanel').then((m) => m.MapleNewsPanel))
+export const MesoPlanPanel = panel(['maplestory'], () => import('./components/MesoPlanPanel').then((m) => m.MesoPlanPanel))
+export const PlanPanel = panel(GACHA, () => import('./components/PlanPanel').then((m) => m.PlanPanel))
+export const PrivacyPanel = panel(ALL, () => import('./components/PrivacyPanel').then((m) => m.PrivacyPanel))
+export const PyroxenePlan = panel(['bluearchive'], () => import('./components/PyroxenePlan').then((m) => m.PyroxenePlan))
+export const RecruitmentCalculator = panel(['bluearchive'], () => import('./components/RecruitmentCalculator').then((m) => m.RecruitmentCalculator), ['bluearchive'])
+export const ShareCard = panel(GACHA, () => import('./components/ShareCard').then((m) => m.ShareCard))
+export const StarforceLuckPanel = panel(['maplestory'], () => import('./components/StarforceLuckPanel').then((m) => m.StarforceLuckPanel))
+export const StarforcePanel = panel(['maplestory'], () => import('./components/StarforcePanel').then((m) => m.StarforcePanel), ['maplestory'])
+export const StatsPanel = panel(GACHA, () => import('./components/StatsPanel').then((m) => m.StatsPanel))
+export const TodayPanel = panel(ALL, () => import('./components/TodayPanel').then((m) => m.TodayPanel))
+
+/** 데이터 절약을 켠 기기나 연결이 끊긴 때에는 미리 받지 않는다 (그때는 화면을 열 때 받는다) */
+const sparing = () => {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  return connection?.saveData === true || navigator.onLine === false
+}
 
 /**
- * 첫 화면이 뜬 뒤 브라우저가 쉬는 틈에 나머지 화면 조각을 미리 받는다. 데이터 절약을 켠 기기나 연결이 끊긴 때에는 받지 않는다
- * (그때는 화면을 열 때 받는다)
+ * 브라우저가 쉬는 틈에 이 게임의 메뉴에 있는 화면 조각과 모든 게임에 있는 조각을 미리 받는다 (게임을 바꾸면 그 게임 것을 다시 부른다.
+ * 이미 받은 조각은 다시 받지 않는다)
  */
-export function preloadPanels() {
-  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
-  if (connection?.saveData || navigator.onLine === false) return
+export function preloadPanels(game: SiteGame) {
+  if (sparing()) return
   const run = () => {
     // 못 받은 조각이 있어도 지금 화면은 건드리지 않는다: 그 화면을 열 때 안내가 나온다
-    for (const load of loaders) void load().catch(() => undefined)
+    for (const { games, load } of loaders) if (games === null || games.includes(game)) void load().catch(() => undefined)
   }
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 2000 })
   else window.setTimeout(run, 1000)
+}
+
+/**
+ * 게임을 고르려 할 때(게임 목록을 열거나 탭에 손을 댈 때) 각 게임의 첫 화면 조각을 미리 받는다:
+ * 게임을 바꾸자마자 "불러오는 중"이 깜빡이지 않게. 나머지 화면은 그 게임으로 바꾼 뒤에 받는다
+ */
+export function preloadFirstScreens() {
+  if (sparing()) return
+  for (const { first, load } of loaders) if (first.length > 0) void load().catch(() => undefined)
 }

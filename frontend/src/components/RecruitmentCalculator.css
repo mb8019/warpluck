@@ -1,0 +1,99 @@
+/* RecruitmentCalculator 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+/* 블루 아카이브 모집 운: 직접 적는 기록 */
+.tab-count {
+  margin-left: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.inline-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.inline-field .field-label {
+  margin: 0;
+}
+
+.pickup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pickup-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.pickup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 1 auto;
+}
+
+.pickup-field:first-child {
+  flex: 1 1 12em;
+  max-width: 20em;
+}
+
+.pickup-field .field-label {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.pickup-fields button.primary {
+  align-self: flex-end;
+}
+
+.stack-list {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.stack-row {
+  grid-template-columns: minmax(0, 1.6fr) minmax(72px, 1fr) 4.2em auto;
+  grid-template-areas: 'name bar pity remove';
+}
+
+.stack-row button {
+  grid-area: remove;
+}
+
+.how-to {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.clear-stack {
+  align-self: flex-start;
+}
+
+.cost-table .cost-group th {
+  padding-top: 14px;
+  border-bottom-color: var(--rule);
+  font-weight: 800;
+}
+
+.cost-table .cost-group .muted {
+  font-weight: 600;
+}
+
+@media (max-width: 560px) {
+  .stack-row {
+    grid-template-columns: minmax(0, 1fr) 4.2em auto;
+    grid-template-areas: 'name pity remove' 'bar bar bar';
+    row-gap: 4px;
+  }
+}

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { fetchGgstNews } from '../api'
 import type { GgstNews, GgstNewsKind } from '../types'
-
-const KST = 'Asia/Seoul'
+import { dayLabel, httpsUrl } from '../time'
+import './GgstNewsPanel.css'
+import { CheckedBadge } from './CheckedBadge'
 
 const KIND_LABEL: Record<GgstNewsKind, string> = {
   patch: '패치',
@@ -12,20 +13,6 @@ const KIND_LABEL: Record<GgstNewsKind, string> = {
   video: '영상',
   column: '개발 칼럼',
   notice: '공지',
-}
-
-/** 바깥 링크는 https만 (서버가 만든 주소지만 한 번 더 막는다) */
-const safe = (url: string | null | undefined) => (url && /^https:\/\/[^\s]+$/.test(url) ? url : null)
-
-/** "10월 29일 (목)" */
-const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: KST })
-
-/** "3분 전 확인" */
-function checkedLabel(checkedAt: string): string {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(checkedAt).getTime()) / 60000))
-  if (minutes < 1) return '방금 확인'
-  if (minutes < 60) return `${minutes}분 전 확인`
-  return `${Math.round(minutes / 60)}시간 전 확인`
 }
 
 /**
@@ -49,7 +36,7 @@ export function GgstNewsPanel() {
     <section className="card ggst-news" aria-labelledby="ggst-news-title">
       <div className="card-head">
         <h2 id="ggst-news-title">공식 공지</h2>
-        {data?.checkedAt && <span className="badge subtle">{checkedLabel(data.checkedAt)}</span>}
+        <CheckedBadge at={data?.checkedAt} />
       </div>
       {!data && !error && <p className="muted">새소식을 불러오는 중이에요…</p>}
       {error && (
@@ -68,8 +55,8 @@ export function GgstNewsPanel() {
                 <span className={`limbus-tag ${item.kind}`}>{KIND_LABEL[item.kind] ?? '공지'}</span>
                 <time dateTime={item.publishedAt}>{dayLabel(item.publishedAt)}</time>
               </p>
-              {safe(item.url) ? (
-                <a className="limbus-title" href={safe(item.url)!} target="_blank" rel="noreferrer" lang="en">
+              {httpsUrl(item.url) ? (
+                <a className="limbus-title" href={httpsUrl(item.url)!} target="_blank" rel="noreferrer" lang="en">
                   {item.title}
                 </a>
               ) : (

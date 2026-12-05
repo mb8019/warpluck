@@ -1,0 +1,457 @@
+/* PyroxenePlan 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+.pyro-packs {
+  display: grid;
+  gap: 6px;
+}
+
+.pyro-packs .field-label {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.pyro-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 모으는 청휘석: 항목 한 칸씩 (이름 | 숫자 칸과 단위). 단추가 딸린 칸은 한 줄을 다 쓴다. 설명은 아래에 접어 둔다 */
+.pyro-income {
+  display: grid;
+  gap: 10px;
+}
+
+.pyro-income-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pyro-income .field-label {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.pyro-income-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17em), 1fr));
+  gap: 8px 24px;
+}
+
+.pyro-income-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+
+.pyro-income-field.wide {
+  grid-column: 1 / -1;
+}
+
+.pyro-income-field .field-label {
+  flex: 0 0 5em;
+}
+
+.pyro-income-amount {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pyro-income-amount .text-input.number-input {
+  width: 6em;
+  padding: 6px 10px;
+  font-size: 1rem;
+}
+
+.pyro-income-per {
+  min-width: 4.6em;
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pyro-income-field .chip {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 0.85rem;
+}
+
+.pyro-about {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.pyro-about summary {
+  width: fit-content;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pyro-about summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pyro-about ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+}
+
+.pyro-counted {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--faint);
+}
+
+/* 내 목표: 뽑기로 한 모집의 상태와, 모자랄 때 채우는 방법 */
+/* 칸은 화면 폭을 넘지 않는다 (minmax(0, 1fr)): 고르는 칸의 글이 길어도 카드가 넓어지지 않고 칸이 줄어든다 */
+.pyro-goals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+}
+
+.pyro-goals h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.pyro-goals ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 목표 하나: 첫 줄에 학생과 기간 | 얼마나 뽑을지, 그 아래 줄에 판정, 모자랄 때는 그 아래에 방법.
+   자리가 모자라면 얼마나 뽑을지가 이름 아래로 내려간다. 칸의 폭을 정해 두어서(횟수 칸이 있든 없든 같다)
+   목표마다 줄이 바뀌는 자리가 같다 */
+.pyro-goal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pyro-goal-name {
+  flex: 0 1 19em;
+  min-width: 0;
+}
+
+.pyro-goal-plan {
+  display: flex;
+  flex: 0 1 23.5em;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* 글자 크기는 16px 아래로 두지 않는다: 아이폰은 그보다 작은 칸에 초점이 가면 화면을 확대한다 */
+.pyro-goal-plan .plan-select {
+  flex: 0 1 16.5em;
+  width: 16.5em;
+  min-width: 0;
+  max-width: 100%;
+  /* 가장 좁은 휴대폰(320px)에서도 가장 긴 글("평균만큼 (약 68회 · 확률 약 69%)")이 잘리지 않는 여백 */
+  padding: 5px 6px;
+  font-size: 1rem;
+}
+
+.pyro-goal-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pyro-goal-count .text-input.number-input {
+  width: 4.8em;
+  padding: 5px 8px;
+  font-size: 1rem;
+}
+
+.pyro-goal-verdict,
+.pyro-goal-ways {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.pyro-goal-name {
+  font-weight: 600;
+}
+
+.pyro-goal-name .sub {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.pyro-goal-verdict {
+  font-weight: 600;
+}
+
+.pyro-goal.enough .pyro-goal-verdict span {
+  color: var(--good);
+}
+
+.pyro-goal.short .pyro-goal-verdict span {
+  color: var(--poor);
+}
+
+.pyro-goal-ways {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.pyro-goal-hint {
+  margin: 0;
+}
+
+/* 모집 한 줄: 학생(들)과 고르는 단추 | 청휘석 막대와 글. 숫자가 같은 학생은 한 줄에 나란히 둔다.
+   좁은 화면에서는 학생이 위, 막대가 아래 */
+.pyro-row {
+  display: grid;
+  grid-template-columns: minmax(230px, 300px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.pyro-row.chosen {
+  border-top-color: var(--text);
+}
+
+.pyro-students {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 학생 하나: 얼굴 | 이름과 모집 종류 | 고르는 단추 */
+.pyro-student {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pyro-student .chip {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 700px) {
+  .pyro-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 맨 위: 가진 청휘석과 티켓, 지금 스택 */
+/* 맨 위: 가진 것(왼쪽) | 날짜별 청휘석 그래프(오른쪽). 좁은 화면에서는 그래프가 아래 */
+.pyro-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 32px;
+  align-items: start;
+}
+
+/* 옆에 두는 것은 그래프가 500px쯤은 될 때부터 (그보다 좁은 화면에서 옆에 두면 그래프가 휴대폰에서보다 좁아진다) */
+@media (min-width: 72em) {
+  .pyro-top.with-chart {
+    grid-template-columns: minmax(0, 21em) minmax(0, 1fr);
+  }
+}
+
+.pyro-have {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+
+.pyro-balance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.pyro-balance-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.pyro-balance-head .field-label {
+  margin: 0;
+}
+
+/* 가리키면 나오는 글: 목표 이름이 길면 줄을 바꾼다 (그래프 밖으로 나가지 않게, 너비는 그릴 때 정한다) */
+.pyro-chart .plan-tooltip {
+  white-space: normal;
+}
+
+/* 표: 칸 이름과 목표에 쓰는 양은 길면 줄을 바꾼다 (휴대폰 폭에서도 남는 양까지 한 번에 보이게. 아주 좁으면 표 안에서 옆으로 민다) */
+.pyro-balance-table thead th,
+.pyro-balance-table td.spend {
+  white-space: normal;
+}
+
+.pyro-balance-table td.spend {
+  min-width: 4em;
+}
+
+.pyro-balance-table th,
+.pyro-balance-table td {
+  padding-right: 6px;
+}
+
+/* 두 칸은 좁은 화면에서도 나란히 둔다 (결과가 아래로 밀리지 않게) */
+.pyro-have .plan-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 12.5em));
+  gap: 6px 16px;
+}
+
+.pyro-have .plan-fields .text-input.number-input {
+  width: 100%;
+  max-width: 9em;
+}
+
+.pyro-stacks {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.pyro-stacks b {
+  color: var(--text);
+}
+
+/* 모으는 양: 한 줄로 접어 둔다 (펼치면 칸들이 나온다) */
+.pyro-earn {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.pyro-earn > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.pyro-earn > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pyro-earn > summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pyro-earn-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.pyro-earn-figure {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pyro-earn-open {
+  margin-left: auto;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.pyro-earn-open::before {
+  content: '▸ ';
+}
+
+.pyro-earn[open] .pyro-earn-open::before {
+  content: '▾ ';
+}
+
+.pyro-earn[open] > summary {
+  margin-bottom: 12px;
+}
+
+.pyro-earn > :not(summary) + :not(summary) {
+  margin-top: 14px;
+}
+
+.pyro-group + .pyro-group {
+  margin-top: 6px;
+}
+
+/* 묶음 머리: 확정·예상, 기간, 며칠 남았는지 */
+.pyro-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.pyro-meter {
+  display: grid;
+  gap: 4px;
+}
+
+/* 막대: 천장까지 드는 청휘석 가운데 모이는 만큼. 색만으로 알리지 않게 아래에 글과 표시를 같이 둔다 */
+.pyro-meter.enough .meter,
+.pyro-meter.enough .pyro-verdict span {
+  color: var(--good);
+}
+
+.pyro-meter.short .meter,
+.pyro-meter.short .pyro-verdict span {
+  color: var(--poor);
+}
+
+.pyro-numbers,
+.pyro-verdict {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.pyro-numbers {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.pyro-verdict {
+  font-weight: 600;
+}

@@ -1,5 +1,6 @@
 import { iconUrl, type IconIndex } from './icons'
 import type { FutureRecruitment, FutureSchedule, StackKind } from './types'
+import { kstDate } from './time'
 
 /** 블루 아카이브 모집 스택(한국 서버 11/10 개편 뒤): 100번째는 ★3 확정(픽업 50%), 200번째는 픽업 확정 */
 export const HALF_PITY = 100
@@ -191,18 +192,14 @@ export function recruitmentLabel({ type, rerun }: Pick<FutureRecruitment, 'type'
   }
 }
 
-const KST = 'Asia/Seoul'
-
 /** "11월 17일 (화)" (한국 시간) */
-export const dayLabel = (iso: string) =>
-  new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: KST })
 
 /** 한국 시간 날짜 열쇠 (같은 날 시작하는 일정을 묶는다) */
-export const dayKey = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: KST })
+export const dayKey = (iso: string) => kstDate(Date.parse(iso))
 
 /** 오늘부터 며칠 뒤인지 (한국 시간 날짜 기준) */
 export function daysFromToday(iso: string, now: number): number {
-  const day = (value: number | string) => Date.parse(`${new Date(value).toLocaleDateString('sv-SE', { timeZone: KST })}T00:00:00Z`)
+  const day = (value: number | string) => Date.parse(`${kstDate(new Date(value).getTime())}T00:00:00Z`)
   return Math.round((day(iso) - day(now)) / 86_400_000)
 }
 

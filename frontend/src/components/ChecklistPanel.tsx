@@ -26,20 +26,22 @@ import {
   type SeasonItem,
 } from '../checklist'
 import type { EndgameSeason, FutureSchedule, LimbusReward } from '../types'
+import './ChecklistPanel.css'
+import { KST } from '../time'
 
 /** 초기화를 화면에 바로 반영하는 간격 */
 const TICK_MS = 30 * 1000
 
 /** "11월 9일 (월) 오전 5:00" (한국 시간) */
 const when = (ms: number) =>
-  new Date(ms).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })
+  new Date(ms).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: KST })
 
 /** 이상 중재처럼 다음 버전 날짜를 아직 모를 때 */
 const NEXT_VERSION = '다음 버전 업데이트 때 초기화'
 
 /** 다음 초기화 안내: 오늘·내일이면 시각만 */
 function resetLabel(next: number, now: number): string {
-  const time = new Date(next).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })
+  const time = new Date(next).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: KST })
   const days = gameDay(next, 0) - gameDay(now, 0)
   if (days === 0) return `오늘 ${time} 초기화`
   if (days === 1) return `내일 ${time} 초기화`

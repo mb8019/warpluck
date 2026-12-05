@@ -3,18 +3,13 @@ import { fetchCodes } from '../api'
 import { josa } from '../format'
 import type { RedeemCodes, SiteGame } from '../types'
 import { isUsed, loadUsed, setUsed } from '../usedCodes'
+import './CodesPanel.css'
+import { CheckedBadge } from './CheckedBadge'
+import { KST } from '../time'
 
 interface Props {
   game: SiteGame
   label: string
-}
-
-/** "3분 전" 같은 확인 시각 */
-function checkedLabel(checkedAt: string): string {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(checkedAt).getTime()) / 60000))
-  if (minutes < 1) return '방금 확인'
-  if (minutes < 60) return `${minutes}분 전 확인`
-  return `${Math.round(minutes / 60)}시간 전 확인`
 }
 
 /**
@@ -32,7 +27,7 @@ function expiryLabel(expiresAt: string): string {
  */
 function preciseExpiryLabel(expiresAt: string): string {
   const date = new Date(new Date(expiresAt).getTime() - 1)
-  return `${date.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })}까지`
+  return `${date.toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: KST })}까지`
 }
 
 /** 날짜만 아는 목록의 기한인지 (서버가 그날 끝을 UTC 0시로 준 값) */
@@ -123,7 +118,7 @@ export function CodesPanel({ game, label }: Props) {
         <h2 id="codes-title">
           {label} {coupon ? '쿠폰' : '리딤코드'}
         </h2>
-        {data?.checkedAt && <span className="badge subtle">{checkedLabel(data.checkedAt)}</span>}
+        <CheckedBadge at={data?.checkedAt} />
       </div>
       {!data && !error && <p className="muted">{term} 목록을 불러오는 중이에요…</p>}
       {error && (

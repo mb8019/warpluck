@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { extraGame, GUIDES } from '../games'
 import type { GameInfo, GameSlug, SiteGame } from '../types'
+import { preloadFirstScreens } from '../panels'
 
 interface Props {
   games: GameInfo[]
@@ -164,6 +165,9 @@ export function GameSelect({ games, order, selected, disabled, onSelect, news = 
         disabled={disabled}
         onClick={() => (open ? close() : show())}
         onKeyDown={onButtonKey}
+        // 게임을 바꾸려는 것 같으면 각 게임의 첫 화면 조각을 미리 받는다 (바꾸자마자 "불러오는 중"이 깜빡이지 않게)
+        onPointerEnter={preloadFirstScreens}
+        onFocus={preloadFirstScreens}
       >
         <span className="game-select-value">{phone ? shortLabel(selected) : fullLabel(selected)}</span>
         {others && (

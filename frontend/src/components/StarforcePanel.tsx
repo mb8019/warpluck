@@ -17,13 +17,11 @@ import {
   type Plan,
   type Restore,
 } from '../starforce'
+import { chancePct } from '../time'
+import './StarforcePanel.css'
 
 /** 자주 쓰는 장비 레벨 */
 const LEVELS = [130, 140, 150, 160, 200, 250]
-
-/** 확률 글: 0과 100에 붙은 값은 "미만·이상"으로 (0.0%, 100.0%처럼 보이지 않게) */
-const pct = (chance: number) =>
-  chance >= 1 ? '100%' : chance >= 0.999 ? '99.9% 이상' : chance <= 0 ? '0%' : chance < 0.001 ? '0.1% 미만' : `${(chance * 100).toFixed(1)}%`
 
 /** 표의 확률: 공지에 찍힌 자리까지 (31.5%, 2.055%처럼) */
 const exact = (chance: number) => (chance === 0 ? '-' : `${+(chance * 100).toFixed(3)}%`)
@@ -317,7 +315,7 @@ export function StarforcePanel() {
             <>
               <div>
                 <dt>한 번도 안 터질 확률</dt>
-                <dd>{pct(result.safe)}</dd>
+                <dd>{chancePct(result.safe)}</dd>
               </div>
               <div>
                 <dt>평균 파괴 횟수</dt>
@@ -376,10 +374,10 @@ export function StarforcePanel() {
             </thead>
             <tbody>
               <tr>
-                <td>{pct(result.destroyCounts[0])}</td>
-                <td>{pct(result.destroyCounts[1] ?? 0)}</td>
-                <td>{pct(result.destroyCounts[2] ?? 0)}</td>
-                <td>{pct(beyond)}</td>
+                <td>{chancePct(result.destroyCounts[0])}</td>
+                <td>{chancePct(result.destroyCounts[1] ?? 0)}</td>
+                <td>{chancePct(result.destroyCounts[2] ?? 0)}</td>
+                <td>{chancePct(beyond)}</td>
               </tr>
             </tbody>
           </table>

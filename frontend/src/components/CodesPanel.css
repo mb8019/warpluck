@@ -1,0 +1,144 @@
+/* CodesPanel 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+.code-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.code-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 2px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.code-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.code-value {
+  font-family: var(--mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.code-rewards {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.code-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 쓴 코드 표시: 코드마다 체크 칸 하나. 쓴 코드는 줄을 긋고 흐린 글자색으로 (투명도로 흐리면 글자 대비가 모자란다) */
+.code-used {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.code-used input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-strong);
+}
+
+.code-row.used .code-value {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+
+.code-row.used .code-rewards,
+.code-row.used .code-expiry {
+  color: var(--faint);
+}
+
+.code-row.used .code-used {
+  color: var(--text);
+}
+
+.code-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.code-summary b {
+  color: var(--text);
+}
+
+.code-redeem {
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.code-redeem:hover {
+  text-decoration: underline;
+}
+
+.code-expiry {
+  font-size: 0.85rem;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  /* 첫 줄은 코드와 버튼, 그 아래 보상·기한 옆에 사용완료 칸 */
+  .code-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'code actions' 'rewards used' 'expiry used';
+    align-items: center;
+  }
+
+  .code-used {
+    grid-area: used;
+    justify-self: end;
+    align-self: start;
+  }
+
+  .code-main {
+    display: contents;
+  }
+
+  .code-value {
+    grid-area: code;
+  }
+
+  .code-rewards {
+    grid-area: rewards;
+  }
+
+  .code-expiry {
+    grid-area: expiry;
+  }
+
+  .code-actions {
+    grid-area: actions;
+  }
+}

@@ -1,4 +1,5 @@
 import type { Tone } from './format'
+import { KST, kstDate } from './time'
 
 /**
  * 그림 카드(결과 공유 카드, 결산 카드)를 그릴 때 같이 쓰는 것들. 카드는 브라우저 안에서 캔버스로 그리고 서버로 보내지 않는다.
@@ -8,7 +9,6 @@ import type { Tone } from './format'
 export const CARD_WIDTH = 1200
 export const CARD_HEIGHT = 630
 export const PAD = 56
-const KST = 'Asia/Seoul'
 
 /** 화면에서 읽은 색 */
 export interface Palette {
@@ -118,7 +118,7 @@ export const cardDate = (now: Date = new Date()) =>
   now.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', timeZone: KST })
 
 /** 저장할 파일 이름에 붙이는 오늘 날짜 (한국 시간, 2026-11-28) */
-export const fileDate = (now: Date = new Date()) => now.toLocaleDateString('sv-SE', { timeZone: KST })
+export const fileDate = (now: Date = new Date()) => kstDate(now.getTime())
 
 /**
  * 카드 한 장을 그려 PNG로 돌려준다. 캔버스를 쓸 수 없으면 null.

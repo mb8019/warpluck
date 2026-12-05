@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { fetchStarforceHistory } from '../api'
 import { addDays, analyze, chunks, FIRST_DAY, topLabel, verdict, type Attempt, type Luck } from '../starforceLuck'
+import { KST, kstDate } from '../time'
+import './StarforceLuckPanel.css'
 
-const KST = 'Asia/Seoul'
 /** 한 번에 받는 날 수 (서버의 한도와 같다) */
 const CHUNK_DAYS = 16
 /** 이보다 적으면 "참고만"이라고 적는다 */
@@ -31,9 +32,6 @@ interface Kept {
   unread: number
 }
 let kept: Kept | null = null
-
-/** 한국 시간 오늘 (YYYY-MM-DD) */
-const todayKey = () => new Date().toLocaleDateString('sv-SE', { timeZone: KST })
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
 
@@ -235,7 +233,7 @@ export function StarforceLuckPanel() {
       setError('넥슨 API 키의 모양이 아니에요. 키를 그대로 붙여 넣어 주세요.')
       return
     }
-    const to = todayKey()
+    const to = kstDate(Date.now())
     const days = PERIODS.find((option) => option.key === period)?.days ?? 90
     const wanted = days === 0 ? FIRST_DAY : addDays(to, -(days - 1))
     const from = wanted < FIRST_DAY ? FIRST_DAY : wanted

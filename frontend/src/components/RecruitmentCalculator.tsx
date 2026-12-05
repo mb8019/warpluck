@@ -19,6 +19,8 @@ import {
 } from '../bluearchive'
 import { grade, percent, plainLuck, toneOfPity } from '../format'
 import type { FutureSchedule, LuckScore, RecruitmentLuck, RecruitmentStack, StackKind } from '../types'
+import './RecruitmentCalculator.css'
+import { KST } from '../time'
 
 /** 한정 픽업(공지의 특별 스택)을 먼저 */
 const KINDS: StackKind[] = ['SPECIAL', 'NORMAL']
@@ -91,7 +93,7 @@ function useCurrentPickups(): Record<StackKind, Pickups> {
 
 /** "11월 10일 (화) 오전 11:00" (한국 시간) */
 const untilLabel = (iso: string) =>
-  new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Seoul' })
+  new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: KST })
 
 /**
  * 블루 아카이브 모집 운 계산기. 기록 API가 없어서 픽업 학생이 나온 스택을 직접 적는다.

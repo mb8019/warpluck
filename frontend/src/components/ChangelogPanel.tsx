@@ -1,8 +1,6 @@
 import { CHANGE_LABEL, CHANGELOG } from '../changelog'
-
-/** "11월 2일 (월)" (한국 시간 날짜) */
-const dayLabel = (date: string) =>
-  new Date(`${date}T12:00:00+09:00`).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'Asia/Seoul' })
+import { dateLabel } from '../time'
+import './ChangelogPanel.css'
 
 /** 업데이트 기록: 날짜별로 바뀐 것 (최근 것이 위) */
 export function ChangelogPanel() {
@@ -15,7 +13,7 @@ export function ChangelogPanel() {
             <h2 className="changelog-date">
               <time dateTime={day.date}>
                 {years.size > 1 && `${day.date.slice(0, 4)}년 `}
-                {dayLabel(day.date)}
+                {dateLabel(day.date)}
               </time>
             </h2>
             <ul className="changelog-items">

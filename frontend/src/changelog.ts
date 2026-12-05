@@ -18,6 +18,10 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-12-05',
+    items: [{ kind: 'improve', text: '사이트가 조금 더 가볍게 열려요. 처음에 받는 모양 파일이 줄었고, 보고 있는 게임에 필요한 화면만 미리 받아요.' }],
+  },
+  {
     date: '2026-12-02',
     items: [
       { kind: 'new', text: '메이플스토리에 스타포스 운 분석이 생겼어요. 내 넥슨 API 키를 넣으면 강화 기록을 받아서, 성공과 파괴가 확률보다 많았는지 적었는지와 별마다의 성공률을 보여 줘요. 키와 기록은 저장하지 않아요.' },

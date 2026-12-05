@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { fetchFutures } from '../api'
-import { dayKey, dayLabel, daysFromToday, recruitmentLabel, studentIcon } from '../bluearchive'
+import { dayKey, daysFromToday, recruitmentLabel, studentIcon } from '../bluearchive'
 import { useIconIndex, type IconIndex } from '../icons'
 import type { FutureContent, FutureSchedule } from '../types'
 import { ItemIcon } from './ItemIcon'
+import './FuturesPanel.css'
+import { CheckedBadge } from './CheckedBadge'
+import { dayLabel } from '../time'
 
 /** 몰루로그의 일정 종류 이름 (몰루로그 화면과 같은 말) */
 const TYPE_LABEL: Record<string, string> = {
@@ -29,14 +32,6 @@ const RUN_LABEL: Record<string, string> = {
 
 const TAG_LABEL: Record<string, string> = {
   recruit_free_100: '무료 100회 모집',
-}
-
-/** "3시간 전 확인" */
-function checkedLabel(checkedAt: string): string {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(checkedAt).getTime()) / 60000))
-  if (minutes < 1) return '방금 확인'
-  if (minutes < 60) return `${minutes}분 전 확인`
-  return `${Math.round(minutes / 60)}시간 전 확인`
 }
 
 type Scope = 'recruit' | 'all'
@@ -83,7 +78,7 @@ export function FuturesPanel() {
     <section className="card futures" aria-labelledby="futures-title">
       <div className="card-head">
         <h2 id="futures-title">한국 서버 미래시</h2>
-        {data?.checkedAt && <span className="badge subtle">{checkedLabel(data.checkedAt)}</span>}
+        <CheckedBadge at={data?.checkedAt} />
       </div>
 
       {!data && !error && <p className="muted">일정을 불러오는 중이에요…</p>}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { dayLabel } from '../bluearchive'
 import type { BalanceDrop, BalanceSeries } from '../pyroxenePlan'
+import { dayLabel, KST } from '../time'
 
 const DAY_MS = 86_400_000
 const CHART = { left: 54, right: 14, top: 24, bottom: 26 }
@@ -39,7 +39,7 @@ function dateText(time: number, others: (number | undefined)[]): string {
   if (!others.some((other) => other !== undefined && other !== time && dayNumber(other) === dayNumber(time))) return day
   // 정각이 아니면 분까지 적는다 (같은 시의 두 때를 가를 수 있게)
   const minute = kst(time).getUTCMinutes() !== 0
-  return `${day} ${new Date(time).toLocaleTimeString('ko-KR', { hour: 'numeric', ...(minute ? { minute: '2-digit' } : {}), timeZone: 'Asia/Seoul' })}`
+  return `${day} ${new Date(time).toLocaleTimeString('ko-KR', { hour: 'numeric', ...(minute ? { minute: '2-digit' } : {}), timeZone: KST })}`
 }
 
 /** 가로축 눈금: 기간이 짧으면 한 주·두 주마다 "12/8", 길면 달이 바뀌는 날마다 "1월" (한국 시간) */

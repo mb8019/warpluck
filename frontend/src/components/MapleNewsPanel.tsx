@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { fetchMapleNews } from '../api'
 import type { MapleEvent, MapleNews, MapleNotice } from '../types'
+import { dateLabel, KST, kstDate, untilLabel } from '../time'
+import './MapleNewsPanel.css'
+import { CheckedBadge } from './CheckedBadge'
 
-const KST = 'Asia/Seoul'
 const DAY_MS = 86_400_000
 const NOTICE_LABEL = new Map<string, string>([
   ['maintenance', '점검'],
@@ -19,36 +21,17 @@ const valid = (iso: string | null | undefined): iso is string => typeof iso === 
 /** 한국 날짜(YYYY-MM-DD) 모양인지 */
 const validDay = (date: string | null | undefined): date is string => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(`${date}T00:00:00Z`))
 
-/** 한국 시간 오늘 (YYYY-MM-DD) */
-const todayKey = (now: number) => new Date(now).toLocaleDateString('sv-SE', { timeZone: KST })
-
-/** "11월 29일 (일)": 한국 시간 날짜(YYYY-MM-DD) */
-const dateLabel = (date: string) =>
-  new Date(`${date}T12:00:00+09:00`).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: KST })
-
 /** "11월 26일": 시각(ISO) */
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', timeZone: KST })
 
-/** "12월 16일 오후 11:59까지" */
-const untilLabel = (iso: string) =>
-  `${new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: KST })}까지`
-
 /** 오늘부터 며칠 뒤인지 (한국 시간 날짜끼리) */
-const daysUntil = (date: string, now: number) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${todayKey(now)}T00:00:00Z`)) / DAY_MS)
+const daysUntil = (date: string, now: number) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${kstDate(now)}T00:00:00Z`)) / DAY_MS)
 
 /** 이벤트가 끝나기까지: "오늘 끝나요", "내일 끝나요", "5일 남았어요" */
 function leftLabel(event: MapleEvent, now: number): string | null {
   if (!valid(event.endsAt)) return null
-  const days = daysUntil(new Date(event.endsAt).toLocaleDateString('sv-SE', { timeZone: KST }), now)
+  const days = daysUntil(kstDate(Date.parse(event.endsAt)), now)
   return days < 0 ? null : days === 0 ? '오늘 끝나요' : days === 1 ? '내일 끝나요' : `${days}일 남았어요`
-}
-
-/** "3시간 전 확인" */
-function checkedLabel(checkedAt: string): string {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(checkedAt).getTime()) / 60000))
-  if (minutes < 1) return '방금 확인'
-  if (minutes < 60) return `${minutes}분 전 확인`
-  return `${Math.round(minutes / 60)}시간 전 확인`
 }
 
 /**
@@ -114,7 +97,7 @@ export function MapleNewsPanel() {
       <section className="card" aria-labelledby="maple-sunday">
         <div className="card-head">
           <h2 id="maple-sunday">썬데이 메이플</h2>
-          {valid(data.checkedAt) && <span className="badge subtle">{checkedLabel(data.checkedAt)}</span>}
+          <CheckedBadge at={data.checkedAt} />
         </div>
         {sunday ? (
           <div className="maple-sunday">

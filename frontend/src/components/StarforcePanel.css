@@ -1,0 +1,50 @@
+/* StarforcePanel 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+/* 메이플스토리 스타포스 계산 (틀은 뽑기 계획의 .plan을 같이 쓴다) */
+.starforce-level {
+  width: 6.5em;
+}
+
+.starforce-events {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.starforce-events legend {
+  padding: 0;
+  margin-bottom: 2px;
+}
+
+.starforce-spread caption,
+.starforce-counts caption {
+  padding-bottom: 4px;
+  text-align: left;
+  font-weight: 700;
+}
+
+.starforce-spread th {
+  width: 9em;
+}
+
+.starforce-steps {
+  display: grid;
+  gap: 14px;
+  transition: opacity 0.15s;
+}
+
+.starforce-steps[data-loading] {
+  opacity: 0.6;
+}
+
+.starforce-table {
+  min-width: 34em;
+}
+
+.starforce-table th,
+.starforce-table td {
+  white-space: nowrap;
+}

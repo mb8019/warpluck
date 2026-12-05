@@ -1,0 +1,332 @@
+/* GgstPanel 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+.ggst-search-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.ggst-search-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.ggst-search-row .text-input {
+  letter-spacing: 0;
+}
+
+.ggst-search-row button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* 랭크: 게임 랭크 묶음마다 다른 색 글자와 테두리 */
+.ggst-rank-group {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ggst-rank,
+.ggst-legend {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--rank, var(--muted));
+}
+
+.ggst-legend {
+  color: var(--great);
+}
+
+.ggst-player-list {
+  list-style: none;
+  margin: 10px 0 8px;
+  padding: 0;
+}
+
+.ggst-player {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+  width: 100%;
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ggst-player:hover .ggst-player-name {
+  color: var(--accent);
+}
+
+.ggst-player-name {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.ggst-player-chars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  font-size: 0.9rem;
+}
+
+.ggst-player-char {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ggst-back {
+  align-self: flex-start;
+}
+
+.ggst-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ggst-head h2 {
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.ggst-head-stats {
+  margin: 10px 0;
+}
+
+.ggst-head-stats dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.ggst-head-stats dd .sub {
+  display: inline;
+}
+
+.ggst-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.ggst-tag {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.ggst-characters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px 28px;
+}
+
+.ggst-character h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.ggst-points {
+  margin: 2px 0 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ggst-winrate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.ggst-winrate b {
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ggst-bar {
+  height: 6px;
+  margin: 6px 0 10px;
+  background: var(--surface-2);
+}
+
+.ggst-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.ggst-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+}
+
+.ggst-details {
+  margin: 6px 0 10px;
+}
+
+.ggst-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.ggst-details summary:hover {
+  color: var(--text);
+}
+
+.ggst-table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ggst-table th,
+.ggst-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.ggst-table th:first-child,
+.ggst-table thead th:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+
+.ggst-table thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.ggst-recent {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 0.9rem;
+}
+
+.ggst-recent li {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) auto;
+  grid-template-areas: 'result opponent rank' 'result time time';
+  gap: 0 8px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ggst-result {
+  grid-area: result;
+  font-weight: 900;
+  text-align: center;
+}
+
+.ggst-result.win {
+  color: var(--good);
+}
+
+.ggst-result.loss {
+  color: var(--bad);
+}
+
+.ggst-opponent {
+  grid-area: opponent;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ggst-recent .ggst-rank-group {
+  grid-area: rank;
+  justify-content: flex-end;
+}
+
+.ggst-time {
+  grid-area: time;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.ggst-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ggst-link:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+.ggst-others ul {
+  list-style: none;
+  margin: 10px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.ggst-others li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (max-width: 560px) {
+  .ggst-characters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 휴대폰: 상대 이름을 한 줄 다 쓰고, 랭크는 시각 옆 둘째 줄로 */
+  .ggst-recent li {
+    grid-template-columns: 2em minmax(0, 1fr) auto;
+    grid-template-areas: 'result opponent opponent' 'result time rank';
+    row-gap: 2px;
+  }
+
+  .ggst-search-row .text-input {
+    max-width: none;
+  }
+}

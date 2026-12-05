@@ -6,6 +6,7 @@ import { saveBlob } from '../download'
 import { GAME_ORDER, GUIDES } from '../games'
 import { InstallSection } from './InstallHint'
 import type { GameSlug, JobView, SiteGame } from '../types'
+import './PrivacyPanel.css'
 
 /** 이 브라우저 자료를 파일로 내보내고 가져오는 단계 */
 type BackupStep =

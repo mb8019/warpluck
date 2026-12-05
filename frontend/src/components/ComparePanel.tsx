@@ -4,6 +4,7 @@ import { bestOf, byLuck, loadPicked, MAX_COMPARED, savePicked, winRate } from '.
 import { formatDate, formatDay, grade, monthsSince, percent } from '../format'
 import { pageHash } from './Navigation'
 import type { ComparedPlayer, CompareResult, GameInfo, ListedPlayer } from '../types'
+import './ComparePanel.css'
 
 interface Props {
   game: GameInfo

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { extraGame, GUIDES } from '../games'
 import type { GameInfo, GameSlug, SiteGame } from '../types'
+import { preloadFirstScreens } from '../panels'
 
 interface Props {
   games: GameInfo[]
@@ -25,7 +26,8 @@ export function GameSwitcher({ games, order, selected, disabled, onSelect, news 
     else if (left + tab.offsetWidth > view.scrollLeft + view.clientWidth) view.scrollLeft = left + tab.offsetWidth - view.clientWidth
   }, [selected, order])
   return (
-    <nav className="game-switcher" aria-label="게임 선택" ref={nav}>
+    // 탭에 손을 대면 각 게임의 첫 화면 조각을 미리 받는다 (바꾸자마자 "불러오는 중"이 깜빡이지 않게)
+    <nav className="game-switcher" aria-label="게임 선택" ref={nav} onPointerEnter={preloadFirstScreens} onFocus={preloadFirstScreens}>
       {order.map((slug) => {
         const extra = extraGame(slug)
         const short = extra ? extra.short : GUIDES[slug as GameSlug].short

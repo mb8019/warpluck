@@ -4,14 +4,12 @@ import { josa } from '../format'
 import { WALLET } from '../games'
 import { pageHash } from './Navigation'
 import type { AnalysisReport, GameInfo, GameSlug, PlanOption, PullPlan } from '../types'
+import { chancePct } from '../time'
+import './PlanPanel.css'
 
 const MAX_PULLS = 2000
 /** 입력을 멈추고 이만큼 뒤에 계산한다 (글자를 칠 때마다 묻지 않게) */
 const DEBOUNCE_MS = 200
-
-/** 확률 글: 0과 100에 붙은 값은 "미만·이상"으로 (0.0%, 100.0%처럼 보이지 않게) */
-const pct = (chance: number) =>
-  chance >= 1 ? '100%' : chance >= 0.999 ? '99.9% 이상' : chance <= 0 ? '0%' : chance < 0.001 ? '0.1% 미만' : `${(chance * 100).toFixed(1)}%`
 
 /** 칸에 적은 글을 범위 안의 정수로 (비었거나 숫자가 아니면 0) */
 const toInt = (text: string, max: number) => {
@@ -289,7 +287,7 @@ export function PlanPanel({ game, report }: Props) {
           <span className="plan-hero-label">
             {plan.pulls.toLocaleString()}회 안에 {josa(target, '을', '를')} 얻을 확률
           </span>
-          <strong className="plan-hero-value">{pct(plan.chance)}</strong>
+          <strong className="plan-hero-value">{chancePct(plan.chance)}</strong>
         </p>
         <dl className="stats">
           <div>
@@ -440,7 +438,7 @@ function PlanChart({ plan }: { plan: PullPlan }) {
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={focus.pulls}
-      aria-valuetext={`${focus.pulls}회 안에 ${pct(focus.chance)}`}
+      aria-valuetext={`${focus.pulls}회 안에 ${chancePct(focus.chance)}`}
       onPointerMove={onPointer}
       onPointerDown={onPointer}
       onPointerLeave={() => setActive(null)}
@@ -468,7 +466,7 @@ function PlanChart({ plan }: { plan: PullPlan }) {
         <circle className="plan-dot" cx={x(mine.pulls)} cy={y(mine.chance)} r={5} />
         {!shown && (
           <text className="plan-label" x={x(mine.pulls) + (labelLeft ? -8 : 10)} y={Math.max(14, y(mine.chance) - 12)} textAnchor={labelLeft ? 'end' : 'start'}>
-            내 계획 {mine.pulls}회 · {pct(mine.chance)}
+            내 계획 {mine.pulls}회 · {chancePct(mine.chance)}
           </text>
         )}
         {shown && (
@@ -480,7 +478,7 @@ function PlanChart({ plan }: { plan: PullPlan }) {
       </svg>
       {shown && (
         <div className="plan-tooltip" style={tipLeft ? { right: width - x(shown.pulls) + 10 } : { left: x(shown.pulls) + 10 }}>
-          <strong>{pct(shown.chance)}</strong>
+          <strong>{chancePct(shown.chance)}</strong>
           <span>{shown.pulls}회 안에</span>
         </div>
       )}

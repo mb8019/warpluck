@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { fetchLimbusNews, fetchLimbusRewards } from '../api'
 import type { Page } from './Navigation'
 import type { LimbusAnnouncementKind, LimbusNews, LimbusReward, LimbusSchedule, LimbusScheduleKind, LimbusWalpurgis } from '../types'
+import { dateLabel, httpsUrl, KST, kstDate, untilLabel } from '../time'
+import './LimbusPanel.css'
+import { CheckedBadge } from './CheckedBadge'
 
-const KST = 'Asia/Seoul'
 /** 발푸르기스의 밤은 보통 2주쯤 열린다: 시작한 지 이보다 오래되면 지난 회차로 본다 (끝나는 날은 공지 이미지에만 있다) */
 const PAST_AFTER_DAYS = 21
 
@@ -27,22 +29,8 @@ const SCHEDULE_LABEL: Record<LimbusScheduleKind, string> = {
   event: '이벤트',
 }
 
-/** 바깥 링크는 https만 (서버가 만든 주소지만 한 번 더 막는다) */
-const safe = (url: string | null | undefined) => (url && /^https:\/\/[^\s]+$/.test(url) ? url : null)
-
-/** 한국 시간 오늘 (YYYY-MM-DD) */
-const todayKey = (now: number) => new Date(now).toLocaleDateString('sv-SE', { timeZone: KST })
-
-/** "10월 29일 (목)": 한국 시간 날짜(YYYY-MM-DD) */
-const dateLabel = (date: string) =>
-  new Date(`${date}T12:00:00+09:00`).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', timeZone: KST })
-
 /** "10월 26일": 시각(ISO) */
 const shortDay = (iso: string) => new Date(iso).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', timeZone: KST })
-
-/** "9월 17일 오전 6:00까지" */
-const untilLabel = (iso: string) =>
-  `${new Date(iso).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: KST })}까지`
 
 /** 받기 시작하는 때. 공지에 시각 없이 날짜만 있으면("11월 19일 정기 업데이트 이후") 서버가 그날 0시로 주므로 날짜만 */
 const fromLabel = (iso: string) => {
@@ -52,17 +40,9 @@ const fromLabel = (iso: string) => {
 }
 
 /** 오늘부터 며칠 뒤인지 (한국 시간 날짜끼리) */
-const daysUntil = (date: string, now: number) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${todayKey(now)}T00:00:00Z`)) / 86_400_000)
+const daysUntil = (date: string, now: number) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${kstDate(now)}T00:00:00Z`)) / 86_400_000)
 
 const dayWord = (days: number) => (days === 0 ? '오늘' : days === 1 ? '내일' : days > 1 ? `${days}일 뒤` : '')
-
-/** "3시간 전 확인" */
-function checkedLabel(checkedAt: string): string {
-  const minutes = Math.max(0, Math.round((Date.now() - new Date(checkedAt).getTime()) / 60000))
-  if (minutes < 1) return '방금 확인'
-  if (minutes < 60) return `${minutes}분 전 확인`
-  return `${Math.round(minutes / 60)}시간 전 확인`
-}
 
 interface Props {
   page: Page
@@ -125,7 +105,7 @@ function Rewards({ rewards, now }: { rewards: LimbusReward[]; now: number }) {
       <h2 id="limbus-rewards">받을 수 있는 우편 보상</h2>
       <ul className="limbus-list">
         {open.map((reward) => {
-          const days = daysUntil(todayKey(Date.parse(reward.until)), now)
+          const days = daysUntil(kstDate(Date.parse(reward.until)), now)
           const later = reward.from && Date.parse(reward.from) > now
           return (
             <li key={reward.id} className="limbus-item">
@@ -142,9 +122,9 @@ function Rewards({ rewards, now }: { rewards: LimbusReward[]; now: number }) {
               </p>
               {later && <p className="limbus-reward-note">{fromLabel(reward.from!)}부터 받을 수 있어요.</p>}
               {reward.target && <p className="limbus-reward-note">대상: {reward.target}</p>}
-              {safe(reward.url) && (
+              {httpsUrl(reward.url) && (
                 <p className="limbus-reward-note">
-                  <a href={safe(reward.url)!} target="_blank" rel="noreferrer">
+                  <a href={httpsUrl(reward.url)!} target="_blank" rel="noreferrer">
                     공지 보기
                   </a>
                 </p>
@@ -177,7 +157,7 @@ function Latest({ data, now, rewards }: { data: LimbusNews; now: number; rewards
       <section className="card" aria-labelledby="limbus-notices">
         <div className="card-head">
           <h2 id="limbus-notices">공식 공지</h2>
-          {data.checkedAt && <span className="badge subtle">{checkedLabel(data.checkedAt)}</span>}
+          <CheckedBadge at={data.checkedAt} />
         </div>
         {data.announcements.length === 0 ? (
           <p className="muted">받아 온 공지가 없어요.</p>
@@ -189,8 +169,8 @@ function Latest({ data, now, rewards }: { data: LimbusNews; now: number; rewards
                   <span className={`limbus-tag ${item.kind}`}>{ANNOUNCEMENT_LABEL[item.kind] ?? '공지'}</span>
                   <span>{shortDay(item.publishedAt)}</span>
                 </p>
-                {safe(item.url) ? (
-                  <a className="limbus-title" href={safe(item.url)!} target="_blank" rel="noreferrer">
+                {httpsUrl(item.url) ? (
+                  <a className="limbus-title" href={httpsUrl(item.url)!} target="_blank" rel="noreferrer">
                     {item.title}
                   </a>
                 ) : (
@@ -211,10 +191,10 @@ function Latest({ data, now, rewards }: { data: LimbusNews; now: number; rewards
           <ul className="limbus-videos">
             {data.videos.map((video) => (
               <li key={video.id}>
-                <a className="limbus-video" href={safe(video.url) ?? undefined} target="_blank" rel="noreferrer">
-                  {safe(video.thumbnail) && (
+                <a className="limbus-video" href={httpsUrl(video.url) ?? undefined} target="_blank" rel="noreferrer">
+                  {httpsUrl(video.thumbnail) && (
                     <img
-                      src={safe(video.thumbnail)!}
+                      src={httpsUrl(video.thumbnail)!}
                       alt=""
                       loading="lazy"
                       width={480}
@@ -237,7 +217,7 @@ function Latest({ data, now, rewards }: { data: LimbusNews; now: number; rewards
 const walpurgisName = (walpurgis: LimbusWalpurgis) => (walpurgis.number ? `제${walpurgis.number}회 발푸르기스의 밤` : '발푸르기스의 밤')
 
 function Schedule({ data, now }: { data: LimbusNews; now: number }) {
-  const today = todayKey(now)
+  const today = kstDate(now)
   // 이미 시작했고 끝나는 때를 아는 일정은 "진행 중"으로, 나머지는 날짜로 묶는다
   const groups: { key: string; label: string; items: LimbusSchedule[] }[] = []
   for (const item of data.schedule) {
@@ -268,8 +248,8 @@ function Schedule({ data, now }: { data: LimbusNews; now: number }) {
                     <span className={`limbus-tag ${item.kind}`}>{SCHEDULE_LABEL[item.kind] ?? '일정'}</span>
                     {item.until && <span>{untilLabel(item.until)}</span>}
                   </p>
-                  {safe(item.url) ? (
-                    <a className="limbus-title" href={safe(item.url)!} target="_blank" rel="noreferrer">
+                  {httpsUrl(item.url) ? (
+                    <a className="limbus-title" href={httpsUrl(item.url)!} target="_blank" rel="noreferrer">
                       {item.title}
                     </a>
                   ) : (
@@ -302,16 +282,16 @@ function Walpurgis({ walpurgis, now, checkedAt }: { walpurgis: LimbusWalpurgis |
       <section className="card walpurgis-card" aria-labelledby="walpurgis-title">
         <div className="card-head">
           <h2 id="walpurgis-title">발푸르기스의 밤</h2>
-          {checkedAt && <span className="badge subtle">{checkedLabel(checkedAt)}</span>}
+          <CheckedBadge at={checkedAt} />
         </div>
         <p className="muted">최근 공지에 발푸르기스의 밤 소식이 없어요. 공지가 올라오면 여기에 시작일과 신규 인격이 보여요.</p>
       </section>
     )
   }
   const days = walpurgis.startDate ? daysUntil(walpurgis.startDate, now) : null
-  const image = safe(walpurgis.image)
-  const url = safe(walpurgis.url)
-  const pv = safe(walpurgis.pv)
+  const image = httpsUrl(walpurgis.image)
+  const url = httpsUrl(walpurgis.url)
+  const pv = httpsUrl(walpurgis.pv)
   const links = (
     <p className="walpurgis-links">
       {url && (
@@ -332,7 +312,7 @@ function Walpurgis({ walpurgis, now, checkedAt }: { walpurgis: LimbusWalpurgis |
       <section className="card walpurgis-card" aria-labelledby="walpurgis-title">
         <div className="card-head">
           <h2 id="walpurgis-title">발푸르기스의 밤</h2>
-          {checkedAt && <span className="badge subtle">{checkedLabel(checkedAt)}</span>}
+          <CheckedBadge at={checkedAt} />
         </div>
         <p className="muted">다음 발푸르기스의 밤은 아직 공지 전이에요. 공지가 올라오면 여기에 시작일과 신규 인격이 보여요.</p>
         <p className="walpurgis-last">

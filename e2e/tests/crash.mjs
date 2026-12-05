@@ -80,6 +80,19 @@ const PIECES = [
   'LimbusPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel',
 ]
 const PIECE_URL = new RegExp(`/assets/(${PIECES.join('|')})-[^/]+\\.js$`)
+/**
+ * 게임을 볼 때 쉬는 틈에 미리 받는 조각: 그 게임의 메뉴에 있는 화면과 모든 게임에 있는 화면 (메뉴를 보고 따로 적은 것.
+ * frontend/src/panels.tsx의 panel(게임들, …)과 같아야 한다)
+ */
+const EVERY_GAME = ['ChangelogPanel', 'ChecklistPanel', 'PrivacyPanel', 'TodayPanel']
+const BY_GAME = {
+  starrail: [...EVERY_GAME, 'BroadcastsPanel', 'CodesPanel', 'ComparePanel', 'HistoryPanel', 'PlanPanel', 'ShareCard', 'StatsPanel'],
+  maplestory: [...EVERY_GAME, 'BroadcastsPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'StarforceLuckPanel', 'StarforcePanel'],
+}
+/** 게임마다의 첫 화면 조각 (게임을 고르려 할 때 미리 받는다) */
+const FIRST_SCREENS = ['CodesPanel', 'GgstPanel', 'LimbusPanel', 'RecruitmentCalculator', 'StarforcePanel']
+/** 스크립트 이름들에서 받은 조각 이름 */
+const piecesIn = (files) => [...new Set(files.map((file) => file.split('-')[0]).filter((name) => PIECES.includes(name)))].sort()
 
 await run('a screen piece that cannot be fetched shows a notice in its place, without reloading', async (page, context, uncaught) => {
   let loads = 0
@@ -131,10 +144,11 @@ await run('pieces that fail in the background leave the screen alone: what was t
   await page.goto(`${BASE}/#starrail`, { waitUntil: 'domcontentloaded' })
   const box = page.locator('main textarea').first()
   await box.fill('적는 중이던 주소')
-  // 쉬는 틈의 미리 받기가 모두 실패할 때까지 기다린다
+  // 쉬는 틈의 미리 받기(이 게임의 조각)가 모두 실패할 때까지 기다린다
+  const want = BY_GAME.starrail
   const deadline = Date.now() + 15000
-  while (failed.size < PIECES.length && Date.now() < deadline) await page.waitForTimeout(200)
-  expect(failed.size === PIECES.length, `only ${failed.size} of ${PIECES.length} pieces were fetched in the background`)
+  while (failed.size < want.length && Date.now() < deadline) await page.waitForTimeout(200)
+  expect([...failed].sort().join() === [...want].sort().join(), `pieces fetched in the background: ${[...failed].sort()} (want ${[...want].sort()})`)
   await page.waitForTimeout(1000)
   expect(loads === 1, `the page reloaded by itself (${loads} loads)`)
   expect((await box.inputValue()) === '적는 중이던 주소', 'what was typed is gone')
@@ -160,25 +174,75 @@ await run('pieces that fail in the background leave the screen alone: what was t
   return `${failed.size} pieces failed, results kept`
 })
 
-await run('screen pieces are separate scripts fetched in the background, so opening a screen later needs no request', async (page) => {
+/** 그 게임의 조각을 다 받을 때까지 기다린다 (다른 게임의 조각은 받지 않는다) */
+async function waitForPieces(page, scripts, want) {
+  const missing = () => want.filter((name) => !scripts.some((file) => file.startsWith(`${name}-`)))
+  const deadline = Date.now() + 15000
+  while (missing().length > 0 && Date.now() < deadline) await page.waitForTimeout(200)
+  expect(missing().length === 0, `pieces not fetched in the background: ${missing()}`)
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(800)
+}
+
+await run('screen pieces are separate scripts: only the current game’s are fetched in the background, so its screens open without a request', async (page) => {
   const scripts = []
   page.on('request', (request) => {
     if (request.resourceType() === 'script') scripts.push(request.url().split('/').pop())
   })
   await page.goto(`${BASE}/#starrail`, { waitUntil: 'load' })
-  // 처음 받는 스크립트에는 조각이 들어 있지 않고, 쉬는 틈에 하나씩 따로 받는다
-  const missing = () => PIECES.filter((name) => !scripts.some((file) => file.startsWith(`${name}-`)))
-  const deadline = Date.now() + 15000
-  while (missing().length > 0 && Date.now() < deadline) await page.waitForTimeout(200)
-  expect(missing().length === 0, `pieces not fetched in the background: ${missing()}`)
-  await page.waitForLoadState('networkidle')
+  // 처음 받는 스크립트에는 조각이 들어 있지 않고, 쉬는 틈에 이 게임의 조각만 따로 받는다
+  await waitForPieces(page, scripts, BY_GAME.starrail)
+  expect(piecesIn(scripts).join() === [...BY_GAME.starrail].sort().join(), `pieces fetched for 스타레일: ${piecesIn(scripts)}`)
   const before = scripts.length
   await page.locator('nav a.nav-item', { hasText: '운 비교' }).first().click()
   await page.locator('.compare-pick').waitFor()
   await page.locator('nav a.nav-item', { hasText: '뽑기 계획' }).first().click()
   await page.locator('h1', { hasText: '뽑기 계획' }).waitFor()
   expect(scripts.length === before, `scripts fetched after the first screen was idle: ${scripts.slice(before)}`)
-  return `${before} scripts up front and in the background`
+  // 게임을 고르려 하면(목록 단추에 손을 대면) 게임마다의 첫 화면 조각을 받는다
+  await page.locator('.game-select-button').hover()
+  await waitForPieces(page, scripts, FIRST_SCREENS)
+  // 메이플스토리로 바꾸면 첫 화면은 이미 받아 둔 것으로 뜨고, 메이플의 나머지 조각을 쉬는 틈에 받는다
+  const beforeMaple = scripts.length
+  await page.locator('.game-select-button').click()
+  await page.getByRole('option', { name: /메이플/ }).click()
+  await page.locator('h1', { hasText: '스타포스 계산' }).waitFor()
+  expect(!scripts.slice(beforeMaple).some((file) => file.startsWith('StarforcePanel-')), 'the first screen of 메이플스토리 was fetched again after switching')
+  await waitForPieces(page, scripts, BY_GAME.maplestory)
+  const afterMaple = scripts.length
+  for (const label of ['메소 계획', '스타포스 운 분석', '소식']) {
+    await page.locator('nav a.nav-item', { hasText: label }).first().click()
+    await page.locator('h1', { hasText: label }).waitFor()
+  }
+  expect(scripts.length === afterMaple, `scripts fetched when opening 메이플스토리 screens: ${scripts.slice(afterMaple)}`)
+  // 블루 아카이브·길티기어·림버스의 첫 화면 말고 다른 조각은 받지 않았다
+  const never = PIECES.filter((name) => ![...BY_GAME.starrail, ...BY_GAME.maplestory, ...FIRST_SCREENS].includes(name))
+  expect(!never.some((name) => scripts.some((file) => file.startsWith(`${name}-`))), `pieces of other games were fetched: ${piecesIn(scripts).filter((name) => never.includes(name))}`)
+  return `${before} scripts for 스타레일, ${afterMaple} after 메이플스토리`
+})
+
+await run('a screen whose look (CSS) could not be fetched keeps showing the notice, never an unstyled screen', async (page, context, uncaught) => {
+  let loads = 0
+  page.on('domcontentloaded', () => loads++)
+  // 스타포스 계산의 CSS를 한 번만 못 받는다 (연결이 잠깐 끊긴 것처럼). 그 뒤로는 받을 수 있다
+  let blocked = 0
+  const once = (route) => (blocked++ === 0 ? route.abort() : route.continue())
+  await context.route(/\/assets\/StarforcePanel-[^/]+\.css$/, once)
+  await page.goto(`${BASE}/#maplestory`, { waitUntil: 'networkidle' })
+  const notice = page.locator('.piece-failed')
+  await notice.waitFor({ timeout: 15000 })
+  // 다른 화면에 갔다가 돌아와도, 모양 없는 화면이 아니라 안내가 나온다 (새로 고쳐야 다시 받는다)
+  await page.locator('nav a.nav-item', { hasText: '메소 계획' }).first().click()
+  await page.locator('h1', { hasText: '메소 계획' }).waitFor()
+  await page.locator('nav a.nav-item', { hasText: '스타포스 계산' }).first().click()
+  await notice.waitFor({ timeout: 10000 })
+  expect((await page.getByLabel('지금 별').count()) === 0, 'the screen was drawn without its look')
+  expect(loads === 1, `the page reloaded by itself (${loads} loads)`)
+  expect(uncaught.length === 0, `uncaught: ${uncaught.join(' | ')}`)
+  // 안내의 단추로 새로 고치면 화면이 뜬다
+  await notice.getByRole('button', { name: '새로 고침' }).click()
+  await page.getByLabel('지금 별').waitFor({ timeout: 15000 })
+  return `css asked ${blocked} times`
 })
 
 await run('even when the menu itself cannot draw, the whole screen shows a notice', async (page, context, uncaught) => {
