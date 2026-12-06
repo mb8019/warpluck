@@ -42,6 +42,8 @@ import io.github.mb8019.warpluck.endgame.EndgameService;
  * 부르지 않게), 끝나기 하루 전(이나 그날)에 한 번. 기간이 같은 학생끼리 한 글로 묶는다. 일본 서버 일정으로 본 예상 모집과
  * 이벤트 배포 학생은 알리지 않는다. 모집은 보통 점검이 끝난 뒤에 열리는데 일정에는 점검 시작 시각이 적혀 있어서,
  * "시작됐어요" 대신 날짜를 적고 "점검이 끝난 뒤에 열려요"를 덧붙인다
+ * <li>블루 아카이브 총력전·대결전: 한국 공지로 확정된 회차가 시작되면 한 번(시작하고 START_WINDOW 안에만), 끝나기 하루 전(이나 그날)에 한 번.
+ * "@블루 아카이브 블루 아카이브 총력전이 시작됐어요: 페로로지라" + 기간. 제약해제결전과 일본 서버 일정으로 본 예상 회차는 알리지 않는다
  * <li>리딤코드 알림과 같은 때(warpluck.notify.cron)에 확인한다. 밤(0시~9시, 한국 시간)에는 보내지 않고 아침 9시가 지나 처음 확인할 때 보낸다
  * <li>일정마다 한 번만 보낸다 (DB에 기억해서 서버를 다시 켜도 또 보내지 않는다)
  * <li>디스코드가 받지 못하면 알린 것으로 치지 않아서 다음 확인 때 다시 보낸다
@@ -53,6 +55,7 @@ public class ScheduleNotifier implements SchedulingConfigurer {
     private static final Logger log = LoggerFactory.getLogger(ScheduleNotifier.class);
     static final String ENDGAME_SOURCE = "starrail-endgame";
     static final String PICKUP_SOURCE = "bluearchive-pickup";
+    static final String RAID_SOURCE = "bluearchive-raid";
     static final int QUIET_UNTIL_HOUR = 9;
     /** 모집 시작 알림은 시작하고 이만큼 안에만 보낸다 */
     static final Duration START_WINDOW = Duration.ofDays(1);
@@ -87,6 +90,17 @@ public class ScheduleNotifier implements SchedulingConfigurer {
     }
 
     record Student(String name, String label) {
+    }
+
+    /**
+     * 총력전·대결전 한 회차
+     *
+     * @param id    한 번만 알리는 데 쓰는 열쇠 (pickupId와 같은 꼴: 시작 시각과 일정 번호의 해시)
+     * @param kind  총력전, 대결전
+     * @param boss  보스 이름 (몰루로그의 일정 이름)
+     * @param until 끝나는 때 (모르면 null: 마감 알림을 보내지 않는다)
+     */
+    record Raid(String id, String kind, String boss, Instant since, Instant until) {
     }
 
     private final EndgameService endgame;
@@ -138,8 +152,9 @@ public class ScheduleNotifier implements SchedulingConfigurer {
     @EventListener(ApplicationReadyEvent.class)
     void logStatus() {
         if (enabled()) {
-            log.info("discord schedule notifications on ({} {}, star rail endgame {}, blue archive pickups {})", cron(),
-                    CodeNotifier.zoneOf(notify.zone()), properties.endgameAlerts() ? "on" : "off", properties.pickupAlerts() ? "on" : "off");
+            log.info("discord schedule notifications on ({} {}, star rail endgame {}, blue archive pickups {}, raids {})", cron(),
+                    CodeNotifier.zoneOf(notify.zone()), properties.endgameAlerts() ? "on" : "off", properties.pickupAlerts() ? "on" : "off",
+                    properties.raidAlerts() ? "on" : "off");
         }
     }
 
@@ -161,8 +176,12 @@ public class ScheduleNotifier implements SchedulingConfigurer {
         if (properties.endgameAlerts()) {
             sent += announceEndgame(endgame.schedule());
         }
+        FutureSchedule schedule = properties.pickupAlerts() || properties.raidAlerts() ? futures.schedule() : null;
         if (properties.pickupAlerts()) {
-            sent += announcePickups(pickups(futures.schedule()));
+            sent += announcePickups(pickups(schedule));
+        }
+        if (properties.raidAlerts()) {
+            sent += announceRaids(raids(schedule));
         }
         return sent;
     }
@@ -368,6 +387,98 @@ public class ScheduleNotifier implements SchedulingConfigurer {
         embed.put("color", BLUE_ARCHIVE_COLOR);
         embed.put("description", String.join("\n", lines));
         String content = (kind == Kind.START ? "블루 아카이브 새 모집이 열려요: " : "블루 아카이브 모집 마감이 다가왔어요: ") + names;
+        return payload(BLUE_ARCHIVE, content, embed);
+    }
+
+    /** 미래시에서 알릴 총력전·대결전을 고른다: 한국 공지로 확정된 회차만 */
+    static List<Raid> raids(FutureSchedule schedule) {
+        if (schedule == null || schedule.checkedAt() == null) {
+            return List.of();
+        }
+        List<Raid> out = new ArrayList<>();
+        for (FutureSchedule.Content content : schedule.contents()) {
+            String kind = FutureSchedule.raidLabel(content);
+            if (kind == null || !content.confirmed() || content.id() == null || content.id().isBlank() || content.startAt() == null
+                    || content.name() == null || content.name().isBlank()) {
+                continue;
+            }
+            out.add(new Raid(pickupId(content.id(), content.startAt()), kind, content.name().strip(), content.startAt(), content.endAt()));
+        }
+        return out;
+    }
+
+    /**
+     * 막 시작한 총력전·대결전과 곧 끝나는 것을 알린다 (모집과 같은 규칙)
+     *
+     * @return 이번에 보낸 글 수
+     */
+    int announceRaids(List<Raid> raids) {
+        if (!notify.enabled() || raids == null || raids.isEmpty()) {
+            return 0;
+        }
+        Instant now = clock.instant();
+        ZoneId zone = CodeNotifier.zoneOf(notify.zone());
+        if (quiet(now, zone)) {
+            return 0;
+        }
+        Set<String> seen = null;
+        int sent = 0;
+        for (Raid raid : raids) {
+            if (raid == null || raid.id() == null || raid.id().length() + "#ending".length() > MAX_KEY || raid.since() == null
+                    || raid.kind() == null || raid.boss() == null) {
+                continue;
+            }
+            // 아직 시작하지 않았거나 이미 끝난 회차
+            if (raid.since().isAfter(now) || (raid.until() != null && !raid.until().isAfter(now))) {
+                continue;
+            }
+            boolean started = now.isBefore(raid.since().plus(START_WINDOW));
+            boolean ending = raid.until() != null && endsSoon(raid.until(), now, zone);
+            if (!started && !ending) {
+                continue;
+            }
+            if (seen == null) {
+                seen = notified.seen(RAID_SOURCE);
+            }
+            String startKey = raid.id() + "#start";
+            String endKey = raid.id() + "#ending";
+            Kind kind = started && !seen.contains(startKey) ? Kind.START : ending && !seen.contains(endKey) ? Kind.ENDING : null;
+            if (kind == null) {
+                continue;
+            }
+            if ((sent > 0 && !DiscordWebhook.pause(pause)) || !webhook.post(raidPayload(raid, kind, zone))) {
+                continue;
+            }
+            Instant at = clock.instant();
+            if (kind == Kind.START) {
+                notified.add(RAID_SOURCE, startKey, at);
+                seen.add(startKey);
+            }
+            // 시작 알림에도 기한이 적혀 있어서, 이미 내일 안에 끝나는 회차면 마감 알림을 겸한다
+            if (kind == Kind.ENDING || ending) {
+                notified.add(RAID_SOURCE, endKey, at);
+                seen.add(endKey);
+            }
+            sent++;
+            log.info("discord raid notification sent: {} ({})", raid.id(), kind == Kind.START ? "start" : "ending");
+        }
+        return sent;
+    }
+
+    private Map<String, Object> raidPayload(Raid raid, Kind kind, ZoneId zone) {
+        String boss = CodeNotifier.escape(cut(raid.boss()));
+        String until = raid.until() == null ? null : MINUTE.format(raid.until().atZone(zone)) + "까지";
+        String line = kind == Kind.START
+                ? MINUTE.format(raid.since().atZone(zone)) + "부터" + (until == null ? "" : " " + until)
+                : until;
+        Map<String, Object> embed = new LinkedHashMap<>();
+        embed.put("title", raid.kind() + " · " + cut(raid.boss()) + (kind == Kind.ENDING ? " 마감 임박" : ""));
+        siteLink(BLUE_ARCHIVE, "futures").ifPresent(url -> embed.put("url", url));
+        embed.put("color", BLUE_ARCHIVE_COLOR);
+        embed.put("description", "**" + line + "**");
+        String content = kind == Kind.START
+                ? "블루 아카이브 " + raid.kind() + "이 시작됐어요: " + boss
+                : "블루 아카이브 " + raid.kind() + " 마감이 다가왔어요: " + boss;
         return payload(BLUE_ARCHIVE, content, embed);
     }
 

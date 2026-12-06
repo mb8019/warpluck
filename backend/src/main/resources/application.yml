@@ -283,6 +283,7 @@ warpluck:
     schedule:
       endgame-alerts: ${WARPLUCK_ENDGAME_ALERTS_ENABLED:true}
       pickup-alerts: ${WARPLUCK_PICKUP_ALERTS_ENABLED:true}
+      raid-alerts: ${WARPLUCK_RAID_ALERTS_ENABLED:true}
     # 받아 두는 목록(리딤코드·쿠폰, 특별방송, 미래시, 고난이도 일정, 림버스·길티기어 소식)을 after 넘게 받지 못하면 한 번 알리고,
     # 다시 받기 시작하면 알린다 (역할은 부르지 않는다). webhook-url을 넣으면 이 알림만 그 채널(관리자 채널)로 보내고, 비우면 위 웹후크로 보낸다.
     # 상태는 알림을 꺼도 계속 보고 GET /api/status로 준다

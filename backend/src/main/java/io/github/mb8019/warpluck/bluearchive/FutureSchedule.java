@@ -2,6 +2,7 @@ package io.github.mb8019.warpluck.bluearchive;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 블루 아카이브 한국 서버 미래시: 지금 진행 중이거나 앞으로 열릴 이벤트·모집·총력전 등 (몰루로그 정리 기준).
@@ -11,6 +12,14 @@ import java.util.List;
  * @param stale     최근 갱신에 실패해서 예전에 받은 일정을 보여 주는 중인지
  */
 public record FutureSchedule(List<Content> contents, Instant checkedAt, boolean stale) {
+
+    /** 사이트와 알림에서 다루는 레이드: 총력전, 대결전 (제약해제결전 등은 다루지 않는다) */
+    private static final Map<String, String> RAIDS = Map.of("total_assault", "총력전", "elimination", "대결전");
+
+    /** 총력전·대결전이면 그 이름, 아니면 null */
+    public static String raidLabel(Content content) {
+        return content != null && "raid".equals(content.type()) && content.raidType() != null ? RAIDS.get(content.raidType()) : null;
+    }
 
     /**
      * @param type         event, pickup, raid, main_story 등 (몰루로그 분류 그대로)

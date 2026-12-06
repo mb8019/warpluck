@@ -18,6 +18,10 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-12-06',
+    items: [{ kind: 'new', text: '디스코드 알림에 블루 아카이브 총력전·대결전이 생겼어요. 한국 공지로 확정된 회차가 시작될 때와 끝나기 하루 전 아침에 알려요.' }],
+  },
+  {
     date: '2026-12-05',
     items: [{ kind: 'improve', text: '사이트가 조금 더 가볍게 열려요. 처음에 받는 모양 파일이 줄었고, 보고 있는 게임에 필요한 화면만 미리 받아요.' }],
   },

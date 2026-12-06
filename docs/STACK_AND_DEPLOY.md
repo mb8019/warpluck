@@ -130,6 +130,7 @@
 | `WARPLUCK_FEED_ALERTS_AFTER` | `12h` | 이만큼 넘게 못 받으면 알려요 |
 | `WARPLUCK_ADMIN_WEBHOOK_URL` | (없음) | 위 알림만 보낼 다른 채널의 웹후크 주소(비밀값). 비우면 `WARPLUCK_DISCORD_WEBHOOK_URL`로 보내요 |
 | `WARPLUCK_PICKUP_ALERTS_ENABLED` | `true` | 블루 아카이브 모집(한국 공지로 확정된 픽업)이 시작할 때와 끝나기 하루 전에 같은 웹후크로 알릴지 (역할은 `bluearchive=…`, `mollulog.net`에 나갈 수 있어야 해요) |
+| `WARPLUCK_RAID_ALERTS_ENABLED` | `true` | 블루 아카이브 총력전·대결전(한국 공지로 확정된 회차)이 시작할 때와 끝나기 하루 전에 같은 웹후크로 알릴지 (역할은 `bluearchive=…`, 일정은 모집과 같은 몰루로그 미래시) |
 
 그 밖의 값은 `backend/src/main/resources/application.yml`의 `warpluck.*`이고, 환경 변수로 바꿀 수 있어요 (예: `warpluck.hoyo.page-delay` → `WARPLUCK_HOYO_PAGE_DELAY`). 바꾸려면 `docker-compose.override.yml`(아래 5번)의 `backend.environment`에 더하면 돼요.
 

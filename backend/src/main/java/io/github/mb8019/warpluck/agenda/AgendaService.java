@@ -48,7 +48,6 @@ public class AgendaService {
     /** 시작하고 이 시간이 지난 방송은 지난 방송으로 본다 (특별방송 화면과 같다) */
     static final Duration LIVE = Duration.ofHours(2);
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    private static final Map<String, String> RAIDS = Map.of("total_assault", "총력전", "elimination", "대결전");
     /** 보상·학생 이름은 이만큼만 보여 준다 */
     private static final int MAX_DETAIL = 4;
 
@@ -192,7 +191,7 @@ public class AgendaService {
                             "futures", null));
                 }
             });
-            String raid = "raid".equals(content.type()) && content.raidType() != null ? RAIDS.get(content.raidType()) : null;
+            String raid = FutureSchedule.raidLabel(content);
             if (raid != null && content.startAt() != null) {
                 String title = raid + " · " + content.name();
                 if (within(content.startAt(), now, end)) {
