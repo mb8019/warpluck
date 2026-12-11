@@ -76,7 +76,7 @@ for (const [label, ctx] of [
 // 스스로 새로 고치지 않고(적던 것과 결과가 사라진다) 그 자리에만 안내를 보여 준다
 /** 떼어 둔 화면 조각의 파일 이름 앞부분 (frontend/src/panels.tsx) */
 const PIECES = [
-  'BroadcastsPanel', 'ChangelogPanel', 'ChecklistPanel', 'CodesPanel', 'ComparePanel', 'FuturesPanel', 'GgstNewsPanel', 'GgstPanel', 'HistoryPanel',
+  'AccountPanel', 'BroadcastsPanel', 'ChangelogPanel', 'ChecklistPanel', 'CodesPanel', 'ComparePanel', 'FuturesPanel', 'GgstNewsPanel', 'GgstPanel', 'HistoryPanel',
   'LimbusPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel',
 ]
 const PIECE_URL = new RegExp(`/assets/(${PIECES.join('|')})-[^/]+\\.js$`)
@@ -84,7 +84,7 @@ const PIECE_URL = new RegExp(`/assets/(${PIECES.join('|')})-[^/]+\\.js$`)
  * 게임을 볼 때 쉬는 틈에 미리 받는 조각: 그 게임의 메뉴에 있는 화면과 모든 게임에 있는 화면 (메뉴를 보고 따로 적은 것.
  * frontend/src/panels.tsx의 panel(게임들, …)과 같아야 한다)
  */
-const EVERY_GAME = ['ChangelogPanel', 'ChecklistPanel', 'PrivacyPanel', 'TodayPanel']
+const EVERY_GAME = ['AccountPanel', 'ChangelogPanel', 'ChecklistPanel', 'PrivacyPanel', 'TodayPanel']
 const BY_GAME = {
   starrail: [...EVERY_GAME, 'BroadcastsPanel', 'CodesPanel', 'ComparePanel', 'HistoryPanel', 'PlanPanel', 'ShareCard', 'StatsPanel'],
   maplestory: [...EVERY_GAME, 'BroadcastsPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'StarforceLuckPanel', 'StarforcePanel'],

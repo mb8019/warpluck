@@ -17,7 +17,7 @@ import {
 } from '../agenda'
 import { fetchAgenda } from '../api'
 import { loadChecklist } from '../checklist'
-import { isUsed, loadUsed } from '../usedCodes'
+import { isUsed, useUsedCodes } from '../usedCodes'
 import { pageHash } from './Navigation'
 import type { SiteGame } from '../types'
 import { dateLabel, httpsUrl, KST } from '../time'
@@ -46,6 +46,8 @@ export function TodayPanel() {
   const [now, setNow] = useState(() => Date.now())
   const [hidden, setHidden] = useState<SiteGame[]>(loadHidden)
   const [far, setFar] = useState(false)
+  // 사용완료 체크 (로그인해 있으면 계정의 것. 받는 대로 다시 그린다)
+  const used = useUsedCodes()
 
   useEffect(() => {
     let alive = true
@@ -74,11 +76,10 @@ export function TodayPanel() {
   const all = useMemo(() => {
     if (!agenda) return []
     // 이미 썼다고 체크해 둔 코드·쿠폰의 마감은 알릴 필요가 없다
-    const used = loadUsed()
     const items = agenda.items.filter((item) => !(item.kind === 'code-end' && isUsed(used, item.game, item.title)))
     // 고난이도 초기화 중 공식 일정이 없는 것은 일퀘 체크의 규칙으로 더한다
     return upcoming([...items, ...localResets(now, FAR, loadChecklist())], now, FAR)
-  }, [agenda, now])
+  }, [agenda, now, used])
   const games = AGENDA_GAMES.filter((game) => all.some((item) => item.game === game))
   const shown = all.filter((item) => !hidden.includes(item.game) && Date.parse(item.at) - now <= horizon)
   const days = byDay(shown, now)

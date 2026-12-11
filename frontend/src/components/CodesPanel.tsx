@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { fetchCodes } from '../api'
 import { josa } from '../format'
 import type { RedeemCodes, SiteGame } from '../types'
-import { isUsed, loadUsed, setUsed } from '../usedCodes'
+import { loginHref, relink, useAuth } from '../account'
+import { isUsed, toggleUsed, useUsedCodes } from '../usedCodes'
 import './CodesPanel.css'
 import { CheckedBadge } from './CheckedBadge'
 import { KST } from '../time'
@@ -56,7 +57,7 @@ function CodeRow({ code, rewards, redeemUrl, expiresAt, noticeUrl, precise, rede
         {rewards.length > 0 && <span className="code-rewards">{rewards.join(' · ')}</span>}
         {expiresAt && <span className="code-expiry">{precise || !dateOnly(expiresAt) ? preciseExpiryLabel(expiresAt) : expiryLabel(expiresAt)}</span>}
       </div>
-      {/* 이미 쓴 코드를 표시해 둔다 (이 브라우저에만). 이름에 코드를 넣어 화면 낭독기에서 어느 코드인지 들리게 한다 */}
+      {/* 이미 쓴 코드를 표시해 둔다 (이 브라우저에, 로그인해 있으면 계정에도). 이름에 코드를 넣어 화면 낭독기에서 어느 코드인지 들리게 한다 */}
       <label className="code-used">
         <input type="checkbox" checked={used} onChange={(event) => onUsed(event.target.checked)} aria-label={`${code} 사용완료`} />
         <span aria-hidden="true">사용완료</span>
@@ -95,13 +96,24 @@ export function CodesPanel({ game, label }: Props) {
   const term = coupon ? '쿠폰' : '코드'
   const [data, setData] = useState<RedeemCodes | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // 쓴 코드 표시 (이 브라우저에만 저장)
-  const [used, setUsedCodes] = useState(loadUsed)
+  // 쓴 코드 표시 (이 브라우저에 저장하고, 디스코드로 로그인해 있으면 계정에도 저장한다)
+  const used = useUsedCodes()
+  const auth = useAuth()
+  /** 체크를 계정에 저장하지 못한 까닭 */
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const mark = (code: string, on: boolean) => {
+    setSaveError(null)
+    toggleUsed(game, code, on)
+      // 계정의 자료를 아직 못 받은 채였으면 이참에 다시 맞춘다 (방금 한 체크도 그때 계정에 더해진다)
+      .then(relink)
+      .catch((e: Error) => setSaveError(e.message))
+  }
 
   useEffect(() => {
     let current = true
     setData(null)
     setError(null)
+    setSaveError(null)
     fetchCodes(game)
       .then((result) => current && setData(result))
       .catch((e: Error) => current && setError(e.message))
@@ -145,14 +157,30 @@ export function CodesPanel({ game, label }: Props) {
               precise={coupon}
               redeemLabel={blueArchive ? '쿠폰 등록' : '교환하기'}
               used={isUsed(used, game, item.code)}
-              onUsed={(on) => setUsedCodes((current) => setUsed(current, game, item.code, on))}
+              onUsed={(on) => mark(item.code, on)}
             />
           ))}
         </ul>
       )}
+      {saveError && (
+        <p className="error" role="alert">
+          체크를 계정에 저장하지 못했어요. {saveError}
+        </p>
+      )}
       {data && data.codes.length > 0 && (
-        <p className="hint">
-          이미 쓴 {josa(term, '은', '는')} <b>사용완료</b>에 체크해 두면 흐리게 보여요. 체크는 이 브라우저에만 저장돼요.
+        <p className="hint code-used-note">
+          이미 쓴 {josa(term, '은', '는')} <b>사용완료</b>에 체크해 두면 흐리게 보여요.{' '}
+          {auth.user && !auth.linked && auth.error ? (
+            <>지금은 디스코드 계정에 닿지 않아서 체크를 이 브라우저에 저장해요. 다시 닿으면 계정에 더해요.</>
+          ) : auth.user ? (
+            <>체크는 디스코드 계정({auth.user.name})에 저장돼서 다른 기기에서도 보여요.</>
+          ) : auth.enabled ? (
+            <>
+              체크는 이 브라우저에만 저장돼요. <a href={loginHref()}>디스코드로 로그인</a>하면 계정에 저장돼서 다른 기기에서도 보여요.
+            </>
+          ) : (
+            <>체크는 이 브라우저에만 저장돼요.</>
+          )}
         </p>
       )}
       {blueArchive ? (

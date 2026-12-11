@@ -50,6 +50,7 @@ const ROUTES = [
   '#starrail/checklist',
   '#starrail/updates',
   '#starrail/privacy',
+  '#starrail/account',
   '#limbus/checklist',
   '#eternalreturn/updates',
   '#ggst/privacy',

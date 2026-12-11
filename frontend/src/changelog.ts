@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-12-12',
+    items: [
+      {
+        kind: 'new',
+        text: '디스코드로 로그인할 수 있게 준비했어요(곧 켜져요). 로그인하면 리딤코드 사용완료 체크가 계정에 저장돼 다른 기기에서도 보이고, UID로 저장한 계정이 "내 계정"에 모여요. 로그인하지 않아도 전처럼 쓸 수 있어요.',
+      },
+    ],
+  },
+  {
     date: '2026-12-11',
     items: [{ kind: 'fix', text: '명조 4.0 특별 방송 코드(NEWFEDERATION, CHAPTEROFTHEYEAR, MECHREADY)를 바로 보여 줘요. 12월 14일 새벽 1시(한국 시간)까지 쓸 수 있어요.' }],
   },

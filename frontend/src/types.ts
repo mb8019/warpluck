@@ -195,6 +195,30 @@ export interface JobView {
   saved: SavedInfo | null
   savable: boolean
   linked: LinkedPlayer[]
+  /** 저장된 결과이고 로그인해 있을 때만: 이 UID가 내 계정에 들어 있는지 (그 밖에는 없다) */
+  mine?: boolean | null
+}
+
+/** 디스코드로 로그인: 기능이 켜져 있는지와 로그인한 사람 (로그인하지 않았으면 user가 null) */
+export interface Me {
+  enabled: boolean
+  user: { name: string } | null
+}
+
+/** 내 계정에 넣어 둔 UID (계정 주인에게만 보이는 값이라 UID를 가리지 않는다) */
+export interface AccountPlayer {
+  game: GameSlug
+  uid: string
+  memo: string | null
+  updatedAt: string
+  records: number
+}
+
+/** 내 계정: 디스코드에서 보이는 이름, 게임마다 사용완료로 표시한 코드, 넣어 둔 UID */
+export interface AccountView {
+  name: string
+  codes: Record<string, string[]>
+  players: AccountPlayer[]
 }
 
 export interface PlayerProfile {

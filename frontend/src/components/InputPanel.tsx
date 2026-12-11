@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { takePendingUid, useAuth } from '../account'
 import { HOYO_GAMES, hoyoLinksIn } from '../batch'
 import { josa } from '../format'
 import { GUIDES, scriptCommand } from '../games'
@@ -44,6 +45,18 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
   const [url, setUrl] = useState('')
   const [uid, setUid] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  // 내 계정에 넣어 둔 이 게임의 UID (로그인해 있을 때)
+  const mine = useAuth().players.filter((player) => player.game === game.slug)
+  // 내 계정 화면에서 "보기"를 눌러 왔으면 그 UID를 바로 불러온다
+  useEffect(() => {
+    const wanted = takePendingUid(game.slug)
+    if (!wanted) return
+    setMode('uid')
+    setUid(wanted)
+    onUid(wanted)
+    // 화면이 놓일 때 한 번만 본다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [fullHistory, setFullHistory] = useState(false)
   const [copied, setCopied] = useState(false)
   const hoyo = HOYO_GAMES.includes(game.slug)
@@ -211,6 +224,30 @@ export function InputPanel({ game, busy, onUrl, onUid, onFile, onDemo, submitLab
                 onChange={(event) => setUid(event.target.value.replace(/\D/g, ''))}
                 maxLength={12}
               />
+              {mine.length > 0 && (
+                <div className="my-uids">
+                  <span className="field-label" id="my-uids-label">
+                    내 계정의 UID
+                  </span>
+                  <div className="chip-row" role="group" aria-labelledby="my-uids-label">
+                    {mine.map((player) => (
+                      <button
+                        key={player.uid}
+                        type="button"
+                        className="chip"
+                        disabled={busy}
+                        onClick={() => {
+                          setUid(player.uid)
+                          onUid(player.uid)
+                        }}
+                      >
+                        {player.uid}
+                        {player.memo ? ` · ${player.memo}` : ''}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <p className="hint">
                 {guide.company}는 UID만으로는 {game.pullTerm} 기록을 주지 않아서, 저장한 적이 없는 UID는 볼 수 없어요.
               </p>

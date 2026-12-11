@@ -42,6 +42,7 @@ const TESTS = [
   ['share', ['node', 'tests/share.mjs'], '결과 공유 카드'],
   ['stats', ['node', 'tests/stats.mjs'], '기록 통계: 달별 차트, 표, 내보내기, 결산 카드'],
   ['used', ['node', 'tests/used.mjs'], '리딤코드 사용완료 체크'],
+  ['account', ['node', 'tests/account.mjs'], '디스코드 로그인과 내 계정: 사용완료 체크 맞추기, 내 UID'],
   ['install', ['node', 'tests/install.mjs'], '홈 화면에 추가 (매니페스트, 아이콘, 설치 버튼)'],
   ['meta', ['node', 'tests/meta.mjs'], '탭 제목과 링크 미리보기'],
   ['csp', ['node', 'tests/csp.mjs'], '보안 헤더(CSP) 아래에서 막히는 것이 없는지'],

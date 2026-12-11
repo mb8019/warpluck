@@ -1,6 +1,6 @@
 import type { SiteGame } from '../types'
 
-export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'starforce' | 'starluck' | 'meso' | 'codes' | 'futures' | 'broadcasts' | 'today' | 'checklist' | 'updates' | 'privacy' | 'news'
+export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'starforce' | 'starluck' | 'meso' | 'codes' | 'futures' | 'broadcasts' | 'today' | 'checklist' | 'updates' | 'privacy' | 'account' | 'news'
 
 /**
  * 게임마다 있는 화면. 블루 아카이브는 기록을 불러올 수 없어서 가챠 기록 대신 미래시가 있고, 코드는 "쿠폰"이라 부른다.
@@ -59,13 +59,13 @@ export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
   ]
 }
 
-/** 오늘 한눈에(#게임/today)·일퀘 체크(#게임/checklist)·업데이트 기록(#게임/updates)·개인정보·안내(#게임/privacy)는 게임과 상관없어서 모든 게임에 있다 (메뉴가 아니라 사이드바 아래 링크) */
-export const isGeneralPage = (page: Page) => page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy'
+/** 오늘 한눈에(#게임/today)·일퀘 체크(#게임/checklist)·업데이트 기록(#게임/updates)·개인정보·안내(#게임/privacy)·내 계정(#게임/account)은 게임과 상관없어서 모든 게임에 있다 (메뉴가 아니라 사이드바 아래 링크) */
+export const isGeneralPage = (page: Page) => page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'account'
 
 export const hasPage = (game: SiteGame, page: Page) => isGeneralPage(page) || pagesOf(game).some((item) => item.page === page)
 
 /** 게임과 상관없는 화면의 이름 */
-const GENERAL_LABELS: Partial<Record<Page, string>> = { today: '오늘 한눈에', checklist: '일퀘 체크', updates: '업데이트 기록', privacy: '개인정보·안내' }
+const GENERAL_LABELS: Partial<Record<Page, string>> = { today: '오늘 한눈에', checklist: '일퀘 체크', updates: '업데이트 기록', privacy: '개인정보·안내', account: '내 계정' }
 
 /**
  * 브라우저 탭 제목: "리딤코드 · 스타레일 | 워프럭", 게임과 상관없는 화면은 "오늘 한눈에 | 워프럭".

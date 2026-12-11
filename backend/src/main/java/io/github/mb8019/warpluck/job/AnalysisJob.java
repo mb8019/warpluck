@@ -44,6 +44,6 @@ final class AnalysisJob {
     /** @param recordsHeld 저장에 쓸 기록을 아직 들고 있는지 */
     JobView view(boolean recordsHeld, List<LinkedPlayer> linked) {
         return new JobView(id, game.slug(), status, progress, report, error, saved,
-                status == JobStatus.DONE && uid != null && recordsHeld, linked);
+                status == JobStatus.DONE && uid != null && recordsHeld, linked, null);
     }
 }

@@ -268,6 +268,18 @@ public class JobService {
         return view(job);
     }
 
+    /**
+     * 이 작업이 받아 온 계정이 UID로 저장돼 있으면 그 계정. 로그인한 사람의 계정에 UID를 넣을 때 쓴다:
+     * 작업 id는 기록 URL로 불러온 사람만 알기 때문에, 남의 UID는 넣을 수 없다
+     */
+    public Optional<LinkedPlayer> savedPlayer(String id) {
+        AnalysisJob job = jobs.getIfPresent(id);
+        if (job == null || job.status != JobStatus.DONE || job.uid == null || job.saved == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new LinkedPlayer(job.game.slug(), job.uid));
+    }
+
     private JobView view(AnalysisJob job) {
         List<LinkedPlayer> linked = job.saved != null && job.uid != null ? store.linked(job.game, job.uid) : List.of();
         return job.view(records.contains(job.id), linked);

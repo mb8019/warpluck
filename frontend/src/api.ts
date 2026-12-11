@@ -1,5 +1,7 @@
 import type { Agenda } from './agenda'
 import type {
+  AccountPlayer,
+  AccountView,
   AnalysisReport,
   BroadcastList,
   CompareResult,
@@ -16,6 +18,7 @@ import type {
   MapleNews,
   LimbusRewardList,
   ListedPlayer,
+  Me,
   Listing,
   LuckSummary,
   NewsSummary,
@@ -71,6 +74,16 @@ const withLists =
     return data
   }
 
+/** 서버가 거절한 요청. 상태 코드를 같이 둔다 (401이면 로그인이 풀린 것) */
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
@@ -79,7 +92,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
   }
   if (!response.ok) {
-    throw new Error(await failureMessage(response))
+    throw new ApiError(await failureMessage(response), response.status)
   }
   return readJson<T>(response)
 }
@@ -339,3 +352,46 @@ async function pollJob(id: string): Promise<JobView> {
   }
   return readJson<JobView>(response)
 }
+
+// ---- 디스코드로 로그인한 계정
+
+const isUsedMap = (value: unknown): value is Record<string, string[]> =>
+  !!value && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every((codes) => Array.isArray(codes) && codes.every(isText))
+
+const isAccountPlayer = (player: AccountPlayer) =>
+  !!player && isText(player.game) && isText(player.uid) && isOptional(player.memo, isText) && isText(player.updatedAt) && isCount(player.records)
+
+const isMe = (me: Me) => typeof me.enabled === 'boolean' && (me.user === null || (!!me.user && isText(me.user.name)))
+
+/**
+ * 로그인이 켜져 있는지와 로그인한 사람. 로그인 쿠키는 스크립트가 읽지 못해서(HttpOnly) 서버에 물어야 안다.
+ * 서버가 이 주소를 모르면(새 화면 + 예전 서버) 꺼진 것으로 본다
+ */
+export const fetchMe = () => request<Me>('/api/auth/me', { cache: 'no-store' }).then(shaped<Me>(isMe))
+
+/** 이 브라우저만 로그아웃한다 */
+export const logout = () => request<Me>('/api/auth/logout', { method: 'POST' }).then(shaped<Me>(isMe))
+
+const accountShape = shaped<AccountView>((account) => isText(account.name) && isUsedMap(account.codes) && Array.isArray(account.players) && account.players.every(isAccountPlayer))
+const codesShape = shaped<{ codes: Record<string, string[]> }>((body) => isUsedMap(body.codes))
+
+export const fetchAccount = () => request<AccountView>('/api/account', { cache: 'no-store' }).then(accountShape)
+
+/** 코드 하나의 사용완료 표시를 계정에 켜거나 끈다 */
+export const setAccountUsed = (game: string, code: string, used: boolean) =>
+  request<{ codes: Record<string, string[]> }>('/api/account/codes', json({ game, code, used }, 'PUT')).then(codesShape)
+
+/** 이 브라우저에 있던 표시를 계정의 표시에 더한다 */
+export const mergeAccountUsed = (codes: Record<string, string[]>) =>
+  request<{ codes: Record<string, string[]> }>('/api/account/codes/merge', json({ codes })).then(codesShape)
+
+/** 넣어 둔 UID를 계정에서 뺀다 (UID로 저장한 기록은 남는다) */
+export const removeAccountPlayer = (game: string, uid: string) =>
+  request<AccountView>(`/api/account/players/${encodeURIComponent(game)}/${encodeURIComponent(uid)}`, { method: 'DELETE' }).then(accountShape)
+
+/** 계정을 지운다 (사용완료 표시·넣어 둔 UID 목록·모든 기기의 로그인) */
+export const deleteAccount = () => request<Me>('/api/account', { method: 'DELETE' }).then(shaped<Me>(isMe))
+
+/** 저장돼 있는 결과의 UID를 내 계정에 넣거나 뺀다 */
+export const claimJob = (id: string) => request<JobView>(`/api/jobs/${encodeURIComponent(id)}/mine`, { method: 'POST' })
+export const unclaimJob = (id: string) => request<JobView>(`/api/jobs/${encodeURIComponent(id)}/mine`, { method: 'DELETE' })

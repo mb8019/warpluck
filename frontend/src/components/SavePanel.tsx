@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { useAuth } from '../account'
 import { formatDate } from '../format'
 import { pageHash } from './Navigation'
 import type { GameInfo, ResultSource } from '../types'
@@ -12,14 +13,17 @@ interface Props {
   /** 저장한 계정을 운 비교 목록에 올리거나 내리고 메모를 바꾼다 */
   onListing: (listed: boolean, memo: string) => void
   onDelete: () => void
+  /** 저장돼 있는 UID를 로그인한 계정에 넣거나 뺀다 */
+  onMine: (mine: boolean) => void
 }
 
 /** 메모 글자 수 상한 (서버와 같다) */
 const MEMO_MAX = 30
 
 /** UID로 저장하기 / 저장 상태 / 운 비교 목록과 메모 / 저장 삭제. 기록 URL로 받아온 결과만 저장할 수 있다 */
-export function SavePanel({ game, source, busy, onSave, onListing, onDelete }: Props) {
+export function SavePanel({ game, source, busy, onSave, onListing, onDelete, onMine }: Props) {
   const id = useId()
+  const auth = useAuth()
   const [confirming, setConfirming] = useState(false)
   const saved = source.kind === 'url' ? source.job.saved : null
   /** 서버에 저장된 메모 (다듬어진 값) */
@@ -87,6 +91,11 @@ export function SavePanel({ game, source, busy, onSave, onListing, onDelete }: P
             목록에서 내리거나 언제든 지울 수 있어요.
           </p>
           {memoField}
+          {auth.user && (
+            <p className="hint save-account">
+              디스코드 <b>{auth.user.name}</b> 님으로 로그인해 있어서, 저장하면 이 UID가 <a href={pageHash(game.slug, 'account')}>내 계정</a>에도 들어가요.
+            </p>
+          )}
         </div>
         <button type="button" className="primary" disabled={busy} onClick={() => onSave(memo)}>
           UID로 저장하기
@@ -114,6 +123,23 @@ export function SavePanel({ game, source, busy, onSave, onListing, onDelete }: P
             <>운 비교 목록에서 내려 둔 계정이에요. 올리면 가린 UID{masked ? `(${masked})` : ''}와 메모가 목록에 보여요.</>
           )}
         </p>
+        {/* 로그인해 있을 때만: 이 UID가 내 계정에 들어 있는지 (서버가 알려 줄 때만 보인다) */}
+        {auth.user && source.job.mine === true && (
+          <p className="save-account">
+            <b>내 계정에 들어 있어요.</b> "UID로 보기"와 <a href={pageHash(game.slug, 'account')}>내 계정</a>에서 바로 고를 수 있어요.{' '}
+            <button type="button" className="ghost" disabled={busy} onClick={() => onMine(false)}>
+              내 계정에서 빼기
+            </button>
+          </p>
+        )}
+        {auth.user && source.job.mine === false && (
+          <p className="save-account">
+            이 UID는 아직 내 계정에 없어요.{' '}
+            <button type="button" className="ghost" disabled={busy} onClick={() => onMine(true)}>
+              내 계정에 넣기
+            </button>
+          </p>
+        )}
         {memoField}
         <div className="confirm">
           {listed ? (

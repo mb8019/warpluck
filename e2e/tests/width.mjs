@@ -27,6 +27,7 @@ const routes =
         '#starrail/checklist',
         '#starrail/updates',
         '#starrail/privacy',
+        '#starrail/account',
         '#starrail/today',
       ]
 const browser = await chromium.launch()

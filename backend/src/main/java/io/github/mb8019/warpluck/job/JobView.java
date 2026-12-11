@@ -15,6 +15,7 @@ import io.github.mb8019.warpluck.store.PlayerListing;
  * @param saved    UID로 저장돼 있으면 그 정보 (저장된 기록과 합쳐서 분석했다면 그 기록 수 포함)
  * @param savable  저장·삭제할 수 있는지 (UID가 있는 기록을 받아왔을 때)
  * @param linked   저장된 계정이 다른 게임 계정과 묶여 있으면 그 계정들 (세 게임 한 번에 불러와 연결했을 때)
+ * @param mine     로그인한 사람의 계정에 이 UID가 들어 있는지. 로그인하지 않았거나 저장하지 않은 결과면 null
  */
 public record JobView(
         String id,
@@ -25,7 +26,12 @@ public record JobView(
         JobError error,
         Saved saved,
         boolean savable,
-        List<LinkedPlayer> linked) {
+        List<LinkedPlayer> linked,
+        Boolean mine) {
+
+    public JobView withMine(Boolean mine) {
+        return new JobView(id, game, status, progress, report, error, saved, savable, linked, mine);
+    }
 
     public record JobError(int status, String detail) {
     }

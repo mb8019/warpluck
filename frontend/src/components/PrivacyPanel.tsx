@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { deleteSaved, startAnalysis, waitForJob } from '../api'
+import { localDataChanged, useAuth } from '../account'
 import { applyBackup, backupDateLabel, backupFileName, clearLocal as clearLocalData, describeBackup, makeBackup, MAX_BACKUP_BYTES, readBackup, type BackupFile } from '../backup'
 import { HOYO_GAMES, hoyoLinksIn } from '../batch'
 import { saveBlob } from '../download'
@@ -46,6 +47,7 @@ export function PrivacyPanel({ game }: Props) {
   const [localCleared, setLocalCleared] = useState<'idle' | 'confirm' | 'done'>('idle')
   const [backup, setBackup] = useState<BackupStep>({ kind: 'idle' })
   const fileInput = useRef<HTMLInputElement>(null)
+  const auth = useAuth()
   const alive = useRef(true)
 
   useEffect(() => {
@@ -115,6 +117,8 @@ export function PrivacyPanel({ game }: Props) {
     } catch {
       // 저장소를 쓸 수 없는 브라우저면 남은 것도 없다
     }
+    // 화면들이 쥐고 있던 사용완료 체크도 비운다. 로그인해 있으면 계정의 체크를 다시 받는다
+    localDataChanged()
     setLocalCleared('done')
   }
 
@@ -150,7 +154,10 @@ export function PrivacyPanel({ game }: Props) {
   }
 
   const importLocal = (file: BackupFile) => {
-    setBackup(applyBackup(file) ? { kind: 'imported' } : { kind: 'error', message: '이 브라우저에 저장하지 못했어요. 사생활 보호 모드라면 일반 창에서 다시 해 보세요.' })
+    const applied = applyBackup(file)
+    // 가져온 사용완료 체크를 화면에 반영한다. 로그인해 있으면 계정에도 더한다
+    localDataChanged()
+    setBackup(applied ? { kind: 'imported' } : { kind: 'error', message: '이 브라우저에 저장하지 못했어요. 사생활 보호 모드라면 일반 창에서 다시 해 보세요.' })
   }
 
   return (
@@ -186,6 +193,12 @@ export function PrivacyPanel({ game }: Props) {
           <li>
             메이플스토리 스타포스 운 분석에 넣은 <b>넥슨 API 키</b>는 넥슨에서 강화 기록을 받는 동안만 쓰고, 서버에도 로그에도 이 브라우저에도 저장하지 않아요.
             받은 강화 기록도 서버에 남기지 않고(캐릭터 이름과 월드는 화면으로 보내지도 않아요), 이 탭을 닫거나 새로 고치면 사라져요.
+          </li>
+          <li>
+            <b>디스코드로 로그인하면</b> 디스코드 계정 번호와 그때의 이름, 로그인한 때, 사용완료로 체크한 코드, 내 계정에 넣은 UID 목록을 저장해요.
+            이메일, 들어가 있는 서버, 메시지는 받지 않고, 디스코드가 준 토큰은 이름을 확인하는 데 한 번 쓰고 버려요. 로그인하면 이 브라우저에 로그인 쿠키가
+            90일 동안 남아요(로그인한 브라우저를 알아보는 데만 써요). <a href={`#${game}/account`}>내 계정</a>에서 로그아웃하거나 계정을 지울 수 있고, 계정을 지우면
+            이것들이 모두 지워져요. 로그인하지 않으면 아무것도 저장하지 않아요.
           </li>
           <li>블루 아카이브 모집 기록은 서버에 저장하지 않아요. 운을 계산할 때는 학생 이름 없이 스택 숫자만 보내요.</li>
           <li>접속한 IP 주소, 연 주소, 시각이 서버 로그에 잠깐 남아요. 오류를 찾을 때만 봐요.</li>
@@ -322,6 +335,7 @@ export function PrivacyPanel({ game }: Props) {
         {localCleared === 'done' ? (
           <p className="privacy-done" aria-live="polite">
             이 브라우저에 남은 워프럭 정보를 지웠어요. 새로 고치면 처음 상태로 열려요.
+            {auth.user && ' 로그인은 그대로예요: 계정에 저장된 사용완료 체크는 다시 받아 와요. 로그아웃은 내 계정에서 해요.'}
           </p>
         ) : localCleared === 'confirm' ? (
           <div className="confirm">

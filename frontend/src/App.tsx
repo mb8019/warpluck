@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import {
+  claimJob,
   deleteSaved,
   fetchComment,
   fetchDemo,
@@ -10,6 +11,7 @@ import {
   saveJob,
   setListing,
   startAnalysis,
+  unclaimJob,
   unlinkJob,
   waitForJob,
 } from './api'
@@ -20,6 +22,7 @@ import { BannerCard } from './components/BannerCard'
 import { BatchCard } from './components/BatchCard'
 import { PageMain } from './components/ErrorBoundary'
 import {
+  AccountPanel,
   BroadcastsPanel,
   ChangelogPanel,
   ChecklistPanel,
@@ -48,6 +51,7 @@ import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
 import { hasPage, homePage, isGeneralPage, PageNav, pageHash, pageTitle, type Page } from './components/Navigation'
 import { InputPanel } from './components/InputPanel'
+import { LoginNotice } from './components/LoginNotice'
 import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
 import { SavePanel } from './components/SavePanel'
@@ -57,6 +61,7 @@ import { grade, percent } from './format'
 import { useIconIndex } from './icons'
 import { gameName } from './agenda'
 import { openTarget } from './install'
+import { loginResult, refreshAccount, startAuth, useAuth } from './account'
 import { useTheme } from './theme'
 import { newsByPage, totalNews } from './news'
 import { useNews } from './useNews'
@@ -82,7 +87,7 @@ function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: homePage(game) }
-  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'starforce' || page === 'starluck' || page === 'meso' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'news') &&
+  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'starforce' || page === 'starluck' || page === 'meso' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'account' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -141,6 +146,13 @@ export default function App() {
   // 리딤코드·쿠폰, 특별방송, 림버스 우편 보상 중 이 브라우저에서 아직 안 본 것
   const news = useNews(shown, page)
   const [theme, toggleTheme] = useTheme()
+  // 디스코드로 로그인했는지 (사이트를 열 때 한 번 서버에 묻는다)
+  const auth = useAuth()
+  useEffect(() => {
+    startAuth()
+  }, [])
+  /** 디스코드에서 로그인하고 돌아왔을 때의 결과 안내 (닫으면 없어진다) */
+  const [loginNotice, setLoginNotice] = useState(loginResult)
   /** UID로 본 공개 프로필 (기록이 없는 UID도 프로필은 보여준다) */
   const [lookup, setLookup] = useState<{ uid: string; player: PlayerView } | null>(null)
   /** 호요버스 게임 여러 개를 한 번에 불러온 결과. 게임을 바꿔도 남아서, 그 게임 결과를 다시 받지 않고 보여 준다 */
@@ -176,7 +188,8 @@ export default function App() {
   useEffect(() => {
     const hash = pageHash(shown, page)
     // 바로 가기로 열었으면 물음표 뒤(?open=)는 지운다: 새로 고치거나 주소를 복사해도 지금 화면 그대로
-    if (openTarget()) history.replaceState(null, '', window.location.pathname + hash)
+    // 로그인하고 돌아온 표시(?login=)도 같이 지운다
+    if (openTarget() || loginResult()) history.replaceState(null, '', window.location.pathname + hash)
     else if (window.location.hash !== hash) history.replaceState(null, '', hash)
   }, [shown, page])
 
@@ -415,6 +428,8 @@ export default function App() {
       }
     }
     if (link && savedIds.length >= 2) await linkSaved(savedIds, token)
+    // 로그인해 있으면 저장한 UID가 내 계정에 들어갔다: 목록을 다시 받는다
+    refreshAccount()
     if (generation.current === token) setBusy(false)
   }
 
@@ -502,6 +517,8 @@ export default function App() {
     setError(null)
     try {
       const job = await action(source.job.id)
+      // 저장·삭제·넣기·빼기로 내 계정의 UID 목록이 바뀌었을 수 있다
+      refreshAccount()
       // 한 번에 불러온 게임이면 그 목록의 저장 상태도 맞춘다
       setBatch((entries) => entries?.map((entry) => (entry.job?.id === job.id ? { ...entry, job, saveError: null } : entry)) ?? null)
       if (generation.current === token) setSource({ kind: 'url', job })
@@ -526,6 +543,7 @@ export default function App() {
   /** 업데이트 기록·개인정보 안내: 게임과 상관없는 화면이라 게임 탭을 감춘다 */
   const updates = page === 'updates'
   const privacy = page === 'privacy'
+  const account = page === 'account'
   const checklist = page === 'checklist'
   const today = page === 'today'
   const general = isGeneralPage(page)
@@ -563,12 +581,21 @@ export default function App() {
         <a className="sidebar-privacy" href={pageHash(shown, 'privacy')} aria-current={privacy ? 'page' : undefined}>
           개인정보·안내
         </a>
+        {/* 서버에 디스코드 로그인 설정이 있을 때만 보인다 */}
+        {auth.enabled && (
+          <a className="sidebar-account" href={pageHash(shown, 'account')} aria-current={account ? 'page' : undefined}>
+            {auth.user ? '내 계정' : '로그인'}
+          </a>
+        )}
         <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴·메이플스토리</p>
       </aside>
 
       <div className="main-col">
 
         <PageMain resetKey={`${shown}/${page}`}>
+          {loginNotice && (auth.ready || loginNotice !== 'ok') && (
+            <LoginNotice result={loginNotice} signedIn={auth.user !== null} name={auth.user?.name ?? null} onClose={() => setLoginNotice(null)} />
+          )}
           {extra === null && page === 'luck' && (
             <div className="intro">
               <h1>뽑기 운 분석</h1>
@@ -640,6 +667,12 @@ export default function App() {
             <div className="intro">
               <h1>일퀘 체크</h1>
               <p className="lead">게임별 일일·주간·고난이도 콘텐츠 체크리스트예요. 초기화 시각이 지나면 비워져요.</p>
+            </div>
+          )}
+          {account && (
+            <div className="intro">
+              <h1>내 계정</h1>
+              <p className="lead">디스코드로 로그인하면 사용완료 체크와 저장한 UID를 계정에 두고 다른 기기에서도 볼 수 있어요.</p>
             </div>
           )}
           {privacy && (
@@ -721,6 +754,8 @@ export default function App() {
             <ChecklistPanel />
           ) : privacy ? (
             <PrivacyPanel game={shown} />
+          ) : account ? (
+            <AccountPanel game={shown} />
           ) : broadcasts ? (
             <BroadcastsPanel game={shown} />
           ) : extra === 'ggst' ? (
@@ -803,6 +838,7 @@ export default function App() {
                     onSave={(memo) => updateSaved((id) => saveJob(id, { listed: true, memo }))}
                     onListing={(listed, memo) => updateSaved((id) => setListing(id, { listed, memo }))}
                     onDelete={() => updateSaved(deleteSaved)}
+                    onMine={(mine) => updateSaved(mine ? claimJob : unclaimJob)}
                   />
                   <AiComment comment={comment} loading={commentLoading} error={commentError} />
                   {/* 결과가 바뀌면 만들어 둔 카드는 버린다 */}
@@ -864,6 +900,7 @@ export default function App() {
                     onSave={(memo) => updateSaved((id) => saveJob(id, { listed: true, memo }))}
                     onListing={(listed, memo) => updateSaved((id) => setListing(id, { listed, memo }))}
                     onDelete={() => updateSaved(deleteSaved)}
+                    onMine={(mine) => updateSaved(mine ? claimJob : unclaimJob)}
                   />
                   {scoredPools.length > 0 ? (
                     <>
@@ -981,6 +1018,12 @@ export default function App() {
               {!checklist && <a href={pageHash(shown, 'checklist')}>일퀘 체크</a>}
               {!checklist && !updates && ' · '}
               {!updates && <a href={pageHash(shown, 'updates')}>업데이트 기록</a>}
+              {auth.enabled && !account && (
+                <>
+                  {' · '}
+                  <a href={pageHash(shown, 'account')}>{auth.user ? '내 계정' : '로그인'}</a>
+                </>
+              )}
             </p>
             <InstallLine />
             {!privacy && (

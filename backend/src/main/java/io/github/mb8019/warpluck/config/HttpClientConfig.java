@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+import io.github.mb8019.warpluck.account.AccountProperties;
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveProperties;
 import io.github.mb8019.warpluck.broadcast.BroadcastProperties;
 import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
@@ -140,6 +141,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (maplestory notices; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 디스코드로 로그인 (토큰 교환과 이름 묻기. 비밀값은 요청 본문으로만 보낸다) */
+    @Bean
+    RestClient accountRestClient(AccountProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (discord login; github.com/mb8019/devops)")
                 .build();
     }
 

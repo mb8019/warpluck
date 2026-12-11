@@ -18,7 +18,7 @@ FILES="-f $REPO/docker-compose.yml -f $HERE/compose.test.yml"
 
 if [ "${1:-}" = down ]; then
   docker compose -p wltest $FILES down -v 2>&1 | tail -1
-  pkill -f "$HERE/fwd.py"; pkill -f "$HERE/hook.py"; pkill -f "$HERE/ytmock.py"; pkill -f "$HERE/nexonmock.py"
+  pkill -f "$HERE/fwd.py"; pkill -f "$HERE/hook.py"; pkill -f "$HERE/ytmock.py"; pkill -f "$HERE/nexonmock.py"; pkill -f "$HERE/discordmock.py"
   exit 0
 fi
 for f in "$@"; do FILES="$FILES -f $f"; done
@@ -41,7 +41,7 @@ cp "$REPO/frontend/nginx.conf" "$STACK_TMP/fe/nginx.conf" && cp "$HERE/fe/Docker
 (cd "$STACK_TMP/fe/dist" && find . -type f \( -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' \) -exec gzip -9 -k -f {} \;)
 docker build -q -t warpluck-test-frontend "$STACK_TMP/fe" >/dev/null
 
-# 도우미: 바깥 요청 전달기(백엔드 컨테이너 → 이 기계의 프록시), 가짜 디스코드 웹후크, 유튜브 흉내 서버
+# 도우미: 바깥 요청 전달기(백엔드 컨테이너 → 이 기계의 프록시), 가짜 디스코드 웹후크, 유튜브·넥슨·디스코드 로그인 흉내 서버
 PROXY_PORT="$(echo "${HTTPS_PROXY:-}" | sed 's/.*://; s#/##g')"
 pkill -f "$HERE/fwd.py"; pkill -f "$HERE/hook.py"; sleep 0.3
 : > "$STACK_TMP/hook.jsonl"
@@ -49,6 +49,7 @@ pkill -f "$HERE/fwd.py"; pkill -f "$HERE/hook.py"; sleep 0.3
 (nohup python3 "$HERE/hook.py" 172.17.0.1 9009 "$STACK_TMP/hook.jsonl" > "$STACK_TMP/hook.log" 2>&1 &)
 pgrep -f "$HERE/ytmock.py" >/dev/null || (nohup python3 "$HERE/ytmock.py" 172.17.0.1 9010 > "$STACK_TMP/ytmock.out" 2>&1 &)
 pgrep -f "$HERE/nexonmock.py" >/dev/null || (nohup python3 "$HERE/nexonmock.py" 172.17.0.1 9011 > "$STACK_TMP/nexonmock.out" 2>&1 &)
+pkill -f "$HERE/discordmock.py"; (nohup python3 "$HERE/discordmock.py" 172.17.0.1 9012 > "$STACK_TMP/discordmock.out" 2>&1 &)
 
 if [ "${KEEP_DB:-}" = 1 ]; then docker compose -p wltest $FILES down 2>&1 | tail -1; else docker compose -p wltest $FILES down -v 2>&1 | tail -1; fi
 docker compose -p wltest $FILES up -d 2>&1 | tail -3

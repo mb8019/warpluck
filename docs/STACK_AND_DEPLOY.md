@@ -107,7 +107,7 @@
 | `WARPLUCK_ENKA_ENABLED` | `true` | UID 조회 때 Enka 공개 프로필을 쓸지 |
 | `WARPLUCK_DISCORD_WEBHOOK_URL` | 비움 | 새 리딤코드·쿠폰과 마감 임박을 알릴 디스코드 웹후크 주소 (비밀값, 비우면 알림 없음) |
 | `WARPLUCK_DISCORD_ROLES` | 비움 | 게임별로 부를 디스코드 역할 번호 (예: `wuwa=123…,bluearchive=456…,limbus=789…,eternalreturn=012…`, 비우면 아무도 부르지 않음) |
-| `WARPLUCK_SITE_URL` | 비움 | 알림의 게임 이름에 걸 사이트 주소 (예: `https://warpluck.example.com`) |
+| `WARPLUCK_SITE_URL` | 비움 | 알림의 게임 이름에 걸 사이트 주소 (예: `https://warpluck.example.com`). 디스코드 로그인의 돌아올 주소도 이 값으로 만들어요 |
 | `WARPLUCK_NOTIFY_CRON` | `0 0/30 9-23 * * *` | 확인 시각 (초 분 시 일 월 요일, 한국 시간). 기본은 오전 9시~밤 11시 30분마다, 실제 확인은 5분 뒤 |
 | `WARPLUCK_NOTIFY_ETERNALRETURN_CRON` | `0 0/10 9-23 * * *` | 이터널 리턴 쿠폰만 그 사이에도 따로 확인하는 시각. 기본은 오전 9시~밤 11시 10분마다 (비우면 위 시각에만 확인) |
 | `WARPLUCK_CHARACTER_REVEALS_ENABLED` | `true` | 새 캐릭터 공개(버전 초·말 다음 버전 캐릭터 예고)를 같은 웹후크로 알릴지. 원신·스타레일·젠레스는 HoYoLAB 공식 소식, 명조는 한국 공식 유튜브(키 필요 없음), 역할은 게임별 (웹후크가 있어야 켜짐) |
@@ -116,6 +116,8 @@
 | `WARPLUCK_YOUTUBE_API_KEY` | (비어 있음) | YouTube Data API v3 키 (무료, 비밀값). 넣으면 영상 목록을 공식 API로 받고, 없거나 실패하면 RSS로 받아요. RSS는 몇 시간씩 404를 주기도 해서 권장해요 (README 참고) |
 | `WARPLUCK_LIMBUS_ENABLED` | `true` | 림버스 컴퍼니 소식 화면(스팀 공지·공식 유튜브를 30분마다 받아 둠) |
 | `WARPLUCK_NEXON_API_KEY` | (비어 있음) | 넥슨 Open API 키 (무료, 비밀값. openapi.nexon.com에서 메이플스토리로 발급). 넣으면 메이플스토리 소식 화면(썬데이 메이플·이벤트·점검)이 켜지고, 없으면 그 화면만 "준비 중"으로 보여요 |
+| `WARPLUCK_DISCORD_CLIENT_ID` | (비어 있음) | 디스코드로 로그인: 디스코드 개발자 포털에서 만든 앱의 Client ID. 비밀값과 둘 다 있어야 켜지고, 없으면 로그인 단추가 보이지 않아요 |
+| `WARPLUCK_DISCORD_CLIENT_SECRET` | (비어 있음) | 그 앱의 Client Secret (비밀값). 앱의 OAuth2 → Redirects에 `사이트 주소/api/auth/discord/callback`을 넣어야 해요. 사이트 주소는 `WARPLUCK_SITE_URL`(비우면 접속한 주소) |
 | `WARPLUCK_MAPLESTORY_ENABLED` | `true` | 메이플스토리 소식 화면 (끄면 넥슨에 묻지 않아요) |
 | `WARPLUCK_WALPURGIS_ALERTS_ENABLED` | `true` | 새 발푸르기스의 밤 공지를 같은 웹후크로 한 번 알릴지 |
 | `WARPLUCK_ETERNALRETURN_ENABLED` | `true` | 이터널 리턴 쿠폰(님블뉴런 스팀 공지 한국어판을 5분마다 읽음, 새 쿠폰·마감 전날은 같은 웹후크로 알림). 특별방송은 `WARPLUCK_BROADCASTS_ENABLED`를 따라요 |

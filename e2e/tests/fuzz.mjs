@@ -107,7 +107,7 @@ for (const values of STORAGE) {
       for (const [k, x] of Object.entries(v)) localStorage.setItem(k, x)
     } catch {}
   }, values)
-  for (const path of ['/', '/#starrail/checklist', '/#starrail/today', '/#starrail/codes', '/#bluearchive', '/#starrail/privacy', '/#maplestory', '/#maplestory/meso'])
+  for (const path of ['/', '/#starrail/checklist', '/#starrail/today', '/#starrail/codes', '/#bluearchive', '/#starrail/privacy', '/#starrail/account', '/#maplestory', '/#maplestory/meso'])
     await check(ctx, `storage ${Object.keys(values)[0]}`, path)
   await ctx.close()
 }

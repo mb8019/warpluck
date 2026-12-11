@@ -276,6 +276,20 @@ warpluck:
     retry-after: 5m
     alert-window: 30m
     timeout: 10s
+  # 디스코드로 로그인: 로그인하면 리딤코드 사용완료 표시와 저장한 UID를 계정에 둔다 (다른 기기에서도 같다).
+  # 디스코드 개발자 포털에서 앱을 만들고 클라이언트 ID와 비밀값을 넣어야 켜진다: 없으면 로그인 단추가 보이지 않고 사이트는 그대로 돈다.
+  # 그 앱의 OAuth2 Redirects에 "<사이트 주소>/api/auth/discord/callback"을 등록해야 한다.
+  # 청하는 권한은 identify 하나다 (계정 번호와 이름. 이메일은 받지 않는다)
+  account:
+    discord-client-id: ${WARPLUCK_DISCORD_CLIENT_ID:}
+    discord-client-secret: ${WARPLUCK_DISCORD_CLIENT_SECRET:}
+    site-url: ${WARPLUCK_SITE_URL:}
+    authorize-url: ${WARPLUCK_DISCORD_AUTHORIZE_URL:https://discord.com/oauth2/authorize}
+    api-url: ${WARPLUCK_DISCORD_API_URL:https://discord.com/api}
+    session-days: 90
+    timeout: 8s
+    # IP마다 1분에 로그인을 시작·마무리할 수 있는 횟수 (둘을 합쳐 센다)
+    logins-per-minute: ${WARPLUCK_LOGINS_PER_MINUTE:20}
   # 새 리딤코드·쿠폰(나온 날)과 만료 하루 전 마감 임박을 디스코드 채널에 알린다. 웹후크 주소(비밀값)를 넣어야 켜진다.
   # cron은 확인하는 때 "초 분 시 일 월 요일" (기본 오전 9시부터 밤 11시까지 30분마다, zone 기준).
   # 실제 확인은 그보다 5분 늦게 하고 그때마다 목록을 새로 받는다 (정각에 올라온 블루 아카이브 쿠폰 공지가 목록에 보이기까지 시간이 걸린다)

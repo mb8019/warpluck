@@ -563,7 +563,8 @@ pre {
 .sidebar-today,
 .sidebar-checklist,
 .sidebar-updates,
-.sidebar-privacy {
+.sidebar-privacy,
+.sidebar-account {
   align-self: stretch;
   margin-top: auto;
   padding: 9px 0 9px 12px;
@@ -578,14 +579,16 @@ pre {
 .sidebar-today:hover,
 .sidebar-checklist:hover,
 .sidebar-updates:hover,
-.sidebar-privacy:hover {
+.sidebar-privacy:hover,
+.sidebar-account:hover {
   color: var(--text);
 }
 
 .sidebar-today[aria-current='page'],
 .sidebar-checklist[aria-current='page'],
 .sidebar-updates[aria-current='page'],
-.sidebar-privacy[aria-current='page'] {
+.sidebar-privacy[aria-current='page'],
+.sidebar-account[aria-current='page'] {
   color: var(--text);
   font-weight: 800;
   box-shadow: inset 4px 0 0 var(--accent);
@@ -594,12 +597,14 @@ pre {
 /* 오늘 한눈에 아래로 이어 붙인다 (사이드바 칸 사이 간격 22px을 없앤다) */
 .sidebar-checklist,
 .sidebar-updates,
-.sidebar-privacy {
+.sidebar-privacy,
+.sidebar-account {
   margin-top: -22px;
   border-top: 0;
 }
 
-.sidebar-privacy + .sidebar-foot {
+.sidebar-privacy + .sidebar-foot,
+.sidebar-account + .sidebar-foot {
   margin-top: -10px;
 }
 
@@ -1791,7 +1796,8 @@ button.more {
   /* 사이드바가 머리글로 접히면 일퀘 체크·업데이트 기록·개인정보 안내는 맨 아래 링크로 */
   .sidebar-checklist,
   .sidebar-updates,
-  .sidebar-privacy {
+  .sidebar-privacy,
+  .sidebar-account {
     display: none;
   }
 
@@ -2569,6 +2575,42 @@ a.limbus-title:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+}
+
+/* 디스코드에서 로그인하고 돌아온 뒤의 안내 (화면 맨 위에 한 번) */
+.login-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.login-notice p {
+  margin: 0;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* UID로 보기: 내 계정에 넣어 둔 UID를 고르는 단추 */
+.my-uids {
+  display: grid;
+  gap: 6px;
+}
+
+.my-uids .field-label {
+  margin: 0;
+}
+
+/* 저장 칸: 내 계정에 들어 있는지 */
+.save-account {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.save-account button {
+  margin-left: 4px;
 }
 
 /* 저장 칸의 메모와 운 비교 목록 안내 */

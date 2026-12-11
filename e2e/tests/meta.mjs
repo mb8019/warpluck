@@ -77,6 +77,7 @@ await run('tab title names the page and the game', async (page) => {
     ['#limbus/checklist', '일퀘 체크 | 워프럭'],
     ['#ggst/updates', '업데이트 기록 | 워프럭'],
     ['#zzz/privacy', '개인정보·안내 | 워프럭'],
+    ['#wuwa/account', '내 계정 | 워프럭'],
   ]
   for (const [hash, title] of cases) {
     await page.goto(`${BASE}/${hash}`, { waitUntil: 'domcontentloaded' })

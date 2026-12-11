@@ -27,6 +27,7 @@ const ROUTES = [
   '#bluearchive/checklist',
   '#starrail/updates',
   '#starrail/privacy',
+  '#starrail/account',
 ]
 const browser = await chromium.launch()
 const results = []

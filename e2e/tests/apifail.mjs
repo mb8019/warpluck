@@ -28,6 +28,7 @@ const ROUTES = [
   '#limbus/checklist',
   '#starrail/updates',
   '#starrail/privacy',
+  '#starrail/account',
 ]
 const MODES = {
   '502 html': (route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' }),

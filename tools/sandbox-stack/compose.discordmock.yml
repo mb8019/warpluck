@@ -1,0 +1,11 @@
+# 디스코드 로그인을 로컬 흉내 서버(172.17.0.1:9012)로 돌린다 (로그인·계정 화면을 볼 때).
+# ID와 비밀값은 흉내 서버용 가짜다: 진짜 디스코드 앱의 값은 여기에도 넣지 않는다
+services:
+  backend:
+    environment:
+      WARPLUCK_DISCORD_CLIENT_ID: "100000000000000099"
+      WARPLUCK_DISCORD_CLIENT_SECRET: "test_mock_secret_0123456789"
+      WARPLUCK_DISCORD_AUTHORIZE_URL: "http://172.17.0.1:9012/oauth2/authorize"
+      WARPLUCK_DISCORD_API_URL: "http://172.17.0.1:9012/api"
+      # 브라우저 테스트는 같은 IP에서 로그인을 여러 번 한다
+      WARPLUCK_LOGINS_PER_MINUTE: "600"
