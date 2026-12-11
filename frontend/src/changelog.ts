@@ -18,6 +18,10 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-12-11',
+    items: [{ kind: 'fix', text: '명조 4.0 특별 방송 코드(NEWFEDERATION, CHAPTEROFTHEYEAR, MECHREADY)를 바로 보여 줘요. 12월 14일 새벽 1시(한국 시간)까지 쓸 수 있어요.' }],
+  },
+  {
     date: '2026-12-06',
     items: [{ kind: 'new', text: '디스코드 알림에 블루 아카이브 총력전·대결전이 생겼어요. 한국 공지로 확정된 회차가 시작될 때와 끝나기 하루 전 아침에 알려요.' }],
   },
