@@ -4,7 +4,6 @@ import {
   atMidnight,
   byDay,
   daysFrom,
-  gameName,
   isDeadline,
   kindLabel,
   LIVE_MS,
@@ -16,6 +15,7 @@ import {
   type AgendaItem,
 } from '../agenda'
 import { fetchAgenda } from '../api'
+import { gameName } from '../games'
 import { loadChecklist } from '../checklist'
 import { isUsed, useUsedCodes } from '../usedCodes'
 import { pageHash } from './Navigation'

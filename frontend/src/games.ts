@@ -150,6 +150,9 @@ export type ExtraGame = (typeof EXTRA_GAMES)[number]['slug']
 
 export const extraGame = (slug: SiteGame) => EXTRA_GAMES.find((game) => game.slug === slug) ?? null
 
+/** 게임의 짧은 이름 ("스타레일", "블루 아카이브"). 탭 제목과 오늘 한눈에에서 쓴다 */
+export const gameName = (game: SiteGame) => extraGame(game)?.short ?? GUIDES[game as GameSlug].short
+
 export function isExtraGame(value: string): value is ExtraGame {
   return EXTRA_GAMES.some((game) => game.slug === value)
 }

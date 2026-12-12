@@ -1,6 +1,5 @@
 import { cycle, GAME_DEFS, type ChecklistGame, type ChecklistState, type Period } from './checklist'
-import { extraGame, GUIDES } from './games'
-import type { GameSlug, SiteGame } from './types'
+import type { SiteGame } from './types'
 
 /**
  * "오늘 한눈에"(#게임/today): 여러 게임의 다가오는 마감·시작을 날짜순으로 모아 본다.
@@ -48,8 +47,6 @@ const DAY = 24 * HOUR
 const KST = 9 * HOUR
 /** 시작하고 이 시간 동안은 방송 중으로 본다 (특별방송 화면과 같다) */
 export const LIVE_MS = 2 * HOUR
-
-export const gameName = (game: SiteGame) => extraGame(game)?.short ?? GUIDES[game as GameSlug].short
 
 /** 종류 이름. 호요버스·명조는 "리딤코드", 블루 아카이브·이터널 리턴은 "쿠폰"이라 부른다 */
 export function kindLabel(item: AgendaItem): string {

@@ -81,12 +81,16 @@ const PIECES = [
 ]
 const PIECE_URL = new RegExp(`/assets/(${PIECES.join('|')})-[^/]+\\.js$`)
 /**
- * 게임을 볼 때 쉬는 틈에 미리 받는 조각: 그 게임의 메뉴에 있는 화면과 모든 게임에 있는 화면 (메뉴를 보고 따로 적은 것.
+ * 게임을 볼 때 쉬는 틈에 미리 받는 조각: 그 게임의 메뉴에 있는 화면과 모든 게임에 있는 화면 가운데 자주 여는 것 (메뉴를 보고 따로 적은 것.
  * frontend/src/panels.tsx의 panel(게임들, …)과 같아야 한다)
  */
-const EVERY_GAME = ['AccountPanel', 'ChangelogPanel', 'ChecklistPanel', 'PrivacyPanel', 'TodayPanel']
+const EVERY_GAME = ['ChecklistPanel', 'TodayPanel']
+/** 잘 열지 않는 화면: 쉬는 틈에 받지 않고 그 화면으로 가는 링크에 손을 댈 때 받는다 (조각 → 사이드바의 링크) */
+const ON_INTENT = { ChangelogPanel: '.sidebar-updates', PrivacyPanel: '.sidebar-privacy', AccountPanel: '.sidebar-login' }
+/** 결과가 있어야 보이는 조각: 쉬는 틈에 받지 않고 분석을 시작할 때 받는다 */
+const WITH_RESULTS = ['HistoryPanel', 'ShareCard', 'StatsPanel']
 const BY_GAME = {
-  starrail: [...EVERY_GAME, 'BroadcastsPanel', 'CodesPanel', 'ComparePanel', 'HistoryPanel', 'PlanPanel', 'ShareCard', 'StatsPanel'],
+  starrail: [...EVERY_GAME, 'BroadcastsPanel', 'CodesPanel', 'ComparePanel', 'PlanPanel'],
   maplestory: [...EVERY_GAME, 'BroadcastsPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'StarforceLuckPanel', 'StarforcePanel'],
 }
 /** 게임마다의 첫 화면 조각 (게임을 고르려 할 때 미리 받는다) */
@@ -184,7 +188,9 @@ async function waitForPieces(page, scripts, want) {
   await page.waitForTimeout(800)
 }
 
-await run('screen pieces are separate scripts: only the current game’s are fetched in the background, so its screens open without a request', async (page) => {
+await run('screen pieces are separate scripts: only the current game’s menu screens are fetched in the background, rare screens when their link is touched, result pieces when an analysis starts', async (page, context) => {
+  // 로그인이 꺼져 있는 서버처럼: 로고 옆 단추가 내 계정 화면으로 간다 (켜져 있으면 바로 디스코드로 가서 조각이 필요 없다)
+  await context.route('**/api/auth/me', (route) => route.fulfill({ json: { enabled: false, user: null } }))
   const scripts = []
   page.on('request', (request) => {
     if (request.resourceType() === 'script') scripts.push(request.url().split('/').pop())
@@ -199,6 +205,28 @@ await run('screen pieces are separate scripts: only the current game’s are fet
   await page.locator('nav a.nav-item', { hasText: '뽑기 계획' }).first().click()
   await page.locator('h1', { hasText: '뽑기 계획' }).waitFor()
   expect(scripts.length === before, `scripts fetched after the first screen was idle: ${scripts.slice(before)}`)
+  // 잘 열지 않는 화면(업데이트 기록·개인정보 안내·내 계정)은 그 링크에 손을 대면 받는다
+  for (const [name, link] of Object.entries(ON_INTENT)) {
+    expect(!scripts.some((file) => file.startsWith(`${name}-`)), `${name} was fetched before its link was touched`)
+    // 스치고 지나가면 받지 않는다 (마우스가 들어왔다가 곧바로 나갔다)
+    await page.locator(link).evaluate((a) => {
+      a.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, relatedTarget: document.body }))
+      a.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body }))
+    })
+    await page.waitForTimeout(400)
+    expect(!scripts.some((file) => file.startsWith(`${name}-`)), `${name} was fetched although the pointer only passed over its link`)
+    await page.locator(link).hover()
+    await waitForPieces(page, scripts, [name])
+  }
+  // 결과가 있어야 보이는 조각(공유 카드·기록 통계·기록 목록)은 분석을 시작하면 받는다: 결과가 뜨면 그 자리에 바로 있다
+  expect(!WITH_RESULTS.some((name) => scripts.some((file) => file.startsWith(`${name}-`))), `result pieces were fetched before any analysis: ${piecesIn(scripts)}`)
+  await page.locator('nav a.nav-item', { hasText: '운 분석' }).first().click()
+  await page.getByRole('tab', { name: '샘플 체험' }).click()
+  await page.getByRole('button', { name: /샘플/ }).last().click()
+  await page.locator('.summary').first().waitFor({ timeout: 20000 })
+  await waitForPieces(page, scripts, WITH_RESULTS)
+  await page.locator('.share-card').first().waitFor({ timeout: 10000 })
+  expect((await page.locator('.piece-failed').count()) === 0 && (await page.getByText('화면을 불러오는 중이에요…').count()) === 0, 'a result piece is missing or still loading')
   // 게임을 고르려 하면(목록 단추에 손을 대면) 게임마다의 첫 화면 조각을 받는다
   await page.locator('.game-select-button').hover()
   await waitForPieces(page, scripts, FIRST_SCREENS)
@@ -216,7 +244,7 @@ await run('screen pieces are separate scripts: only the current game’s are fet
   }
   expect(scripts.length === afterMaple, `scripts fetched when opening 메이플스토리 screens: ${scripts.slice(afterMaple)}`)
   // 블루 아카이브·길티기어·림버스의 첫 화면 말고 다른 조각은 받지 않았다
-  const never = PIECES.filter((name) => ![...BY_GAME.starrail, ...BY_GAME.maplestory, ...FIRST_SCREENS].includes(name))
+  const never = PIECES.filter((name) => ![...BY_GAME.starrail, ...BY_GAME.maplestory, ...FIRST_SCREENS, ...Object.keys(ON_INTENT), ...WITH_RESULTS].includes(name))
   expect(!never.some((name) => scripts.some((file) => file.startsWith(`${name}-`))), `pieces of other games were fetched: ${piecesIn(scripts).filter((name) => never.includes(name))}`)
   return `${before} scripts for 스타레일, ${afterMaple} after 메이플스토리`
 })

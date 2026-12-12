@@ -15,7 +15,7 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, ETERNAL_RETURN, GAME_ORDER, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
+import { BLUE_ARCHIVE, ETERNAL_RETURN, GAME_ORDER, gameName, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
@@ -44,7 +44,9 @@ import {
   StarforcePanel,
   StatsPanel,
   TodayPanel,
+  onIntent,
   preloadPanels,
+  preloadResults,
 } from './panels'
 import { InstallLine } from './components/InstallHint'
 import { GameSelect } from './components/GameSelect'
@@ -60,7 +62,6 @@ import { SummaryCard } from './components/SummaryCard'
 import { ThemeToggle } from './components/ThemeToggle'
 import { grade, percent } from './format'
 import { useIconIndex } from './icons'
-import { gameName } from './agenda'
 import { openTarget } from './install'
 import { loginResult, refreshAccount, startAuth, useAuth } from './account'
 import { useTheme } from './theme'
@@ -165,6 +166,12 @@ export default function App() {
   useEffect(() => {
     preloadPanels(shown)
   }, [shown])
+
+  // 결과가 있어야 보이는 조각(공유 카드·기록 통계·기록 목록)은 분석을 시작했을 때 받는다 (아이콘 목록을 받는 때와 같다)
+  const wantResults = busy || report !== null
+  useEffect(() => {
+    if (wantResults) preloadResults(shown)
+  }, [shown, wantResults])
 
   useEffect(() => {
     fetchGames()
@@ -580,10 +587,11 @@ export default function App() {
         <a className="sidebar-checklist" href={pageHash(shown, 'checklist')} aria-current={checklist ? 'page' : undefined}>
           일퀘 체크
         </a>
-        <a className="sidebar-updates" href={pageHash(shown, 'updates')} aria-current={updates ? 'page' : undefined}>
+        {/* 잘 열지 않는 화면이라 조각을 미리 받지 않는다: 링크에 손을 대면 받기 시작한다 */}
+        <a className="sidebar-updates" href={pageHash(shown, 'updates')} aria-current={updates ? 'page' : undefined} {...onIntent(ChangelogPanel)}>
           업데이트 기록
         </a>
-        <a className="sidebar-privacy" href={pageHash(shown, 'privacy')} aria-current={privacy ? 'page' : undefined}>
+        <a className="sidebar-privacy" href={pageHash(shown, 'privacy')} aria-current={privacy ? 'page' : undefined} {...onIntent(PrivacyPanel)}>
           개인정보·안내
         </a>
         <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴·메이플스토리</p>
@@ -1016,13 +1024,21 @@ export default function App() {
             <p className="footer-updates">
               {!checklist && <a href={pageHash(shown, 'checklist')}>일퀘 체크</a>}
               {!checklist && !updates && ' · '}
-              {!updates && <a href={pageHash(shown, 'updates')}>업데이트 기록</a>}
+              {!updates && (
+                <a href={pageHash(shown, 'updates')} {...onIntent(ChangelogPanel)}>
+                  업데이트 기록
+                </a>
+              )}
               <LoginFootLink auth={auth} accountHash={pageHash(shown, 'account')} currentHash={pageHash(shown, page)} current={account} />
             </p>
             <InstallLine />
             {!privacy && (
               <p className="footer-privacy">
-                {general && '비공식 팬 사이트예요. '}저장하는 정보와 지우는 방법은 <a href={pageHash(shown, 'privacy')}>개인정보·안내</a>에 있어요.
+                {general && '비공식 팬 사이트예요. '}저장하는 정보와 지우는 방법은{' '}
+                <a href={pageHash(shown, 'privacy')} {...onIntent(PrivacyPanel)}>
+                  개인정보·안내
+                </a>
+                에 있어요.
               </p>
             )}
           </footer>

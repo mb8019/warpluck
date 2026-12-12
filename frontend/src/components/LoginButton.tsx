@@ -1,5 +1,6 @@
 import { loginHref } from '../account'
 import type { Auth } from '../account'
+import { AccountPanel, onIntent } from '../panels'
 
 interface Props {
   auth: Auth
@@ -23,8 +24,14 @@ function DiscordMark() {
   )
 }
 
-/** 로그인 단추가 가는 곳: 로그인 기능이 켜져 있으면 디스코드 로그인을 시작하고(끝나면 보던 화면으로 돌아온다), 아니면 내 계정 화면 */
-const loginTarget = ({ auth, accountHash, currentHash }: Props) => (auth.enabled && !auth.user ? loginHref(currentHash) : accountHash)
+/** 디스코드 로그인을 바로 시작하는 단추인지 (로그인 기능이 켜져 있고 아직 로그인하지 않았을 때). 아니면 내 계정 화면으로 간다 */
+const startsLogin = ({ auth }: Props) => auth.enabled && !auth.user
+
+/** 로그인 단추가 가는 곳: 디스코드 로그인을 시작하거나(끝나면 보던 화면으로 돌아온다), 내 계정 화면 */
+const loginTarget = (props: Props) => (startsLogin(props) ? loginHref(props.currentHash) : props.accountHash)
+
+/** 내 계정 화면으로 가는 링크면, 손을 댈 때 그 화면의 조각을 받기 시작한다 (잘 열지 않는 화면이라 미리 받아 두지 않는다) */
+const intent = (props: Props) => (startsLogin(props) ? {} : onIntent(AccountPanel))
 
 /**
  * 사이드바의 로고 옆 "디스코드로 로그인" 단추. 언제나 같은 자리에 있다 (묻는 동안이나 꺼져 있을 때 자리가 생겼다 없어지지 않게):
@@ -37,14 +44,14 @@ export function LoginButton(props: Props) {
   const { auth, current } = props
   if (auth.user) {
     return (
-      <a className="sidebar-login mine" href={loginTarget(props)} title="내 계정" aria-current={current ? 'page' : undefined}>
+      <a className="sidebar-login mine" href={loginTarget(props)} title="내 계정" aria-current={current ? 'page' : undefined} {...intent(props)}>
         <DiscordMark />
         <span className="sidebar-login-text">내 계정</span>
       </a>
     )
   }
   return (
-    <a className="sidebar-login" href={loginTarget(props)} aria-label="디스코드로 로그인" title="디스코드로 로그인" aria-current={!auth.enabled && current ? 'page' : undefined}>
+    <a className="sidebar-login" href={loginTarget(props)} aria-label="디스코드로 로그인" title="디스코드로 로그인" aria-current={!auth.enabled && current ? 'page' : undefined} {...intent(props)}>
       <DiscordMark />
       <span className="sidebar-login-text">로그인</span>
     </a>
@@ -58,7 +65,9 @@ export function LoginFootLink(props: Props) {
   return (
     <span className="footer-login">
       {' · '}
-      <a href={loginTarget(props)}>{auth.user ? '내 계정' : '디스코드로 로그인'}</a>
+      <a href={loginTarget(props)} {...intent(props)}>
+        {auth.user ? '내 계정' : '디스코드로 로그인'}
+      </a>
     </span>
   )
 }
