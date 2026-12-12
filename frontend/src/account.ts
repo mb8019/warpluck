@@ -1,7 +1,7 @@
 /**
  * 디스코드로 로그인한 계정. 로그인하면 리딤코드·쿠폰 사용완료 표시와 UID로 저장한 계정을 서버의 내 계정에 두어
  * 다른 기기에서도 같이 본다. 로그인 쿠키는 스크립트가 읽지 못해서(HttpOnly), 로그인했는지는 서버에 물어야 안다.
- * 서버에 로그인 설정이 없으면(enabled가 false) 로그인 단추를 보이지 않고 사이트는 전처럼 돈다
+ * 서버에 로그인 설정이 없으면(enabled가 false) 로고 옆 로그인 단추는 준비 중이라는 내 계정 화면으로 가고, 다른 로그인 링크는 보이지 않고, 사이트는 전처럼 돈다
  */
 
 import { useSyncExternalStore } from 'react'
@@ -179,7 +179,7 @@ export function startAuth() {
       if (me.enabled && me.user) void syncAccount()
     })
     .catch((error) => {
-      // 서버가 이 주소를 모르면(로그인 기능이 없는 예전 서버) 꺼진 것으로 본다: 로그인 링크를 눌러도 갈 곳이 없다
+      // 서버가 이 주소를 모르면(로그인 기능이 없는 예전 서버) 꺼진 것으로 본다: 로그인을 시작할 주소가 없다
       if (error instanceof ApiError && error.status === 404) {
         store(ENABLED_KEY, false)
         set({ ready: true, enabled: false, user: null })

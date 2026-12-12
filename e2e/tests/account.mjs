@@ -116,12 +116,17 @@ async function run(name, fn, options = {}) {
   await context.close()
 }
 
-await run('logged out: a login link in the sidebar and under the codes, and the account page explains what login does', async (page, context) => {
+await run('logged out: a login button next to the logo and a link under the codes, and the account page explains what login does', async (page, context) => {
   const state = await fake(context, { user: null })
   await page.goto(`${BASE}/#starrail/codes`, { waitUntil: 'networkidle' })
   await page.locator('.code-row').first().waitFor()
-  const side = page.locator('.sidebar-account')
-  expect((await side.innerText()) === '로그인' && (await side.getAttribute('href')) === '#starrail/account', `sidebar link: ${await side.innerText()}`)
+  // 로고 옆의 단추: 누르면 바로 디스코드 로그인을 시작하고, 끝나면 보던 화면으로 돌아온다
+  const side = page.locator('.sidebar-top .sidebar-login')
+  expect((await side.innerText()).trim() === '로그인' && (await side.getAttribute('aria-label')) === '디스코드로 로그인', `login button: ${await side.innerText()}`)
+  expect((await side.getAttribute('href')) === '/api/auth/discord/login?page=starrail%2Fcodes', `login button goes to ${await side.getAttribute('href')}`)
+  expect((await page.getByRole('link', { name: '디스코드로 로그인' }).first().getAttribute('class')) === 'sidebar-login', 'the login button is not the first login link of the page')
+  const [logo, button] = [await page.locator('.brand').boundingBox(), await side.boundingBox()]
+  expect(button.x >= logo.x + logo.width && button.y < logo.y + logo.height && button.y + button.height > logo.y, `the button is not beside the logo: ${JSON.stringify([logo, button])}`)
   const note = page.locator('.code-used-note')
   expect((await note.innerText()).includes('체크는 이 브라우저에만 저장돼요. 디스코드로 로그인하면 계정에 저장돼서 다른 기기에서도 보여요.'), await note.innerText())
   // 로그인하고 나면 보던 화면으로 돌아오게 지금 화면을 같이 보낸다
@@ -129,14 +134,15 @@ await run('logged out: a login link in the sidebar and under the codes, and the 
   // 로그인하지 않으면 체크는 이 브라우저에만 남고 계정 API를 부르지 않는다
   await box(page, 'HSRFESTIVAL26').check()
   expect(same(await used(page), { starrail: ['HSRFESTIVAL26'] }), JSON.stringify(await used(page)))
-  await side.click()
+  await page.goto(`${BASE}/#starrail/account`)
   await page.locator('h1', { hasText: '내 계정' }).waitFor()
   const card = page.locator('.account')
   await card.getByRole('heading', { name: '디스코드로 로그인' }).waitFor()
   const text = await card.innerText()
   expect(text.includes('사용완료 체크가 계정에 저장돼요') && text.includes('계정 번호와 이름뿐이에요'), text)
   expect((await card.getByRole('link', { name: '디스코드로 로그인' }).getAttribute('href')) === '/api/auth/discord/login?page=starrail%2Faccount', 'login button')
-  expect((await side.getAttribute('aria-current')) === 'page', 'the sidebar link is not marked as the current page')
+  // 내 계정 화면에서 누르면 로그인한 뒤 이 화면으로 돌아온다
+  expect((await side.getAttribute('href')) === '/api/auth/discord/login?page=starrail%2Faccount' && (await side.getAttribute('aria-current')) === null, `login button on the account page: ${await side.getAttribute('href')}`)
   expect((await page.title()) === '내 계정 | 워프럭', await page.title())
   expect(!state.calls.some(([kind]) => kind === 'used' || kind === 'merge' || kind === 'account'), `account API was called: ${JSON.stringify(state.calls)}`)
   const v = await axe(page)
@@ -154,7 +160,7 @@ for (const [label, answer] of [
   ['a broken answer', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":"yes","user":5}' })],
   ['no answer', (route) => route.abort('connectionreset')],
 ]) {
-  await run(`login ${label}: no login link anywhere, checks stay in the browser, the account page says it is not ready`, async (page, context) => {
+  await run(`login ${label}: the login button leads to the account page that says it is not ready, no other login link, checks stay in the browser`, async (page, context) => {
     await context.route('**/api/auth/me', answer)
     // 지난번에는 켜져 있었다고 기억하는 브라우저: 서버가 로그인 기능을 모르면(예전 서버) 그래도 링크를 보이지 않는다
     if (label.includes('404')) await page.addInitScript((key) => localStorage.setItem(key, '1'), ENABLED_KEY)
@@ -165,15 +171,20 @@ for (const [label, answer] of [
     })
     await page.goto(`${BASE}/#starrail/codes`, { waitUntil: 'networkidle' })
     await page.locator('.code-row').first().waitFor()
-    expect((await page.locator('.sidebar-account').count()) === 0, 'a login link in the sidebar')
+    // 로고 옆 단추는 그대로 있고, 로그인을 시작하는 대신 준비 중이라고 알리는 내 계정 화면으로 간다
+    const side = page.locator('.sidebar-login')
+    await page.locator('.sidebar-login[href="#starrail/account"]').waitFor()
+    expect((await side.innerText()).trim() === '로그인' && (await side.getAttribute('aria-label')) === '디스코드로 로그인', `login button: ${await side.innerText()}`)
+    expect((await page.locator('a[href^="/api/auth"]').count()) === 0, 'a link that starts a login while login is off')
     const note = await page.locator('.code-used-note').innerText()
     expect(note.endsWith('체크는 이 브라우저에만 저장돼요.') && (await page.locator('.code-used-note a').count()) === 0, note)
     await box(page, 'STARRAILGIFT').check()
     expect(same(await used(page), { starrail: ['STARRAILGIFT'] }), JSON.stringify(await used(page)))
-    await page.goto(`${BASE}/#starrail/account`)
+    await side.click()
     await page.locator('.account').waitFor()
     await page.locator('.account', { hasText: '디스코드 로그인은 아직 준비 중이에요.' }).waitFor()
-    expect((await page.locator('.account a[href^="/api/auth"]').count()) === 0, 'a login button while login is off')
+    expect(page.url() === `${BASE}/#starrail/account` && (await side.getAttribute('aria-current')) === 'page', `after the login button: ${page.url()}`)
+    expect((await page.locator('a[href^="/api/auth"]').count()) === 0, 'a login button while login is off')
     expect(touched === 0, 'the account API was called while login is off')
     if (label.includes('404')) expect((await page.evaluate((key) => localStorage.getItem(key), ENABLED_KEY)) === null, 'still remembered as on')
   })
@@ -205,7 +216,7 @@ await run('after logging in, the checks of this browser are added to the account
   expect(same(await used(page), { starrail: ['STARRAILGIFT', 'HSRFESTIVAL26'], wuwa: ['OLDCODE'] }), JSON.stringify(await used(page)))
   // 계정에서 받은 표시를 기준으로 적어 둔다 (다음에는 여기에 없는 것만 계정에 더한다)
   expect(same(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), BASE_KEY), await used(page)), 'the baseline is not the account marks')
-  expect((await page.locator('.sidebar-account').innerText()) === '내 계정', 'sidebar link after login')
+  expect((await page.locator('.sidebar-login').innerText()).trim() === '내 계정' && (await page.locator('.sidebar-login').getAttribute('href')) === '#starrail/account', 'login button after login')
   await notice.getByRole('button', { name: '닫기' }).click()
   expect((await notice.count()) === 0, 'the notice did not close')
   // 다른 기기에서 체크를 하나 풀고 하나 더 했다: 새로 고치면 따라간다 (다시 합치지 않는다)
@@ -249,7 +260,7 @@ await run('a check is saved to the account; when saving fails it is undone with 
   await alert.waitFor()
   expect((await alert.innerText()).includes('로그인이 풀려서 이 브라우저에만 저장했어요.'), await alert.innerText())
   expect(await box(page, 'STARRAILGIFT').isChecked(), 'the check was undone although it can stay in the browser')
-  expect((await page.locator('.sidebar-account').innerText()) === '로그인', 'still shown as logged in')
+  expect((await page.locator('.sidebar-login').innerText()).trim() === '로그인', 'still shown as logged in')
   expect((await page.evaluate((key) => localStorage.getItem(key), SYNCED_KEY)) === null, 'the merged mark stayed after the login was lost')
   await page.locator('.code-used-note', { hasText: '체크는 이 브라우저에만 저장돼요.' }).waitFor()
   await page.screenshot({ path: shot('lost-login'), fullPage: true })
@@ -383,12 +394,14 @@ await run('my account: the UIDs put in it, viewing one, taking one out, logging 
   expect((await page.locator('#uid-input').inputValue()) === '812345678', 'the chip did not fill the field')
   await page.locator('.input-panel').screenshot({ path: shot('my-uids') })
   // 로그아웃: 이 브라우저의 체크는 남는다
-  await page.locator('.sidebar-account').click()
+  await page.locator('.sidebar-login').click()
+  // 내 계정 화면에서는 단추가 지금 화면으로 표시된다
+  await page.locator('.sidebar-login[aria-current="page"]').waitFor()
   await page.getByRole('button', { name: '로그아웃' }).click()
   await page.locator('.account .privacy-done', { hasText: '로그아웃했어요.' }).waitFor()
   await page.locator('.account').getByRole('link', { name: '디스코드로 로그인' }).waitFor()
   expect(same(state.calls.find(([kind]) => kind === 'logout'), ['logout', 'POST']), 'logout was not a POST')
-  expect((await page.locator('.sidebar-account').innerText()) === '로그인', 'sidebar after logout')
+  expect((await page.locator('.sidebar-login').innerText()).trim() === '로그인', 'sidebar after logout')
   expect(same(await used(page), { starrail: ['STARRAILGIFT', 'HSRFESTIVAL26'], wuwa: ['OLDCODE'] }), JSON.stringify(await used(page)))
   expect((await page.evaluate((key) => localStorage.getItem(key), SYNCED_KEY)) === null, 'the merged mark stayed after logout')
 })
@@ -406,7 +419,7 @@ await run('deleting the account asks first, then logs out everywhere', async (pa
   await section.getByRole('button', { name: '계정 지우기' }).click()
   await page.locator('.account .privacy-done', { hasText: '계정을 지웠어요.' }).waitFor()
   expect(state.calls.some(([kind, method]) => kind === 'account' && method === 'DELETE') && state.user === null, 'the account was not deleted')
-  expect((await page.locator('.sidebar-account').innerText()) === '로그인', 'sidebar after deleting')
+  expect((await page.locator('.sidebar-login').innerText()).trim() === '로그인', 'sidebar after deleting')
   expect(same(await used(page), { starrail: ['STARRAILGIFT'] }), 'the checks of this browser were removed too')
   // 계정이 없어졌으니 이 체크는 이 브라우저만의 것이다: 다시 로그인하면 새 계정에 더한다
   expect((await page.evaluate((key) => localStorage.getItem(key), BASE_KEY)) === null, 'the baseline of the deleted account stayed')
@@ -536,6 +549,7 @@ for (const [label, body] of [
 for (const [label, options] of [
   ['phone-light', { ...devices['iPhone SE'], colorScheme: 'light' }],
   ['phone-dark-320', { viewport: { width: 320, height: 640 }, colorScheme: 'dark', isMobile: true, hasTouch: true }],
+  ['phone-light-360', { viewport: { width: 360, height: 740 }, colorScheme: 'light', isMobile: true, hasTouch: true }],
   ['pc-dark', { colorScheme: 'dark' }],
 ]) {
   await run(`${label}: the account page fits the screen with long names and passes the accessibility check`, async (page, context) => {
@@ -554,10 +568,20 @@ for (const [label, options] of [
     expect(v.length === 0, `axe ${v}`)
     await page.screenshot({ path: shot(label), fullPage: true })
     if (label.startsWith('phone')) {
-      // 휴대폰에는 사이드바가 없어서 맨 아래 줄에 링크가 있다 (내 계정 화면 말고)
+      // 휴대폰에서는 머리글의 로고 옆에 그림만 있는 단추로 (이름은 화면 낭독기에 읽힌다), 345px보다 좁으면 머리글에 자리가 없어서 맨 아래 줄의 링크로
       await page.goto(`${BASE}/#starrail/codes`)
       await page.locator('.code-row').first().waitFor()
-      expect(await page.locator('.footer-updates').getByRole('link', { name: '내 계정' }).isVisible(), 'no account link at the bottom on a phone')
+      const [button, foot] = [page.locator('.sidebar-login'), page.locator('.footer-updates').getByRole('link', { name: '내 계정' })]
+      if (page.viewportSize().width <= 345) {
+        expect(!(await button.isVisible()) && (await foot.isVisible()) && (await foot.getAttribute('href')) === '#starrail/account', 'no account link at the bottom on a very narrow phone')
+      } else {
+        const size = await button.boundingBox()
+        expect(size.width <= 36 && size.height >= 32 && !(await foot.isVisible()), `account button on a phone: ${JSON.stringify(size)}`)
+        expect((await page.getByRole('link', { name: '내 계정' }).first().getAttribute('class')) === 'sidebar-login mine', 'the account button has no name for screen readers')
+        // 머리글 첫 줄에 로고·단추·게임 고르기·오늘 한눈에·밝기 버튼이 다 들어간다 (단추 때문에 줄이 늘지 않는다)
+        const tops = await page.evaluate(() => ['.brand', '.sidebar-login', '.game-select', '.sidebar-today', '.theme-toggle'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return Math.round(r.top + r.height / 2) }))
+        expect(Math.max(...tops) - Math.min(...tops) <= 6, `the first header row wrapped: ${tops}`)
+      }
       expect((await overflow(page)) <= 0, `codes overflow ${await overflow(page)}px`)
     }
   }, options)
@@ -604,11 +628,11 @@ await run('real server: says whether login is on, keeps account data behind a lo
   const callback = await fetch(`${BASE}/api/auth/discord/callback?code=abc&state=x`, { redirect: 'manual' })
   expect(callback.status === 302 && new RegExp(`^${BASE.replace(/[.]/g, '\\.')}/\\?login=(expired|off)$`).test(callback.headers.get('location') ?? ''), `callback: ${callback.status} ${callback.headers.get('location')}`)
   expect(!/warpluck_session=[A-Za-z0-9_-]{20}/.test(callback.headers.get('set-cookie') ?? ''), 'a session cookie without a login')
-  // 화면: 켜져 있을 때만 로그인 링크가 있다
+  // 화면: 로고 옆 단추는 언제나 있고, 켜져 있을 때만 로그인을 시작한다 (꺼져 있으면 준비 중이라는 내 계정 화면으로)
   await context.unroute('**/api/games/starrail/codes')
   await page.goto(`${BASE}/#starrail/account`, { waitUntil: 'networkidle' })
   await page.locator('.account').waitFor()
-  expect((await page.locator('.sidebar-account').count()) === (me.enabled ? 1 : 0), 'sidebar link does not match the server')
+  await page.locator(`.sidebar-login[href="${me.enabled ? '/api/auth/discord/login?page=starrail%2Faccount' : '#starrail/account'}"]`).waitFor()
   await page.locator('.account', { hasText: me.enabled ? '디스코드로 로그인' : '디스코드 로그인은 아직 준비 중이에요.' }).first().waitFor()
   return me.enabled ? (full ? 'login on (mock discord)' : 'login on') : 'login off on this server'
 })
@@ -674,7 +698,12 @@ if (full) {
     await stranger.route('**/api/games/starrail/codes', (route) => route.fulfill({ json: SR }))
     await asUser(stranger, who(B, '테스트 지호'))
     const third = await stranger.newPage()
-    await login(third)
+    // 이 사람은 로고 옆의 단추로 로그인한다: 보던 화면으로 돌아오고 단추가 "내 계정"으로 바뀐다
+    await third.goto(`${BASE}/#starrail/broadcasts`, { waitUntil: 'networkidle' })
+    await third.locator('.sidebar-top .sidebar-login', { hasText: '로그인' }).click()
+    await third.locator('.login-notice', { hasText: '디스코드 테스트 지호 님으로 로그인했어요.' }).waitFor()
+    expect(third.url() === `${BASE}/#starrail/broadcasts`, third.url())
+    await third.locator('.sidebar-login.mine[href="#starrail/account"]', { hasText: '내 계정' }).waitFor()
     const theirs = await account(third)
     expect(theirs.body.name === '테스트 지호' && same(theirs.body.codes, {}) && same(theirs.body.players, []), JSON.stringify(theirs))
     // 남의 로그인 쿠키 없이 남의 계정을 바꿀 길이 없다: 지호가 체크해도 민수의 계정은 그대로

@@ -51,6 +51,7 @@ import { GameSelect } from './components/GameSelect'
 import { GameSwitcher } from './components/GameSwitcher'
 import { hasPage, homePage, isGeneralPage, PageNav, pageHash, pageTitle, type Page } from './components/Navigation'
 import { InputPanel } from './components/InputPanel'
+import { LoginButton, LoginFootLink } from './components/LoginButton'
 import { LoginNotice } from './components/LoginNotice'
 import { ProfileCard } from './components/ProfileCard'
 import { ProgressCard } from './components/ProgressCard'
@@ -560,12 +561,16 @@ export default function App() {
     <div className="shell">
       {/* 넓은 화면에서는 왼쪽 사이드바, 좁은 화면에서는 같은 내용이 위쪽 머리글 한두 줄로 바뀐다 */}
       <aside className="sidebar">
-        <a className="brand" href={pageHash(shown, homePage(shown))} onClick={goHome} aria-label="워프럭 처음 화면으로">
-          워프럭
-          <span className="brand-sub" aria-hidden="true">
-            뽑기 운 기록부
-          </span>
-        </a>
+        {/* 로고와 디스코드 로그인 단추를 한 줄에 */}
+        <div className="sidebar-top">
+          <a className="brand" href={pageHash(shown, homePage(shown))} onClick={goHome} aria-label="워프럭 처음 화면으로">
+            워프럭
+            <span className="brand-sub" aria-hidden="true">
+              뽑기 운 기록부
+            </span>
+          </a>
+          <LoginButton auth={auth} accountHash={pageHash(shown, 'account')} currentHash={pageHash(shown, page)} current={account} />
+        </div>
         <GameSelect games={games} order={SITE_GAME_ORDER} selected={shown} disabled={lockGames} onSelect={selectSite} news={gameNews} />
         <PageNav game={shown} current={page} className="site-nav" news={newsByPage(news, shown)} />
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
@@ -581,12 +586,6 @@ export default function App() {
         <a className="sidebar-privacy" href={pageHash(shown, 'privacy')} aria-current={privacy ? 'page' : undefined}>
           개인정보·안내
         </a>
-        {/* 서버에 디스코드 로그인 설정이 있을 때만 보인다 */}
-        {auth.enabled && (
-          <a className="sidebar-account" href={pageHash(shown, 'account')} aria-current={account ? 'page' : undefined}>
-            {auth.user ? '내 계정' : '로그인'}
-          </a>
-        )}
         <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴·메이플스토리</p>
       </aside>
 
@@ -1018,12 +1017,7 @@ export default function App() {
               {!checklist && <a href={pageHash(shown, 'checklist')}>일퀘 체크</a>}
               {!checklist && !updates && ' · '}
               {!updates && <a href={pageHash(shown, 'updates')}>업데이트 기록</a>}
-              {auth.enabled && !account && (
-                <>
-                  {' · '}
-                  <a href={pageHash(shown, 'account')}>{auth.user ? '내 계정' : '로그인'}</a>
-                </>
-              )}
+              <LoginFootLink auth={auth} accountHash={pageHash(shown, 'account')} currentHash={pageHash(shown, page)} current={account} />
             </p>
             <InstallLine />
             {!privacy && (
