@@ -129,6 +129,7 @@ cd e2e && node run.mjs https://warpluck.whitekw.com                     # 라이
   - 메이플의 메소를 적는 칸(`MesoField`, 스타포스 계산과 메소 계획에 하나씩)은 칸에 들어올 때 글을 바꾸지 않아요: 바꾸면 전체 선택이 풀려 새로 적은 숫자가 뒤에 붙어요. 고치기 시작하면 적은 그대로 두고 떠날 때 쉼표를 넣어요
   - 스타포스 계산이나 운 분석을 고치면 `bash tools/starforce-check/run.sh`를 돌려요: 공지의 확률표와 같은지, 무작위 계획 1,200개의 평균이 따로 짠 계산(분수 점화식·모의 실험)과 같은지, 운 분석이 무작위 강화 기록 묶음에서 따로 짠 계산(`luck-oracle.py`)과 같은지 봐요. 브라우저 테스트(`starforce`)의 기대값은 손으로 구한 것(식을 주석에 적음)이에요
   - 이 작업 환경에서 메이플 공식 사이트(maplestory.nexon.com)와 넥슨 Open API 설명서(openapi.nexon.com, API 모양은 `static/api/maplestory/*.yaml`)는 닿아요. 공지 그림(lwi.nexon.com·file.nexon.com)과 API 서버(open.api.nexon.com)는 안 닿아요: 작업 환경에 넥슨 키가 없어서 실제 응답은 못 봐요(주인이 환경 설정의 Network secrets에 넣으면 볼 수 있어요)
+  - 주인 컴퓨터에서 깃 저장소는 `E:\git` 아래에 있어요(2026-12-13에 D 드라이브에서 옮겼어요). 주인 컴퓨터에서 할 일을 안내하거나 그 폴더를 붙일 때 이 경로를 써요. 우리는 GitHub에서 받아 일하니까 작업 방식은 그대로예요.
   - 포트폴리오 제출용 공개 저장소는 `mb8019/warpluck`이에요(이 저장소는 비공개 그대로). `main`의 커밋 기록을 그대로 옮긴 것이라 PR은 없어요. 맞출 때는 이 저장소의 `main`을 그쪽 `main`에 그대로 올려요(앞으로 감기만. 그쪽에서 따로 커밋하지 않아요). 배포용 브랜치에는 친구의 개인 이메일이 든 커밋이 있어서 `main` 말고는 올리지 않아요.
   - 이 컨테이너에서 schaledb.com은 닿아요(게임 자료 확인용). game8·나무위키·bluearchive.wiki는 안 닿아요.
   - 라이브 서버가 방문자 IP를 제대로 받는지는 서버 설정(`deploy/nginx-realip.conf`)에 달려 있어요. 안 받으면 IP당 제한이 사이트 전체에 걸려요.
