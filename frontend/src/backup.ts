@@ -32,6 +32,7 @@ const LABELS: [prefix: string, label: string][] = [
   ['warpluck.maplestory.starforce', '메이플스토리 스타포스 계산'],
   ['warpluck.maplestory.meso', '메이플스토리 메소 계획'],
   ['warpluck.bluearchive', '블루 아카이브 모집 기록'],
+  ['warpluck.silverpalace', '실버 팰리스 개막 기록'],
   ['warpluck.checklist', '일퀘 체크'],
   ['warpluck.codes', '리딤코드 사용완료 표시'],
   ['warpluck.compare', '운 비교에서 고른 계정'],

@@ -357,6 +357,32 @@ export interface RecruitmentLuck {
   overall: LuckScore | null
 }
 
+/** 실버 팰리스: 확정 획득 카운트를 따로 세는 배너 묶음 하나의 결과 */
+export interface SilverPalaceStack {
+  kind: string
+  /** 게임 안 이름 ("기간 한정 공연") */
+  label: string
+  /** 이 카운트가 세는 것 ("한정 5성 캐릭터") */
+  target: string
+  weapon: boolean
+  /** 최대 이 횟수 안에 확정 (공지) */
+  hardPity: number
+  /** 기본 확률 (공지, 0~1) */
+  baseRate: number
+  /** 종합 확률 (공지, 0~1) */
+  officialRate: number
+  /** 확률이 오르기 시작한다고 본 순번 (어림) */
+  rampStart: number
+  pickups: number
+  current: number
+  luck: LuckScore | null
+}
+
+export interface SilverPalaceLuck {
+  stacks: SilverPalaceStack[]
+  overall: LuckScore | null
+}
+
 /** 길티기어 -Strive- 공식 랭크 (레이팅 1,000만 이상은 뱅퀴셔, 그 위 값이 DR) */
 export interface GgstRank {
   /** 게임과 같은 영어 이름 (예: "Platinum 3", "Vanquisher II Virtus") */
@@ -602,7 +628,8 @@ export interface PlanOption {
 
 /** 뽑기 계획 계산 결과 (/api/games/{game}/plan) */
 export interface PullPlan {
-  game: GameSlug
+  /** 기록을 불러오는 게임이거나 실버 팰리스 */
+  game: GameSlug | 'silverpalace'
   banner: string
   label: string
   pity: number

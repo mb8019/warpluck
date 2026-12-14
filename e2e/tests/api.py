@@ -61,8 +61,22 @@ if pid:
     s,raw,dt,h=get(f'/api/ggst/players/{pid}'); check('ggst player', s==200, f'{s} {len(raw)} bytes {dt:.1f}s')
 s,raw,dt,h=get('/api/bluearchive/luck','POST',{"stacks":[{"kind":"NORMAL","pickups":[41,100],"current":57}]})
 check('bluearchive luck', s==200, f'{s} {raw[:160]!r}')
+# 실버 팰리스: 기간 한정 공연은 0.4%에서 시작해 79번째부터 고르게 올라 100번째에 100% (따로 계산한 평균과 견준다)
+def sp_expected(base, start, hard):
+    alive, total = 1.0, 0.0
+    for n in range(1, hard + 1):
+        total += alive
+        alive *= 1 - (base if n < start else min(1.0, base + (n - start + 1) * (1 - base) / (hard - start + 1)))
+    return total
+s,raw,dt,h=get('/api/silverpalace/plan'); d=json.loads(raw) if s==200 else {}
+check('silverpalace plan', s==200 and d.get('game')=='silverpalace' and d.get('banner')=='LIMITED_CHARACTER' and d.get('worstPulls')==100 and abs(d.get('expectedPulls',0)-sp_expected(0.004,79,100))<0.01 and d.get('chance')==1.0, f"{s} expected {d.get('expectedPulls')} vs {sp_expected(0.004,79,100):.3f}")
+s,raw,dt,h=get('/api/silverpalace/plan?banner=LIMITED_WEAPON&pity=79&copies=1&pulls=1'); d=json.loads(raw) if s==200 else {}
+check('silverpalace plan at the guarantee', s==200 and d.get('chance')==1.0 and d.get('worstPulls')==1, f"{s} {raw[:120]!r}")
+s,raw,dt,h=get('/api/silverpalace/luck','POST',{"stacks":[{"kind":"LIMITED_CHARACTER","pickups":[41,100,7],"current":57},{"kind":"STANDARD_WEAPON","pickups":[80],"current":0}]}); d=json.loads(raw) if s==200 else {}
+stacks={x.get('kind'):x for x in d.get('stacks',[])} if isinstance(d.get('stacks'),list) else {}
+check('silverpalace luck', s==200 and list(stacks)==['LIMITED_CHARACTER','STANDARD_WEAPON'] and abs(stacks['LIMITED_CHARACTER']['luck']['expectedAveragePity']-sp_expected(0.004,79,100))<0.06 and abs(stacks['STANDARD_WEAPON']['luck']['expectedAveragePity']-sp_expected(0.008,70,80))<0.06 and stacks['LIMITED_CHARACTER']['luck']['pulls']==205 and d['overall']['pulls']==285, f'{s} {raw[:200]!r}')
 # 잘못된 입력은 4xx로 (5xx 아님)
-for path,method,body in [('/api/games/nope/codes','GET',None),('/api/games/genshin/analyze','POST',{"url":"https://example.com/not-a-gacha-url"}),('/api/jobs/does-not-exist','GET',None),('/api/ggst/search?name=','GET',None),('/api/bluearchive/luck','POST',{"stacks":"x"}),('/api/games/genshin/players/abc','GET',None)]:
+for path,method,body in [('/api/games/nope/codes','GET',None),('/api/games/genshin/analyze','POST',{"url":"https://example.com/not-a-gacha-url"}),('/api/jobs/does-not-exist','GET',None),('/api/ggst/search?name=','GET',None),('/api/bluearchive/luck','POST',{"stacks":"x"}),('/api/silverpalace/luck','POST',{"stacks":"x"}),('/api/silverpalace/luck','POST',{"stacks":[{"kind":"NOPE","pickups":[1],"current":0}]}),('/api/silverpalace/luck','POST',{"stacks":[{"kind":"LIMITED_WEAPON","pickups":[81],"current":0}]}),('/api/silverpalace/plan?banner=STANDARD_CHARACTER','GET',None),('/api/silverpalace/plan?pity=100','GET',None),('/api/silverpalace/plan?pulls=abc','GET',None),('/api/silverpalace/luck','GET',None),('/api/games/genshin/players/abc','GET',None)]:
     s,raw,dt,h=get(path,method,body); check(f'bad input {method} {path} -> 4xx', 400<=s<500, f'{s} {raw[:120]!r}')
 s,raw,dt,h=get('/api/agenda'); d=json.loads(raw) if s==200 else {}
 check('agenda', s==200 and isinstance(d.get('items'), list), f"{len(d.get('items', []))} items")

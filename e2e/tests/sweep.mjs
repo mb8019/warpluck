@@ -41,6 +41,7 @@ const ROUTES = [
   '#eternalreturn/codes',
   '#eternalreturn/broadcasts',
   '#silverpalace',
+  '#silverpalace/plan',
   '#silverpalace/codes',
   '#silverpalace/broadcasts',
   '#maplestory',

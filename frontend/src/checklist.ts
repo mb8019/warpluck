@@ -3,12 +3,12 @@ import type { EndgameSeason, FutureSchedule, LimbusReward } from './types'
 /**
  * 일퀘 체크리스트 (#게임/checklist). 게임마다 일일·주간·고난이도 콘텐츠 할 일을 체크하고, 초기화 시각이 되면 저절로 비워진다.
  * 체크는 이 브라우저에만 저장한다 (서버에 보내지 않는다). 초기화는 모두 한국 시간 기준:
- * 호요버스 게임·명조는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)는 04:00, 림버스 컴퍼니는 06:00
+ * 호요버스 게임·명조·실버 팰리스는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)는 04:00, 림버스 컴퍼니는 06:00
  */
 
-export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive' | 'limbus'
+export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive' | 'limbus' | 'silverpalace'
 
-export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus']
+export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace']
 
 /** 보는 게임을 고르는 칸이 생기기 전부터 있던 게임. 저장값에 없는 새 게임은 처음 열 때 보이게 더한다 */
 const FIRST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive']
@@ -20,6 +20,7 @@ export const CHECKLIST_NAMES: Record<ChecklistGame, string> = {
   wuwa: '명조',
   bluearchive: '블루 아카이브',
   limbus: '림버스 컴퍼니',
+  silverpalace: '실버 팰리스',
 }
 
 /**
@@ -178,6 +179,24 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
         period: { kind: 'weekly', weekday: 3 },
         items: [item('limbus.weekly', '주간 미션'), item('limbus.mirror', '거울 던전 주간 보너스 3번')],
       },
+    ],
+  },
+  /**
+   * 실버 팰리스: 공식 공지(「탐정의 지령」 안내)에 「당일 기록」은 매일 04:00, 「이번 주 기록」은 매주 월요일 04:00(서버 시간)에 초기화된다고 적혀 있다.
+   * 서버 시간은 공지들이 쓰는 UTC+8로 봤다(한국 시간 05:00). 「도시 유람」은 공지가 일일 퀘스트라고 부르는 콘텐츠다.
+   * 고난도 콘텐츠(「심층 사고」)는 초기화 주기를 확인하지 못해 넣지 않았다: 화면의 편집에서 더할 수 있다
+   */
+  silverpalace: {
+    game: 'silverpalace',
+    resetHour: 5,
+    sections: [
+      {
+        id: 'daily',
+        title: '일일',
+        period: { kind: 'daily' },
+        items: [item('sp.tour', '도시 유람 (일일 퀘스트)'), item('sp.order-daily', '탐정의 지령 · 당일 기록')],
+      },
+      { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('sp.order-weekly', '탐정의 지령 · 이번 주 기록')] },
     ],
   },
 }

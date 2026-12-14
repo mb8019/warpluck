@@ -152,7 +152,7 @@ export function ChecklistPanel() {
             </label>
           ))}
         </div>
-        <p className="hint">체크는 이 브라우저에만 저장돼요. 초기화 시각이 되면 저절로 비워져요 (호요버스 게임·명조는 오전 5시, 블루 아카이브는 오전 4시, 림버스 컴퍼니는 오전 6시).</p>
+        <p className="hint">체크는 이 브라우저에만 저장돼요. 초기화 시각이 되면 저절로 비워져요 (호요버스 게임·명조·실버 팰리스는 오전 5시, 블루 아카이브는 오전 4시, 림버스 컴퍼니는 오전 6시).</p>
       </section>
       {state.visible.length === 0 && <p className="card muted">위에서 볼 게임을 골라 주세요.</p>}
       {state.visible.map((game) => (

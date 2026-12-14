@@ -58,9 +58,9 @@ await run(
     const rows = await page.locator('.plan-table tbody tr').allInnerTexts()
     expect(rows.length === 5 && rows[4].includes('100%') && rows[4].includes('180회'), rows.join(' | '))
     expect(rows[0].includes(`${d.needed[0].pulls}회`) && rows[0].includes((d.needed[0].pulls * 160).toLocaleString()), rows[0])
-    // 게임 탭에는 계획 화면이 있는 게임만: 뽑기 계획의 네 게임과 블루 아카이브(청휘석 계획)
+    // 게임 탭에는 계획 화면이 있는 게임만: 뽑기 계획의 네 게임과 블루 아카이브(청휘석 계획), 실버 팰리스
     const tabs = await page.locator('.game-switcher .game-tab').allInnerTexts()
-    expect(tabs.length === 5 && tabs[4] === '블루 아카이브', `tabs ${tabs}`)
+    expect(tabs.length === 6 && tabs[4] === '블루 아카이브' && tabs[5] === '실버 팰리스', `tabs ${tabs}`)
     const v = await axe(page)
     expect(v.length === 0, `axe ${v}`)
     expect((await overflow(page)) <= 0, 'overflow')

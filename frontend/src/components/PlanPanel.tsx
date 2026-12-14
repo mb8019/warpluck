@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { fetchPlan } from '../api'
 import { josa } from '../format'
-import { WALLET } from '../games'
+import { PLAN_WORDS, type PlanGame, type PlanSlug } from '../games'
+import { SP_KINDS, loadSilverPalace, type SilverPalaceKind } from '../silverpalace'
 import { pageHash } from './Navigation'
-import type { AnalysisReport, GameInfo, GameSlug, PlanOption, PullPlan } from '../types'
+import type { AnalysisReport, PlanOption, PullPlan } from '../types'
 import { chancePct } from '../time'
 import './PlanPanel.css'
 
@@ -18,17 +19,23 @@ const toInt = (text: string, max: number) => {
 }
 
 interface Props {
-  game: GameInfo
+  /** 기록을 불러오는 게임(서버의 게임 정보)이거나 실버 팰리스 */
+  game: PlanGame
   /** 운 분석에서 불러온 기록 (있으면 지금 스택과 확정 여부를 채울 수 있다) */
   report: AnalysisReport | null
 }
+
+const isSilverPalaceKind = (key: string): key is SilverPalaceKind => (SP_KINDS as string[]).includes(key)
 
 /**
  * 뽑기 계획: 지금 스택·확정 여부·뽑을 횟수로 원하는 픽업을 얻을 확률을 본다. 계산은 서버가 운 분석과 같은 확률 모델로 한다
  * (아무것도 저장하지 않는다). 칸을 고치면 잠깐 뒤에 다시 계산하고, 그동안은 앞의 결과를 흐리게 둔다
  */
 export function PlanPanel({ game, report }: Props) {
-  const wallet = WALLET[game.slug]
+  const wallet = PLAN_WORDS[game.slug]
+  const silverPalace = game.slug === 'silverpalace'
+  /** 실버 팰리스: 운 분석에 직접 적어 둔 기록 (이 브라우저에 있는 것) */
+  const [typed] = useState(() => (silverPalace ? loadSilverPalace() : null))
   const [plan, setPlan] = useState<PullPlan | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -112,8 +119,17 @@ export function PlanPanel({ game, report }: Props) {
 
   // 불러온 기록에 이 배너가 있으면 지금 스택·확정 여부를 채울 수 있다
   const pool = option && report?.game === game.slug ? report.pools.find((candidate) => candidate.banner === option.key) : undefined
+  // 실버 팰리스는 운 분석에 적어 둔 그 배너의 지금 횟수로 채운다 (적은 것이 있을 때만)
+  const typedStack = typed && option && isSilverPalaceKind(option.key) ? typed[option.key] : undefined
+  const typedCount = typedStack && (typedStack.current > 0 || typedStack.pickups.length > 0) ? typedStack.current : undefined
+  const canFill = pool !== undefined || typedCount !== undefined
   const fill = () => {
-    if (!pool || !option) return
+    if (!option) return
+    if (typedCount !== undefined) {
+      setPity(String(Math.min(option.maxPity, typedCount)))
+      return
+    }
+    if (!pool) return
     setPity(String(Math.min(option.maxPity, pool.currentPity)))
     setGuaranteed(option.guaranteeAfterMiss && pool.guaranteed === true)
   }
@@ -135,16 +151,16 @@ export function PlanPanel({ game, report }: Props) {
   const top = game.topRarityLabel
   const target = plan.copies === 1 ? '픽업' : `픽업 ${plan.copies}개`
   const rows = [...plan.needed, { chance: 1, pulls: plan.worstPulls }]
-  const kind = option.weapon ? '무기' : '캐릭터'
+  const kind = option.weapon ? wallet.weapon : '캐릭터'
 
   return (
     <div className="plan">
       <section className="card plan-form" aria-labelledby={`${id}-form`}>
         <div className="card-head">
           <h2 id={`${id}-form`}>지금 상황</h2>
-          {pool && (
+          {canFill && (
             <button type="button" className="ghost" onClick={fill}>
-              불러온 기록으로 채우기
+              {silverPalace ? '적어 둔 기록으로 채우기' : '불러온 기록으로 채우기'}
             </button>
           )}
         </div>
@@ -165,7 +181,7 @@ export function PlanPanel({ game, report }: Props) {
         <div className="plan-fields">
           <div className="plan-field">
             <label className="field-label" htmlFor={`${id}-pity`}>
-              지금 스택
+              {wallet.pity}
             </label>
             <input
               id={`${id}-pity`}
@@ -180,7 +196,7 @@ export function PlanPanel({ game, report }: Props) {
               onBlur={() => setPity(String(pityNumber))}
             />
             <span className="plan-note" id={`${id}-pity-note`}>
-              마지막 {top} 이후 뽑은 횟수 (0~{option.maxPity})
+              마지막 {top} 이후 {wallet.pulled} 횟수 (0~{option.maxPity})
             </span>
           </div>
           <div className="plan-field">
@@ -247,7 +263,7 @@ export function PlanPanel({ game, report }: Props) {
           </div>
           <div className="plan-field">
             <label className="field-label" htmlFor={`${id}-tickets`}>
-              뽑기권
+              {wallet.ticket}
             </label>
             <input
               id={`${id}-tickets`}
@@ -262,11 +278,12 @@ export function PlanPanel({ game, report }: Props) {
           </div>
         </div>
         <p className="hint">
-          {wallet.currency} {wallet.perPull}개를 {game.pullTerm} 1회로 계산해요. {josa(wallet.currency, '이나', '나')} 뽑기권을 적으면 뽑을 횟수가 맞춰져요.
-          {!pool && (
+          {wallet.currency} {wallet.perPull}개를 {game.pullTerm} 1회로 계산해요. {josa(wallet.currency, '이나', '나')} {josa(wallet.ticket, '을', '를')} 적으면 뽑을 횟수가 맞춰져요.
+          {!canFill && (
             <>
               {' '}
-              <a href={pageHash(game.slug, 'luck')}>운 분석</a>에서 기록을 불러오면 지금 스택을 한 번에 채울 수 있어요.
+              <a href={pageHash(game.slug, 'luck')}>운 분석</a>
+              {silverPalace ? '에 기록을 적어 두면' : '에서 기록을 불러오면'} {josa(wallet.pity, '을', '를')} 한 번에 채울 수 있어요.
             </>
           )}
         </p>
@@ -298,10 +315,17 @@ export function PlanPanel({ game, report }: Props) {
             <dt>가장 나쁜 경우</dt>
             <dd>{plan.worstPulls.toLocaleString()}회</dd>
           </div>
-          <div>
-            <dt>확정 전 픽업 확률</dt>
-            <dd>{plan.guaranteeAfterMiss ? `${+(plan.wantedRate * 100).toFixed(2)}%` : '늘 픽업'}</dd>
-          </div>
+          {silverPalace ? (
+            <div>
+              <dt>확정 횟수</dt>
+              <dd>{plan.hardPity}회</dd>
+            </div>
+          ) : (
+            <div>
+              <dt>확정 전 픽업 확률</dt>
+              <dd>{plan.guaranteeAfterMiss ? `${+(plan.wantedRate * 100).toFixed(2)}%` : '늘 픽업'}</dd>
+            </div>
+          )}
         </dl>
 
         <PlanChart plan={plan} />
@@ -331,18 +355,29 @@ export function PlanPanel({ game, report }: Props) {
           </tbody>
         </table>
 
-        <p className="hint">
-          운 분석과 같은 확률 모델로 모든 경우를 계산한 값이에요 (흉내 뽑기가 아니라 매번 같은 값이 나와요). 기본 확률·천장은 게임 공지,
-          소프트 천장 구간은 커뮤니티 추정치예요{game.slug === 'wuwa' ? ' (명조는 소프트 천장 없이 계산해서 실제보다 조금 박하게 나와요)' : ''}.{' '}
-          {note(game.slug, option)}
-        </p>
+        {silverPalace ? (
+          <p className="hint">
+            운 분석과 같은 확률 모델로 모든 경우를 계산한 값이에요 (흉내 뽑기가 아니라 매번 같은 값이 나와요). 기본 확률(0.4%)과 확정 횟수({plan.hardPity}회),
+            종합 확률은 공식 공지의 숫자예요. 확률이 몇 번째부터 오르는지는 공지에 없어서, 종합 확률이 공지와 같아지게 {plan.softPityStart}번째부터 고르게
+            오른다고 어림했어요. {note(game.slug, option)}
+          </p>
+        ) : (
+          <p className="hint">
+            운 분석과 같은 확률 모델로 모든 경우를 계산한 값이에요 (흉내 뽑기가 아니라 매번 같은 값이 나와요). 기본 확률·천장은 게임 공지,
+            소프트 천장 구간은 커뮤니티 추정치예요{game.slug === 'wuwa' ? ' (명조는 소프트 천장 없이 계산해서 실제보다 조금 박하게 나와요)' : ''}.{' '}
+            {note(game.slug, option)}
+          </p>
+        )}
       </section>
     </div>
   )
 }
 
 /** 배너마다 다른 가정을 한 줄로 */
-function note(game: GameSlug, option: PlanOption): string {
+function note(game: PlanSlug, option: PlanOption): string {
+  if (game === 'silverpalace') {
+    return '확정 획득 카운트는 한정 5성만 세요. 한정이 아닌 5성이 나와도 카운트는 그대로 쌓여서, 놓친 뒤 확정이 따로 없어요.'
+  }
   if (!option.guaranteeAfterMiss) return '이 배너는 5성이 늘 픽업 무기라 놓치는 일이 없어요.'
   if (game === 'genshin' && option.weapon) {
     return '원신 무기는 픽업 무기가 둘이라 원하는 무기가 나올 확률을 75%의 절반(37.5%)으로 보고, 한 번 놓치면 신의 궤도로 다음은 확정으로 계산해요.'

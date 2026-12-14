@@ -97,3 +97,12 @@
     row-gap: 4px;
   }
 }
+
+/* 계산을 못 했을 때의 안내와 그 아래 "다시 계산" 단추 (실버 팰리스 운 분석) */
+.card.error > p {
+  margin: 0;
+}
+
+.card.error .retry {
+  margin-top: 10px;
+}

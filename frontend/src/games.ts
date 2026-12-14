@@ -40,6 +40,32 @@ export const WALLET: Record<GameSlug, { currency: string; perPull: number }> = {
   wuwa: { currency: '별의 소리', perPull: 160 },
 }
 
+/**
+ * 뽑기 계획을 계산하는 게임과 그 화면의 말. 기록을 불러오는 네 게임과 실버 팰리스.
+ * 실버 팰리스의 개막 1회 값(리액터 결정 160개)은 공식 공지에 글로 없어서 알려진 값을 썼다
+ */
+export type PlanSlug = GameSlug | 'silverpalace'
+/** 뽑기 계획 화면의 말: 재화·뽑기권·무기 이름과, 확정까지 쌓인 횟수를 부르는 말 (실버 팰리스는 게임과 운 분석 화면의 말대로 "지금 횟수") */
+export const PLAN_WORDS: Record<PlanSlug, { currency: string; perPull: number; ticket: string; weapon: string; pity: string; pulled: string }> = {
+  genshin: { ...WALLET.genshin, ticket: '뽑기권', weapon: '무기', pity: '지금 스택', pulled: '뽑은' },
+  starrail: { ...WALLET.starrail, ticket: '뽑기권', weapon: '무기', pity: '지금 스택', pulled: '뽑은' },
+  zzz: { ...WALLET.zzz, ticket: '뽑기권', weapon: '무기', pity: '지금 스택', pulled: '뽑은' },
+  wuwa: { ...WALLET.wuwa, ticket: '뽑기권', weapon: '무기', pity: '지금 스택', pulled: '뽑은' },
+  silverpalace: { currency: '리액터 결정', perPull: 160, ticket: '탄환', weapon: '동기', pity: '지금 횟수', pulled: '개막한' },
+}
+
+/** 뽑기 계획 화면이 게임에서 쓰는 것 (서버의 게임 정보 GameInfo도 이 모양이다) */
+export interface PlanGame {
+  slug: PlanSlug
+  /** 최고 등급 이름 ("5성", "S급") */
+  topRarityLabel: string
+  /** 뽑기를 부르는 말 ("워프", "개막") */
+  pullTerm: string
+}
+
+/** 실버 팰리스는 서버의 게임 목록에 없어서 뽑기 계획에 쓰는 말을 여기서 정한다. 확정 획득 카운트가 세는 것은 한정 5성이다 */
+export const SILVER_PALACE_PLAN: PlanGame = { slug: 'silverpalace', topRarityLabel: '한정 5성', pullTerm: '개막' }
+
 export const GUIDES: Record<GameSlug, GameGuide> = {
   genshin: {
     slug: 'genshin',
@@ -144,7 +170,7 @@ export const ETERNAL_RETURN = { slug: 'eternalreturn', label: '이터널 리턴'
 /** 메이플스토리: 뽑기 기록 대신 스타포스 강화가 있다. 스타포스 계산과 보스 결정으로 버는 메소 계획이 있다 */
 export const MAPLESTORY = { slug: 'maplestory', label: '메이플스토리', short: '메이플' } as const
 
-/** 실버 팰리스: 뽑기 기록을 불러올 길이 없어서 리딤코드(공식 공지로 확인한 것)만 있다 */
+/** 실버 팰리스: 뽑기 기록을 불러올 길이 없어서 운 분석은 직접 적는다. 뽑기 계획, 리딤코드(공식 공지로 확인한 것), 특별방송이 있다 */
 export const SILVER_PALACE = { slug: 'silverpalace', label: '실버 팰리스', short: '실팰' } as const
 
 /** 기록을 불러오는 게임이 아닌 게임 (서버의 게임 목록에 없고, 화면을 따로 그린다) */

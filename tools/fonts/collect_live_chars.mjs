@@ -24,6 +24,8 @@ const PAGES = [
   '#eternalreturn',
   '#eternalreturn/broadcasts',
   '#silverpalace',
+  '#silverpalace/plan',
+  '#silverpalace/codes',
   '#silverpalace/broadcasts',
   '#starrail/today',
   '#starrail/checklist',

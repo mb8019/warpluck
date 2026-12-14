@@ -8,9 +8,10 @@ export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'starforce' | 'star
  * 첫 화면(#limbus)이 최신 소식이고, 발푸르기스의 밤·다가오는 일정(#limbus/futures)이 있다. 이터널 리턴은 쿠폰(#eternalreturn/codes)이
  * 첫 화면이고 특별방송이 있다 (운 분석 화면이 없다: homePage). 메이플스토리는 스타포스 계산(#maplestory/starforce)이 첫 화면이다
  * (뽑기 계획과 다른 화면이라 이름을 따로 둔다: 뽑기 계획의 게임 탭에 섞이지 않는다). 내 강화 기록을 확률과 견주는 스타포스 운 분석(#maplestory/starluck), 보스 결정으로 버는 메소 계획(#maplestory/meso)과
- * 썬데이 메이플·이벤트·점검 소식(#maplestory/news)도 있다. 실버 팰리스는 리딤코드(#silverpalace/codes)가 첫 화면이고 특별방송이 있다.
+ * 썬데이 메이플·이벤트·점검 소식(#maplestory/news)도 있다. 실버 팰리스는 기록을 불러올 수 없어서
+ * 5성이 나온 횟수를 직접 적는 운 분석(#silverpalace)이 첫 화면이고, 뽑기 계획·리딤코드·특별방송이 있다.
  * 버전 특별방송이 있는 게임(원신·스타레일·젠레스·명조·블루 아카이브·실버 팰리스)은 특별방송(#게임/broadcasts)이 있다.
- * 뽑기 기록을 불러오는 게임(원신·스타레일·젠레스·명조)에는 뽑기 계획(#게임/plan)이 있다: 지금 스택에서 몇 번 더 뽑으면 픽업을 얻을 확률
+ * 뽑기 기록을 불러오는 게임(원신·스타레일·젠레스·명조)과 실버 팰리스에는 뽑기 계획(#게임/plan)이 있다: 지금 스택에서 몇 번 더 뽑으면 픽업을 얻을 확률
  */
 export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
   if (game === 'ggst') {
@@ -33,6 +34,8 @@ export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
   }
   if (game === 'silverpalace') {
     return [
+      { page: 'luck', label: '운 분석' },
+      { page: 'plan', label: '뽑기 계획' },
       { page: 'codes', label: '리딤코드' },
       { page: 'broadcasts', label: '특별방송' },
     ]

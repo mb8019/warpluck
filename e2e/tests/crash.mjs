@@ -77,7 +77,7 @@ for (const [label, ctx] of [
 /** 떼어 둔 화면 조각의 파일 이름 앞부분 (frontend/src/panels.tsx) */
 const PIECES = [
   'AccountPanel', 'BroadcastsPanel', 'ChangelogPanel', 'ChecklistPanel', 'CodesPanel', 'ComparePanel', 'FuturesPanel', 'GgstNewsPanel', 'GgstPanel', 'HistoryPanel',
-  'LimbusPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel',
+  'LimbusPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'SilverPalaceLuck', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel',
 ]
 const PIECE_URL = new RegExp(`/assets/(${PIECES.join('|')})-[^/]+\\.js$`)
 /**
@@ -94,7 +94,7 @@ const BY_GAME = {
   maplestory: [...EVERY_GAME, 'BroadcastsPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'StarforceLuckPanel', 'StarforcePanel'],
 }
 /** 게임마다의 첫 화면 조각 (게임을 고르려 할 때 미리 받는다) */
-const FIRST_SCREENS = ['CodesPanel', 'GgstPanel', 'LimbusPanel', 'RecruitmentCalculator', 'StarforcePanel']
+const FIRST_SCREENS = ['CodesPanel', 'GgstPanel', 'LimbusPanel', 'RecruitmentCalculator', 'SilverPalaceLuck', 'StarforcePanel']
 /** 스크립트 이름들에서 받은 조각 이름 */
 const piecesIn = (files) => [...new Set(files.map((file) => file.split('-')[0]).filter((name) => PIECES.includes(name)))].sort()
 
@@ -243,7 +243,7 @@ await run('screen pieces are separate scripts: only the current game’s menu sc
     await page.locator('h1', { hasText: label }).waitFor()
   }
   expect(scripts.length === afterMaple, `scripts fetched when opening 메이플스토리 screens: ${scripts.slice(afterMaple)}`)
-  // 블루 아카이브·길티기어·림버스의 첫 화면 말고 다른 조각은 받지 않았다
+  // 블루 아카이브·길티기어·림버스·실버 팰리스의 첫 화면 말고 다른 조각은 받지 않았다
   const never = PIECES.filter((name) => ![...BY_GAME.starrail, ...BY_GAME.maplestory, ...FIRST_SCREENS, ...Object.keys(ON_INTENT), ...WITH_RESULTS].includes(name))
   expect(!never.some((name) => scripts.some((file) => file.startsWith(`${name}-`))), `pieces of other games were fetched: ${piecesIn(scripts).filter((name) => never.includes(name))}`)
   return `${before} scripts for 스타레일, ${afterMaple} after 메이플스토리`

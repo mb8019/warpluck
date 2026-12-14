@@ -3,6 +3,7 @@ package io.github.mb8019.warpluck.plan;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import io.github.mb8019.warpluck.game.BannerType;
 import io.github.mb8019.warpluck.game.Game;
@@ -29,8 +30,8 @@ import io.github.mb8019.warpluck.luck.BannerModel;
 public final class PullPlanner {
 
     /** 목표 개수 한도: 캐릭터는 명함 + 돌파 6, 무기는 재련 5 */
-    static final int MAX_CHARACTER_COPIES = 7;
-    static final int MAX_WEAPON_COPIES = 5;
+    public static final int MAX_CHARACTER_COPIES = 7;
+    public static final int MAX_WEAPON_COPIES = 5;
     /** 뽑을 횟수 한도 (가장 나쁜 경우인 14번 × 90회 = 1,260회보다 넉넉히) */
     public static final int MAX_PULLS = 2000;
     private static final double[] THRESHOLDS = {0.5, 0.75, 0.9, 0.99};
@@ -80,7 +81,17 @@ public final class PullPlanner {
      * @param bannerKey null이면 첫 배너 (한정 캐릭터)
      */
     public static PullPlan plan(Game game, String bannerKey, int pity, boolean guaranteed, int copies, int pulls) {
-        List<PullPlan.Option> options = options(game);
+        return plan(game.slug(), options(game), key -> banner(game, key).orElseThrow().model(), bannerKey, pity, guaranteed, copies, pulls);
+    }
+
+    /**
+     * 게임 목록(Game)에 없는 게임도 같은 계산을 쓴다 (실버 팰리스처럼 기록을 불러오지 않는 게임).
+     *
+     * @param options 고를 수 있는 배너 (첫 번째가 기본)
+     * @param models  배너 key → 확률 모델
+     */
+    public static PullPlan plan(String game, List<PullPlan.Option> options, Function<String, BannerModel> models, String bannerKey, int pity,
+            boolean guaranteed, int copies, int pulls) {
         PullPlan.Option option = bannerKey == null ? options.getFirst()
                 : options.stream().filter(candidate -> candidate.key().equals(bannerKey)).findFirst()
                         .orElseThrow(() -> new IllegalArgumentException("이 배너는 뽑기 계획을 계산하지 않아요."));
@@ -93,7 +104,7 @@ public final class PullPlanner {
         if (pulls < 0 || pulls > MAX_PULLS) {
             throw new IllegalArgumentException("뽑을 횟수는 0~" + MAX_PULLS + " 사이로 넣어 주세요.");
         }
-        BannerModel model = banner(game, option.key()).orElseThrow().model();
+        BannerModel model = models.apply(option.key());
         // 늘 픽업인 배너에서는 확정 여부가 뜻이 없다
         boolean certain = guaranteed && option.guaranteeAfterMiss();
         double[] cdf = cumulative(model, option.wantedRate(), pity, certain, copies);
@@ -106,7 +117,7 @@ public final class PullPlanner {
         for (double threshold : THRESHOLDS) {
             needed.add(new PullPlan.Needed(threshold, firstAtLeast(cdf, threshold)));
         }
-        return new PullPlan(game.slug(), option.key(), option.label(), pity, certain, copies, pulls, cdf[Math.min(pulls, worst)], expected, worst,
+        return new PullPlan(game, option.key(), option.label(), pity, certain, copies, pulls, cdf[Math.min(pulls, worst)], expected, worst,
                 List.copyOf(needed), curve(cdf), model.hardPity(), Math.min(model.softPityStart(), model.hardPity()), option.wantedRate(),
                 option.guaranteeAfterMiss(), options);
     }

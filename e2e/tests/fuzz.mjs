@@ -34,6 +34,9 @@ const PATHS = [
   '/#limbus/plan',
   '/#eternalreturn/records',
   '/#silverpalace/records',
+  '/#silverpalace/luck',
+  '/#silverpalace/plan/',
+  '/#silverpalace/compare',
   '/#silverpalace/futures',
   '/#silverpalace/codes/',
   '/#maplestory/records',
@@ -63,6 +66,9 @@ const STORAGE = [
   { 'warpluck.maplestory.starforce.v1': '{"level":"x","from":[],"to":{}}', 'warpluck.maplestory.meso.v1': '{"characters":{"length":3},"prices":"x"}' },
   { 'warpluck.maplestory.meso.v1': 'x'.repeat(200000) },
   { 'warpluck.seen.v1': '{"codes":{"genshin":"x"},"broadcasts":7}' },
+  { 'warpluck.silverpalace.v1': '{"LIMITED_CHARACTER":{"pickups":"all","current":"x"},"LIMITED_WEAPON":[1,2],"STANDARD_CHARACTER":null,"STANDARD_WEAPON":{"pickups":[null,7,{"count":1e99},{"count":-3,"name":{}}],"current":-5}}' },
+  { 'warpluck.silverpalace.v1': '[]' },
+  { 'warpluck.silverpalace.v1': 'x'.repeat(200000) },
 ]
 const browser = await chromium.launch()
 let bad = 0
@@ -110,7 +116,7 @@ for (const values of STORAGE) {
       for (const [k, x] of Object.entries(v)) localStorage.setItem(k, x)
     } catch {}
   }, values)
-  for (const path of ['/', '/#starrail/checklist', '/#starrail/today', '/#starrail/codes', '/#bluearchive', '/#starrail/privacy', '/#starrail/account', '/#maplestory', '/#maplestory/meso'])
+  for (const path of ['/', '/#starrail/checklist', '/#starrail/today', '/#starrail/codes', '/#bluearchive', '/#starrail/privacy', '/#starrail/account', '/#maplestory', '/#maplestory/meso', '/#silverpalace', '/#silverpalace/plan'])
     await check(ctx, `storage ${Object.keys(values)[0]}`, path)
   await ctx.close()
 }

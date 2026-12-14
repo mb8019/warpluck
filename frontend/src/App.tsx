@@ -15,7 +15,7 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, ETERNAL_RETURN, SILVER_PALACE, GAME_ORDER, gameName, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
+import { BLUE_ARCHIVE, ETERNAL_RETURN, SILVER_PALACE, SILVER_PALACE_PLAN, GAME_ORDER, gameName, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
@@ -40,6 +40,7 @@ import {
   PyroxenePlan,
   RecruitmentCalculator,
   ShareCard,
+  SilverPalaceLuck,
   StarforceLuckPanel,
   StarforcePanel,
   StatsPanel,
@@ -712,6 +713,18 @@ export default function App() {
               <p className="lead">님블뉴런 공식 공지에 올라온 쿠폰 중 아직 쓸 수 있는 것들이에요. 기한이 지나면 빠져요.</p>
             </div>
           )}
+          {extra === 'silverpalace' && page === 'luck' && (
+            <div className="intro">
+              <h1>개막 운 분석</h1>
+              <p className="lead">5성이 나온 횟수를 적으면 내 개막 운이 상위 몇 %인지 계산해요. 뽑기 기록을 불러올 방법이 아직 없어서 직접 적어요.</p>
+            </div>
+          )}
+          {extra === 'silverpalace' && page === 'plan' && (
+            <div className="intro">
+              <h1>뽑기 계획</h1>
+              <p className="lead">지금 횟수에서 몇 번 더 개막하면 한정 5성을 얻을 수 있는지 확률로 봐요.</p>
+            </div>
+          )}
           {extra === 'silverpalace' && page === 'codes' && (
             <div className="intro">
               <h1>리딤코드</h1>
@@ -778,7 +791,13 @@ export default function App() {
           ) : extra === 'eternalreturn' ? (
             <CodesPanel game={ETERNAL_RETURN.slug} label={ETERNAL_RETURN.label} />
           ) : extra === 'silverpalace' ? (
-            <CodesPanel game={SILVER_PALACE.slug} label={SILVER_PALACE.label} />
+            page === 'luck' ? (
+              <SilverPalaceLuck />
+            ) : page === 'plan' ? (
+              <PlanPanel key={SILVER_PALACE.slug} game={SILVER_PALACE_PLAN} report={null} />
+            ) : (
+              <CodesPanel game={SILVER_PALACE.slug} label={SILVER_PALACE.label} />
+            )
           ) : extra === 'maplestory' ? (
             page === 'meso' ? <MesoPlanPanel /> : page === 'news' ? <MapleNewsPanel /> : page === 'starluck' ? <StarforceLuckPanel /> : <StarforcePanel />
           ) : blueArchive ? (
@@ -969,8 +988,10 @@ export default function App() {
               </p>
             ) : extra === 'silverpalace' ? (
               <p>
-                비공식 팬 사이트이며 Elementa와 관련이 없어요. 리딤코드는 실버 팰리스 공식 사이트의 공지에서 확인한 것만 올려요. 공지에 코드가
-                그림으로만 실려서 자동으로 모으지 못하고 직접 확인해 넣어요. 방송 일정은 공식 유튜브에서 가져와요.
+                비공식 팬 사이트이며 Elementa와 관련이 없어요. 운 분석은 직접 적은 횟수로 계산하고, 적은 기록은 이 브라우저에만 남아요(계산할 때는
+                이름 없이 숫자만 보내요). 확률은 공식 「개막 규칙 설명」 공지의 숫자이고, 확률이 오르는 구간은 공지의 종합 확률에 맞춘 어림이에요.
+                리딤코드는 실버 팰리스 공식 사이트의 공지에서 확인한 것만 올려요. 공지에 코드가 그림으로만 실려서 자동으로 모으지 못하고 직접 확인해
+                넣어요. 방송 일정은 공식 유튜브에서 가져와요.
               </p>
             ) : extra === 'maplestory' ? (
               <p>

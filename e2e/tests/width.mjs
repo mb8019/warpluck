@@ -20,6 +20,8 @@ const routes =
         '#eternalreturn',
         '#eternalreturn/broadcasts',
         '#silverpalace',
+        '#silverpalace/plan',
+        '#silverpalace/codes',
         '#silverpalace/broadcasts',
         '#maplestory',
         '#maplestory/starluck',

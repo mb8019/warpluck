@@ -21,12 +21,14 @@ import type {
   ListedPlayer,
   Me,
   Listing,
+  LuckScore,
   LuckSummary,
   NewsSummary,
   PlayerView,
   PullPlan,
   RecruitmentLuck,
   RedeemCodes,
+  SilverPalaceLuck,
   SiteGame,
   StackKind,
   StarforceHistory,
@@ -296,9 +298,25 @@ export const fetchPlan = (
     if (value !== undefined) query.set(key, String(value))
   }
   const text = query.toString()
-  return request<PullPlan>(`/api/games/${encodeURIComponent(game)}/plan${text ? `?${text}` : ''}`, { signal }).then(
-    withLists('needed', 'curve', 'banners'),
-  )
+  // 실버 팰리스는 기록을 불러오는 게임 목록에 없어서 주소가 따로 있다 (응답 모양은 같다)
+  const path = game === 'silverpalace' ? '/api/silverpalace/plan' : `/api/games/${encodeURIComponent(game)}/plan`
+  return request<PullPlan>(`${path}${text ? `?${text}` : ''}`, { signal })
+    .then(withLists('needed', 'curve', 'banners'))
+    .then(
+      shaped(
+        (plan) =>
+          isText(plan.banner) &&
+          isCount(plan.chance) &&
+          isCount(plan.expectedPulls) &&
+          isCount(plan.worstPulls) &&
+          plan.worstPulls > 0 &&
+          isCount(plan.pulls) &&
+          plan.needed.every((row) => row !== null && typeof row === 'object' && isCount(row.chance) && isCount(row.pulls)) &&
+          plan.curve.every((point) => point !== null && typeof point === 'object' && isCount(point.pulls) && isCount(point.chance)) &&
+          plan.banners.every((option) => option !== null && typeof option === 'object' && isText(option.key) && isText(option.label) && isCount(option.maxPity) && isCount(option.maxCopies)) &&
+          plan.banners.some((option) => option.key === plan.banner),
+      ),
+    )
 }
 
 /** 길티기어 닉네임 검색 (puddle.farm 자료) */
@@ -312,6 +330,39 @@ export const fetchGgstPlayer = (id: string, signal?: AbortSignal) =>
 /** 블루 아카이브 모집 스택 기록의 운. 학생 이름은 보내지 않는다 */
 export const calculateRecruitmentLuck = (stacks: { kind: StackKind; pickups: number[]; current: number }[], signal?: AbortSignal) =>
   request<RecruitmentLuck>('/api/bluearchive/luck', { ...json({ stacks }), signal })
+
+const isLuckScore = (value: unknown): value is LuckScore => {
+  if (value === null || typeof value !== 'object') return false
+  const luck = value as LuckScore
+  return isCount(luck.fiveStarCount) && isCount(luck.pulls) && isOptional(luck.averagePity, isCount) && isCount(luck.expectedAveragePity) && isCount(luck.topPercent)
+}
+
+/** 실버 팰리스 개막 기록의 운. 캐릭터·동기 이름은 보내지 않는다 */
+export const calculateSilverPalaceLuck = (stacks: { kind: string; pickups: number[]; current: number }[], signal?: AbortSignal) =>
+  request<SilverPalaceLuck>('/api/silverpalace/luck', { ...json({ stacks }), signal })
+    .then(withLists('stacks'))
+    .then(
+      shaped(
+        (luck) =>
+          isOptional(luck.overall, isLuckScore) &&
+          luck.stacks.every(
+            (stack) =>
+              stack !== null &&
+              typeof stack === 'object' &&
+              isText(stack.kind) &&
+              isText(stack.label) &&
+              isText(stack.target) &&
+              isCount(stack.hardPity) &&
+              stack.hardPity > 0 &&
+              isCount(stack.baseRate) &&
+              isCount(stack.officialRate) &&
+              isCount(stack.rampStart) &&
+              isCount(stack.pickups) &&
+              isCount(stack.current) &&
+              isOptional(stack.luck, isLuckScore),
+          ),
+      ),
+    )
 
 /** 서버가 잠깐 응답하지 못한 경우 (연결 끊김, 5xx) */
 class TransientError extends Error {}
