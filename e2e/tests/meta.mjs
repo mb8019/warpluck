@@ -68,6 +68,8 @@ await run('tab title names the page and the game', async (page) => {
     ['#limbus/futures', '발푸밤·일정 · 림버스 | 워프럭'],
     ['#eternalreturn', '쿠폰 · 이리 | 워프럭'],
     ['#eternalreturn/broadcasts', '특별방송 · 이리 | 워프럭'],
+    ['#silverpalace', '리딤코드 · 실팰 | 워프럭'],
+    ['#silverpalace/codes', '리딤코드 · 실팰 | 워프럭'],
     ['#maplestory', '스타포스 계산 · 메이플 | 워프럭'],
     ['#maplestory/starluck', '스타포스 운 분석 · 메이플 | 워프럭'],
     ['#maplestory/meso', '메소 계획 · 메이플 | 워프럭'],

@@ -38,7 +38,7 @@ for g in ['genshin','starrail','zzz','wuwa']:
     check(f'{g} demo analysis', s==200 and 'banners' in json.dumps(d)[:5000] or s==200, f'{s}, {len(raw)} bytes')
 s,raw,dt,h=get('/api/games/starrail/endgame'); d=json.loads(raw)
 check('starrail endgame', s==200, json.dumps(d,ensure_ascii=False)[:160])
-for path in ['/api/bluearchive/codes','/api/eternalreturn/codes']:
+for path in ['/api/bluearchive/codes','/api/eternalreturn/codes','/api/silverpalace/codes']:
     s,raw,dt,h=get(path); d=json.loads(raw)
     fresh(path, s, d, f"{[c['code'] for c in d.get('codes',[])]} {dt:.1f}s")
 s,raw,dt,h=get('/api/bluearchive/futures'); d=json.loads(raw)

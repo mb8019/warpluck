@@ -17,6 +17,7 @@ const ROUTES = [
   '#limbus/futures',
   '#eternalreturn',
   '#eternalreturn/broadcasts',
+  '#silverpalace',
   '#maplestory',
   '#maplestory/starluck',
   '#maplestory/meso',

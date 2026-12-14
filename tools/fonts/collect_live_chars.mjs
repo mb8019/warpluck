@@ -23,6 +23,7 @@ const PAGES = [
   '#limbus/futures',
   '#eternalreturn',
   '#eternalreturn/broadcasts',
+  '#silverpalace',
   '#starrail/today',
   '#starrail/checklist',
   '#starrail/updates',

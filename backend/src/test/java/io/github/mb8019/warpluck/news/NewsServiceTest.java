@@ -21,6 +21,7 @@ import io.github.mb8019.warpluck.broadcast.BroadcastService;
 import io.github.mb8019.warpluck.codes.RedeemCodeService;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
@@ -33,6 +34,7 @@ class NewsServiceTest {
     private final RedeemCodeService redeemCodes = mock(RedeemCodeService.class);
     private final BlueArchiveCouponService blueArchive = mock(BlueArchiveCouponService.class);
     private final EternalReturnCouponService eternalReturn = mock(EternalReturnCouponService.class);
+    private final SilverPalaceCodeService silverPalace = mock(SilverPalaceCodeService.class);
     private final BroadcastService broadcasts = mock(BroadcastService.class);
     private final BroadcastProperties broadcastProperties = mock(BroadcastProperties.class);
     private final LimbusRewardService limbus = mock(LimbusRewardService.class);
@@ -56,6 +58,7 @@ class NewsServiceTest {
         when(redeemCodes.codesForPage(Game.STAR_RAIL)).thenReturn(codes("starrail", null));
         when(blueArchive.codesForPage()).thenReturn(codes("bluearchive", CHECKED, "5YEARSWITHSENSEI"));
         when(eternalReturn.codesForPage()).thenReturn(codes("eternalreturn", CHECKED, "S13GLORYSTART", "KGA26ESPORTS"));
+        when(silverPalace.codesForPage()).thenReturn(codes("silverpalace", CHECKED, "SILVERPALACE1214"));
         when(broadcastProperties.enabled()).thenReturn(true);
         when(broadcasts.list(any())).thenAnswer(invocation -> new BroadcastList(invocation.getArgument(0), List.of(), CHECKED, false));
         when(broadcasts.list("genshin")).thenReturn(new BroadcastList("genshin", List.of(
@@ -73,13 +76,13 @@ class NewsServiceTest {
     }
 
     private NewsService service() {
-        return new NewsService(redeemCodes, blueArchive, eternalReturn, broadcasts, broadcastProperties, limbus, Clock.fixed(NOW, ZoneOffset.UTC));
+        return new NewsService(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, limbus, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
     void summarisesWhatEachGameShowsNow() {
         NewsSummary summary = service().summary();
-        assertThat(summary.games()).containsOnlyKeys("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn", "maplestory", "limbus");
+        assertThat(summary.games()).containsOnlyKeys("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn", "silverpalace", "maplestory", "limbus");
         // 메이플스토리는 리딤코드가 없고 특별방송만 있다
         assertThat(summary.games().get("maplestory").codes()).isNull();
         NewsSummary.Game genshin = summary.games().get("genshin");
@@ -93,6 +96,10 @@ class NewsServiceTest {
         assertThat(summary.games().get("bluearchive").codes()).containsExactly("5YEARSWITHSENSEI");
         assertThat(summary.games().get("eternalreturn").codes()).containsExactly("S13GLORYSTART", "KGA26ESPORTS");
         assertThat(summary.games().get("eternalreturn").broadcasts()).isNull();
+        // 실버 팰리스는 리딤코드만 있다
+        assertThat(summary.games().get("silverpalace").codes()).containsExactly("SILVERPALACE1214");
+        assertThat(summary.games().get("silverpalace").broadcasts()).isNull();
+        assertThat(summary.games().get("silverpalace").rewards()).isNull();
         NewsSummary.Game limbusNews = summary.games().get("limbus");
         assertThat(limbusNews.rewards()).containsExactly("690899935132911478#0");
         assertThat(limbusNews.codes()).isNull();

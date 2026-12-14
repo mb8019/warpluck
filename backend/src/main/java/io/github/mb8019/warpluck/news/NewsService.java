@@ -21,6 +21,7 @@ import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 
 /**
  * "새 소식" 꼬리표에 쓰는 번호 모음. 화면과 같이 받아 둔 목록만 읽는다 (오래됐으면 화면처럼 뒤에서 다시 받는다):
@@ -35,6 +36,7 @@ public class NewsService {
     private final RedeemCodeService redeemCodes;
     private final BlueArchiveCouponService blueArchive;
     private final EternalReturnCouponService eternalReturn;
+    private final SilverPalaceCodeService silverPalace;
     private final BroadcastService broadcasts;
     private final BroadcastProperties broadcastProperties;
     private final LimbusRewardService limbusRewards;
@@ -42,15 +44,16 @@ public class NewsService {
 
     @Autowired
     public NewsService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchive, EternalReturnCouponService eternalReturn,
-            BroadcastService broadcasts, BroadcastProperties broadcastProperties, LimbusRewardService limbusRewards) {
-        this(redeemCodes, blueArchive, eternalReturn, broadcasts, broadcastProperties, limbusRewards, Clock.systemUTC());
+            SilverPalaceCodeService silverPalace, BroadcastService broadcasts, BroadcastProperties broadcastProperties, LimbusRewardService limbusRewards) {
+        this(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, limbusRewards, Clock.systemUTC());
     }
 
     NewsService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchive, EternalReturnCouponService eternalReturn,
-            BroadcastService broadcasts, BroadcastProperties broadcastProperties, LimbusRewardService limbusRewards, Clock clock) {
+            SilverPalaceCodeService silverPalace, BroadcastService broadcasts, BroadcastProperties broadcastProperties, LimbusRewardService limbusRewards, Clock clock) {
         this.redeemCodes = redeemCodes;
         this.blueArchive = blueArchive;
         this.eternalReturn = eternalReturn;
+        this.silverPalace = silverPalace;
         this.broadcasts = broadcasts;
         this.broadcastProperties = broadcastProperties;
         this.limbusRewards = limbusRewards;
@@ -65,6 +68,7 @@ public class NewsService {
         }
         games.put("bluearchive", new NewsSummary.Game(codes(blueArchive.codesForPage()), broadcasts("bluearchive", now), null));
         games.put("eternalreturn", new NewsSummary.Game(codes(eternalReturn.codesForPage()), broadcasts("eternalreturn", now), null));
+        games.put("silverpalace", new NewsSummary.Game(codes(silverPalace.codesForPage()), null, null));
         games.put("maplestory", new NewsSummary.Game(null, broadcasts("maplestory", now), null));
         games.put("limbus", new NewsSummary.Game(null, null, rewards(limbusRewards.rewards())));
         return new NewsSummary(games);

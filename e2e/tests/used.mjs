@@ -190,7 +190,7 @@ await run('broken saved value is ignored, not a crash', async (page) => {
 
 await run('today page leaves out deadlines of used codes', async (page, context) => {
   const soon = new Date(Date.now() + 2 * 86400000).toISOString()
-  await context.route('**/api/agenda', (route) =>
+  await context.route('**/api/agenda*', (route) =>
     route.fulfill({ json: { generatedAt: now, items: [item('a', 'wuwa', 'WuWa4Ever', soon), item('b', 'eternalreturn', 'KGA26ESPORTS', soon)] } }),
   )
   await page.goto(`${BASE}/#wuwa/today`, { waitUntil: 'networkidle' })

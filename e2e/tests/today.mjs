@@ -61,7 +61,7 @@ async function run(name, fn, options = {}) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', ...ctx })
   if (mock) {
     await context.clock.install({ time: new Date(NOW) })
-    await context.route('**/api/agenda', (route) => route.fulfill({ json: AGENDA }))
+    await context.route('**/api/agenda*', (route) => route.fulfill({ json: AGENDA }))
   }
   const page = await context.newPage()
   const errors = []
@@ -240,7 +240,7 @@ await run(
   async (page) => {
     await page.goto(`${BASE}/#limbus/today`, { waitUntil: 'networkidle' })
     await page.locator('.today .card').waitFor()
-    const api = await (await page.request.get(`${BASE}/api/agenda`)).json()
+    const api = await (await page.request.get(`${BASE}/api/agenda?games=genshin,starrail,zzz,wuwa,bluearchive,ggst,limbus,eternalreturn,maplestory,silverpalace`)).json()
     expect(Array.isArray(api.items) && typeof api.generatedAt === 'string', 'api shape')
     const text = await page.locator('.today').innerText()
     const soon = api.items.filter((i) => Date.parse(i.at) - Date.now() <= 14 * 86400000 && Date.parse(i.at) > Date.now() && !i.dateOnly)
@@ -254,7 +254,7 @@ await run(
 await run(
   'server error shows a message',
   async (page, context) => {
-    await context.route('**/api/agenda', (route) => route.fulfill({ status: 502, body: '<html>bad gateway</html>', contentType: 'text/html' }))
+    await context.route('**/api/agenda*', (route) => route.fulfill({ status: 502, body: '<html>bad gateway</html>', contentType: 'text/html' }))
     await page.goto(`${BASE}/#starrail/today`, { waitUntil: 'networkidle' })
     await page.getByRole('alert').waitFor()
     return (await page.getByRole('alert').innerText()).slice(0, 60)

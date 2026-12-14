@@ -145,7 +145,7 @@ await run(
 await run('codes: copy puts the code on the clipboard', async (page, context) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE })
   const tested = []
-  for (const g of ['genshin', 'bluearchive', 'eternalreturn']) {
+  for (const g of ['genshin', 'bluearchive', 'eternalreturn', 'silverpalace']) {
     // 쿠폰이 하나도 없는 게임(기한이 다 지난 때)은 건너뛴다: 화면에 복사할 줄이 없다
     const api = g === 'genshin' ? `/api/games/${g}/codes` : `/api/${g}/codes`
     const have = MOCK_HOYO && g === 'genshin' ? 1 : (await (await page.request.get(`${BASE}${api}`)).json()).codes.length

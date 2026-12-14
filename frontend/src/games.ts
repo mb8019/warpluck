@@ -144,20 +144,23 @@ export const ETERNAL_RETURN = { slug: 'eternalreturn', label: '이터널 리턴'
 /** 메이플스토리: 뽑기 기록 대신 스타포스 강화가 있다. 스타포스 계산과 보스 결정으로 버는 메소 계획이 있다 */
 export const MAPLESTORY = { slug: 'maplestory', label: '메이플스토리', short: '메이플' } as const
 
+/** 실버 팰리스: 뽑기 기록을 불러올 길이 없어서 리딤코드(공식 공지로 확인한 것)만 있다 */
+export const SILVER_PALACE = { slug: 'silverpalace', label: '실버 팰리스', short: '실팰' } as const
+
 /** 기록을 불러오는 게임이 아닌 게임 (서버의 게임 목록에 없고, 화면을 따로 그린다) */
-export const EXTRA_GAMES = [BLUE_ARCHIVE, GUILTY_GEAR, LIMBUS, ETERNAL_RETURN, MAPLESTORY] as const
+export const EXTRA_GAMES = [BLUE_ARCHIVE, GUILTY_GEAR, LIMBUS, ETERNAL_RETURN, MAPLESTORY, SILVER_PALACE] as const
 export type ExtraGame = (typeof EXTRA_GAMES)[number]['slug']
 
 export const extraGame = (slug: SiteGame) => EXTRA_GAMES.find((game) => game.slug === slug) ?? null
 
 /** 게임의 짧은 이름 ("스타레일", "블루 아카이브"). 탭 제목과 오늘 한눈에에서 쓴다 */
-export const gameName = (game: SiteGame) => extraGame(game)?.short ?? GUIDES[game as GameSlug].short
+export const gameName = (game: SiteGame) => extraGame(game)?.short ?? GUIDES[game as GameSlug]?.short ?? String(game)
 
 export function isExtraGame(value: string): value is ExtraGame {
   return EXTRA_GAMES.some((game) => game.slug === value)
 }
 
-/** 게임 탭 순서: 기록을 불러오는 게임 다음에 블루 아카이브, 길티기어, 림버스, 이터널 리턴, 메이플스토리 */
+/** 게임 탭 순서: 기록을 불러오는 게임 다음에 블루 아카이브, 길티기어, 림버스, 이터널 리턴, 메이플스토리, 실버 팰리스 */
 export const SITE_GAME_ORDER: SiteGame[] = [...GAME_ORDER, ...EXTRA_GAMES.map((game) => game.slug)]
 
 export function isSiteGame(value: string): value is SiteGame {

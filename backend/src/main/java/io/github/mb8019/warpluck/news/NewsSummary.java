@@ -7,7 +7,7 @@ import java.util.Map;
  * 게임마다 지금 보이는 리딤코드·쿠폰, 다가오는 특별방송, 림버스 우편 보상의 번호. 사이트가 "새 소식" 꼬리표를 붙이는 데 쓴다
  * (방문자가 이미 본 번호는 브라우저에만 적어 두고, 서버는 누가 무엇을 봤는지 모른다).
  *
- * @param games 게임(genshin, starrail, zzz, wuwa, bluearchive, eternalreturn, limbus) → 번호들
+ * @param games 게임(genshin, starrail, zzz, wuwa, bluearchive, eternalreturn, silverpalace, limbus) → 번호들
  */
 public record NewsSummary(Map<String, Game> games) {
 

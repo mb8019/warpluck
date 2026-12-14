@@ -15,7 +15,7 @@ public record Agenda(List<Item> items, Instant generatedAt) {
      * 일정 하나
      *
      * @param id        다른 일정과 겹치지 않는 번호 (화면의 열쇠)
-     * @param game      genshin, starrail, zzz, wuwa, bluearchive, limbus, eternalreturn
+     * @param game      genshin, starrail, zzz, wuwa, bluearchive, limbus, eternalreturn, silverpalace
      * @param kind      code-end(코드·쿠폰 마감), reward-end(우편 보상 마감), broadcast(특별방송 시작),
      *                  pickup-start·pickup-end(블루 아카이브 모집), raid-start·raid-end(총력전·대결전),
      *                  endgame-end(스타레일 고난이도 콘텐츠 기수 끝), schedule(림버스 일정)

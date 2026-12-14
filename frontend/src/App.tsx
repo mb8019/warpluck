@@ -15,7 +15,7 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, ETERNAL_RETURN, GAME_ORDER, gameName, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
+import { BLUE_ARCHIVE, ETERNAL_RETURN, SILVER_PALACE, GAME_ORDER, gameName, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
@@ -594,7 +594,7 @@ export default function App() {
         <a className="sidebar-privacy" href={pageHash(shown, 'privacy')} aria-current={privacy ? 'page' : undefined} {...onIntent(PrivacyPanel)}>
           개인정보·안내
         </a>
-        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴·메이플스토리</p>
+        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴·메이플스토리·실버 팰리스</p>
       </aside>
 
       <div className="main-col">
@@ -712,6 +712,12 @@ export default function App() {
               <p className="lead">님블뉴런 공식 공지에 올라온 쿠폰 중 아직 쓸 수 있는 것들이에요. 기한이 지나면 빠져요.</p>
             </div>
           )}
+          {extra === 'silverpalace' && page === 'codes' && (
+            <div className="intro">
+              <h1>리딤코드</h1>
+              <p className="lead">실버 팰리스 공식 공지로 확인한 리딤코드 중 아직 쓸 수 있는 것들이에요. 기한이 지나면 빠져요.</p>
+            </div>
+          )}
           {extra === 'maplestory' && page === 'starforce' && (
             <div className="intro">
               <h1>스타포스 계산</h1>
@@ -771,6 +777,8 @@ export default function App() {
             <LimbusPanel page={page} />
           ) : extra === 'eternalreturn' ? (
             <CodesPanel game={ETERNAL_RETURN.slug} label={ETERNAL_RETURN.label} />
+          ) : extra === 'silverpalace' ? (
+            <CodesPanel game={SILVER_PALACE.slug} label={SILVER_PALACE.label} />
           ) : extra === 'maplestory' ? (
             page === 'meso' ? <MesoPlanPanel /> : page === 'news' ? <MapleNewsPanel /> : page === 'starluck' ? <StarforceLuckPanel /> : <StarforcePanel />
           ) : blueArchive ? (
@@ -958,6 +966,11 @@ export default function App() {
               <p>
                 비공식 팬 사이트이며 Nimble Neuron과 관련이 없어요. 쿠폰과 방송 일정은 님블뉴런이 스팀에 올린 공식 공지(한국어)와
                 공식 유튜브에서 가져와요.
+              </p>
+            ) : extra === 'silverpalace' ? (
+              <p>
+                비공식 팬 사이트이며 Elementa와 관련이 없어요. 리딤코드는 실버 팰리스 공식 사이트의 공지에서 확인한 것만 올려요. 공지에 코드가
+                그림으로만 실려서 자동으로 모으지 못하고 직접 확인해 넣어요.
               </p>
             ) : extra === 'maplestory' ? (
               <p>

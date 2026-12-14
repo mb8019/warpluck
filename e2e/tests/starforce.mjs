@@ -66,7 +66,7 @@ await run('opens as the MapleStory home screen with defaults', async (page) => {
   expect(page.url().endsWith('#maplestory/starforce'), page.url())
   // 게임 탭에는 모든 게임이 있다 (뽑기 계획과 다른 화면이라 그쪽 탭에 섞이지 않는다)
   const tabs = await page.locator('.game-switcher .game-tab').allInnerTexts()
-  expect(tabs.length === 9 && tabs[8] === '메이플스토리', `tabs ${tabs}`)
+  expect(tabs.length === 10 && tabs[8] === '메이플스토리', `tabs ${tabs}`)
   // 열기만 해서는 이 브라우저에 아무것도 남기지 않는다
   expect((await page.evaluate((key) => localStorage.getItem(key), KEY)) === null, 'saved without any change')
   expect((await page.title()) === '스타포스 계산 · 메이플 | 워프럭', await page.title())

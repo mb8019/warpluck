@@ -39,9 +39,10 @@ import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
 import io.github.mb8019.warpluck.codes.RedeemCodeService;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.game.Game;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 
 /**
- * 정한 때마다(기본 오전 9시부터 밤 11시까지 30분마다, 정각과 30분) 다섯 게임의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서 디스코드 웹후크로 알린다.
+ * 정한 때마다(기본 오전 9시부터 밤 11시까지 30분마다, 정각과 30분) 게임들(원신·스타레일·젠레스·명조·블루 아카이브·이터널 리턴·실버 팰리스)의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서 디스코드 웹후크로 알린다.
  * 실제 확인은 정한 때보다 DELAY(5분) 늦게(9:05, 9:35, …) 하고, 그때마다 목록을 새로 받는다: 블루 아카이브 쿠폰 공지는 정각에 올라오는데
  * 정각에 바로 확인하면 아직 목록에 보이지 않아 한 시간 늦게 알리게 된다.
  * 이터널 리턴 쿠폰은 그 사이에도 따로 더 자주(기본 10분마다, 같은 시간대) 확인한다: 카운트다운 쿠폰처럼 하루이틀만 쓸 수 있는 쿠폰이 있다.
@@ -106,12 +107,14 @@ public class CodeNotifier implements SchedulingConfigurer {
             Game.WUTHERING_WAVES, new Target("wuwa", "명조", "리딤코드", 0x6ad3c6));
     private static final Target BLUE_ARCHIVE = new Target("bluearchive", "블루 아카이브", "쿠폰", 0x49c5ff);
     private static final Target ETERNAL_RETURN = new Target("eternalreturn", "이터널 리턴", "쿠폰", 0x9b8cff);
+    private static final Target SILVER_PALACE = new Target("silverpalace", "실버 팰리스", "리딤코드", 0xc9d2e8);
     /** 역할 설정에 쓰는 게임 이름 (limbus는 유튜브 영상 알림이 쓴다) */
-    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "limbus", "eternalreturn");
+    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "limbus", "eternalreturn", "silverpalace", "maplestory");
 
     private final RedeemCodeService redeemCodes;
     private final BlueArchiveCouponService coupons;
     private final EternalReturnCouponService eternalReturn;
+    private final SilverPalaceCodeService silverPalace;
     private final NotifiedCodes notified;
     private final DiscordWebhook webhook;
     private final CodeNotifyProperties properties;
@@ -123,15 +126,16 @@ public class CodeNotifier implements SchedulingConfigurer {
 
     @Autowired
     public CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, EternalReturnCouponService eternalReturn,
-            NotifiedCodes notified, RestClient notifyRestClient, CodeNotifyProperties properties) {
-        this(redeemCodes, coupons, eternalReturn, notified, notifyRestClient, properties, Clock.systemUTC(), PAUSE);
+            SilverPalaceCodeService silverPalace, NotifiedCodes notified, RestClient notifyRestClient, CodeNotifyProperties properties) {
+        this(redeemCodes, coupons, eternalReturn, silverPalace, notified, notifyRestClient, properties, Clock.systemUTC(), PAUSE);
     }
 
     CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, EternalReturnCouponService eternalReturn,
-            NotifiedCodes notified, RestClient restClient, CodeNotifyProperties properties, Clock clock, Duration pause) {
+            SilverPalaceCodeService silverPalace, NotifiedCodes notified, RestClient restClient, CodeNotifyProperties properties, Clock clock, Duration pause) {
         this.redeemCodes = redeemCodes;
         this.coupons = coupons;
         this.eternalReturn = eternalReturn;
+        this.silverPalace = silverPalace;
         this.notified = notified;
         this.webhook = new DiscordWebhook(restClient, properties.discordWebhookUrl());
         this.properties = properties;
@@ -307,6 +311,7 @@ public class CodeNotifier implements SchedulingConfigurer {
                 }
             }
             sort(BLUE_ARCHIVE, coupons.codes(FRESH), sent, tomorrow, now, fresh, ending);
+            sort(SILVER_PALACE, silverPalace.codes(FRESH), sent, tomorrow, now, fresh, ending);
         }
         sort(ETERNAL_RETURN, eternalReturn.codes(FRESH), sent, tomorrow, now, fresh, ending);
         List<Message> messages = new ArrayList<>(messages(fresh, false));
@@ -390,7 +395,7 @@ public class CodeNotifier implements SchedulingConfigurer {
 
     /** 기한을 늘 분까지 아는 목록인지 */
     private static boolean precise(Target target) {
-        return BLUE_ARCHIVE.equals(target) || ETERNAL_RETURN.equals(target);
+        return BLUE_ARCHIVE.equals(target) || ETERNAL_RETURN.equals(target) || SILVER_PALACE.equals(target);
     }
 
     /**
@@ -493,6 +498,14 @@ public class CodeNotifier implements SchedulingConfigurer {
                 tail.add("[쿠폰 등록](" + code.redeemUrl() + ")");
             }
             if (code.noticeUrl() != null) {
+                tail.add("[공지](" + code.noticeUrl() + ")");
+            }
+        } else if (SILVER_PALACE.equals(target)) {
+            // 공식 사이트의 교환 코드 페이지 (로그인하고 코드를 직접 넣는다)와 코드를 알린 공지
+            if (code.redeemUrl() != null) {
+                tail.add("[교환 코드 페이지](" + code.redeemUrl() + ")");
+            }
+            if (code.noticeUrl() != null && code.noticeUrl().matches("https://[^\\s()]+")) {
                 tail.add("[공지](" + code.noticeUrl() + ")");
             }
         } else if (code.redeemUrl() != null) {

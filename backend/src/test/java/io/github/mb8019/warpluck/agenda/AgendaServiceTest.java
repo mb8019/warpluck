@@ -29,6 +29,7 @@ import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.endgame.EndgameSchedule;
 import io.github.mb8019.warpluck.endgame.EndgameService;
 import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.limbus.LimbusNews;
 import io.github.mb8019.warpluck.limbus.LimbusNewsService;
@@ -44,6 +45,7 @@ class AgendaServiceTest {
     private final RedeemCodeService redeemCodes = mock(RedeemCodeService.class);
     private final BlueArchiveCouponService blueArchive = mock(BlueArchiveCouponService.class);
     private final EternalReturnCouponService eternalReturn = mock(EternalReturnCouponService.class);
+    private final SilverPalaceCodeService silverPalace = mock(SilverPalaceCodeService.class);
     private final BroadcastService broadcasts = mock(BroadcastService.class);
     private final BroadcastProperties broadcastProperties = mock(BroadcastProperties.class);
     private final MollulogFutureService futures = mock(MollulogFutureService.class);
@@ -74,6 +76,7 @@ class AgendaServiceTest {
         }
         when(blueArchive.codesForPage()).thenReturn(codes("bluearchive"));
         when(eternalReturn.codesForPage()).thenReturn(codes("eternalreturn"));
+        when(silverPalace.codesForPage()).thenReturn(codes("silverpalace"));
         when(broadcastProperties.enabled()).thenReturn(true);
         when(broadcasts.list(any())).thenAnswer(invocation -> new BroadcastList(invocation.getArgument(0), List.of(), CHECKED, false));
         when(futures.scheduleForPage()).thenReturn(new FutureSchedule(List.of(), CHECKED, false));
@@ -83,7 +86,7 @@ class AgendaServiceTest {
     }
 
     private Agenda agenda() {
-        return new AgendaService(redeemCodes, blueArchive, eternalReturn, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
+        return new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
                 Clock.fixed(NOW, ZoneOffset.UTC)).agenda();
     }
 
@@ -124,6 +127,61 @@ class AgendaServiceTest {
         when(eternalReturn.codesForPage()).thenReturn(codes("eternalreturn", code("S13GLORYSTART", "2026-12-17T00:00:00Z")));
 
         assertThat(agenda().items()).extracting(Agenda.Item::at, Agenda.Item::dateOnly).containsExactly(tuple(at("2026-12-17T00:00:00Z"), false));
+    }
+
+    @Test
+    void silverPalaceCodeDeadlinesKeepTheirTime() {
+        // 12월 21일 23:59(UTC+8)까지 = 한국 시간 12월 22일 오전 12:59까지: 날짜만 아는 값으로 보지 않는다
+        when(silverPalace.codesForPage()).thenReturn(codes("silverpalace",
+                code("SILVERPALACE1214", "2026-12-21T16:00:00Z", "리액터 결정 1,600", "온스 30,000"),
+                // UTC 0시에 끝나도 시각까지 아는 값
+                code("SPMIDNIGHT", "2026-12-10T00:00:00Z")));
+
+        assertThat(agenda().items()).extracting(Agenda.Item::game, Agenda.Item::kind, Agenda.Item::title, Agenda.Item::detail, Agenda.Item::at,
+                Agenda.Item::dateOnly, Agenda.Item::page).containsExactly(
+                        tuple("silverpalace", "code-end", "SPMIDNIGHT", null, at("2026-12-10T00:00:00Z"), false, "codes"),
+                        tuple("silverpalace", "code-end", "SILVERPALACE1214", "리액터 결정 1,600 · 온스 30,000", at("2026-12-21T16:00:00Z"), false, "codes"));
+    }
+
+    @Test
+    void givesOnlyTheGamesTheScreenKnows() {
+        when(silverPalace.codesForPage()).thenReturn(codes("silverpalace", code("SILVERPALACE1214", "2026-12-21T16:00:00Z")));
+        when(eternalReturn.codesForPage()).thenReturn(codes("eternalreturn", code("KGA26ESPORTS", "2026-11-27T15:00:00Z")));
+        AgendaService service = new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, futures, endgame,
+                limbusRewards, limbusNews, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThat(service.agenda().items()).extracting(Agenda.Item::game).containsExactly("eternalreturn", "silverpalace");
+        // 실버 팰리스가 생기기 전에 받아 둔 화면(아는 게임을 알려 주지 않는다)에는 그 일정을 주지 않는다
+        assertThat(service.agenda(AgendaController.known(null)).items()).extracting(Agenda.Item::game).containsExactly("eternalreturn");
+        assertThat(service.agenda(AgendaController.known("silverpalace,eternalreturn")).items()).extracting(Agenda.Item::game)
+                .containsExactly("eternalreturn", "silverpalace");
+        assertThat(service.agenda(AgendaController.known("silverpalace")).items()).extracting(Agenda.Item::title).containsExactly("SILVERPALACE1214");
+        assertThat(service.agenda(java.util.Set.of()).items()).isEmpty();
+        assertThat(service.agenda(java.util.Set.of()).generatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void readsTheGamesAScreenKnows() {
+        // 없거나 비어 있으면 예전 화면이 알던 게임 (실버 팰리스는 없다)
+        for (String none : new String[] {null, "", "  "}) {
+            assertThat(AgendaController.known(none)).isSameAs(AgendaController.BEFORE_GAMES_PARAM).doesNotContain("silverpalace")
+                    .contains("genshin", "starrail", "zzz", "wuwa", "bluearchive", "ggst", "limbus", "eternalreturn", "maplestory");
+        }
+        assertThat(AgendaController.known("genshin, silverpalace ,,newgame")).containsExactlyInAnyOrder("genshin", "silverpalace", "newgame");
+        // 게임 이름 모양이 아닌 칸은 버린다
+        assertThat(AgendaController.known("SILVERPALACE,<script>,a,silver palace,\u0000,x1,ok")).containsExactly("ok");
+        assertThat(AgendaController.known(",,,")).isEmpty();
+        // 아주 긴 값은 앞의 40칸만 읽는다
+        String many = java.util.stream.IntStream.range(0, 500).mapToObj(i -> "g" + "abcdefghijklmnopqrstuvwxyz".charAt(i % 26) + "abcdefghijklmnopqrstuvwxyz".charAt(i / 26))
+                .collect(java.util.stream.Collectors.joining(","));
+        assertThat(AgendaController.known(many)).hasSize(40);
+        assertThat(AgendaController.known("x".repeat(100_000))).isEmpty();
+    }
+
+    @Test
+    void silverPalaceTurnedOffIsSkipped() {
+        when(silverPalace.codesForPage()).thenReturn(new RedeemCodes("silverpalace", true, List.of(), null, false));
+        assertThat(agenda().items()).isEmpty();
     }
 
     @Test

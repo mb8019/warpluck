@@ -106,7 +106,7 @@
 | `WARPLUCK_AI_REFUSAL_FALLBACK` | `true` | 거절 폴백을 지원하지 않는 모델을 쓰면 `false` (`.env.example` 설명 참고) |
 | `WARPLUCK_ENKA_ENABLED` | `true` | UID 조회 때 Enka 공개 프로필을 쓸지 |
 | `WARPLUCK_DISCORD_WEBHOOK_URL` | 비움 | 새 리딤코드·쿠폰과 마감 임박을 알릴 디스코드 웹후크 주소 (비밀값, 비우면 알림 없음) |
-| `WARPLUCK_DISCORD_ROLES` | 비움 | 게임별로 부를 디스코드 역할 번호 (예: `wuwa=123…,bluearchive=456…,limbus=789…,eternalreturn=012…`, 비우면 아무도 부르지 않음) |
+| `WARPLUCK_DISCORD_ROLES` | 비움 | 게임별로 부를 디스코드 역할 번호 (예: `wuwa=123…,bluearchive=456…,limbus=789…,eternalreturn=012…,silverpalace=345…`, 비우면 아무도 부르지 않음) |
 | `WARPLUCK_SITE_URL` | 비움 | 알림의 게임 이름에 걸 사이트 주소 (예: `https://warpluck.example.com`). 디스코드 로그인의 돌아올 주소도 이 값으로 만들어요 |
 | `WARPLUCK_NOTIFY_CRON` | `0 0/30 9-23 * * *` | 확인 시각 (초 분 시 일 월 요일, 한국 시간). 기본은 오전 9시~밤 11시 30분마다, 실제 확인은 5분 뒤 |
 | `WARPLUCK_NOTIFY_ETERNALRETURN_CRON` | `0 0/10 9-23 * * *` | 이터널 리턴 쿠폰만 그 사이에도 따로 확인하는 시각. 기본은 오전 9시~밤 11시 10분마다 (비우면 위 시각에만 확인) |
@@ -121,6 +121,7 @@
 | `WARPLUCK_MAPLESTORY_ENABLED` | `true` | 메이플스토리 소식 화면 (끄면 넥슨에 묻지 않아요) |
 | `WARPLUCK_WALPURGIS_ALERTS_ENABLED` | `true` | 새 발푸르기스의 밤 공지를 같은 웹후크로 한 번 알릴지 |
 | `WARPLUCK_ETERNALRETURN_ENABLED` | `true` | 이터널 리턴 쿠폰(님블뉴런 스팀 공지 한국어판을 5분마다 읽음, 새 쿠폰·마감 전날은 같은 웹후크로 알림). 특별방송은 `WARPLUCK_BROADCASTS_ENABLED`를 따라요 |
+| `WARPLUCK_SILVERPALACE_ENABLED` | `true` | 실버 팰리스 리딤코드(공식 공지로 확인해 설정에 넣어 둔 목록. 바깥에 묻지 않음, 새 코드·마감 전날은 같은 웹후크로 알림) |
 | `WARPLUCK_LIMBUS_REWARDS_ENABLED` | `true` | 림버스 컴퍼니 게임 내 우편 보상(스팀 공지 한국어판을 30분마다 읽음, `store.steampowered.com`에 나갈 수 있어야 해요) |
 | `WARPLUCK_LIMBUS_REWARD_ALERTS_ENABLED` | `true` | 새 우편 보상과 마감 하루 전을 같은 웹후크로 알릴지 (웹후크가 있어야 켜짐) |
 | `WARPLUCK_BROADCASTS_ENABLED` | `true` | 게임별 특별방송 화면(HoYoLAB 공식 소식·블아 한섭 공식 커뮤니티·일섭 공식 사이트 페스 방송과 각 게임 공식 유튜브에 예약된 방송 라이브를 30분마다 받아 둠) |

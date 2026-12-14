@@ -40,7 +40,7 @@ export interface Agenda {
 }
 
 /** 이 화면에 나오는 게임 (길티기어는 날짜가 있는 일정이 없다) */
-export const AGENDA_GAMES: SiteGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'eternalreturn']
+export const AGENDA_GAMES: SiteGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'eternalreturn', 'silverpalace']
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR

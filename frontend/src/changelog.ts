@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-12-14',
+    items: [
+      {
+        kind: 'new',
+        text: '오늘 정식 출시한 실버 팰리스를 게임 목록에 넣었어요. 리딤코드 화면에 출시 프리뷰 방송 코드 SILVERPALACE1214가 있어요(한국 시간 12월 22일 0시 59분까지). 공식 공지로 확인한 코드만 올리고, 새 코드와 마감 하루 전은 디스코드로도 알려요. 오늘 한눈에에도 마감이 나와요.',
+      },
+    ],
+  },
+  {
     date: '2026-12-12',
     items: [
       {

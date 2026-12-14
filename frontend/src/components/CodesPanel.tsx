@@ -93,6 +93,8 @@ export function CodesPanel({ game, label }: Props) {
   // 이터널 리턴도 "쿠폰"이라 부르고 공식 공지(스팀 한국어판)에서 읽는다. 게임 안에서만 입력한다
   const eternalReturn = game === 'eternalreturn'
   const coupon = blueArchive || eternalReturn
+  // 실버 팰리스는 공식 사이트의 교환 코드 페이지에서 로그인한 뒤 코드를 직접 넣는다 (코드가 채워진 채로 열리지 않는다)
+  const silverPalace = game === 'silverpalace'
   const term = coupon ? '쿠폰' : '코드'
   const [data, setData] = useState<RedeemCodes | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -130,7 +132,8 @@ export function CodesPanel({ game, label }: Props) {
         <h2 id="codes-title">
           {label} {coupon ? '쿠폰' : '리딤코드'}
         </h2>
-        <CheckedBadge at={data?.checkedAt} />
+        {/* 실버 팰리스는 서버가 어디서 받아 오는 목록이 아니라서 "방금 확인"을 붙이지 않는다 (직접 확인해 넣은 목록) */}
+        <CheckedBadge at={silverPalace ? null : data?.checkedAt} />
       </div>
       {!data && !error && <p className="muted">{term} 목록을 불러오는 중이에요…</p>}
       {error && (
@@ -154,8 +157,8 @@ export function CodesPanel({ game, label }: Props) {
             <CodeRow
               key={item.code}
               {...item}
-              precise={coupon}
-              redeemLabel={blueArchive ? '쿠폰 등록' : '교환하기'}
+              precise={coupon || silverPalace}
+              redeemLabel={blueArchive ? '쿠폰 등록' : silverPalace ? '교환 페이지' : '교환하기'}
               used={isUsed(used, game, item.code)}
               onUsed={(on) => mark(item.code, on)}
             />
@@ -203,6 +206,15 @@ export function CodesPanel({ game, label }: Props) {
             공식 사이트
           </a>
           에 올린 공지에서 쿠폰 번호와 유효 기간을 찾아 모아요.
+        </p>
+      ) : silverPalace ? (
+        <p className="hint">
+          <b>복사</b>한 뒤 <b>교환 페이지</b>를 눌러 실버 팰리스 공식 사이트에서 로그인하고 코드를 붙여넣어요. 캐릭터당 한 번만 쓸 수 있고, 보상은
+          게임 안 우편으로 와요(우편은 30일 동안 받을 수 있어요). 목록은{' '}
+          <a href="https://silverpalace.elementagames.com/ko-kr/news" target="_blank" rel="noreferrer">
+            실버 팰리스 공식 공지
+          </a>
+          에서 확인한 코드만 올려요. 공지에 코드가 그림으로만 실려서 올라오는 데 시간이 걸릴 수 있어요.
         </p>
       ) : inGame ? (
         <p className="hint">

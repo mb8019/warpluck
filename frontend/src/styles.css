@@ -94,6 +94,14 @@
   --on-accent: #160b33;
 }
 
+/* 실버 팰리스: 이름 그대로 은빛. 푸른 기가 조금 도는 밝은 회색이라 다른 게임의 색과 겹치지 않는다 */
+:root[data-game='silverpalace'],
+.today-item[data-game='silverpalace'] {
+  --accent: #c9d2e8;
+  --accent-strong: #aebbd8;
+  --on-accent: #12161f;
+}
+
 /* 메이플스토리: 핑크빈 같은 분홍. 길티기어(빨강)보다 옅고 푸른 기가 돌아 구분된다 */
 :root[data-game='maplestory'],
 .today-item[data-game='maplestory'] {
@@ -176,6 +184,13 @@
 :root[data-theme='light'] .today-item[data-game='eternalreturn'] {
   --accent: #5b3fc4;
   --accent-strong: #4a31a6;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='light'][data-game='silverpalace'],
+:root[data-theme='light'] .today-item[data-game='silverpalace'] {
+  --accent: #46536e;
+  --accent-strong: #38435a;
   --on-accent: #ffffff;
 }
 
@@ -506,7 +521,8 @@ pre {
   left: 0;
   z-index: 20;
   min-width: 100%;
-  max-height: min(70vh, 420px);
+  /* 게임 열 개가 스크롤 없이 다 보이는 높이 (게임을 더하면 같이 늘린다: 넘치면 목록이 스크롤 칸이 된다) */
+  max-height: min(70vh, 560px);
   margin: 0;
   padding: 0;
   overflow-y: auto;

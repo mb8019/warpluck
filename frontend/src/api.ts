@@ -1,4 +1,5 @@
 import type { Agenda } from './agenda'
+import { isSiteGame, SITE_GAME_ORDER } from './games'
 import type {
   AccountPlayer,
   AccountView,
@@ -194,7 +195,7 @@ export const fetchComment = (summary: LuckSummary) => request<GeneratedComment>(
 
 export const fetchCodes = (game: SiteGame) =>
   request<RedeemCodes>(
-    game === 'bluearchive' ? '/api/bluearchive/codes' : game === 'eternalreturn' ? '/api/eternalreturn/codes' : `/api/games/${game}/codes`,
+    game === 'bluearchive' || game === 'eternalreturn' || game === 'silverpalace' ? `/api/${game}/codes` : `/api/games/${game}/codes`,
   ).then(withLists('codes'))
 
 export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures').then(withLists('contents'))
@@ -278,7 +279,11 @@ export const fetchNews = (signal?: AbortSignal) =>
   })
 
 /** 오늘 한눈에: 여러 게임의 다가오는 마감·시작 (서버가 받아 둔 목록에서 고른 것) */
-export const fetchAgenda = (signal?: AbortSignal) => request<Agenda>('/api/agenda', { signal }).then(withLists('items'))
+export const fetchAgenda = (signal?: AbortSignal) =>
+  // 아는 게임을 알려 준다: 서버는 그 게임의 일정만 준다 (나중에 게임이 더해져도 예전에 받아 둔 화면이 모르는 게임을 받지 않는다)
+  request<Agenda>(`/api/agenda?games=${SITE_GAME_ORDER.join(',')}`, { signal })
+    .then(withLists('items'))
+    .then((agenda) => ({ ...agenda, items: agenda.items.filter((item) => item && isSiteGame(String(item.game))) }))
 
 /** 뽑기 계획: 지금 스택에서 pulls번 더 뽑으면 원하는 픽업을 얻을 확률. 값을 비우면 그 게임의 첫 배너 기본값으로 계산한다 */
 export const fetchPlan = (

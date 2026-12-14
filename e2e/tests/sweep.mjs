@@ -40,6 +40,8 @@ const ROUTES = [
   '#eternalreturn',
   '#eternalreturn/codes',
   '#eternalreturn/broadcasts',
+  '#silverpalace',
+  '#silverpalace/codes',
   '#maplestory',
   '#maplestory/starluck',
   '#maplestory/meso',
@@ -54,6 +56,7 @@ const ROUTES = [
   '#limbus/checklist',
   '#eternalreturn/updates',
   '#ggst/privacy',
+  '#silverpalace/today',
 ]
 const VIEWS = [
   { name: 'phone', options: { ...devices['iPhone 13'], deviceScaleFactor: 1 } },

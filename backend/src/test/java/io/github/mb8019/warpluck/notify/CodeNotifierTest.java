@@ -41,6 +41,7 @@ import org.springframework.web.client.RestClient;
 
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveCouponService;
 import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 import io.github.mb8019.warpluck.codes.RedeemCodeService;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.game.Game;
@@ -57,6 +58,7 @@ class CodeNotifierTest {
     private final RedeemCodeService redeemCodes = mock(RedeemCodeService.class);
     private final BlueArchiveCouponService coupons = mock(BlueArchiveCouponService.class);
     private final EternalReturnCouponService eternalReturn = mock(EternalReturnCouponService.class);
+    private final SilverPalaceCodeService silverPalace = mock(SilverPalaceCodeService.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-28T00:00:00Z"), ZoneOffset.UTC);
     private final List<String> bodies = new ArrayList<>();
     private NotifiedCodes notified;
@@ -81,6 +83,7 @@ class CodeNotifierTest {
         }
         when(coupons.codes(any())).thenReturn(list("bluearchive", List.of()));
         when(eternalReturn.codes(any())).thenReturn(list("eternalreturn", List.of()));
+        when(silverPalace.codes(any())).thenReturn(list("silverpalace", List.of()));
     }
 
     private CodeNotifier notifier(String webhook) {
@@ -92,13 +95,13 @@ class CodeNotifierTest {
     }
 
     private CodeNotifier notifier(String webhook, String roles, String cron, String zone, Duration pause) {
-        return new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
+        return new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, notified, restClient,
                 new CodeNotifyProperties(webhook, roles, "https://warpluck.example.com/", cron, zone, Duration.ofSeconds(1), null), clock, pause);
     }
 
     /** 그 시각(UTC)에 도는 알림 */
     private CodeNotifier notifierAt(String now, String roles) {
-        return new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
+        return new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, notified, restClient,
                 new CodeNotifyProperties(WEBHOOK, roles, "https://warpluck.example.com/", "0 0 9 * * *", "Asia/Seoul", Duration.ofSeconds(1), null),
                 Clock.fixed(Instant.parse(now), ZoneOffset.UTC), Duration.ZERO);
     }
@@ -221,6 +224,10 @@ class CodeNotifierTest {
                 .isEqualTo(new CodeNotifier.Roles(java.util.Map.of(
                         "genshin", "12345678901234567", "starrail", "12345678901234568", "zzz", "12345678901234569"), 1));
         // 림버스(유튜브 영상 알림) 역할도 같은 설정에 넣는다
+        // 코드가 없는 게임(메이플스토리 특별방송 알림)과 새로 더한 게임도 역할을 받는다
+        assertThat(CodeNotifier.roles("maplestory=12345678901234567,silverpalace=12345678901234568,eternalreturn=12345678901234569"))
+                .isEqualTo(new CodeNotifier.Roles(java.util.Map.of("maplestory", "12345678901234567", "silverpalace", "12345678901234568",
+                        "eternalreturn", "12345678901234569"), 0));
         assertThat(CodeNotifier.roles("limbus=<@&1489852486943506533>, LIMBUS = 1489852486943506534").ids())
                 .isEqualTo(java.util.Map.of("limbus", "1489852486943506534"));
 
@@ -424,7 +431,7 @@ class CodeNotifierTest {
 
     /** 이터널 리턴만 따로 확인하는 시각을 넣은 알림 */
     private CodeNotifier eternalReturnNotifier(String eternalReturnCron, Clock at) {
-        return new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
+        return new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, notified, restClient,
                 new CodeNotifyProperties(WEBHOOK, null, "https://warpluck.example.com/", "0 0/30 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1),
                         eternalReturnCron),
                 at, Duration.ZERO);
@@ -460,7 +467,7 @@ class CodeNotifierTest {
 
         // 웹후크가 없으면 아무것도 걸지 않는다
         ScheduledTaskRegistrar noWebhook = new ScheduledTaskRegistrar();
-        new CodeNotifier(redeemCodes, coupons, eternalReturn, notified, restClient,
+        new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, notified, restClient,
                 new CodeNotifyProperties("", null, null, null, "Asia/Seoul", Duration.ofSeconds(1), "0 0/10 9-23 * * *"), clock, Duration.ZERO)
                 .configureTasks(noWebhook);
         assertThat(noWebhook.getTriggerTaskList()).isEmpty();
@@ -585,6 +592,45 @@ class CodeNotifierTest {
         expectPosts(1);
         assertThat(notifierAt("2026-11-09T00:00:00Z", null).notifyCodes()).isEqualTo(1);
         assertThat(json(bodies.get(1)).path("content").asString()).isEqualTo("이터널 리턴 쿠폰이 곧 끝나요 (11월 9일)");
+    }
+
+    @Test
+    void announcesSilverPalaceCodesWithTheRedeemPageAndNotice() {
+        // 12월 21일 23:59(UTC+8)까지 = 한국 시간 12월 22일 오전 12:59까지
+        RedeemCodes.Code code = new RedeemCodes.Code("SILVERPALACE1214", List.of("리액터 결정 1,600", "온스 30,000"),
+                "https://silverpalace.elementagames.com/special/gift/", Instant.parse("2026-12-21T16:00:00Z"),
+                "https://silverpalace.elementagames.com/ko-kr/newsDetail?id=230");
+        when(silverPalace.codes(any())).thenReturn(list("silverpalace", List.of(code)));
+        expectPosts(1);
+        assertThat(notifierAt("2026-12-14T03:00:00Z", "silverpalace=444444444444444444").notifyCodes()).isEqualTo(1);
+        server.verify();
+        JsonNode body = json(bodies.getFirst());
+        assertThat(body.path("content").asString()).isEqualTo("<@&444444444444444444> 실버 팰리스 새 리딤코드가 나왔어요 (12월 14일)");
+        JsonNode embed = body.path("embeds").get(0);
+        assertThat(embed.path("title").asString()).isEqualTo("실버 팰리스 리딤코드");
+        assertThat(embed.path("url").asString()).isEqualTo("https://warpluck.example.com/#silverpalace/codes");
+        assertThat(embed.path("description").asString()).isEqualTo("**`SILVERPALACE1214`**\n리액터 결정 1,600 · 온스 30,000\n"
+                + "12월 22일 오전 12:59까지 · [교환 코드 페이지](https://silverpalace.elementagames.com/special/gift/)"
+                + " · [공지](https://silverpalace.elementagames.com/ko-kr/newsDetail?id=230)");
+        org.mockito.Mockito.verify(silverPalace).codes(CodeNotifier.FRESH);
+        server.reset();
+
+        // 이틀 전에는 조용하고, 마지막 날의 전날(12월 21일) 아침에 마감 알림 한 번
+        assertThat(notifierAt("2026-12-20T00:00:00Z", null).notifyCodes()).isZero();
+        expectPosts(1);
+        assertThat(notifierAt("2026-12-21T00:00:00Z", null).notifyCodes()).isEqualTo(1);
+        assertThat(json(bodies.get(1)).path("content").asString()).isEqualTo("실버 팰리스 리딤코드가 곧 끝나요 (12월 21일)");
+        server.reset();
+        assertThat(notifierAt("2026-12-21T12:00:00Z", null).notifyCodes()).isZero();
+    }
+
+    @Test
+    void theEternalReturnCheckLeavesSilverPalaceAlone() {
+        when(silverPalace.codes(any())).thenReturn(list("silverpalace", List.of(
+                new RedeemCodes.Code("SILVERPALACE1214", List.of(), null, Instant.parse("2026-12-21T16:00:00Z"), null))));
+        CodeNotifier notifier = eternalReturnNotifier("0 0/10 9-23 * * *", Clock.fixed(Instant.parse("2026-12-14T03:10:00Z"), ZoneOffset.UTC));
+        assertThat(notifier.notifyEternalReturn()).isZero();
+        org.mockito.Mockito.verifyNoInteractions(silverPalace);
     }
 
     @Test

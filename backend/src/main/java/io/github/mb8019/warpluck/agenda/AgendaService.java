@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +34,7 @@ import io.github.mb8019.warpluck.limbus.LimbusNews;
 import io.github.mb8019.warpluck.limbus.LimbusNewsService;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 
 /**
  * "오늘 한눈에" 화면의 일정 모음. 화면마다 따로 받아 두는 목록(리딤코드·쿠폰, 특별방송, 블루 아카이브 미래시, 스타레일 고난이도 기수,
@@ -54,6 +56,7 @@ public class AgendaService {
     private final RedeemCodeService redeemCodes;
     private final BlueArchiveCouponService blueArchiveCoupons;
     private final EternalReturnCouponService eternalReturnCoupons;
+    private final SilverPalaceCodeService silverPalaceCodes;
     private final BroadcastService broadcasts;
     private final BroadcastProperties broadcastProperties;
     private final MollulogFutureService futures;
@@ -64,18 +67,19 @@ public class AgendaService {
 
     @Autowired
     public AgendaService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchiveCoupons, EternalReturnCouponService eternalReturnCoupons,
-            BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
+            SilverPalaceCodeService silverPalaceCodes, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
             LimbusRewardService limbusRewards, LimbusNewsService limbusNews) {
-        this(redeemCodes, blueArchiveCoupons, eternalReturnCoupons, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
+        this(redeemCodes, blueArchiveCoupons, eternalReturnCoupons, silverPalaceCodes, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
                 Clock.systemUTC());
     }
 
     AgendaService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchiveCoupons, EternalReturnCouponService eternalReturnCoupons,
-            BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
+            SilverPalaceCodeService silverPalaceCodes, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
             LimbusRewardService limbusRewards, LimbusNewsService limbusNews, Clock clock) {
         this.redeemCodes = redeemCodes;
         this.blueArchiveCoupons = blueArchiveCoupons;
         this.eternalReturnCoupons = eternalReturnCoupons;
+        this.silverPalaceCodes = silverPalaceCodes;
         this.broadcasts = broadcasts;
         this.broadcastProperties = broadcastProperties;
         this.futures = futures;
@@ -83,6 +87,12 @@ public class AgendaService {
         this.limbusRewards = limbusRewards;
         this.limbusNews = limbusNews;
         this.clock = clock;
+    }
+
+    /** 그 게임들의 일정만 (화면이 아는 게임만 준다: 모르는 게임의 일정을 받은 예전 화면은 그리다가 멈춘다) */
+    public Agenda agenda(Set<String> games) {
+        Agenda all = agenda();
+        return new Agenda(all.items().stream().filter(item -> games.contains(item.game())).toList(), all.generatedAt());
     }
 
     public Agenda agenda() {
@@ -95,6 +105,7 @@ public class AgendaService {
         }
         codes("bluearchive", blueArchiveCoupons.codesForPage(), now, end, items);
         codes("eternalreturn", eternalReturnCoupons.codesForPage(), now, end, items);
+        codes("silverpalace", silverPalaceCodes.codesForPage(), now, end, items);
         if (broadcastProperties.enabled()) {
             for (String game : BroadcastService.GAMES) {
                 broadcasts(broadcasts.list(game), now, end, items);
@@ -120,14 +131,14 @@ public class AgendaService {
 
     /**
      * 기한을 아는 코드·쿠폰의 마감 (호요버스 코드는 대부분 기한을 몰라서 없다).
-     * 공지에서 시각까지 읽는 목록(블루 아카이브·이터널 리턴)과 시각이 있는 값은 그 시각으로 준다. 날짜만 아는 목록은 그날 끝을
+     * 시각까지 아는 목록(블루 아카이브·이터널 리턴·실버 팰리스)과 시각이 있는 값은 그 시각으로 준다. 날짜만 아는 목록은 그날 끝을
      * UTC 0시로 받아 두므로(리딤코드 화면이 "10월 30일까지"로 보여 주는 값) 그 날짜의 날짜만 아는 일정으로 준다
      */
     private static void codes(String game, RedeemCodes list, Instant now, Instant end, Map<String, Agenda.Item> items) {
         if (list == null || !list.supported() || list.checkedAt() == null) {
             return;
         }
-        boolean timed = game.equals("bluearchive") || game.equals("eternalreturn");
+        boolean timed = game.equals("bluearchive") || game.equals("eternalreturn") || game.equals("silverpalace");
         for (RedeemCodes.Code code : list.codes()) {
             Instant expires = code.expiresAt();
             if (!within(expires, now, end)) {
