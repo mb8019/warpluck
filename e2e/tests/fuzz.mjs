@@ -34,7 +34,7 @@ const PATHS = [
   '/#limbus/plan',
   '/#eternalreturn/records',
   '/#silverpalace/records',
-  '/#silverpalace/broadcasts',
+  '/#silverpalace/futures',
   '/#silverpalace/codes/',
   '/#maplestory/records',
   '/#maplestory/plan',

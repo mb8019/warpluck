@@ -18,6 +18,7 @@ const ROUTES = [
   '#eternalreturn',
   '#eternalreturn/broadcasts',
   '#silverpalace',
+  '#silverpalace/broadcasts',
   '#maplestory',
   '#maplestory/starluck',
   '#maplestory/meso',

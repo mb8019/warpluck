@@ -114,7 +114,7 @@ function panel<P extends object>(games: Games, load: () => Promise<ComponentType
 }
 
 export const AccountPanel = panel(ALL, () => import('./components/AccountPanel').then((m) => m.AccountPanel), [], 'intent')
-export const BroadcastsPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn', 'maplestory'], () => import('./components/BroadcastsPanel').then((m) => m.BroadcastsPanel))
+export const BroadcastsPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn', 'maplestory', 'silverpalace'], () => import('./components/BroadcastsPanel').then((m) => m.BroadcastsPanel))
 export const ChangelogPanel = panel(ALL, () => import('./components/ChangelogPanel').then((m) => m.ChangelogPanel), [], 'intent')
 export const ChecklistPanel = panel(ALL, () => import('./components/ChecklistPanel').then((m) => m.ChecklistPanel))
 export const CodesPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn', 'silverpalace'], () => import('./components/CodesPanel').then((m) => m.CodesPanel), ['eternalreturn', 'silverpalace'])

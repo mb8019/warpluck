@@ -37,7 +37,7 @@ const TESTS = [
   ['starluck', ['node', 'tests/starluck.mjs'], '메이플스토리 스타포스 운 분석'],
   ['meso', ['node', 'tests/meso.mjs'], '메이플스토리 메소 계획'],
   ['maplenews', ['node', 'tests/maplenews.mjs'], '메이플스토리 소식'],
-  ['silverpalace', ['node', 'tests/silverpalace.mjs'], '실버 팰리스 리딤코드'],
+  ['silverpalace', ['node', 'tests/silverpalace.mjs'], '실버 팰리스 리딤코드·특별방송'],
   ['compare', ['node', 'tests/compare.mjs'], '운 비교: 저장한 UID 목록(메모), 순위·표, 저장할 때 메모'],
   ['today', ['node', 'tests/today.mjs'], '오늘 한눈에'],
   ['share', ['node', 'tests/share.mjs'], '결과 공유 카드'],

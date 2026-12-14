@@ -22,7 +22,7 @@ bash tools/sandbox-stack/up.sh down
 | `hook.py` | 가짜 디스코드 웹후크: 받은 본문을 `$STACK_TMP/hook.jsonl`에 남겨요 |
 | `nexonmock.py` | 넥슨 Open API 흉내 서버: 공식 설명서의 모양대로 공지 목록 셋과 썬데이 공지 본문을 답해요(진짜 응답을 옮긴 것이 아니에요). `$STACK_TMP/nexon.off` 파일을 두면 500 |
 | `discordmock.py` | 디스코드 로그인(OAuth2) 흉내 서버: 동의 화면 없이 바로 돌려보내요. 누구로 로그인할지는 흉내 서버 주소(`172.17.0.1`)의 `mockuser` 쿠키(`번호:사용자 이름:보이는 이름`, `cancel`, `badcode`)로 정하고, 없으면 정해 둔 한 사람이에요. `$STACK_TMP/discord.off` 파일을 두면 500 |
-| `ytmock.py` | 유튜브 흉내 서버. 명조 라이브 탭 페이지(`wuwa_streams.html`)는 저장소에 넣지 않아서, 없으면 "못 받음"으로 답해요 |
+| `ytmock.py` | 유튜브 흉내 서버. 명조 라이브 탭 페이지(`wuwa_streams.html`)는 저장소에 넣지 않아서, 없으면 "못 받음"으로 답해요. 실버 팰리스 라이브 탭은 출시 프리뷰 방송 하나가 든 페이지를 줘요. `$STACK_TMP/feed-<채널 번호>.xml`을 두면 그 채널의 RSS 대신 그 파일을 줘요(새 영상 알림을 끝까지 볼 때) |
 
 - 임시 파일은 `$STACK_TMP`(기본 `/tmp/warpluck-stack`)에 둬요. 저장소 안에는 아무것도 만들지 않아요.
 - **예전 버전에서 올리기 확인**: 지금 배포된 커밋으로 jar를 따로 만들어 `JAR=그 jar bash up.sh` → 자료를 넣고 → `KEEP_DB=1 bash up.sh`(새 jar). DB 마이그레이션이 있는 변경은 이렇게 한 번 봐요.

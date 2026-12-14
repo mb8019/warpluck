@@ -1,4 +1,4 @@
-// 실버 팰리스(리딤코드) 테스트. 쓰는 법: node tests/silverpalace.mjs <base>
+// 실버 팰리스(리딤코드·특별방송) 테스트. 쓰는 법: node tests/silverpalace.mjs <base>
 // 화면은 정해 둔 목록(서버 응답을 흉내 냄)으로 보고, 마지막에 실제 서버 응답의 모양을 본다.
 // 기대하는 글("12월 22일 오전 12:59까지" 등)은 공지의 기한(12/21 23:59 UTC+8)을 손으로 한국 시간으로 옮긴 것이다
 import { createRequire } from 'node:module'
@@ -89,21 +89,22 @@ const open = async (page, hash = '#silverpalace') => {
   await page.locator('.codes').waitFor({ timeout: 10000 })
 }
 
-await run('the game opens on its redeem codes, and that is its only menu', async (page) => {
+await run('the game opens on its redeem codes; the menu has redeem codes and broadcasts', async (page) => {
   await open(page)
   expect((await page.title()) === '리딤코드 · 실팰 | 워프럭', `title ${await page.title()}`)
   expect((await page.locator('h1').innerText()) === '리딤코드', 'heading')
   expect((await page.locator('#codes-title').innerText()).trim() === '실버 팰리스 리딤코드', await page.locator('#codes-title').innerText())
   const menu = await page.locator('.site-nav .nav-item').allInnerTexts()
-  expect(menu.length === 1 && menu[0].trim() === '리딤코드', `menu ${JSON.stringify(menu)}`)
-  expect((await page.locator('.site-nav .nav-item').getAttribute('aria-current')) === 'page', 'menu item not current')
+  expect(menu.map((item) => item.trim()).join() === '리딤코드,특별방송', `menu ${JSON.stringify(menu)}`)
+  expect((await page.locator('.site-nav .nav-item').first().getAttribute('aria-current')) === 'page', 'menu item not current')
+  expect((await page.locator('.site-nav .nav-item').nth(1).getAttribute('aria-current')) === null, 'the other menu item is current too')
   expect((await page.locator('html').getAttribute('data-game')) === 'silverpalace', 'data-game')
   expect((await page.locator('.game-select-value').innerText()).trim() === '실버 팰리스', await page.locator('.game-select-value').innerText())
   // 리딤코드 화면의 게임 탭: 코드가 있는 게임들 사이에 실버 팰리스도 있고 지금 고른 것이다
   const tab = page.locator('.game-switcher .game-tab[data-game="silverpalace"]')
   expect((await tab.count()) === 1 && (await tab.getAttribute('aria-pressed')) === 'true', `game tab: pressed=${await tab.getAttribute('aria-pressed')}`)
   // 이 화면에서 그 게임에 없는 화면의 주소로 바꿔도 리딤코드 화면에 남는다
-  for (const hash of ['#silverpalace/codes', '#silverpalace/broadcasts', '#silverpalace/records', '#silverpalace/plan']) {
+  for (const hash of ['#silverpalace/codes', '#silverpalace/futures', '#silverpalace/records', '#silverpalace/plan']) {
     await page.goto(`${BASE}/${hash}`, { waitUntil: 'networkidle' })
     await page.locator('.code-row').first().waitFor({ timeout: 10000 })
     expect((await page.locator('h1').innerText()) === '리딤코드', `${hash}: ${await page.locator('h1').innerText()}`)
@@ -332,6 +333,108 @@ for (const width of [320, 345, 360, 390, 768, 1024]) {
   }, { viewport: { width, height: 780 }, colorScheme: 'light', isMobile: width < 500, hasTouch: width < 500 })
 }
 
+// ---- 특별방송
+
+const BROADCASTS_URL = '**/api/broadcasts/silverpalace'
+const CHANNEL = 'https://www.youtube.com/@SilverPalace-Official'
+const broadcast = (id, title, startsAt) => ({
+  id: `silverpalace-yt-${id}`,
+  game: 'silverpalace',
+  region: null,
+  title,
+  startsAt,
+  watchUrl: `https://www.youtube.com/watch?v=${id}`,
+  noticeUrl: null,
+  postedAt: startsAt,
+})
+// 지금은 한국 시간 12월 14일 오후 1시. 다음 방송은 12월 26일 오후 9시(= 12:00 UTC), 출시 프리뷰는 12월 5일 오후 9시
+const NEXT = broadcast('spPreview11', 'Version 1.1 Special Preview', '2026-12-26T12:00:00Z')
+const PAST = broadcast('HzGn6Ywz0Sk', 'Official Launch Special Preview', '2026-12-05T12:00:00Z')
+const broadcastList = (broadcasts, extra = {}) => ({ game: 'silverpalace', broadcasts, checkedAt: NOW, stale: false, ...extra })
+const openBroadcasts = async (page, context, body) => {
+  await context.unroute(BROADCASTS_URL)
+  await context.route(BROADCASTS_URL, (route) => (typeof body === 'function' ? body(route) : route.fulfill({ json: body })))
+  await page.goto('about:blank')
+  await page.goto(`${BASE}/#silverpalace/broadcasts`, { waitUntil: 'networkidle' })
+  await page.locator('.broadcasts').waitFor({ timeout: 10000 })
+}
+
+await run('broadcasts: the next one with its Korean time and the past one folded away', async (page, context) => {
+  await openBroadcasts(page, context, broadcastList([PAST, NEXT]))
+  expect((await page.title()) === '특별방송 · 실팰 | 워프럭', `title ${await page.title()}`)
+  expect((await page.locator('#broadcasts-title').innerText()).trim() === '실버 팰리스 특별방송', await page.locator('#broadcasts-title').innerText())
+  expect((await page.locator('.site-nav .nav-item[aria-current="page"]').innerText()).trim() === '특별방송', 'menu item not current')
+  const rows = page.locator('.broadcasts > .broadcast-list .broadcast-row')
+  expect((await rows.count()) === 1, `rows ${await rows.count()}`)
+  const text = (await rows.first().innerText()).replace(/\s+/g, ' ')
+  // 12월 26일은 토요일, 12:00 UTC는 한국 시간 오후 9시. 오늘(14일)부터 12일 뒤
+  expect(text.includes('12월 26일 (토)') && text.includes('오후 9:00') && text.includes('12일 뒤') && text.includes('Version 1.1 Special Preview'), text)
+  const watch = rows.first().locator('a.broadcast-watch')
+  expect((await watch.getAttribute('href')) === NEXT.watchUrl && (await watch.getAttribute('target')) === '_blank', 'watch link')
+  expect((await watch.getAttribute('rel')) === 'noreferrer', 'rel')
+  // 지난 방송은 접혀 있고, 펼치면 다시 보기 링크가 있다
+  const past = page.locator('.broadcast-past')
+  expect((await past.locator('summary').innerText()).trim() === '지난 방송 1개', await past.locator('summary').innerText())
+  await past.locator('summary').click()
+  const old = (await past.locator('.broadcast-row').innerText()).replace(/\s+/g, ' ')
+  expect(old.includes('12월 5일 (토)') && old.includes('오후 9:00') && old.includes('지난 방송') && old.includes('Official Launch Special Preview'), old)
+  expect((await past.locator('a.code-notice').getAttribute('href')) === PAST.watchUrl, 'replay link')
+  // 출처 안내는 공식 유튜브(영어 채널)로 간다
+  const source = page.locator('.broadcasts > p.hint a').first()
+  expect((await source.innerText()).trim() === '실버 팰리스 공식 유튜브(영어 채널)' && (await source.getAttribute('href')) === CHANNEL, `source ${await source.innerText()}`)
+  expect((await overflow(page)) <= 0, 'overflow')
+  const issues = await axe(page)
+  expect(issues.length === 0, `axe ${issues.join(' ; ')}`)
+  await page.screenshot({ path: shot('broadcasts'), fullPage: true })
+  return text
+})
+
+await run('broadcasts: live now, and in another time zone the hour is still Korean time', async (page, context) => {
+  // 30분 전에 시작한 방송
+  await openBroadcasts(page, context, broadcastList([broadcast('spLiveNow01', 'Version 1.1 Special Preview', '2026-12-14T03:30:00Z')]))
+  const text = (await page.locator('.broadcast-row').first().innerText()).replace(/\s+/g, ' ')
+  expect(text.includes('방송 중') && text.includes('12월 14일 (월)') && text.includes('오후 12:30') && text.includes('지금 보기'), text)
+  return text
+}, { timezoneId: 'America/Los_Angeles' })
+
+await run('broadcasts: none scheduled, the server could not read them, a broken answer, an old server', async (page, context) => {
+  await openBroadcasts(page, context, broadcastList([]))
+  await page.getByText('예약된 다음 방송이 아직 없어요. 새 버전 전의 방송(Special Preview)이 공식 유튜브에 예약되면 여기에 나와요.').waitFor({ timeout: 10000 })
+  expect((await page.locator('.broadcast-row').count()) === 0, 'rows on an empty list')
+  // 서버가 한 번도 받지 못했을 때
+  await openBroadcasts(page, context, broadcastList([], { checkedAt: null }))
+  await page.getByText('지금은 특별방송 일정을 받아 오지 못했어요. 잠시 후 다시 확인해 주세요.').waitFor({ timeout: 10000 })
+  // 예전에 받아 둔 목록
+  await openBroadcasts(page, context, broadcastList([NEXT], { stale: true }))
+  await page.getByText('최근 확인에 실패해서 예전에 받아 둔 일정을 보여 주고 있어요.').waitFor({ timeout: 10000 })
+  expect((await page.locator('.broadcast-row').count()) === 1, 'stale list not shown')
+  // 깨진 응답과 예전 서버: 화면은 남고 그 자리에 안내가 나온다
+  for (const [name, answer] of [
+    ['not a list', (route) => route.fulfill({ json: { game: 'silverpalace', broadcasts: 'x', checkedAt: NOW, stale: false } })],
+    ['null', (route) => route.fulfill({ json: null })],
+    ['a row without a title', (route) => route.fulfill({ json: broadcastList([{ id: 'silverpalace-yt-x', startsAt: 'never', watchUrl: 'javascript:alert(1)' }]) })],
+    ['html', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<html></html>' })],
+    ['404', (route) => route.fulfill({ status: 404, json: { message: 'no' } })],
+    ['500', (route) => route.fulfill({ status: 500, body: 'x' })],
+  ]) {
+    await openBroadcasts(page, context, answer)
+    expect((await page.locator('#broadcasts-title').innerText()).trim() === '실버 팰리스 특별방송', `${name}: heading gone`)
+    expect((await page.locator('a[href^="javascript"]').count()) === 0, `${name}: a javascript link`)
+    expect((await page.locator('.site-nav .nav-item').count()) === 2, `${name}: menu gone`)
+  }
+  return 'ok'
+}, { allow: /Failed to load resource|404|500/ })
+
+for (const width of [320, 360, 768]) {
+  await run(`broadcasts fit at ${width}px`, async (page, context) => {
+    await openBroadcasts(page, context, broadcastList([PAST, NEXT]))
+    await page.locator('.broadcast-past summary').click()
+    expect((await overflow(page)) <= 0, `overflow ${await overflow(page)}`)
+    if (width === 360) await page.screenshot({ path: shot('broadcasts-phone'), fullPage: true })
+    return 'ok'
+  }, { viewport: { width, height: 780 }, isMobile: width < 500, hasTouch: width < 500 })
+}
+
 // ---- 실제 서버
 
 await run('real server: the list has the shape of the other code lists, with only usable codes', async (page, context) => {
@@ -369,7 +472,16 @@ await run('real server: the list has the shape of the other code lists, with onl
     expect(status < 500, `/api/agenda${query.slice(0, 30)} → ${status}`)
   }
   const news = (await (await context.request.get(`${BASE}/api/news`)).json()).games.silverpalace
-  expect(news && JSON.stringify(news.codes) === JSON.stringify(body.codes.map((code) => code.code)) && news.broadcasts === null, `news ${JSON.stringify(news)}`)
+  expect(news && JSON.stringify(news.codes) === JSON.stringify(body.codes.map((code) => code.code)) && Array.isArray(news.broadcasts), `news ${JSON.stringify(news)}`)
+  // 특별방송: 다른 게임과 같은 모양이고, 방송마다 공식 유튜브 영상으로 간다
+  const broadcasts = await (await context.request.get(`${BASE}/api/broadcasts/silverpalace`)).json()
+  expect(broadcasts.game === 'silverpalace' && Array.isArray(broadcasts.broadcasts), JSON.stringify(broadcasts).slice(0, 200))
+  for (const broadcast of broadcasts.broadcasts) {
+    expect(broadcast.game === 'silverpalace' && /^silverpalace-yt-[A-Za-z0-9_-]{11}$/.test(broadcast.id), `broadcast id ${broadcast.id}`)
+    expect(/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/.test(broadcast.watchUrl), `watchUrl ${broadcast.watchUrl}`)
+    expect(typeof broadcast.startsAt === 'string' && !Number.isNaN(Date.parse(broadcast.startsAt)), `startsAt ${broadcast.startsAt}`)
+    expect(broadcast.title.length > 0 && !/^Silver\s*Palace\s*[|｜]/i.test(broadcast.title), `title ${broadcast.title}`)
+  }
   return `${body.codes.map((code) => code.code).join(', ') || 'no codes now'}`
 }, { mock: false, clock: false })
 

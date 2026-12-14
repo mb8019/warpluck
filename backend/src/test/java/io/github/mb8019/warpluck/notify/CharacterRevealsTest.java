@@ -116,6 +116,53 @@ class CharacterRevealsTest {
     }
 
     @Test
+    void silverPalaceCharacterTrailers() {
+        // 공식 유튜브(@SilverPalace-Official)의 실제 제목들: 캐릭터 PV만 고른다
+        CharacterReveals.Reveal reveal = CharacterReveals.silverPalace(new YoutubeFeed.Video("Pc28JZs8caY",
+                "Silver Palace | Cinderella Character Trailer - A Fairy Tale Buried Beneath the Ashes", Instant.parse("2026-12-12T02:00:00Z"), false, ""));
+        assertThat(reveal.game()).isEqualTo("silverpalace");
+        assertThat(reveal.name()).isEqualTo("Cinderella");
+        assertThat(reveal.quote()).isEqualTo("A Fairy Tale Buried Beneath the Ashes");
+        assertThat(reveal.title()).isEqualTo("Silver Palace | Cinderella Character Trailer - A Fairy Tale Buried Beneath the Ashes");
+        assertThat(reveal.url()).isEqualTo("https://www.youtube.com/watch?v=Pc28JZs8caY");
+        assertThat(reveal.key()).isEqualTo("silverpalace:Pc28JZs8caY");
+        assertThat(reveal.nameKey()).isEqualTo("silverpalace:name:Cinderella");
+        // 이름이 두 낱말, 부제가 없는 제목, 해시태그
+        assertThat(CharacterReveals.silverPalace(new YoutubeFeed.Video("ZcDBkBs7J6g", "Silver Palace | Cynthia II Character Trailer - To the Moonlit Court",
+                Instant.parse("2026-11-10T02:00:00Z"), false, "")).name()).isEqualTo("Cynthia II");
+        CharacterReveals.Reveal plain = CharacterReveals.silverPalace(new YoutubeFeed.Video("aaaaaaaaaaa", "Silver Palace | Rex Character Trailer #SilverPalace",
+                Instant.parse("2026-11-10T02:00:00Z"), false, ""));
+        assertThat(plain.name()).isEqualTo("Rex");
+        assertThat(plain.quote()).isEmpty();
+        assertThat(plain.title()).isEqualTo("Silver Palace | Rex Character Trailer");
+        // 다른 영상과 쇼츠는 고르지 않는다
+        for (String title : new String[] {"Silver Palace | Cinderella Character Demo - The Vengeful Ant", "Silver Palace | Official Launch Special Preview",
+                "Silver Palace | Version 1.0 Trailer - Burned to Cinders", "Ashley: Night of Enchantment Demo", "Hidden Pages | The Burning Stone Mystery",
+                "Silver Palace | Official Launch Trailer - The Hour of Unveiling", "Silver Palace | Lore Trailer - The Opening of a Fairy Tale",
+                "Silver Palace | Character Trailer", "Silver Palace | New Character Trailer - Cinderella", "Silver Palace | Official Character Trailer"}) {
+            assertThat(CharacterReveals.silverPalace(new YoutubeFeed.Video("bbbbbbbbbbb", title, Instant.parse("2026-12-12T03:00:00Z"), false, "")))
+                    .as(title).isNull();
+        }
+        assertThat(CharacterReveals.silverPalace(new YoutubeFeed.Video("ccccccccccc", "Silver Palace | Cinderella Character Trailer - Short",
+                Instant.parse("2026-12-12T03:00:00Z"), true, ""))).isNull();
+        assertThat(CharacterReveals.silverPalace(null)).isNull();
+        // 전각 막대·줄표, 괄호나 따옴표로 이어지는 부제도 받는다
+        for (String title : new String[] {"Silver Palace｜Gratia Character Trailer｜The Quiet Verdict", "Silver Palace | Gratia Character Trailer － The Quiet Verdict",
+                "Silver Palace | Gratia Character Trailer (JP Dub)", "Silver Palace | Gratia Character Trailer \"The Quiet Verdict\""}) {
+            CharacterReveals.Reveal other = CharacterReveals.silverPalace(new YoutubeFeed.Video("ddddddddddd", title, Instant.parse("2026-12-12T03:00:00Z"), false, ""));
+            assertThat(other).as(title).isNotNull();
+            assertThat(other.name()).as(title).isEqualTo("Gratia");
+        }
+        assertThat(CharacterReveals.silverPalace(new YoutubeFeed.Video("ddddddddddd", "Silver Palace｜Gratia Character Trailer｜The Quiet Verdict",
+                Instant.parse("2026-12-12T03:00:00Z"), false, "")).quote()).isEqualTo("The Quiet Verdict");
+        // 이름이 길어도 기억하는 열쇠는 DB 칸(40자)을 넘지 않는다
+        CharacterReveals.Reveal longName = CharacterReveals.silverPalace(new YoutubeFeed.Video("eeeeeeeeeee",
+                "Silver Palace | Cinderella & Cynthia II Character Trailer - Duet", Instant.parse("2026-12-12T03:00:00Z"), false, ""));
+        assertThat(longName.name()).isEqualTo("Cinderella & Cynthia II");
+        assertThat(longName.nameKey()).hasSize(40).isEqualTo("silverpalace:name:Cinderella & Cynthia I");
+    }
+
+    @Test
     void oddAnswersGiveNothing() {
         assertThat(CharacterReveals.hoyolab("starrail", null)).isNull();
         assertThat(CharacterReveals.hoyolab("starrail", JsonMapper.shared().readTree("{\"retcode\":-1,\"data\":null}"))).isNull();

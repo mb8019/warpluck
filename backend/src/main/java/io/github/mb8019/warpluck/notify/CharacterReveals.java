@@ -1,5 +1,6 @@
 package io.github.mb8019.warpluck.notify;
 
+import java.text.Normalizer;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,8 @@ import tools.jackson.databind.JsonNode;
  * 콜라보는 "「천외 위성 통신」 | 아스트라 야오" (가끔 | 없이 "「천외 위성 통신」 길가메시")
  * <li>젠레스: "에이전트 파일 | 로빈"
  * <li>명조: HoYoLAB에 없어서, 한국 공식 유튜브의 "〈유니버스 인류 기록: 뒤얽힌 별들〉──루시엘" (쇼츠, 새 영상 목록 RSS)
+ * <li>실버 팰리스: 캐릭터를 따로 알리는 글이 없어서, 공식 유튜브(영어)의 캐릭터 PV
+ * "Silver Palace | Cinderella Character Trailer - A Fairy Tale Buried Beneath the Ashes". 뒤따르는 "Character Demo"는 고르지 않는다
  * </ul>
  */
 final class CharacterReveals {
@@ -28,6 +31,11 @@ final class CharacterReveals {
     private static final Pattern ZZZ = Pattern.compile("^에이전트\\s*파일\\s*\\|\\s*([^|「」#]{1,20})$");
     private static final Pattern GENSHIN_NAME = Pattern.compile("◆\\s*이름\\s*[:：]\\s*([^◆\\n]{1,20})");
     private static final Pattern WUWA = Pattern.compile("뒤얽힌\\s*별들\\s*〉\\s*(?:공명자\\s*화면\\s*)?(?:─+|—+|\\||-|:)?\\s*([^#|]{1,20}?)\\s*(?:#|$)");
+    /** 실버 팰리스: "Silver Palace | 이름 Character Trailer - 부제" (group 1 이름, group 2 부제) */
+    private static final Pattern SILVER_PALACE = Pattern.compile(
+            "^\\s*Silver\\s*Palace\\s*\\|\\s*([^|#]{1,30}?)\\s+Character\\s+Trailer\\b\\s*(?:[-–—:|]\\s*)?([^#]{0,120}?)\\s*(?:#|$)", Pattern.CASE_INSENSITIVE);
+    /** 캐릭터 이름이 아닌 말 ("Silver Palace | New Character Trailer - …" 같은 제목을 거른다) */
+    private static final Pattern NOT_A_NAME = Pattern.compile("(?:new|official|launch|all)(?:\\s.*)?", Pattern.CASE_INSENSITIVE);
     private static final Pattern QUOTE = Pattern.compile("「[^」]{2,300}」|\"[^\"]{2,300}\"|“[^”]{2,300}”");
     private static final Pattern HOYOLAB_IMAGE = Pattern.compile("https://[a-z0-9.-]+\\.hoyolab\\.com/[^\\s\"<>]+");
     private static final Pattern POST_ID = Pattern.compile("\\d{1,15}");
@@ -39,7 +47,7 @@ final class CharacterReveals {
     /**
      * 새 캐릭터 공개 글 하나
      *
-     * @param game     게임 (genshin, starrail, zzz, wuwa)
+     * @param game     게임 (genshin, starrail, zzz, wuwa, silverpalace)
      * @param id       글 번호 (HoYoLAB 글 번호, 유튜브 영상 번호)
      * @param title    글 제목
      * @param name     캐릭터 이름 (원신은 요약에 없으면 null: 글 전체에서 다시 찾는다)
@@ -57,7 +65,12 @@ final class CharacterReveals {
 
         /** 같은 캐릭터를 두 번 알리지 않는 열쇠 (같은 공개 글이 일반 영상과 쇼츠로 같이 올라오는 등) */
         String nameKey() {
-            return name == null ? null : cut(game + ":name:" + name, 40);
+            if (name == null) {
+                return null;
+            }
+            // DB 칸이 40자라 넘치면 자른다 (줄임표를 붙이면 41자가 된다)
+            String key = game + ":name:" + name;
+            return key.length() > 40 ? key.substring(0, 40) : key;
         }
 
         Reveal withName(String newName) {
@@ -176,6 +189,25 @@ final class CharacterReveals {
         String line = quote.find() ? firstLine.substring(quote.start()) : firstLine;
         String title = clean(video.title().replaceAll("\\s*#\\S+", ""));
         return new Reveal("wuwa", video.id(), title, name, cut(line.strip(), MAX_QUOTE), video.thumbnail(), video.url(), video.published());
+    }
+
+    /** 실버 팰리스 공식 유튜브 영상이 캐릭터 PV면 공개 글(한마디 자리에는 영상의 부제), 아니면 null */
+    static Reveal silverPalace(YoutubeFeed.Video video) {
+        if (video == null || video.title() == null || video.shorts()) {
+            return null;
+        }
+        // 전각 글자(｜, －)를 반각으로 맞춰서 고른다
+        Matcher m = SILVER_PALACE.matcher(Normalizer.normalize(video.title(), Normalizer.Form.NFKC));
+        if (!m.find()) {
+            return null;
+        }
+        String name = clean(m.group(1));
+        if (name.isEmpty() || NOT_A_NAME.matcher(name).matches()) {
+            return null;
+        }
+        String subtitle = m.group(2) == null ? "" : clean(m.group(2));
+        String title = clean(video.title().replaceAll("\\s*#\\S+", ""));
+        return new Reveal("silverpalace", video.id(), title, name, cut(subtitle, MAX_QUOTE), video.thumbnail(), video.url(), video.published());
     }
 
     /** 캐릭터 한마디: 요약의 첫 「…」(없으면 요약 앞부분) */

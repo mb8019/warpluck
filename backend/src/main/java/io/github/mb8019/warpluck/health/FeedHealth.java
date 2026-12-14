@@ -48,7 +48,8 @@ public class FeedHealth {
             "wuwa", "명조",
             "bluearchive", "블루 아카이브",
             "eternalreturn", "이터널 리턴",
-            "maplestory", "메이플스토리");
+            "maplestory", "메이플스토리",
+            "silverpalace", "실버 팰리스");
 
     private final RedeemCodeService redeemCodes;
     private final RedeemCodeProperties redeemCodeProperties;

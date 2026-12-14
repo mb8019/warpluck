@@ -96,9 +96,9 @@ class NewsServiceTest {
         assertThat(summary.games().get("bluearchive").codes()).containsExactly("5YEARSWITHSENSEI");
         assertThat(summary.games().get("eternalreturn").codes()).containsExactly("S13GLORYSTART", "KGA26ESPORTS");
         assertThat(summary.games().get("eternalreturn").broadcasts()).isNull();
-        // 실버 팰리스는 리딤코드만 있다
+        // 실버 팰리스는 리딤코드와 특별방송
         assertThat(summary.games().get("silverpalace").codes()).containsExactly("SILVERPALACE1214");
-        assertThat(summary.games().get("silverpalace").broadcasts()).isNull();
+        assertThat(summary.games().get("silverpalace").broadcasts()).isEmpty();
         assertThat(summary.games().get("silverpalace").rewards()).isNull();
         NewsSummary.Game limbusNews = summary.games().get("limbus");
         assertThat(limbusNews.rewards()).containsExactly("690899935132911478#0");

@@ -48,7 +48,7 @@ check('limbus rewards', s==200 and isinstance(d.get('rewards'), list), f"{[r['na
 for path in ['/api/limbus/news','/api/ggst/news']:
     s,raw,dt,h=get(path); 
     check(path, s==200, f'{len(raw)} bytes, {raw[:160]!r}')
-for g in ['genshin','starrail','zzz','wuwa','bluearchive','eternalreturn']:
+for g in ['genshin','starrail','zzz','wuwa','bluearchive','eternalreturn','silverpalace']:
     s,raw,dt,h=get(f'/api/broadcasts/{g}')
     check(f'{g} broadcasts', s==200, f'{s} {raw[:140]!r}')
 s,raw,dt,h=get('/api/ggst/search?name=Daru'); d=json.loads(raw) if s==200 else raw

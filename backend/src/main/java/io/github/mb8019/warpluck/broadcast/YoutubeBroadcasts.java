@@ -47,12 +47,18 @@ final class YoutubeBroadcasts {
             // 쇼케이스 예고 영상("2026 WINTER SHOWCASE | SELECTION")과 사전답사·요약 영상은 방송이 아니다
             "maplestory", new Rule(Pattern.compile("Maple\\s*(?:Now|On\\s*Air)\\b|MapleStory\\s+(?:SUMMER|WINTER)\\s+SHOWCASE", Pattern.CASE_INSENSITIVE),
                     Pattern.compile("사전\\s*답사|하이라이트|다시\\s*보기|요약|티저|예고|스케치|쇼츠|#shorts", Pattern.CASE_INSENSITIVE), null),
+            // 실버 팰리스(영어 공식 채널): "Silver Palace | Official Launch Special Preview", 다음 버전은 "… Version 1.1 Special Preview"로 올 것으로 본다.
+            // 트레일러·캐릭터 데모·행사 하이라이트는 방송이 아니다
+            "silverpalace", new Rule(Pattern.compile("Silver\\s*Palace.*?Special\\s+(?:Preview|Program|Broadcast)\\b", Pattern.CASE_INSENSITIVE),
+                    Pattern.compile("\\b(?:Trailer|Demo|Highlights?|Recap|Teaser|Countdown)\\b|#shorts", Pattern.CASE_INSENSITIVE), null),
             "bluearchive-kr", new Rule(Pattern.compile("블루\\s*아카이브.*생방송"),
                     Pattern.compile("하이라이트|다시\\s*보기|요약|PV|예고|모음|쇼츠"), null),
             "bluearchive-jp", new Rule(Pattern.compile("夏のブルアカらいぶ"
                     + "|(?:ふぇす|フェス|fes|周年|あにば|アニバ|anniversary).*(?:生放送|生中継|生配信|らいぶ|ステージ|day\\s*\\d)"
                     + "|(?:生放送|生中継|生配信|らいぶ|ステージ).*(?:ふぇす|フェス|fes|周年|あにば|アニバ|anniversary)", Pattern.CASE_INSENSITIVE),
                     Pattern.compile("pv|ダイジェスト|切り抜き|告知|cm\\b|振り返り", Pattern.CASE_INSENSITIVE), null));
+    /** 실버 팰리스 제목 앞의 "Silver Palace | " */
+    private static final Pattern SP_PREFIX = Pattern.compile("^\\s*Silver\\s*Palace\\s*[|｜:-]\\s*", Pattern.CASE_INSENSITIVE);
     /** 한섭 제목 앞의 "[블루 아카이브]" */
     private static final Pattern BA_PREFIX = Pattern.compile("^\\s*\\[블루\\s*아카이브]\\s*");
     /** 영상 페이지의 "liveBroadcastDetails":{"isLiveNow":false,"startTimestamp":"2026-11-06T11:00:00+00:00"} */
@@ -75,7 +81,8 @@ final class YoutubeBroadcasts {
     static final Instant UNKNOWN_PUBLISHED = Instant.EPOCH;
     /** 라이브 탭 페이지를 받을 때의 언어 (영상 제목을 채널이 올린 그대로 받게) */
     static final Map<String, String> LANGUAGES = Map.of("genshin", "ko-KR,ko;q=0.9", "starrail", "ko-KR,ko;q=0.9", "zzz", "ko-KR,ko;q=0.9",
-            "wuwa", "ko-KR,ko;q=0.9", "maplestory", "ko-KR,ko;q=0.9", "bluearchive-kr", "ko-KR,ko;q=0.9", "bluearchive-jp", "ja-JP,ja;q=0.9");
+            "wuwa", "ko-KR,ko;q=0.9", "maplestory", "ko-KR,ko;q=0.9", "bluearchive-kr", "ko-KR,ko;q=0.9", "bluearchive-jp", "ja-JP,ja;q=0.9",
+            "silverpalace", "en-US,en;q=0.9");
 
     private YoutubeBroadcasts() {
     }
@@ -141,7 +148,8 @@ final class YoutubeBroadcasts {
     }
 
     private static String plainTitle(String source, String title) {
-        String plain = "bluearchive-kr".equals(source) ? BA_PREFIX.matcher(title).replaceFirst("") : title;
+        String plain = "bluearchive-kr".equals(source) ? BA_PREFIX.matcher(title).replaceFirst("")
+                : "silverpalace".equals(source) ? SP_PREFIX.matcher(title).replaceFirst("") : title;
         return plain.length() > MAX_TITLE ? plain.substring(0, MAX_TITLE) + "…" : plain;
     }
 

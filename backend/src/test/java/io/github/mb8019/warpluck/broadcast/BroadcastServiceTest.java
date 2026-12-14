@@ -447,6 +447,79 @@ class BroadcastServiceTest {
     }
 
     @Test
+    void silverPalaceBroadcastsComeOnlyFromTheOfficialChannel() {
+        String channel = "UC53zdVfeiX0CSqm-pwol-3A";
+        Map<String, String> channels = new java.util.HashMap<>(CHANNELS);
+        channels.put("silverpalace", channel);
+        Map<String, String> watchPages = new HashMap<>();
+        // 끝난 출시 프리뷰 방송(12월 5일 저녁 9시 12분)과 예약된 다음 버전 방송
+        watchPages.put("HzGn6Ywz0Sk", "{\"liveBroadcastDetails\":{\"isLiveNow\":false,\"startTimestamp\":\"2026-12-05T12:12:00+00:00\",\"endTimestamp\":\"2026-12-05T13:00:00+00:00\"}}");
+        watchPages.put("spPreview11", "{\"liveBroadcastDetails\":{\"isLiveNow\":false,\"startTimestamp\":\"2026-12-26T12:00:00+00:00\"}}");
+        responder = key -> key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        when(youtube.videos(channel)).thenReturn(Optional.of(List.of(
+                new YoutubeFeed.Video("spPreview11", "Silver Palace | Version 1.1 Special Preview", Instant.parse("2026-10-28T02:00:00Z"), false, null),
+                new YoutubeFeed.Video("Pc28JZs8caY", "Silver Palace | Cinderella Character Trailer - A Fairy Tale Buried Beneath the Ashes",
+                        Instant.parse("2026-10-27T02:00:00Z"), false, null),
+                new YoutubeFeed.Video("HzGn6Ywz0Sk", "Silver Palace | Official Launch Special Preview", Instant.parse("2026-10-26T12:12:00Z"), false, null))));
+        BroadcastProperties properties = new BroadcastProperties(true, true, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test",
+                null, channels, "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30),
+                Duration.ofSeconds(1));
+        BroadcastService service = new BroadcastService(client, properties, notifier, youtube, clock);
+        service.tick();
+
+        BroadcastList list = service.list("silverpalace");
+        assertThat(list.stale()).isFalse();
+        assertThat(list.checkedAt()).isEqualTo(NOW);
+        assertThat(list.broadcasts()).extracting(Broadcast::game, Broadcast::title, Broadcast::startsAt, Broadcast::watchUrl)
+                .containsExactlyInAnyOrder(
+                        tuple("silverpalace", "Version 1.1 Special Preview", Instant.parse("2026-12-26T12:00:00Z"), "https://www.youtube.com/watch?v=spPreview11"),
+                        tuple("silverpalace", "Official Launch Special Preview", Instant.parse("2026-12-05T12:12:00Z"), "https://www.youtube.com/watch?v=HzGn6Ywz0Sk"));
+        // 캐릭터 PV는 열지 않고, 다른 게임 목록에 섞이지 않는다
+        assertThat(watchRequests("Pc28JZs8caY")).isZero();
+        assertThat(service.list("wuwa").broadcasts()).noneMatch(b -> b.game().equals("silverpalace"));
+        assertThat(service.list("maplestory").broadcasts()).noneMatch(b -> b.game().equals("silverpalace"));
+    }
+
+    @Test
+    void silverPalaceFillsThePastBroadcastFromTheLiveTab() {
+        // 출시 프리뷰 방송이 새 영상에 밀려 RSS에서 빠진 뒤: 채널의 라이브 탭(영어)에서 찾아 지난 방송으로 보여 준다. 라이브 탭은 하루에 한 번만 연다
+        String channel = "UC53zdVfeiX0CSqm-pwol-3A";
+        Map<String, String> channels = new java.util.HashMap<>(CHANNELS);
+        channels.put("silverpalace", channel);
+        String streams = "youtube.test/channel/" + channel + "/streams?hl=en&gl=US";
+        String page = streamsPage("HzGn6Ywz0Sk", "Silver Palace | Official Launch Special Preview");
+        Map<String, String> watchPages = new HashMap<>();
+        watchPages.put("HzGn6Ywz0Sk", "{\"liveBroadcastDetails\":{\"isLiveNow\":false,\"startTimestamp\":\"2026-12-05T12:12:00+00:00\"}}");
+        responder = key -> key.equals(streams) ? page
+                : key.startsWith("youtube.test/watch?v=") ? watchPages.get(key.substring(key.indexOf('=') + 1)) : realResponses(key);
+        when(youtube.videos(channel)).thenReturn(Optional.of(List.of(
+                new YoutubeFeed.Video("Pc28JZs8caY", "Silver Palace | Cinderella Character Trailer - A Fairy Tale Buried Beneath the Ashes",
+                        Instant.parse("2026-10-27T02:00:00Z"), false, null))));
+        BroadcastProperties properties = new BroadcastProperties(true, true, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test",
+                null, channels, "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30),
+                Duration.ofSeconds(1));
+        BroadcastService service = new BroadcastService(client, properties, notifier, youtube, clock);
+        for (int i = 0; i < 4; i++) {
+            now = NOW.plus(Duration.ofMinutes(31L * i));
+            service.tick();
+        }
+        assertThat(service.list("silverpalace").broadcasts()).extracting(Broadcast::id, Broadcast::title, Broadcast::startsAt)
+                .containsExactly(tuple("silverpalace-yt-HzGn6Ywz0Sk", "Official Launch Special Preview", Instant.parse("2026-12-05T12:12:00Z")));
+        assertThat(count(streams)).isEqualTo(1);
+    }
+
+    @Test
+    void silverPalaceWithoutAChannelIsAnEmptyListNotAnError() {
+        // 채널을 정하지 않으면(예전 설정) 받으러 가지 않는다
+        BroadcastService service = wuwaService();
+        service.tick();
+        BroadcastList list = service.list("silverpalace");
+        assertThat(list.broadcasts()).isEmpty();
+        assertThat(list.stale()).isFalse();
+        assertThat(list.checkedAt()).isNotNull();
+    }
+
+    @Test
     void mapleStoryWithoutAChannelIsAnEmptyListNotAnError() {
         // 채널을 정하지 않으면(예전 설정) 받으러 가지 않고, 다른 게임을 받은 때를 확인 시각으로 쓴다
         BroadcastService service = wuwaService();

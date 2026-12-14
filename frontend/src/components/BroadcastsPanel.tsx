@@ -20,6 +20,8 @@ const CHANNELS = {
   bluearchiveJp: 'https://www.youtube.com/@bluearchive_jp',
   eternalreturn: 'https://www.youtube.com/@EternalReturnKR',
   maplestory: 'https://www.youtube.com/@MapleStoryKR',
+  // 한국어 채널에는 영상이 없어서 방송이 올라오는 영어 공식 채널을 본다
+  silverpalace: 'https://www.youtube.com/@SilverPalace-Official',
 } as const
 
 /** 카드 제목의 게임 이름 (서버 게임 목록을 기다리지 않아서 처음 열 때 이름이 바뀌어 보이지 않는다) */
@@ -31,6 +33,7 @@ const NAMES: Partial<Record<SiteGame, string>> = {
   bluearchive: '블루 아카이브',
   eternalreturn: '이터널 리턴',
   maplestory: '메이플스토리',
+  silverpalace: '실버 팰리스',
 }
 
 /** 일정을 읽어 오는 곳 (화면 아래 안내) */
@@ -42,6 +45,7 @@ const SOURCES: Partial<Record<SiteGame, { label: string; url: string; youtube?: 
   bluearchive: { label: '블루 아카이브 공식 커뮤니티(한섭)와 공식 사이트(일섭)', url: 'https://forum.nexon.com/bluearchive', youtube: CHANNELS.bluearchiveKr },
   eternalreturn: { label: '님블뉴런 스팀 공식 공지', url: 'https://store.steampowered.com/news/app/1049590', youtube: CHANNELS.eternalreturn },
   maplestory: { label: '메이플스토리 공식 유튜브', url: CHANNELS.maplestory },
+  silverpalace: { label: '실버 팰리스 공식 유튜브(영어 채널)', url: CHANNELS.silverpalace },
 }
 
 /** "오후 9:00" */
@@ -242,11 +246,13 @@ export function BroadcastsPanel({ game }: Props) {
             empty={
               game === 'wuwa'
                 ? '예약된 다음 버전 방송이 아직 없어요. 보통 방송 열흘쯤 전에 공식 유튜브에 예약돼요.'
-                : game === 'maplestory'
-                  ? '예약된 다음 방송이 아직 없어요. Maple Now는 보통 방송 당일에, 쇼케이스는 여름·겨울 업데이트 전에 공식 유튜브에 올라와요.'
-                  : game === 'eternalreturn'
-                    ? '공지된 다음 방송이 아직 없어요. 개발팀과의 만남 방송은 보통 새 시즌 전에 공지돼요.'
-                    : '공지된 다음 버전 방송이 아직 없어요. 보통 새 버전 열흘쯤 전에 공지돼요.'
+                : game === 'silverpalace'
+                  ? '예약된 다음 방송이 아직 없어요. 새 버전 전의 방송(Special Preview)이 공식 유튜브에 예약되면 여기에 나와요.'
+                  : game === 'maplestory'
+                    ? '예약된 다음 방송이 아직 없어요. Maple Now는 보통 방송 당일에, 쇼케이스는 여름·겨울 업데이트 전에 공식 유튜브에 올라와요.'
+                    : game === 'eternalreturn'
+                      ? '공지된 다음 방송이 아직 없어요. 개발팀과의 만남 방송은 보통 새 시즌 전에 공지돼요.'
+                      : '공지된 다음 버전 방송이 아직 없어요. 보통 새 버전 열흘쯤 전에 공지돼요.'
             }
           />
         ))}

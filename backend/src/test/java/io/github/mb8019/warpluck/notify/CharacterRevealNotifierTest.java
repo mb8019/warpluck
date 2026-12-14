@@ -50,7 +50,8 @@ class CharacterRevealNotifierTest {
     private static final String WEBHOOK = "https://discord.test/api/webhooks/123/SECRET-TOKEN-xyz";
     private static final String HOYOLAB = "https://hoyolab.test";
     private static final String WUWA = "UCKuq0c-RXYaulECSuu5hFug";
-    private static final String ROLES = "genshin=111111111111111111,starrail=222222222222222222,wuwa=<@&444444444444444444>";
+    private static final String SILVER_PALACE = "UC53zdVfeiX0CSqm-pwol-3A";
+    private static final String ROLES = "genshin=111111111111111111,starrail=222222222222222222,wuwa=<@&444444444444444444>,silverpalace=888888888888888888";
     /** 한국 시간 2026년 11월 7일 오후 3시: 원신 7.3 캐릭터 공개(11/6 아나스타샤, 11/7 다니카) 직후 */
     private static final Instant NOW = Instant.parse("2026-11-07T06:00:00Z");
     private static final YoutubeFeed.Video LUCILLE = new YoutubeFeed.Video("JX03F3W5QQs",
@@ -61,6 +62,8 @@ class CharacterRevealNotifierTest {
 
     private final List<String> bodies = new ArrayList<>();
     private final YoutubeFeed feed = mock(YoutubeFeed.class);
+    /** 실버 팰리스 채널 (정해 둔 테스트에서만 본다: 다른 테스트는 예전 설정처럼 비워 둔다) */
+    private String silverPalaceChannel;
     private NotifiedNews notified;
     private JdbcClient jdbc;
     private MockRestServiceServer hoyolab;
@@ -91,8 +94,8 @@ class CharacterRevealNotifierTest {
 
     private CharacterRevealNotifier notifier(String webhook, String roles, boolean enabled, Instant now) {
         CodeNotifyProperties notify = new CodeNotifyProperties(webhook, roles, null, "0 0 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1), null);
-        CharacterRevealProperties properties = new CharacterRevealProperties(enabled, HOYOLAB, WUWA, "0 3/10 9-23 * * *", Duration.ofDays(2),
-                Duration.ofSeconds(1));
+        CharacterRevealProperties properties = new CharacterRevealProperties(enabled, HOYOLAB, WUWA, silverPalaceChannel, "0 3/10 9-23 * * *",
+                Duration.ofDays(2), Duration.ofSeconds(1));
         return new CharacterRevealNotifier(hoyolabClient, feed, notified, discordClient, notify, properties, Clock.fixed(now, ZoneOffset.UTC),
                 Duration.ZERO);
     }
@@ -185,6 +188,58 @@ class CharacterRevealNotifierTest {
     }
 
     @Test
+    void silverPalaceCharacterTrailersAreAnnouncedOnce() {
+        silverPalaceChannel = SILVER_PALACE;
+        // 한국 시간 12월 12일 오후 3시: 신데렐라 캐릭터 PV(오전 11시)와 뒤따른 캐릭터 데모(낮 12시)
+        Instant now = Instant.parse("2026-12-12T06:00:00Z");
+        when(feed.videos(WUWA)).thenReturn(Optional.of(List.of()));
+        when(feed.videos(SILVER_PALACE)).thenReturn(Optional.of(List.of(
+                new YoutubeFeed.Video("Is9TcB-yKTA", "Silver Palace | Cinderella Character Demo - The Vengeful Ant", Instant.parse("2026-12-12T03:00:00Z"), false, ""),
+                new YoutubeFeed.Video("Pc28JZs8caY", "Silver Palace | Cinderella Character Trailer - A Fairy Tale Buried Beneath the Ashes",
+                        Instant.parse("2026-12-12T02:00:00Z"), false, "Watch now"),
+                new YoutubeFeed.Video("ZcDBkBs7J6g", "Silver Palace | Cynthia II Character Trailer - To the Moonlit Court",
+                        Instant.parse("2026-11-10T02:00:00Z"), false, ""))));
+        expectLists();
+        expectPosts(1);
+        assertThat(notifier(now).check()).isEqualTo(1);
+        discord.verify();
+
+        JsonNode sent = body(0);
+        assertThat(sent.path("content").asString()).isEqualTo("<@&888888888888888888> 실버 팰리스 캐릭터 PV가 올라왔어요 (Cinderella)");
+        JsonNode embed = sent.path("embeds").get(0);
+        assertThat(embed.path("title").asString()).isEqualTo("Silver Palace | Cinderella Character Trailer - A Fairy Tale Buried Beneath the Ashes");
+        assertThat(embed.path("url").asString()).isEqualTo("https://www.youtube.com/watch?v=Pc28JZs8caY");
+        assertThat(embed.path("color").asInt()).isEqualTo(0xc9d2e8);
+        assertThat(embed.path("description").asString()).isEqualTo("A Fairy Tale Buried Beneath the Ashes");
+        assertThat(embed.path("image").path("url").asString()).isEqualTo("https://i.ytimg.com/vi/Pc28JZs8caY/hqdefault.jpg");
+        assertThat(embed.path("footer").path("text").asString()).isEqualTo("실버 팰리스 공식 유튜브");
+        assertThat(sent.path("allowed_mentions").path("roles")).singleElement()
+                .satisfies(role -> assertThat(role.asString()).isEqualTo("888888888888888888"));
+        // 한 달 전 PV는 기억만 하고, 캐릭터 데모는 보지 않는다
+        assertThat(remembered()).contains("silverpalace:Pc28JZs8caY", "silverpalace:name:Cinderella", "silverpalace:ZcDBkBs7J6g")
+                .doesNotContain("silverpalace:Is9TcB-yKTA");
+
+        // 다음 확인에는 다시 보내지 않는다
+        hoyolab.reset();
+        discord.reset();
+        expectLists();
+        assertThat(notifier(now.plus(Duration.ofMinutes(10))).check()).isZero();
+        discord.verify();
+    }
+
+    @Test
+    void silverPalaceFeedDownDoesNotStopTheOthers(CapturedOutput output) {
+        silverPalaceChannel = SILVER_PALACE;
+        when(feed.videos(SILVER_PALACE)).thenReturn(Optional.empty());
+        expectLists();
+        expectFullPost();
+        expectPosts(3);
+        assertThat(notifier(NOW).check()).isEqualTo(3);
+        discord.verify();
+        assertThat(output.getAll()).contains("character reveals for silverpalace unavailable");
+    }
+
+    @Test
     void theSameCharacterIsCalledOnceEvenIfPostedTwice() {
         // 같은 공개를 쇼츠와 일반 영상으로 같이 올린 경우
         YoutubeFeed.Video again = new YoutubeFeed.Video("ZZ03F3W5QQs", LUCILLE.title(), LUCILLE.published().plusSeconds(60), false,
@@ -268,7 +323,7 @@ class CharacterRevealNotifierTest {
 
         CodeNotifyProperties notify = new CodeNotifyProperties(WEBHOOK, null, null, "0 0 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1), null);
         CharacterRevealNotifier wrong = new CharacterRevealNotifier(hoyolabClient, feed, notified, discordClient, notify,
-                new CharacterRevealProperties(true, HOYOLAB, WUWA, "10분마다", null, null), Clock.fixed(NOW, ZoneOffset.UTC), Duration.ZERO);
+                new CharacterRevealProperties(true, HOYOLAB, WUWA, null, "10분마다", null, null), Clock.fixed(NOW, ZoneOffset.UTC), Duration.ZERO);
         assertThat(wrong.cron()).isEqualTo(CharacterRevealNotifier.DEFAULT_CRON);
     }
 }

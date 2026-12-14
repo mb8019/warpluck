@@ -246,6 +246,7 @@ warpluck:
     enabled: ${WARPLUCK_CHARACTER_REVEALS_ENABLED:true}
     hoyolab-url: https://bbs-api-os.hoyolab.com
     wuwa-channel-id: UCKuq0c-RXYaulECSuu5hFug   # @WW_KR_Official
+    silver-palace-channel-id: UC53zdVfeiX0CSqm-pwol-3A   # @SilverPalace-Official (캐릭터 PV "… Character Trailer")
     cron: "0 3/10 9-23 * * *"
     max-age: 2d
     timeout: 10s
@@ -273,6 +274,7 @@ warpluck:
       "[bluearchive-jp]": UCmgf8DJrAXFnU7j3u0kklUQ  # @bluearchive_jp
       eternalreturn: UCEOaB76vS9RfiAwEzxB8QGw     # @EternalReturnKR
       maplestory: UCU_hKD03cUTCvnOJpEmKvCg        # @MapleStoryKR (Maple Now, 쇼케이스)
+      silverpalace: UC53zdVfeiX0CSqm-pwol-3A      # @SilverPalace-Official (영어 채널. 한국어 채널에는 영상이 없다)
     youtube-url: https://www.youtube.com
     hoyolab-pages: 2
     refresh: 30m

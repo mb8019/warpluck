@@ -90,6 +90,33 @@ class YoutubeBroadcastsTest {
     }
 
     @Test
+    void silverPalaceBroadcasts() {
+        // 공식 유튜브(@SilverPalace-Official)의 실제 제목들: Special Preview만 방송이다
+        assertThat(YoutubeBroadcasts.candidates("silverpalace", List.of(
+                video("RQ8gPbNV74k", "Silver Palace | Official Launch Trailer - The Hour of Unveiling"),
+                video("Is9TcB-yKTA", "Silver Palace | Cinderella Character Demo - The Vengeful Ant"),
+                video("oreTsIkfwq0", "Silver Palace | Official Launch Special Video - Beyond the Curtain"),
+                video("HzGn6Ywz0Sk", "Silver Palace | Official Launch Special Preview"),
+                video("Io-wGafft84", "Silver Palace | Version 1.0 Trailer - Burned to Cinders"),
+                video("aaaaaaaaaa1", "Silver Palace | Version 1.1 Special Preview"),
+                // 빼는 말은 낱말로만 본다: "Demon"은 "Demo"가 아니다
+                video("aaaaaaaaaa4", "Silver Palace | Version 1.2 Special Preview - Demon's Banquet"),
+                video("aaaaaaaaaa2", "Silver Palace | Version 1.1 Special Preview Highlights"),
+                video("aaaaaaaaaa3", "Silver Palace | Version 1.1 Special Preview Trailer"),
+                video("GVcOdmRugBk", "Silver Palace | gamescom asia x Thailand Game Show 2026 Highlights"),
+                video("8LuWP3_1xC4", "Hidden Pages | The Final Journey Mystery"))))
+                .extracting(YoutubeBroadcasts.Candidate::videoId, YoutubeBroadcasts.Candidate::version, YoutubeBroadcasts.Candidate::title)
+                .containsExactly(
+                        tuple("HzGn6Ywz0Sk", null, "Official Launch Special Preview"),
+                        tuple("aaaaaaaaaa1", null, "Version 1.1 Special Preview"),
+                        tuple("aaaaaaaaaa4", null, "Version 1.2 Special Preview - Demon's Banquet"));
+        assertThat(YoutubeBroadcasts.versioned("silverpalace")).isFalse();
+        assertThat(YoutubeBroadcasts.supports("silverpalace")).isTrue();
+        // 라이브 탭은 채널이 올린 영어 제목 그대로 받는다
+        assertThat(YoutubeBroadcasts.LANGUAGES.get("silverpalace")).startsWith("en-US");
+    }
+
+    @Test
     void mapleStoryBroadcasts() {
         // 공식 유튜브(@MapleStoryKR)의 실제 제목들: Maple Now·On Air·쇼케이스만 방송이다
         assertThat(YoutubeBroadcasts.candidates("maplestory", List.of(

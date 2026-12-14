@@ -64,7 +64,8 @@ public class CharacterRevealNotifier implements SchedulingConfigurer {
             "genshin", new Target("원신", 0xf1c96b),
             "starrail", new Target("붕괴: 스타레일", 0x9cc8f5),
             "zzz", new Target("젠레스 존 제로", 0xd6ef4f),
-            "wuwa", new Target("명조", 0x6ad3c6));
+            "wuwa", new Target("명조", 0x6ad3c6),
+            "silverpalace", new Target("실버 팰리스", 0xc9d2e8));
 
     private final RestClient restClient;
     private final YoutubeFeed feed;
@@ -105,8 +106,9 @@ public class CharacterRevealNotifier implements SchedulingConfigurer {
     @EventListener(ApplicationReadyEvent.class)
     void announce() {
         if (enabled()) {
-            log.info("discord character reveal notifications on ({} {}, wuwa {})", cron(), zone(),
-                    wuwaChannel() == null ? "off" : "youtube " + (feed.usesApi() ? "api" : "rss"));
+            log.info("discord character reveal notifications on ({} {}, wuwa {}, silver palace {})", cron(), zone(),
+                    wuwaChannel() == null ? "off" : "youtube " + (feed.usesApi() ? "api" : "rss"),
+                    silverPalaceChannel() == null ? "off" : "youtube " + (feed.usesApi() ? "api" : "rss"));
         }
     }
 
@@ -160,6 +162,13 @@ public class CharacterRevealNotifier implements SchedulingConfigurer {
             Optional<List<YoutubeFeed.Video>> videos = feed.videos(channel);
             if (available("wuwa", videos.isPresent())) {
                 videos.get().stream().map(CharacterReveals::youtube).filter(reveal -> reveal != null).forEach(reveals::add);
+            }
+        }
+        String silverPalace = silverPalaceChannel();
+        if (silverPalace != null) {
+            Optional<List<YoutubeFeed.Video>> videos = feed.videos(silverPalace);
+            if (available("silverpalace", videos.isPresent())) {
+                videos.get().stream().map(CharacterReveals::silverPalace).filter(reveal -> reveal != null).forEach(reveals::add);
             }
         }
         reveals.sort(Comparator.comparing(CharacterReveals.Reveal::postedAt, Comparator.nullsFirst(Comparator.naturalOrder())));
@@ -257,6 +266,11 @@ public class CharacterRevealNotifier implements SchedulingConfigurer {
         return value.matches("UC[A-Za-z0-9_-]{22}") ? value : null;
     }
 
+    private String silverPalaceChannel() {
+        String value = properties.silverPalaceChannelId() == null ? "" : properties.silverPalaceChannelId().strip();
+        return value.matches("UC[A-Za-z0-9_-]{22}") ? value : null;
+    }
+
     private JsonNode get(URI uri) {
         if (uri == null) {
             return null;
@@ -274,8 +288,10 @@ public class CharacterRevealNotifier implements SchedulingConfigurer {
     private Map<String, Object> payload(CharacterReveals.Reveal reveal) {
         Target target = TARGETS.get(reveal.game());
         String role = roles.get(reveal.game());
-        String text = target.name() + " 새 캐릭터" + (reveal.name() == null ? "가" : " " + Josa.subject(CodeNotifier.escape(reveal.name())))
-                + " 공개됐어요";
+        // 실버 팰리스는 처음 알리는 글이 아니라 캐릭터 PV라서 말을 달리한다 (이름은 영어 채널의 영어 이름)
+        String text = "silverpalace".equals(reveal.game())
+                ? target.name() + " 캐릭터 PV가 올라왔어요 (" + CodeNotifier.escape(reveal.name()) + ")"
+                : target.name() + " 새 캐릭터" + (reveal.name() == null ? "가" : " " + Josa.subject(CodeNotifier.escape(reveal.name()))) + " 공개됐어요";
         Map<String, Object> embed = new LinkedHashMap<>();
         embed.put("title", CharacterReveals.cut(reveal.title(), 200));
         if (reveal.url() != null && reveal.url().matches("https://[^\\s]+")) {
@@ -288,7 +304,11 @@ public class CharacterRevealNotifier implements SchedulingConfigurer {
         if (reveal.image() != null && reveal.image().matches("https://[^\\s]+")) {
             embed.put("image", Map.of("url", reveal.image()));
         }
-        embed.put("footer", Map.of("text", "wuwa".equals(reveal.game()) ? "명조 한국 공식 유튜브" : "HoYoLAB 공식 소식"));
+        embed.put("footer", Map.of("text", switch (reveal.game()) {
+            case "wuwa" -> "명조 한국 공식 유튜브";
+            case "silverpalace" -> "실버 팰리스 공식 유튜브";
+            default -> "HoYoLAB 공식 소식";
+        }));
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("username", "워프럭");
         payload.put("content", role == null ? text : "<@&" + role + "> " + text);
