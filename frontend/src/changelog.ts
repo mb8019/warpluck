@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-12-15',
+    items: [
+      {
+        kind: 'new',
+        text: '스타레일에 버전 재화 화면이 생겼어요. 한 버전 동안 새로 얻을 수 있는 성옥을 일일 훈련·주간 보상·고난이도·버전 이벤트·스토리·탐사·보상으로 나눠 더하고, 돈을 안 쓸 때·월정액을 샀을 때·패스까지 샀을 때 뽑기를 몇 번 할 수 있는지 보여 줘요. 한 번만 받는 예전 콘텐츠는 빼고 세요. 지금 버전은 오늘부터 남은 것만 볼 수도 있어요.',
+      },
+    ],
+  },
+  {
     date: '2026-12-14',
     items: [
       {

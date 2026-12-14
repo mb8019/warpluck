@@ -1,0 +1,49 @@
+{
+  "about": "스타레일 버전마다 손으로 넣는 성옥 자료. 출처는 honkai-star-rail.fandom.com의 버전·이벤트·임무·지역 문서(tools/income-survey로 모은다). basis: wiki = 위키에 적힌 합계, estimate = 어림. 공지에 글로 있는 것(버전 기간, 점검 보상, 출석 티켓)과 고난이도 기수는 서버가 공지에서 읽으니 여기에 넣지 않는다",
+  "versions": {
+    "4.7": {
+      "asOf": "2026-12-14",
+      "items": [
+        {"id": "event-fluffy-movie", "group": "event", "label": "극장판 복슬복슬호: 시끌벅적 주방", "jade": 1200, "basis": "wiki", "endsAt": "2026-12-22T20:00:00Z"},
+        {"id": "event-road-to-fame", "group": "event", "label": "스타피스 페스티벌: 스타의 길", "jade": 500, "basis": "wiki", "endsAt": "2026-12-22T20:00:00Z"},
+        {"id": "story-trailblaze", "group": "story", "label": "개척 임무 「지금, 뭇별을 웃음으로」", "jade": 490, "basis": "wiki"},
+        {"id": "explore-play", "group": "explore", "label": "별의 궤도 토끼·이름 없는 진령 (새 지역 둘)", "jade": 270, "basis": "wiki"},
+        {"id": "explore-treasure", "group": "explore", "label": "새 지역 보물상자 44개", "jade": 220, "basis": "estimate", "note": "상자마다 5~30이라 가장 적게 잡았어요"},
+        {"id": "explore-achievement", "group": "explore", "label": "새 업적 43개", "jade": 275, "basis": "wiki", "note": "숨은 업적까지 다 했을 때"},
+        {"id": "gift-trial", "group": "gift", "label": "캐릭터 체험 8명 (한 명에 20)", "jade": 160, "basis": "wiki"},
+        {"id": "gift-codes", "group": "gift", "label": "4.8 버전 예고 방송 코드 (100 × 3)", "jade": 300, "basis": "wiki", "endsAt": "2026-12-12T16:00:00Z", "note": "방송 다음 날까지만 쓸 수 있었어요"}
+      ]
+    },
+    "4.6": {
+      "asOf": "2026-12-14",
+      "items": [
+        {"id": "event-love-ghosts-robots", "group": "event", "label": "러브, 고스트 + 로봇", "jade": 1200, "basis": "wiki", "endsAt": "2026-11-10T20:00:00Z"},
+        {"id": "event-voracity", "group": "event", "label": "「탐식」을 제압하고, 원력을 모아라", "jade": 500, "basis": "wiki", "endsAt": "2026-11-10T22:00:00Z"},
+        {"id": "event-one-take", "group": "event", "label": "스타피스 페스티벌: 원 테이크", "jade": 500, "basis": "wiki", "startsAt": "2026-10-21T04:00:00Z", "endsAt": "2026-11-10T20:00:00Z"},
+        {"id": "event-astral-slammers", "group": "event", "label": "우주 팡팡 대격돌!", "jade": 500, "basis": "wiki", "note": "버전이 끝나도 남는 새 놀이"},
+        {"id": "story-trailblaze", "group": "story", "label": "개척 임무 「달 뜨기 전, 괴수와 춤을」", "jade": 460, "basis": "wiki"},
+        {"id": "story-adventure", "group": "story", "label": "모험 임무 1개", "jade": 40, "basis": "wiki"},
+        {"id": "explore-play", "group": "explore", "label": "별의 궤도 토끼·이름 없는 진령 (새 지역 하나)", "jade": 150, "basis": "wiki"},
+        {"id": "explore-treasure", "group": "explore", "label": "새 지역 보물상자 19개", "jade": 95, "basis": "estimate", "note": "상자마다 5~30이라 가장 적게 잡았어요"},
+        {"id": "explore-achievement", "group": "explore", "label": "새 업적 29개", "jade": 170, "basis": "wiki", "note": "숨은 업적까지 다 했을 때"},
+        {"id": "gift-trial", "group": "gift", "label": "캐릭터 체험 4명 (한 명에 20)", "jade": 80, "basis": "wiki"},
+        {"id": "gift-codes", "group": "gift", "label": "4.7 버전 예고 방송 코드 (100 × 3)", "jade": 300, "basis": "wiki", "endsAt": "2026-10-31T16:00:00Z", "note": "방송 다음 날까지만 쓸 수 있었어요"}
+      ]
+    },
+    "4.5": {
+      "asOf": "2026-12-14",
+      "items": [
+        {"id": "event-whirlwind-grand-prix", "group": "event", "label": "한계 돌파: 질주 그랑프리", "jade": 1000, "basis": "wiki", "endsAt": "2026-09-27T20:00:00Z"},
+        {"id": "event-minuscule", "group": "event", "label": "한 뼘 대모험", "jade": 500, "basis": "wiki", "startsAt": "2026-09-12T04:00:00Z", "endsAt": "2026-09-27T20:00:00Z"},
+        {"id": "story-trailblaze", "group": "story", "label": "개척 임무 「천성에 던진 승부수」", "jade": 150, "basis": "wiki"},
+        {"id": "story-continuance", "group": "story", "label": "개척 후문 7개", "jade": 390, "basis": "wiki"},
+        {"id": "story-adventure", "group": "story", "label": "모험 임무 3개", "jade": 120, "basis": "wiki"},
+        {"id": "explore-play", "group": "explore", "label": "별의 궤도 토끼·이름 없는 진령 (새 지역 둘)", "jade": 360, "basis": "wiki"},
+        {"id": "explore-treasure", "group": "explore", "label": "새 지역 보물상자 52개", "jade": 260, "basis": "estimate", "note": "상자마다 5~30이라 가장 적게 잡았어요"},
+        {"id": "explore-achievement", "group": "explore", "label": "새 업적 52개", "jade": 310, "basis": "wiki", "note": "숨은 업적까지 다 했을 때"},
+        {"id": "gift-trial", "group": "gift", "label": "캐릭터 체험 4명 (한 명에 20)", "jade": 80, "basis": "wiki"},
+        {"id": "gift-codes", "group": "gift", "label": "4.6 버전 예고 방송 코드 (100 × 3)", "jade": 300, "basis": "wiki", "endsAt": "2026-09-21T16:00:00Z", "note": "방송 다음 날까지만 쓸 수 있었어요"}
+      ]
+    }
+  }
+}

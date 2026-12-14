@@ -46,24 +46,52 @@ public class EndgameService implements SchedulingConfigurer {
     /** 끝난 지 이보다 오래된 기수는 뺀다 */
     private static final Duration KEEP_AFTER_END = Duration.ofDays(14);
 
-    private record State(List<EndgameSchedule.Season> seasons, Instant checkedAt, boolean stale) {
+    /**
+     * @param seasons     화면에 주는 기수 (끝난 지 오래된 것은 뺀 것)
+     * @param allSeasons  읽은 공지의 모든 기수 (버전 재화 계산이 지난 버전에도 쓴다)
+     * @param versions    읽은 공지의 버전 (새것 먼저)
+     * @param nextVersion 다음 버전 점검이 시작하는 때 (점검 예고가 아직 없으면 null)
+     * @param nextLabel   공지 목록에 이름이 보이는 다음 버전 ("4.8". 아직 안 보이면 null)
+     */
+    private record State(List<EndgameSchedule.Season> seasons, List<EndgameSchedule.Season> allSeasons, List<StarRailVersion> versions,
+            Instant nextVersion, String nextLabel, Instant checkedAt, boolean stale) {
+
+        State asStale() {
+            return new State(seasons, allSeasons, versions, nextVersion, nextLabel, checkedAt, true);
+        }
     }
 
-    private record Notice(String postId, Instant postedAt, int version) {
+    private record Notice(String postId, Instant postedAt, int version, String subject) {
     }
 
-    /** 최근 버전 업데이트 안내(새것 먼저)와 가장 새 업데이트 점검 예고(없으면 null) */
-    private record Listing(List<Notice> updates, Notice maintenance) {
+    /** 공지 한 편에서 읽은 것 (version은 못 읽었으면 null) */
+    private record Read(List<EndgameSchedule.Season> seasons, StarRailVersion version) {
+    }
+
+    /** 최근 버전 업데이트 안내(새것 먼저), 가장 새 업데이트 점검 예고(없으면 null), 목록의 제목에 보이는 가장 새 버전 번호(없으면 -1) */
+    private record Listing(List<Notice> updates, Notice maintenance, int newestMentioned) {
+    }
+
+    /**
+     * 버전 재화 계산이 쓰는 것
+     *
+     * @param versions    최근 버전 (새것 먼저). 끝나는 때를 공지에서 못 읽은 버전은 다음 버전이 시작한 때로 채운다
+     * @param seasons     읽은 공지의 모든 기수 (시작 순)
+     * @param nextVersion 다음 버전 점검이 시작하는 때 (모르면 null)
+     * @param nextLabel   다음 버전 이름 ("4.8". 모르면 null)
+     */
+    public record Versions(List<StarRailVersion> versions, List<EndgameSchedule.Season> seasons, Instant nextVersion, String nextLabel,
+            Instant checkedAt, boolean stale) {
     }
 
     private final RestClient restClient;
     private final EndgameProperties properties;
     private final Clock clock;
-    /** 공지 번호 → 읽은 기수 (공지 본문은 바뀌지 않는다) */
-    private final Map<String, List<EndgameSchedule.Season>> read = new ConcurrentHashMap<>();
+    /** 공지 번호 → 읽은 것 (공지 본문은 바뀌지 않는다) */
+    private final Map<String, Read> read = new ConcurrentHashMap<>();
     /** 점검 예고 번호 → 점검 시각 (본문에서 못 찾았으면 빈 값) */
     private final Map<String, Optional<Instant>> maintenance = new ConcurrentHashMap<>();
-    private volatile State state = new State(List.of(), null, false);
+    private volatile State state = new State(List.of(), List.of(), List.of(), null, null, null, false);
 
     @Autowired
     public EndgameService(RestClient endgameRestClient, EndgameProperties properties) {
@@ -117,7 +145,7 @@ public class EndgameService implements SchedulingConfigurer {
         State current = state;
         Listing listing = notices();
         if (listing == null) {
-            state = new State(current.seasons(), current.checkedAt(), true);
+            state = current.asStale();
             log.info("endgame schedule unavailable: notice list");
             return;
         }
@@ -125,23 +153,27 @@ public class EndgameService implements SchedulingConfigurer {
         boolean complete = true;
         // 새 공지부터 넣어서, 같은 기수(콘텐츠·시작)는 새 공지 것이 남게 한다
         Map<String, EndgameSchedule.Season> merged = new LinkedHashMap<>();
+        List<StarRailVersion> versions = new ArrayList<>();
         for (Notice notice : notices) {
-            List<EndgameSchedule.Season> seasons = read.get(notice.postId());
-            if (seasons == null) {
-                seasons = readNotice(notice);
-                if (seasons == null) {
+            Read found = read.get(notice.postId());
+            if (found == null) {
+                found = readNotice(notice);
+                if (found == null) {
                     complete = false;
                     continue;
                 }
-                read.put(notice.postId(), seasons);
+                read.put(notice.postId(), found);
             }
-            for (EndgameSchedule.Season season : seasons) {
+            for (EndgameSchedule.Season season : found.seasons()) {
                 merged.putIfAbsent(season.mode() + "@" + season.startsAt(), season);
+            }
+            if (found.version() != null) {
+                versions.add(found.version());
             }
         }
         read.keySet().retainAll(notices.stream().map(Notice::postId).toList());
         if (!complete && merged.isEmpty()) {
-            state = new State(current.seasons(), current.checkedAt(), true);
+            state = current.asStale();
             return;
         }
         // 이상 중재: 다음 버전 공지가 올라온 때 끝난다. 가장 새 버전은 다음 버전 점검 예고의 점검 시각까지 (모르면 null)
@@ -172,18 +204,45 @@ public class EndgameService implements SchedulingConfigurer {
                     .orElse(nextVersion != null && nextVersion.isAfter(season.startsAt()) ? nextVersion : null);
             withEnds.add(new EndgameSchedule.Season(season.mode(), season.title(), season.name(), season.startsAt(), end));
         }
-        List<EndgameSchedule.Season> seasons = withEnds.stream()
-                .filter(season -> season.endsAt() == null || season.endsAt().isAfter(now.minus(KEEP_AFTER_END)))
+        List<EndgameSchedule.Season> all = withEnds.stream()
                 .sorted(Comparator.comparing(EndgameSchedule.Season::startsAt).thenComparing(EndgameSchedule.Season::mode))
                 .toList();
-        state = new State(seasons, now, !complete);
+        List<EndgameSchedule.Season> seasons = all.stream()
+                .filter(season -> season.endsAt() == null || season.endsAt().isAfter(now.minus(KEEP_AFTER_END)))
+                .toList();
+        String nextLabel = !versions.isEmpty() && listing.newestMentioned() > versions.get(0).number()
+                ? listing.newestMentioned() / 100 + "." + listing.newestMentioned() % 100
+                : null;
+        state = new State(seasons, all, withVersionEnds(versions, nextVersion), nextVersion, nextLabel, now, !complete);
         log.info("endgame schedule: {} seasons from {} notices", seasons.size(), notices.size());
+    }
+
+    /**
+     * 끝나는 때를 공지에서 못 읽은 버전은 그다음 버전이 시작한 때로(가장 새 버전은 다음 버전 점검 예고의 시각으로) 채운다.
+     * versions는 새것 먼저
+     */
+    private static List<StarRailVersion> withVersionEnds(List<StarRailVersion> versions, Instant nextVersion) {
+        List<StarRailVersion> out = new ArrayList<>();
+        for (int i = 0; i < versions.size(); i++) {
+            StarRailVersion version = versions.get(i);
+            Instant next = i == 0 ? nextVersion : versions.get(i - 1).startsAt();
+            boolean known = version.endsAt() != null && version.endsAt().isAfter(version.startsAt());
+            out.add(known || next == null || !next.isAfter(version.startsAt()) ? version : version.withEnd(next));
+        }
+        return List.copyOf(out);
     }
 
     /** 화면에 줄 일정 (받아 둔 것) */
     public EndgameSchedule schedule() {
         State current = state;
         return new EndgameSchedule(GAME, current.seasons(), current.checkedAt(), current.stale() && current.checkedAt() != null);
+    }
+
+    /** 버전 재화 계산이 쓰는 최근 버전과 기수 (받아 둔 것) */
+    public Versions versions() {
+        State current = state;
+        return new Versions(current.versions(), current.allSeasons(), current.nextVersion(), current.nextLabel(), current.checkedAt(),
+                current.stale() && current.checkedAt() != null);
     }
 
     /** 공지 탭에서 최근 버전 업데이트 안내 (새것 먼저, 최대 notices편)와 가장 새 점검 예고. 목록을 못 받으면 null */
@@ -200,6 +259,7 @@ public class EndgameService implements SchedulingConfigurer {
         }
         List<Notice> updates = new ArrayList<>();
         List<Notice> previews = new ArrayList<>();
+        int newest = -1;
         for (JsonNode item : body.path("data").path("list")) {
             JsonNode post = item.path("post");
             String id = post.path("post_id").asString("");
@@ -208,15 +268,17 @@ public class EndgameService implements SchedulingConfigurer {
             if (!id.matches("\\d{1,15}") || created <= 0) {
                 continue;
             }
+            // "4.8 버전 상점 신상 출시"처럼 다음 버전 이름은 버전 업데이트 안내보다 먼저 보인다
+            newest = Math.max(newest, StarRailEndgame.version(subject));
             if (StarRailEndgame.isUpdateNotice(subject)) {
-                updates.add(new Notice(id, Instant.ofEpochSecond(created), StarRailEndgame.version(subject)));
+                updates.add(new Notice(id, Instant.ofEpochSecond(created), StarRailEndgame.version(subject), subject));
             } else if (StarRailEndgame.isMaintenanceNotice(subject)) {
-                previews.add(new Notice(id, Instant.ofEpochSecond(created), StarRailEndgame.version(subject)));
+                previews.add(new Notice(id, Instant.ofEpochSecond(created), StarRailEndgame.version(subject), subject));
             }
         }
-        Comparator<Notice> newest = Comparator.comparing(Notice::postedAt).reversed();
-        return new Listing(updates.stream().sorted(newest).limit(properties.notices()).toList(),
-                previews.stream().sorted(newest).findFirst().orElse(null));
+        Comparator<Notice> newestFirst = Comparator.comparing(Notice::postedAt).reversed();
+        return new Listing(updates.stream().sorted(newestFirst).limit(properties.notices()).toList(),
+                previews.stream().sorted(newestFirst).findFirst().orElse(null), newest);
     }
 
     /** 점검 예고 본문의 점검 시각. 받지 못하면 null, 받았는데 시각이 없으면 빈 값 */
@@ -233,12 +295,14 @@ public class EndgameService implements SchedulingConfigurer {
         return Optional.ofNullable(StarRailEndgame.maintenanceStart(text));
     }
 
-    private List<EndgameSchedule.Season> readNotice(Notice notice) {
+    private Read readNotice(Notice notice) {
         JsonNode post = post(notice.postId());
         if (post == null || !post.path("content").isString()) {
             return null;
         }
-        return List.copyOf(StarRailEndgame.seasons(post.path("content").asString(""), notice.postedAt()));
+        String content = post.path("content").asString("");
+        return new Read(List.copyOf(StarRailEndgame.seasons(content, notice.postedAt())),
+                StarRailVersionNotice.read(notice.subject(), content, notice.postedAt()));
     }
 
     /** 글 하나 (data.post.post). 받지 못하면 null */

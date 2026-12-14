@@ -1,6 +1,6 @@
 import type { SiteGame } from '../types'
 
-export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'starforce' | 'starluck' | 'meso' | 'codes' | 'futures' | 'broadcasts' | 'today' | 'checklist' | 'updates' | 'privacy' | 'account' | 'news'
+export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'income' | 'starforce' | 'starluck' | 'meso' | 'codes' | 'futures' | 'broadcasts' | 'today' | 'checklist' | 'updates' | 'privacy' | 'account' | 'news'
 
 /**
  * 게임마다 있는 화면. 블루 아카이브는 기록을 불러올 수 없어서 가챠 기록 대신 미래시가 있고, 코드는 "쿠폰"이라 부른다.
@@ -11,8 +11,12 @@ export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'starforce' | 'star
  * 썬데이 메이플·이벤트·점검 소식(#maplestory/news)도 있다. 실버 팰리스는 기록을 불러올 수 없어서
  * 5성이 나온 횟수를 직접 적는 운 분석(#silverpalace)이 첫 화면이고, 뽑기 계획·리딤코드·특별방송이 있다.
  * 버전 특별방송이 있는 게임(원신·스타레일·젠레스·명조·블루 아카이브·실버 팰리스)은 특별방송(#게임/broadcasts)이 있다.
- * 뽑기 기록을 불러오는 게임(원신·스타레일·젠레스·명조)과 실버 팰리스에는 뽑기 계획(#게임/plan)이 있다: 지금 스택에서 몇 번 더 뽑으면 픽업을 얻을 확률
+ * 뽑기 기록을 불러오는 게임(원신·스타레일·젠레스·명조)과 실버 팰리스에는 뽑기 계획(#게임/plan)이 있다: 지금 스택에서 몇 번 더 뽑으면 픽업을 얻을 확률.
+ * 스타레일에는 버전 재화(#starrail/income)가 있다: 한 버전 동안 새로 얻을 수 있는 성옥을 항목마다 더한 것
  */
+/** 버전 재화 화면이 있는 게임 (버전마다 모이는 뽑기 재화를 조사해 둔 게임) */
+const INCOME_GAMES: readonly SiteGame[] = ['starrail']
+
 export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
   if (game === 'ggst') {
     return [
@@ -63,6 +67,7 @@ export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
     { page: 'records', label: '가챠 기록' },
     { page: 'compare', label: '운 비교' },
     { page: 'plan', label: '뽑기 계획' },
+    ...(INCOME_GAMES.includes(game) ? [{ page: 'income' as const, label: '버전 재화' }] : []),
     { page: 'codes', label: '리딤코드' },
     { page: 'broadcasts', label: '특별방송' },
   ]
@@ -90,7 +95,7 @@ export function pageTitle(game: SiteGame, gameName: string, page: Page): string 
 /** 게임의 첫 화면 (메뉴의 첫 칸. 대부분 운 분석, 이터널 리턴은 쿠폰) */
 export const homePage = (game: SiteGame): Page => pagesOf(game)[0]?.page ?? 'luck'
 
-/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/compare = 운 비교, #게임/plan = 뽑기 계획(블루 아카이브는 청휘석 계획), #게임/codes = 리딤코드, #게임/broadcasts = 특별방송, #게임/checklist = 일퀘 체크, #게임/updates = 업데이트 기록, #게임/privacy = 개인정보·안내, #ggst/news = 길티기어 새소식, #bluearchive/futures = 미래시, #limbus/futures = 발푸밤·일정 */
+/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/compare = 운 비교, #게임/plan = 뽑기 계획(블루 아카이브는 청휘석 계획), #starrail/income = 버전 재화, #게임/codes = 리딤코드, #게임/broadcasts = 특별방송, #게임/checklist = 일퀘 체크, #게임/updates = 업데이트 기록, #게임/privacy = 개인정보·안내, #ggst/news = 길티기어 새소식, #bluearchive/futures = 미래시, #limbus/futures = 발푸밤·일정 */
 export const pageHash = (game: SiteGame, page: Page) => (page === 'luck' ? `#${game}` : `#${game}/${page}`)
 
 interface Props {

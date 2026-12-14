@@ -1,0 +1,227 @@
+/* IncomePanel 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+.income {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.income .card {
+  display: grid;
+  gap: 10px;
+}
+
+.income .hint a {
+  color: inherit;
+}
+
+.income-period {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.income-left {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+b.income-left {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* 합계 셋: 무과금 · 월정액 · 월정액 + 패스 */
+.income-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 4px 0 0;
+}
+
+.income-total {
+  display: grid;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+
+.income-total[data-primary] {
+  border-left-color: var(--accent);
+}
+
+.income-total dt {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.income-total dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.income-pulls {
+  font-size: clamp(1.5rem, 6vw, 2rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.income-pulls span {
+  margin-left: 2px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.income-total-sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 30em) {
+  .income-totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .income-total dd {
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: 10px;
+  }
+}
+
+/* 항목: 묶음 제목(오른쪽에 묶음 합계)과 줄들 */
+.income-group {
+  display: grid;
+  gap: 2px;
+}
+
+.income-group h3 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin: 8px 0 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.income-group-sum {
+  font-variant-numeric: tabular-nums;
+}
+
+.income-group ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.income-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.income-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.income-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.income-name input {
+  flex-shrink: 0;
+  width: 1.05em;
+  height: 1.05em;
+  margin: 0.25em 0 0;
+  accent-color: var(--accent-strong);
+}
+
+label.income-name {
+  cursor: pointer;
+}
+
+.income-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.income-tags:empty {
+  display: none;
+}
+
+.income-when,
+.income-note,
+.income-times {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.income-amount {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.income-times {
+  white-space: nowrap;
+}
+
+/* 세지 않는 줄: 흐리게 하고 줄을 긋는다 (오른쪽에 "안 세요"·"끝났어요"라고도 적는다) */
+.income-row[data-off] .income-name span,
+.income-row[data-off] .income-amount b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.income-zero {
+  color: var(--muted);
+}
+
+.income-compare td,
+.income-compare thead th:not(:first-child) {
+  text-align: right;
+  padding-right: 0;
+  padding-left: 10px;
+}
+
+.income-compare tr[data-current] th,
+.income-compare tr[data-current] td {
+  background: var(--surface);
+}
+
+.income-notes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.income-notes a {
+  color: inherit;
+}

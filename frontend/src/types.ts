@@ -650,3 +650,55 @@ export interface PullPlan {
   guaranteeAfterMiss: boolean
   banners: PlanOption[]
 }
+
+/** 수입 한 줄 (/api/games/{game}/income의 항목) */
+export interface IncomeItem {
+  id: string
+  /** routine(날마다·주마다), endgame(고난이도), event(버전 이벤트), story(스토리), explore(탐사·업적), gift(보상·선물), paid(돈을 쓰면), extra(고르면 더하는 것) */
+  group: string
+  label: string
+  kind: 'daily' | 'weekly' | 'monthly' | 'once'
+  /** 한 번에 받는 재화와 티켓 */
+  jade: number
+  tickets: number
+  /** monthly(월정액), pass(패스), 아니면 null */
+  paid: string | null
+  /** fixed(게임 규칙·공지의 글), wiki(위키에 적힌 합계), estimate(어림) */
+  basis: string
+  /** 고르면 더하는 것 (기본은 빼고 센다) */
+  optional: boolean
+  startsAt: string | null
+  endsAt: string | null
+  note: string | null
+  /** 얼마나 깨는지에 따라 달라지는 양 (고난이도. 없으면 빈 목록) */
+  levels: { label: string; jade: number }[]
+}
+
+export interface IncomeVersion {
+  version: string
+  name: string
+  startsAt: string
+  endsAt: string
+  /** 아직 공지가 없는 다음 버전 (항목이 모두 어림) */
+  upcoming: boolean
+  /** 끝나는 때를 6주로 어림했는지 */
+  estimatedEnd: boolean
+  /** 이벤트·스토리 재화를 따로 조사해 넣은 버전인지 (아니면 지난 버전 평균) */
+  detailed: boolean
+  /** 조사한 날 (YYYY-MM-DD) */
+  asOf: string | null
+  items: IncomeItem[]
+}
+
+/** 버전마다 모이는 뽑기 재화 (/api/games/{game}/income). 더하는 것은 화면이 한다 */
+export interface IncomeReport {
+  game: string
+  currency: string
+  ticket: string
+  pullCost: number
+  /** 날마다·주마다 받는 것이 새로 열리는 때: 서버 시간(UTC+offsetHours)의 hour시, 주는 weekday(1 = 월요일) */
+  reset: { offsetHours: number; hour: number; weekday: number }
+  versions: IncomeVersion[]
+  checkedAt: string | null
+  stale: boolean
+}

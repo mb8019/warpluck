@@ -259,6 +259,68 @@ class EndgameServiceTest {
         server.verify();
     }
 
+    private void expectVersionPost(String id) {
+        server.expect(requestTo(BASE + "/community/post/wapi/getPostFull?post_id=" + id))
+                .andRespond(withSuccess(StarRailEndgameTest.fixture("version-" + id + ".json"), MediaType.APPLICATION_JSON));
+    }
+
+    @Test
+    void keepsTheVersionsOfTheNoticesForTheIncomeScreen() {
+        // 아직 받기 전
+        assertThat(service.versions().versions()).isEmpty();
+        assertThat(service.versions().checkedAt()).isNull();
+
+        expectList();
+        expectVersionPost("47394097");
+        expectVersionPost("46861607");
+        expectPostWith("46449452", "<p>종말의 환영•선객과 천랑</p><p>2026/08/31 04:00 ~ 2026/10/05 03:59 (서버 시간)</p>");
+        service.tick();
+        server.verify();
+
+        EndgameService.Versions versions = service.versions();
+        assertThat(versions.checkedAt()).isEqualTo(now);
+        assertThat(versions.stale()).isFalse();
+        // 새것 먼저. 4.5 공지에는 기간이 없어서(흉내 본문) 공지가 올라온 때부터 4.6이 시작한 때까지로 본다
+        assertThat(versions.versions()).extracting(StarRailVersion::label, StarRailVersion::startsAt, StarRailVersion::endsAt).containsExactly(
+                org.assertj.core.api.Assertions.tuple("4.7", Instant.parse("2026-11-10T22:00:00Z"), Instant.parse("2026-12-22T22:00:00Z")),
+                org.assertj.core.api.Assertions.tuple("4.6", Instant.parse("2026-09-27T22:00:00Z"), Instant.parse("2026-11-10T22:00:00Z")),
+                org.assertj.core.api.Assertions.tuple("4.5", Instant.ofEpochSecond(1787698803), Instant.parse("2026-09-27T22:00:00Z")));
+        assertThat(versions.versions().get(0).loginTickets()).isEqualTo(20);
+        assertThat(versions.versions().get(2).rewards()).isEmpty();
+        // 끝난 지 오래된 기수도 남긴다 (지난 버전의 재화를 셀 때 쓴다). 화면에 주는 일정에서는 빠진다
+        assertThat(versions.seasons()).extracting(EndgameSchedule.Season::name).containsExactly("선객과 천랑");
+        assertThat(service.schedule().seasons()).isEmpty();
+        // 목록에 4.8이라는 이름이 아직 없다
+        assertThat(versions.nextLabel()).isNull();
+        assertThat(versions.nextVersion()).isNull();
+    }
+
+    @Test
+    void knowsTheNextVersionOnceItsNameOrMaintenanceShowsUp() {
+        now = Instant.parse("2026-12-21T10:00:00Z");
+        // "4.8 버전 상점 신상 출시"가 먼저 올라오고, 이틀 전에 점검 예고가 올라온다
+        String shop = item("47758004", "4.8 버전 상점 신상 출시", Instant.parse("2026-12-11T11:50:00Z"));
+        String preview = item("47900000", "4.8 버전 업데이트 점검 예고", Instant.parse("2026-12-21T06:00:00Z"));
+        String previewBody = "{\"retcode\":0,\"data\":{\"post\":{\"post\":{\"content\":\"ko-kr\",\"structured_content\":"
+                + "\"[{\\\"insert\\\":\\\"열차팀은 2026/12/23 07:00 (한국 시간)에 버전 업데이트 점검을 진행할 예정이며\\\"}]\"}}}}";
+        server.expect(requestTo(LIST)).andRespond(withSuccess(listWith(preview, shop), MediaType.APPLICATION_JSON));
+        expectVersionPost("47394097");
+        expectPostWith("46861607", "<p>없음</p>");
+        expectPostWith("46449452", "<p>없음</p>");
+        server.expect(requestTo(BASE + "/community/post/wapi/getPostFull?post_id=47900000")).andRespond(withSuccess(previewBody, MediaType.APPLICATION_JSON));
+        service.tick();
+        server.verify();
+
+        EndgameService.Versions versions = service.versions();
+        assertThat(versions.nextLabel()).isEqualTo("4.8");
+        assertThat(versions.nextVersion()).isEqualTo(Instant.parse("2026-12-22T22:00:00Z"));
+        // 기간이 없는 공지(흉내 본문)의 끝: 4.6은 4.7이 시작한 때
+        assertThat(versions.versions()).extracting(StarRailVersion::label, StarRailVersion::endsAt).containsExactly(
+                org.assertj.core.api.Assertions.tuple("4.7", Instant.parse("2026-12-22T22:00:00Z")),
+                org.assertj.core.api.Assertions.tuple("4.6", Instant.parse("2026-11-10T22:00:00Z")),
+                org.assertj.core.api.Assertions.tuple("4.5", Instant.ofEpochSecond(1790550006)));
+    }
+
     @Test
     void nothingBeforeTheFirstCheckAndNothingWhenOff() {
         assertThat(service.schedule().seasons()).isEmpty();

@@ -123,6 +123,7 @@ export const FuturesPanel = panel(['bluearchive'], () => import('./components/Fu
 export const GgstNewsPanel = panel(['ggst'], () => import('./components/GgstNewsPanel').then((m) => m.GgstNewsPanel))
 export const GgstPanel = panel(['ggst'], () => import('./components/GgstPanel').then((m) => m.GgstPanel), ['ggst'])
 export const HistoryPanel = panel(GACHA, () => import('./components/HistoryPanel').then((m) => m.HistoryPanel), [], 'result')
+export const IncomePanel = panel(['starrail'], () => import('./components/IncomePanel').then((m) => m.IncomePanel))
 export const LimbusPanel = panel(['limbus'], () => import('./components/LimbusPanel').then((m) => m.LimbusPanel), ['limbus'])
 export const MapleNewsPanel = panel(['maplestory'], () => import('./components/MapleNewsPanel').then((m) => m.MapleNewsPanel))
 export const MesoPlanPanel = panel(['maplestory'], () => import('./components/MesoPlanPanel').then((m) => m.MesoPlanPanel))

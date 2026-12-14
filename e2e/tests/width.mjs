@@ -10,6 +10,7 @@ const routes =
         ...HOYO.flatMap((g) => [`#${g}`, `#${g}/records`, `#${g}/compare`, `#${g}/plan`, `#${g}/codes`, `#${g}/broadcasts`]),
         '#bluearchive',
         '#bluearchive/futures',
+        '#starrail/income',
         '#bluearchive/plan',
         '#bluearchive/codes',
         '#bluearchive/broadcasts',

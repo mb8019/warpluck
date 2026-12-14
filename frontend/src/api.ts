@@ -9,6 +9,7 @@ import type {
   EndgameSchedule,
   FutureSchedule,
   GgstNews,
+  IncomeReport,
   GameInfo,
   GgstProfile,
   GgstSearch,
@@ -205,6 +206,58 @@ export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futu
 /** 스타레일 고난이도 콘텐츠 일정 (서버가 6시간마다 공식 버전 업데이트 안내에서 읽어 둔 것) */
 export const fetchEndgame = (game: string) =>
   request<EndgameSchedule>(`/api/games/${encodeURIComponent(game)}/endgame`).then(withLists('seasons'))
+
+const INCOME_KINDS = new Set(['daily', 'weekly', 'monthly', 'once'])
+const isAmount = (value: unknown): value is number => isCount(value) && value >= 0 && value <= 1_000_000
+const isTime = (value: unknown): value is string => isText(value) && Number.isFinite(Date.parse(value))
+const whole = (value: unknown, low: number, high: number) => Number.isInteger(value) && (value as number) >= low && (value as number) <= high
+
+/**
+ * 버전마다 모이는 뽑기 재화의 항목 (스타레일). 화면이 이 숫자로 바로 셈을 하니 줄 하나하나의 모양까지 본다
+ * (틀린 숫자가 섞이면 합계에 NaN이 나온다)
+ */
+export const fetchIncome = (game: string, signal?: AbortSignal) =>
+  request<IncomeReport>(`/api/games/${encodeURIComponent(game)}/income`, { signal })
+    .then(withLists('versions'))
+    .then(
+      shaped(
+        (report) =>
+          isText(report.currency) &&
+          isText(report.ticket) &&
+          whole(report.pullCost, 1, 100_000) &&
+          whole(report.reset.offsetHours, -12, 14) &&
+          whole(report.reset.hour, 0, 23) &&
+          whole(report.reset.weekday, 1, 7) &&
+          isOptional(report.checkedAt, isText) &&
+          report.versions.every(
+            (version) =>
+              !!version &&
+              isText(version.version) &&
+              isOptional(version.name, isText) &&
+              isTime(version.startsAt) &&
+              isTime(version.endsAt) &&
+              isOptional(version.asOf, isText) &&
+              Array.isArray(version.items) &&
+              version.items.every(
+                (item) =>
+                  !!item &&
+                  isText(item.id) &&
+                  isText(item.group) &&
+                  isText(item.label) &&
+                  INCOME_KINDS.has(item.kind) &&
+                  isAmount(item.jade) &&
+                  isAmount(item.tickets) &&
+                  isOptional(item.paid, isText) &&
+                  isOptional(item.basis, isText) &&
+                  isOptional(item.startsAt, isTime) &&
+                  isOptional(item.endsAt, isTime) &&
+                  isOptional(item.note, isText) &&
+                  Array.isArray(item.levels) &&
+                  item.levels.every((level) => !!level && isText(level.label) && isAmount(level.jade)),
+              ),
+          ),
+      ),
+    )
 
 /** 게임별 특별방송 (서버가 30분마다 공식 공지에서 받아 둔 것) */
 export const fetchBroadcasts = (game: SiteGame, signal?: AbortSignal) =>

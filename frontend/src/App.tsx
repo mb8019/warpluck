@@ -34,6 +34,7 @@ import {
   HistoryPanel,
   LimbusPanel,
   MapleNewsPanel,
+  IncomePanel,
   MesoPlanPanel,
   PlanPanel,
   PrivacyPanel,
@@ -90,7 +91,7 @@ function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: homePage(game) }
-  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'starforce' || page === 'starluck' || page === 'meso' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'account' || page === 'news') &&
+  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'income' || page === 'starforce' || page === 'starluck' || page === 'meso' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'account' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -543,11 +544,11 @@ export default function App() {
   // 리딤코드·쿠폰, 가챠 기록, 특별방송 화면의 게임 탭에는 그 화면이 있는 게임만 둔다 (리딤코드에서는 길티기어, 가챠 기록에서는 블아·길티기어,
   // 특별방송에서는 길티기어·림버스가 빠진다). 사이드바 드롭다운은 늘 모든 게임
   const tabGames =
-    page === 'codes' || page === 'records' || page === 'compare' || page === 'plan' || page === 'broadcasts'
+    page === 'codes' || page === 'records' || page === 'compare' || page === 'plan' || page === 'income' || page === 'broadcasts'
       ? SITE_GAME_ORDER.filter((game) => hasPage(game, page))
       : SITE_GAME_ORDER
   // 리딤코드·특별방송은 불러오는 중에도 다른 게임으로 바꿀 수 있다 (분석 결과와 상관없는 화면)
-  const lockGames = busy && page !== 'codes' && page !== 'plan' && page !== 'broadcasts' && !isGeneralPage(page)
+  const lockGames = busy && page !== 'codes' && page !== 'plan' && page !== 'income' && page !== 'broadcasts' && !isGeneralPage(page)
   const broadcasts = page === 'broadcasts'
   /** 업데이트 기록·개인정보 안내: 게임과 상관없는 화면이라 게임 탭을 감춘다 */
   const updates = page === 'updates'
@@ -626,6 +627,12 @@ export default function App() {
             <div className="intro">
               <h1>뽑기 계획</h1>
               <p className="lead">지금 스택에서 몇 번 더 뽑으면 원하는 픽업을 얻을 수 있는지 확률로 봐요.</p>
+            </div>
+          )}
+          {extra === null && page === 'income' && (
+            <div className="intro">
+              <h1>버전 재화</h1>
+              <p className="lead">한 버전 동안 새로 얻을 수 있는 성옥과 뽑기 횟수를, 월정액을 샀을 때와 안 샀을 때로 나눠 계산해요.</p>
             </div>
           )}
           {extra === null && page === 'codes' && (
@@ -820,6 +827,8 @@ export default function App() {
               {page === 'codes' && game && <CodesPanel game={game.slug} label={game.label} />}
 
               {page === 'plan' && game && <PlanPanel key={slug} game={game} report={report} />}
+
+              {page === 'income' && game && <IncomePanel key={slug} game={game.slug} />}
 
               {page === 'compare' && game && <ComparePanel key={slug} game={game} />}
 
