@@ -12,6 +12,7 @@ const routes =
         '#bluearchive/futures',
         '#starrail/income',
         '#wuwa/income',
+        '#genshin/income',
         '#bluearchive/plan',
         '#bluearchive/codes',
         '#bluearchive/broadcasts',

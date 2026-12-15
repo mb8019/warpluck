@@ -16,6 +16,7 @@ import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
 import io.github.mb8019.warpluck.endgame.EndgameProperties;
 import io.github.mb8019.warpluck.ggst.GgstNewsProperties;
 import io.github.mb8019.warpluck.ggst.GgstProperties;
+import io.github.mb8019.warpluck.income.HoyoIncomeProperties;
 import io.github.mb8019.warpluck.income.WuwaIncomeProperties;
 import io.github.mb8019.warpluck.limbus.LimbusProperties;
 import io.github.mb8019.warpluck.maplestory.MapleProperties;
@@ -103,6 +104,15 @@ public class HttpClientConfig {
     /** 명조 버전 재화 (공식 사이트의 버전 업데이트 내용 안내) */
     @Bean
     RestClient wuwaIncomeRestClient(WuwaIncomeProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (version income; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 원신 버전 재화 (HoYoLAB 공식 공지의 버전 업데이트 안내) */
+    @Bean
+    RestClient hoyoIncomeRestClient(HoyoIncomeProperties properties) {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (version income; github.com/mb8019/devops)")

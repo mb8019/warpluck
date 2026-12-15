@@ -1,0 +1,282 @@
+{
+  "about": "원신 버전마다 손으로 넣는 원석 자료. 출처는 genshin-impact.fandom.com의 버전·이벤트·임무·업적 문서. basis: fixed = 공식 공지에 글로 적힌 숫자, wiki = 위키에 적힌 합계(임무·업적은 문서마다의 원석을 더한 것), estimate = 어림. unusual: true인 줄(주년 선물)은 다른 버전의 평균 어림에 넣지 않는다. 공지에 글로 있는 버전 기간·점검 보상과 일일 의뢰·나선 비경·현실 속 환상극·지맥 제압전은 서버가 넣으니 여기에 넣지 않는다. 새 지역의 보물상자·눈동자·신상 보상은 위키에 합계가 없어 넣지 않았다. 시각은 위키의 서버 시간(UTC+8)을 UTC로 옮긴 것",
+  "versions": {
+    "7.2": {
+      "asOf": "2026-12-15",
+      "items": [
+        {
+          "id": "event-defense",
+          "group": "event",
+          "label": "티바트 방어전・하늘의 심판",
+          "jade": 920,
+          "basis": "wiki",
+          "endsAt": "2026-12-15T20:00:00Z"
+        },
+        {
+          "id": "event-block",
+          "group": "event",
+          "label": "쾅쾅 블록 격파",
+          "jade": 420,
+          "basis": "wiki",
+          "startsAt": "2026-11-20T02:00:00Z",
+          "endsAt": "2026-11-29T20:00:00Z"
+        },
+        {
+          "id": "event-frames",
+          "group": "event",
+          "label": "투지 포착",
+          "jade": 420,
+          "basis": "wiki",
+          "startsAt": "2026-11-27T03:00:00Z",
+          "endsAt": "2026-12-06T20:00:00Z"
+        },
+        {
+          "id": "event-encounter",
+          "group": "event",
+          "label": "만남・여정의 쉼표",
+          "jade": 60,
+          "basis": "wiki",
+          "endsAt": "2026-12-15T07:00:00Z"
+        },
+        {
+          "id": "story-bonus",
+          "group": "story",
+          "label": "마신 임무를 기한 안에 끝내면 받는 보상",
+          "jade": 560,
+          "basis": "wiki",
+          "endsAt": "2026-12-15T07:00:00Z"
+        },
+        {
+          "id": "story-archon",
+          "group": "story",
+          "label": "마신 임무 제7장 5~6막",
+          "jade": 60,
+          "basis": "wiki"
+        },
+        {
+          "id": "story-world",
+          "group": "story",
+          "label": "새 월드 임무",
+          "jade": 510,
+          "basis": "wiki",
+          "note": "위키의 임무 문서에 적힌 원석을 더했어요"
+        },
+        {
+          "id": "explore-bonus",
+          "group": "explore",
+          "label": "수정이 우거진 땅 (탐사 진행도 보상)",
+          "jade": 400,
+          "basis": "wiki",
+          "note": "다음 버전 중간까지 받을 수 있어요"
+        },
+        {
+          "id": "explore-achievements",
+          "group": "explore",
+          "label": "새 업적",
+          "jade": 370,
+          "basis": "wiki",
+          "note": "위키의 업적 문서에 적힌 원석을 더했어요"
+        },
+        {
+          "id": "gift-trial",
+          "group": "gift",
+          "label": "솜씨 시험 (5성 캐릭터 체험 4번)",
+          "jade": 80,
+          "basis": "wiki"
+        },
+        {
+          "id": "gift-codes",
+          "group": "gift",
+          "label": "7.3 예고 방송 코드",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-12-04T12:00:00Z",
+          "endsAt": "2026-12-07T16:00:00Z"
+        }
+      ]
+    },
+    "7.1": {
+      "asOf": "2026-12-15",
+      "items": [
+        {
+          "id": "event-silverwing",
+          "group": "event",
+          "label": "달빛을 물어온 제비",
+          "jade": 950,
+          "basis": "wiki",
+          "startsAt": "2026-09-24T02:00:00Z",
+          "endsAt": "2026-10-11T20:00:00Z"
+        },
+        {
+          "id": "event-victory",
+          "group": "event",
+          "label": "승부 예측의 달인",
+          "jade": 420,
+          "basis": "wiki",
+          "startsAt": "2026-10-11T14:00:00Z",
+          "endsAt": "2026-10-22T14:00:00Z"
+        },
+        {
+          "id": "event-snowball",
+          "group": "event",
+          "label": "근심 없는 눈싸움",
+          "jade": 420,
+          "basis": "wiki",
+          "startsAt": "2026-10-21T02:00:00Z",
+          "endsAt": "2026-11-01T20:00:00Z"
+        },
+        {
+          "id": "event-gala",
+          "group": "event",
+          "label": "별빛의 향연・별세계 선택",
+          "jade": 90,
+          "basis": "wiki"
+        },
+        {
+          "id": "story-bonus",
+          "group": "story",
+          "label": "마신 임무를 기한 안에 끝내면 받는 보상",
+          "jade": 620,
+          "basis": "wiki",
+          "endsAt": "2026-11-03T07:00:00Z"
+        },
+        {
+          "id": "story-archon",
+          "group": "story",
+          "label": "마신 임무 제7장 3~4막",
+          "jade": 60,
+          "basis": "wiki"
+        },
+        {
+          "id": "story-world",
+          "group": "story",
+          "label": "새 월드 임무",
+          "jade": 70,
+          "basis": "wiki",
+          "note": "위키의 임무 문서에 적힌 원석을 더했어요"
+        },
+        {
+          "id": "explore-achievements",
+          "group": "explore",
+          "label": "새 업적",
+          "jade": 60,
+          "basis": "wiki",
+          "note": "위키의 업적 문서에 적힌 원석을 더했어요"
+        },
+        {
+          "id": "gift-anniversary",
+          "group": "gift",
+          "label": "일곱빛깔 보물・찬란한 별빛 (6주년 우편과 출석)",
+          "jade": 1600,
+          "tickets": 10,
+          "basis": "wiki",
+          "startsAt": "2026-09-27T20:00:00Z",
+          "note": "해마다 한 번 있는 주년 선물이라 다른 버전의 어림에는 넣지 않아요",
+          "unusual": true
+        },
+        {
+          "id": "gift-trial",
+          "group": "gift",
+          "label": "솜씨 시험 (5성 캐릭터 체험 4번)",
+          "jade": 80,
+          "basis": "wiki"
+        },
+        {
+          "id": "gift-codes",
+          "group": "gift",
+          "label": "7.2 예고 방송 코드",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-10-23T12:00:00Z",
+          "endsAt": "2026-10-26T16:00:00Z"
+        }
+      ]
+    },
+    "7.0": {
+      "asOf": "2026-12-15",
+      "items": [
+        {
+          "id": "event-expedition",
+          "group": "event",
+          "label": "티바트 모험왕",
+          "jade": 920,
+          "basis": "wiki",
+          "startsAt": "2026-08-28T02:00:00Z",
+          "endsAt": "2026-09-13T20:00:00Z"
+        },
+        {
+          "id": "event-aid",
+          "group": "event",
+          "label": "초행자 지원・설원 탐험",
+          "jade": 420,
+          "basis": "wiki",
+          "endsAt": "2026-08-23T20:00:00Z"
+        },
+        {
+          "id": "event-bastion",
+          "group": "event",
+          "label": "모의 방어전",
+          "jade": 420,
+          "basis": "wiki",
+          "startsAt": "2026-09-07T02:00:00Z",
+          "endsAt": "2026-09-16T20:00:00Z"
+        },
+        {
+          "id": "story-bonus",
+          "group": "story",
+          "label": "마신 임무를 기한 안에 끝내면 받는 보상",
+          "jade": 560,
+          "basis": "wiki",
+          "endsAt": "2026-09-22T07:00:00Z"
+        },
+        {
+          "id": "story-archon",
+          "group": "story",
+          "label": "마신 임무 제7장 1~2막",
+          "jade": 60,
+          "basis": "wiki"
+        },
+        {
+          "id": "story-world",
+          "group": "story",
+          "label": "새 월드 임무",
+          "jade": 880,
+          "basis": "wiki",
+          "note": "위키의 임무 문서에 적힌 원석을 더했어요"
+        },
+        {
+          "id": "explore-bonus",
+          "group": "explore",
+          "label": "신이 사랑하지 않은 동토 (탐사 진행도 보상)",
+          "jade": 400,
+          "basis": "wiki",
+          "note": "다음 버전까지 받을 수 있었어요"
+        },
+        {
+          "id": "explore-achievements",
+          "group": "explore",
+          "label": "새 업적",
+          "jade": 645,
+          "basis": "wiki",
+          "note": "위키의 업적 문서에 적힌 원석을 더했어요"
+        },
+        {
+          "id": "gift-trial",
+          "group": "gift",
+          "label": "솜씨 시험 (5성 캐릭터 체험 4번)",
+          "jade": 80,
+          "basis": "wiki"
+        },
+        {
+          "id": "gift-codes",
+          "group": "gift",
+          "label": "7.1 예고 방송 코드",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-09-12T12:00:00Z",
+          "endsAt": "2026-09-15T16:00:00Z"
+        }
+      ]
+    }
+  }
+}

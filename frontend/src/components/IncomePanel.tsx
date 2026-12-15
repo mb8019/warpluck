@@ -66,6 +66,13 @@ const WORDS: Record<string, IncomeWords> = {
     left: '웹 이벤트와 추첨, 캐릭터 체험, 새 지역의 보물상자, 산호로 바꾸는 티켓, 무기 튜닝에만 쓰는 티켓은 넣지 않았어요.',
     wiki: 'https://wutheringwaves.fandom.com/wiki/Version',
   },
+  genshin: {
+    estimatedEnd: '끝나는 날은 다음 버전의 점검 예고가 올라와야 알 수 있어서 6주로 어림했어요.',
+    levels: '달마다 16일에 새로 열리는 나선 비경(800·600·400)과 1일에 열리는 현실 속 환상극(1,000·800·440)에서 받는 양이에요. 이 버전에 새로 열리는 것만 세요.',
+    monthly: '월정액은 하루 90에, 살 때 받는 300을 30일로 나눠 하루 100으로 셌어요.',
+    left: '새 지역의 보물상자·눈동자·신상 보상, 웹 이벤트와 추첨, 만남의 인연은 넣지 않았어요.',
+    wiki: 'https://genshin-impact.fandom.com/wiki/Version',
+  },
 }
 
 const num = (value: number) => value.toLocaleString('ko-KR')
@@ -173,7 +180,10 @@ export function IncomePanel({ game }: { game: string }) {
   const lines = linesOf(version, reset, prefs, fromNow ? now : null)
   const totals = totalsOf(lines, pullCost)
   const groups = groupsOf(lines)
-  const levels = version.items.find((item) => item.levels.length > 0)?.levels ?? []
+  const leveled = version.items.filter((item) => item.levels.length > 0)
+  const levels = leveled[0]?.levels ?? []
+  // 단계마다 받는 양이 줄마다 다르면(원신의 나선 비경과 환상극) 단추에 숫자를 적지 않는다: 한쪽 숫자만 보이면 틀리게 읽힌다
+  const sameAmounts = leveled.every((item) => item.levels.length === levels.length && item.levels.every((option, index) => option.jade === levels[index].jade))
   const level = Math.min(prefs.level, levels.length - 1)
   const days = daysOf(version)
   const left = Math.floor((Date.parse(version.endsAt) - now) / 86_400_000)
@@ -238,7 +248,7 @@ export function IncomePanel({ game }: { game: string }) {
             {levels.map((option, index) => (
               <button key={option.label} type="button" className="chip" aria-pressed={index === level} onClick={() => change({ ...prefs, level: index })}>
                 {option.label}
-                <span className="chip-count">{num(option.jade)}</span>
+                {sameAmounts && <span className="chip-count">{num(option.jade)}</span>}
               </button>
             ))}
           </div>

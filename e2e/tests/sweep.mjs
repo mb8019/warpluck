@@ -30,6 +30,7 @@ const ROUTES = [
   ...HOYO.flatMap((g) => [`#${g}`, `#${g}/records`, `#${g}/compare`, `#${g}/plan`, `#${g}/codes`, `#${g}/broadcasts`]),
   '#starrail/income',
   '#wuwa/income',
+  '#genshin/income',
   '#bluearchive',
   '#bluearchive/futures',
   '#bluearchive/plan',

@@ -78,7 +78,7 @@ class WuwaNoticeServiceTest {
 
         service.tick();
 
-        WuwaNoticeService.Known known = service.versions();
+        KnownVersions known = service.versions();
         assertThat(known.checkedAt()).isEqualTo(now);
         assertThat(known.stale()).isFalse();
         assertThat(known.versions()).extracting(GameVersion::label).containsExactly("3.8", "3.7", "3.6");

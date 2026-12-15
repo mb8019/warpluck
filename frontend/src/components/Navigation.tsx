@@ -12,10 +12,10 @@ export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'income' | 'starfor
  * 5성이 나온 횟수를 직접 적는 운 분석(#silverpalace)이 첫 화면이고, 뽑기 계획·리딤코드·특별방송이 있다.
  * 버전 특별방송이 있는 게임(원신·스타레일·젠레스·명조·블루 아카이브·실버 팰리스)은 특별방송(#게임/broadcasts)이 있다.
  * 뽑기 기록을 불러오는 게임(원신·스타레일·젠레스·명조)과 실버 팰리스에는 뽑기 계획(#게임/plan)이 있다: 지금 스택에서 몇 번 더 뽑으면 픽업을 얻을 확률.
- * 스타레일·명조에는 버전 재화(#게임/income)가 있다: 한 버전 동안 새로 얻을 수 있는 뽑기 재화를 항목마다 더한 것
+ * 스타레일·명조·원신에는 버전 재화(#게임/income)가 있다: 한 버전 동안 새로 얻을 수 있는 뽑기 재화를 항목마다 더한 것
  */
 /** 버전 재화 화면이 있는 게임 (버전마다 모이는 뽑기 재화를 조사해 둔 게임) */
-const INCOME_GAMES: readonly SiteGame[] = ['starrail', 'wuwa']
+const INCOME_GAMES: readonly SiteGame[] = ['starrail', 'wuwa', 'genshin']
 
 export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
   if (game === 'ggst') {

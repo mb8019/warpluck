@@ -21,3 +21,15 @@ python3 tools/income-survey/survey.py 4.8        # 새로 받으려면 --fresh
 5. 한국어 이름은 HoYoLAB 한국어 공지의 표기를 써요(위키는 영어예요).
 
 조사한 버전이 없는 동안(막 열린 버전, 다음 버전)은 서버가 조사한 버전들의 평균을 어림으로 넣어요.
+
+## 명조·원신
+
+`survey.py`는 스타레일 위키용이에요. 명조(`wuwa.json`)와 원신(`genshin.json`)은 같은 모양의 자료를 위키에서 손으로 모아 넣어요.
+
+- 명조: `wutheringwaves.fandom.com`의 `api.php?action=parse&page=…&prop=wikitext`. 이벤트는 `{{Event Rewards |Astrite=…}}`.
+- 원신: `genshin-impact.fandom.com`의 `Version/N.N` 문서에서 그 버전의 이벤트·임무·업적 문서를 따라가요.
+  이벤트의 원석 합계(`event-…`), 마신 임무·전설 임무·월드 임무(`story-…`), 새 업적(`explore-achievements`),
+  솜씨 시험(한 명에 20, `gift-trial`), 예고 방송 코드(300, `gift-codes`).
+  넣지 않는 것: 공지에 글로 있는 것(버전 시작, 점검·문제 수정 보상), 나선 비경·현실 속 환상극·지맥 제압전(서버가 날짜로 넣어요),
+  새 지역의 보물상자·신의 눈동자(위키에 합계가 없어요).
+  그 버전에만 있는 큰 선물(주년 선물 같은)은 `"unusual": true`를 적어 다음 버전 어림의 평균에서 빼요.

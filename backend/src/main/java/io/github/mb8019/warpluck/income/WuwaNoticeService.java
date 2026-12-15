@@ -38,14 +38,6 @@ public class WuwaNoticeService implements SchedulingConfigurer {
     private static final Duration SHORTEST = Duration.ofDays(20);
     private static final Duration LONGEST = Duration.ofDays(70);
 
-    /**
-     * @param versions  최근 버전 (새것 먼저. 지난 버전의 끝은 다음 버전의 시작)
-     * @param checkedAt 마지막으로 받은 때 (아직 못 받았으면 null)
-     * @param stale     최근 확인에 실패해서 예전에 받은 것을 보여 주는 중인지
-     */
-    public record Known(List<GameVersion> versions, Instant checkedAt, boolean stale) {
-    }
-
     /** 같은 버전의 안내가 여럿이면 번호가 큰 것(나중에 올라온 것)부터 */
     private record Listed(int version, List<String> ids, Map<String, String> titles) {
     }
@@ -55,7 +47,7 @@ public class WuwaNoticeService implements SchedulingConfigurer {
     private final Clock clock;
     /** 읽은 공지 (공지 번호 → 버전). 가장 새 공지는 고쳐질 수 있어서 받을 때마다 다시 읽는다 */
     private final Map<String, GameVersion> read = new ConcurrentHashMap<>();
-    private volatile Known known = new Known(List.of(), null, false);
+    private volatile KnownVersions known = new KnownVersions(List.of(), null, false);
     private volatile boolean failed;
 
     @Autowired
@@ -90,14 +82,14 @@ public class WuwaNoticeService implements SchedulingConfigurer {
             return;
         }
         Instant now = clock.instant();
-        Known current = known;
+        KnownVersions current = known;
         if (current.checkedAt() == null || failed || !now.isBefore(current.checkedAt().plus(properties.refresh())) || awaitingNewVersion(current, now)) {
             refresh(now);
         }
     }
 
     /** 가장 새 버전이 끝날 때가 지났는데 새 버전 공지를 아직 못 받았는지 (그때는 받는 간격을 기다리지 않는다) */
-    private static boolean awaitingNewVersion(Known current, Instant now) {
+    private static boolean awaitingNewVersion(KnownVersions current, Instant now) {
         if (current.versions().isEmpty()) {
             return false;
         }
@@ -107,7 +99,7 @@ public class WuwaNoticeService implements SchedulingConfigurer {
 
     private void refresh(Instant now) {
         List<Listed> listed = listing();
-        Known current = known;
+        KnownVersions current = known;
         // 목록을 못 받았거나, 가진 것보다 못한 목록(버전 공지가 하나도 없거나 더 옛 버전만 있는)이면 바꾸지 않는다
         if (listed == null || (!current.versions().isEmpty() && (listed.isEmpty() || listed.get(0).version() < current.versions().get(0).number()))) {
             fail();
@@ -144,7 +136,7 @@ public class WuwaNoticeService implements SchedulingConfigurer {
             versions.set(i, version.withEnd(end, false));
         }
         failed = usedOld;
-        known = usedOld && current.checkedAt() != null ? new Known(List.copyOf(versions), current.checkedAt(), true) : new Known(List.copyOf(versions), now, usedOld);
+        known = usedOld && current.checkedAt() != null ? new KnownVersions(List.copyOf(versions), current.checkedAt(), true) : new KnownVersions(List.copyOf(versions), now, usedOld);
     }
 
     private GameVersion cached(Listed notice) {
@@ -159,12 +151,12 @@ public class WuwaNoticeService implements SchedulingConfigurer {
 
     private void fail() {
         failed = true;
-        Known current = known;
-        known = new Known(current.versions(), current.checkedAt(), current.checkedAt() != null);
+        KnownVersions current = known;
+        known = new KnownVersions(current.versions(), current.checkedAt(), current.checkedAt() != null);
     }
 
     /** 버전 재화 계산이 쓰는 최근 버전 (받아 둔 것) */
-    public Known versions() {
+    public KnownVersions versions() {
         return known;
     }
 

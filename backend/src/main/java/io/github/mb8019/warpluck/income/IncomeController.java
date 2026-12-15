@@ -24,13 +24,19 @@ public class IncomeController {
     private final WuwaNoticeService wuwaNotices;
     private final WuwaIncomeProperties wuwaProperties;
     private final IncomeTable starRail = IncomeTable.load(StarRailIncome.GAME);
+    private final GenshinNoticeService genshinNotices;
+    private final HoyoIncomeProperties hoyoProperties;
     private final IncomeTable wuwa = IncomeTable.load(WuwaIncome.GAME);
+    private final IncomeTable genshin = IncomeTable.load(GenshinIncome.GAME);
 
-    public IncomeController(EndgameService endgame, EndgameProperties properties, WuwaNoticeService wuwaNotices, WuwaIncomeProperties wuwaProperties) {
+    public IncomeController(EndgameService endgame, EndgameProperties properties, WuwaNoticeService wuwaNotices, WuwaIncomeProperties wuwaProperties,
+            GenshinNoticeService genshinNotices, HoyoIncomeProperties hoyoProperties) {
         this.endgame = endgame;
         this.properties = properties;
         this.wuwaNotices = wuwaNotices;
         this.wuwaProperties = wuwaProperties;
+        this.genshinNotices = genshinNotices;
+        this.hoyoProperties = hoyoProperties;
     }
 
     @GetMapping("/api/games/{game}/income")
@@ -40,6 +46,12 @@ public class IncomeController {
                 throw new UserFacingException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 버전 재화를 계산할 수 없어요.");
             }
             return WuwaIncome.report(wuwaNotices.versions(), wuwa, Instant.now());
+        }
+        if (GenshinIncome.GAME.equals(game)) {
+            if (!hoyoProperties.genshinEnabled()) {
+                throw new UserFacingException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 버전 재화를 계산할 수 없어요.");
+            }
+            return GenshinIncome.report(genshinNotices.versions(), genshin, Instant.now());
         }
         if (!StarRailIncome.GAME.equals(game)) {
             throw new UserFacingException(HttpStatus.NOT_FOUND, "버전 재화 계산을 지원하지 않는 게임이에요.");

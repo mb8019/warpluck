@@ -17,8 +17,8 @@ class WuwaIncomeTest {
     private static final Instant NOW = Instant.parse("2026-12-14T00:00:00Z");
     private static final List<GameVersion.Reward> REWARDS = List.of(new GameVersion.Reward("점검 보상", 300), new GameVersion.Reward("문제 수정 보상", 300));
 
-    private static WuwaNoticeService.Known known(Instant checkedAt, GameVersion... versions) {
-        return new WuwaNoticeService.Known(List.of(versions), checkedAt, false);
+    private static KnownVersions known(Instant checkedAt, GameVersion... versions) {
+        return new KnownVersions(List.of(versions), checkedAt, false);
     }
 
     private static GameVersion v38(Instant end, boolean estimated) {
@@ -145,7 +145,7 @@ class WuwaIncomeTest {
 
     @Test
     void nothingKnownYetGivesNoVersions() {
-        IncomeReport report = WuwaIncome.report(new WuwaNoticeService.Known(List.of(), null, false), TABLE, NOW);
+        IncomeReport report = WuwaIncome.report(new KnownVersions(List.of(), null, false), TABLE, NOW);
         assertThat(report.versions()).isEmpty();
         assertThat(report.checkedAt()).isNull();
     }

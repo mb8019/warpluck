@@ -38,8 +38,6 @@ public final class WuwaIncome {
     static final int USUAL_COMPENSATION = 600;
     /** 다음 버전의 길이 (어림) */
     static final Duration USUAL_VERSION = Duration.ofDays(42);
-    /** 공지에 적힌 끝이 지난 뒤 새 버전 공지를 기다려 주는 시간 */
-    static final Duration NOTICE_DELAY = Duration.ofHours(12);
     private static final IncomeReport.Reset RESET = new IncomeReport.Reset(8, 4, 1);
     private static final Map<String, String> ESTIMATE_LABELS = Map.of(
             "event", "버전 이벤트",
@@ -55,32 +53,14 @@ public final class WuwaIncome {
     private WuwaIncome() {
     }
 
-    static IncomeReport report(WuwaNoticeService.Known known, IncomeTable table, Instant now) {
+    static IncomeReport report(KnownVersions known, IncomeTable table, Instant now) {
         List<IncomeReport.Version> versions = new ArrayList<>();
-        if (!known.versions().isEmpty()) {
-            GameVersion newest = known.versions().get(0);
-            boolean estimatedEnd = newest.endsAt() == null || newest.estimatedEnd();
-            Instant newestEnd = newest.endsAt() != null ? newest.endsAt() : newest.startsAt().plus(USUAL_VERSION);
-            // 끝날 때가 지나도록 다음 버전 공지가 없으면 아직 그 버전인 것이다: 넉넉히 반나절(점검 뒤에 공지가 올라온다)을 기다린 뒤 한 주씩 미룬다.
-            // 어림한 끝은 기다리지 않고 미룬다
-            Instant grace = estimatedEnd ? newestEnd : newestEnd.plus(NOTICE_DELAY);
-            if (!grace.isAfter(now)) {
-                estimatedEnd = true;
-                while (!newestEnd.isAfter(now)) {
-                    newestEnd = newestEnd.plus(Duration.ofDays(7));
-                }
-            }
-            // 아직 열리지 않은 다음 버전: 지금 버전이 끝나는 때부터 6주로 어림한다. 번호는 지난 흐름대로 적는다 (2.8 → 3.0, 3.8 → 4.0)
-            int following = newest.number() % 100 >= 8 ? (newest.number() / 100 + 1) * 100 : newest.number() + 1;
-            GameVersion next = new GameVersion(following, following / 100 + "." + following % 100, "", newestEnd, newestEnd.plus(USUAL_VERSION), true,
-                    List.of());
-            versions.add(version(next, true, true, table));
-            versions.add(version(newest.withEnd(newestEnd, estimatedEnd), false, estimatedEnd, table));
-            for (GameVersion version : known.versions().subList(1, known.versions().size())) {
-                if (version.endsAt() != null) {
-                    versions.add(version(version, false, false, table));
-                }
-            }
+        // 다음 버전의 번호는 지난 흐름대로 적는다 (2.8 → 3.0, 3.8 → 4.0)
+        KnownVersions.Timeline timeline = known.timeline(now, USUAL_VERSION, number -> number % 100 >= 8 ? (number / 100 + 1) * 100 : number + 1);
+        if (timeline != null) {
+            versions.add(version(timeline.next(), true, true, table));
+            versions.add(version(timeline.newest(), false, timeline.newest().estimatedEnd(), table));
+            timeline.past().forEach(version -> versions.add(version(version, false, false, table)));
         }
         return new IncomeReport(GAME, "별의 소리", "금빛 파도의 무늬", PULL_COST, RESET, List.copyOf(versions), known.checkedAt(), known.stale());
     }

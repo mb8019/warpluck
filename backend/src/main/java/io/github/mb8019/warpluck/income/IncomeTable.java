@@ -28,9 +28,10 @@ public final class IncomeTable {
 
     /**
      * @param asOf  조사한 날 (yyyy-MM-dd)
-     * @param items 그 버전의 줄
+     * @param items   그 버전의 줄
+     * @param unusual 다른 버전의 평균 어림에 넣지 않는 줄의 이름표 (주년 선물처럼 그 버전에만 있는 것)
      */
-    public record Entry(String asOf, List<IncomeReport.Item> items) {
+    public record Entry(String asOf, List<IncomeReport.Item> items, Set<String> unusual) {
     }
 
     private final Map<String, Entry> versions;
@@ -55,7 +56,7 @@ public final class IncomeTable {
         for (String group : GROUPS) {
             long sum = 0;
             for (Entry entry : versions.values()) {
-                sum += entry.items().stream().filter(item -> item.group().equals(group)).mapToInt(IncomeReport.Item::jade).sum();
+                sum += entry.items().stream().filter(item -> item.group().equals(group) && !entry.unusual().contains(item.id())).mapToInt(IncomeReport.Item::jade).sum();
             }
             out.put(group, versions.isEmpty() ? 0 : (int) (Math.round(sum / (double) versions.size() / 10) * 10));
         }
@@ -83,6 +84,7 @@ public final class IncomeTable {
             }
             List<IncomeReport.Item> items = new ArrayList<>();
             Set<String> ids = new java.util.HashSet<>();
+            Set<String> unusual = new java.util.HashSet<>();
             for (JsonNode node : version.getValue().path("items")) {
                 String id = node.path("id").asString("");
                 String group = node.path("group").asString("");
@@ -97,6 +99,9 @@ public final class IncomeTable {
                         || id.equals("gift-login") || id.startsWith("gift-compensation") || id.endsWith("-usual")) {
                     throw new IllegalStateException("bad income item " + name + "/" + id);
                 }
+                if (node.path("unusual").asBoolean(false)) {
+                    unusual.add(id);
+                }
                 String note = node.path("note").asString("").strip();
                 items.add(new IncomeReport.Item(id, group, label, "once", jade, tickets, null, basis, false, instant(node.path("startsAt"), name, id),
                         instant(node.path("endsAt"), name, id), note.isEmpty() ? null : note, List.of()));
@@ -105,7 +110,7 @@ public final class IncomeTable {
             if (items.isEmpty() || !asOf.matches("\\d{4}-\\d{2}-\\d{2}")) {
                 throw new IllegalStateException("bad income version " + name);
             }
-            versions.put(name, new Entry(asOf, List.copyOf(items)));
+            versions.put(name, new Entry(asOf, List.copyOf(items), Set.copyOf(unusual)));
         }
         return new IncomeTable(Map.copyOf(versions));
     }

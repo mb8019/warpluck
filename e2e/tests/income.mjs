@@ -1,4 +1,4 @@
-// 버전 재화(#starrail/income, #wuwa/income) 화면 테스트. 쓰는 법: node tests/income.mjs <base>
+// 버전 재화(#starrail/income, #wuwa/income, #genshin/income) 화면 테스트. 쓰는 법: node tests/income.mjs <base>
 // 서버 응답을 정해 둔 값으로 바꿔 놓고 본다. 기대값은 앱 코드가 아니라 손으로 구한 값이다 (식을 주석에 적었다).
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -449,8 +449,98 @@ await run('wuwa: broken saved values and an old server', async (page) => {
   await page.getByText('버전 재화는 준비 중이에요').waitFor()
 })
 
+const GENSHIN_LEVELS = (all, most, half) => [
+  { label: '끝까지', jade: all },
+  { label: '거의 다', jade: most },
+  { label: '절반쯤', jade: half },
+  { label: '안 해요', jade: 0 },
+]
+/** 7.1 (11-10 22:00Z ~ 12-22 22:00Z): 일일 초기화 42번, 달 초기화(12월 1일) 1번 */
+const GENSHIN = {
+  game: 'genshin',
+  currency: '원석',
+  ticket: '뒤얽힌 인연',
+  pullCost: 160,
+  reset: { offsetHours: 8, hour: 4, weekday: 1 },
+  checkedAt: '2026-12-14T02:57:00Z',
+  stale: false,
+  versions: [
+    {
+      version: '7.1',
+      name: '시험 버전',
+      startsAt: '2026-11-10T22:00:00Z',
+      endsAt: '2026-12-22T22:00:00Z',
+      upcoming: false,
+      estimatedEnd: true,
+      detailed: true,
+      asOf: '2026-12-15',
+      items: [
+        item('routine-daily', 'routine', '일일 의뢰', 'daily', 60),
+        item('endgame-abyss-1', 'endgame', '나선 비경 (11월 16일)', 'once', 800, { startsAt: '2026-11-15T20:00:00Z', levels: GENSHIN_LEVELS(800, 600, 400) }),
+        item('endgame-theater-1', 'endgame', '현실 속 환상극 (12월 1일)', 'once', 1000, { startsAt: '2026-11-30T20:00:00Z', levels: GENSHIN_LEVELS(1000, 800, 440) }),
+        item('endgame-stygian', 'endgame', '지맥 제압전', 'once', 450, { basis: 'wiki', startsAt: '2026-11-18T02:00:00Z' }),
+        item('event-a', 'event', '조사한 이벤트', 'once', 920, { basis: 'wiki' }),
+        item('gift-compensation-1', 'gift', '서버 점검 업데이트 보상', 'once', 300),
+        item('paid-monthly', 'paid', '공월 축복 (월정액)', 'daily', 100, { paid: 'monthly' }),
+        item('paid-pass', 'paid', '기행 유료 패스 (진주의 노래)', 'once', 680, { tickets: 4, paid: 'pass' }),
+        item('extra-stardust', 'extra', '스타더스트 교환 (달마다 뒤얽힌 인연 5개)', 'monthly', 0, { tickets: 5, optional: true }),
+      ],
+    },
+  ],
+}
+const openGenshin = async (page) => {
+  await page.route('**/api/games/genshin/income', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(GENSHIN) }))
+  await page.goto(`${BASE}/#genshin/income`, { waitUntil: 'networkidle' })
+  await page.locator('.income-totals').waitFor()
+}
+
+// 7.1 버전 전체 (처음 값인 둘째 단계): 일일 60×42 = 2,520 · 나선 비경 600 · 환상극 800 · 지맥 제압전 450 · 이벤트 920 · 점검 보상 300
+// → 5,590 = 34회(5,590÷160 = 34.9). 월정액 +4,200 → 9,790 = 61회. 패스 +680·티켓 4 → 10,470 = 65회 + 4 = 69회
+await run('genshin: totals, words and the two monthly modes on one level button', async (page) => {
+  await openGenshin(page)
+  await sameTotals(page, { 무과금: ['34회', '원석 5,590'], 월정액: ['61회', '원석 9,790'], '월정액 + 패스': ['69회', '원석 10,470 · 티켓 4장'] }, 'whole version')
+  expect((await amount(page, '나선 비경')) === '600' && (await amount(page, '현실 속 환상극')) === '800', `${await amount(page, '나선 비경')} / ${await amount(page, '현실 속 환상극')}`)
+  const text = await page.locator('.income').innerText()
+  expect(text.includes('뽑기 한 번은 원석 160개예요') && text.includes('뒤얽힌 인연 한 장을 한 번으로'), 'the currency words')
+  expect(text.includes('점검 예고가 올라와야') && text.includes('달마다 16일에 새로 열리는 나선 비경'), 'the genshin hints')
+  expect(!/성옥|별의 소리|혼돈의 기억|역경의 탑|별의 궤도/.test(text), 'other games\' words on the genshin screen')
+  expect((await page.locator('.income-notes a').getAttribute('href')) === 'https://genshin-impact.fandom.com/wiki/Version', 'the wiki link')
+  expect((await page.locator('.intro .lead').innerText()).includes('원석과 뽑기 횟수'), await page.locator('.intro .lead').innerText())
+  // 끝까지: 800 + 1,000 → 5,990 = 37회. 절반쯤: 400 + 440 → 5,030 = 31회. 안 해요: 0 + 0 → 4,190 = 26회
+  await page.getByRole('button', { name: /^끝까지/ }).click()
+  expect((await totals(page))['무과금'].join() === '37회,원석 5,990', JSON.stringify(await totals(page)))
+  await page.getByRole('button', { name: /^절반쯤/ }).click()
+  expect((await totals(page))['무과금'].join() === '31회,원석 5,030', JSON.stringify(await totals(page)))
+  await page.getByRole('button', { name: /^안 해요/ }).click()
+  expect((await totals(page))['무과금'].join() === '26회,원석 4,190', JSON.stringify(await totals(page)))
+  // 스타더스트 교환을 더하면: 달 초기화 한 번 → 티켓 5장, 26 + 5 = 31회. 원신의 이름표로만 기억한다
+  await row(page, '스타더스트 교환').getByRole('checkbox').check()
+  expect((await totals(page))['무과금'].join() === '31회,원석 4,190 · 티켓 5장', JSON.stringify(await totals(page)))
+  const stored = await page.evaluate(() => [localStorage.getItem('warpluck.income.genshin.v1'), localStorage.getItem('warpluck.income.v1'), localStorage.getItem('warpluck.income.wuwa.v1')])
+  expect(JSON.parse(stored[0]).level === 3 && stored[1] === null && stored[2] === null, `stored: ${stored.join(' | ')}`)
+  const found = await axe(page)
+  expect(found.length === 0, `axe: ${found.join(', ')}`)
+  expect((await overflow(page)) <= 0, 'the page scrolls sideways')
+  await page.screenshot({ path: shot('genshin'), fullPage: true })
+})
+
+await run('genshin: broken saved values and an old server', async (page) => {
+  for (const value of ['x', '[]', '{"level":-4,"always":"no","picked":[1],"fromNow":3}', 'null']) {
+    await page.goto(`${BASE}/#genshin`, { waitUntil: 'domcontentloaded' })
+    await page.evaluate((v) => localStorage.setItem('warpluck.income.genshin.v1', v), value)
+    await openGenshin(page)
+    expect((await totals(page))['무과금'].join() === '34회,원석 5,590', `saved ${value}: ${JSON.stringify(await totals(page))}`)
+    await page.unroute('**/api/games/genshin/income')
+  }
+  // 새 화면 + 예전 서버(원신을 아직 모르는 서버는 404로 답한다)
+  await page.route('**/api/games/genshin/income', (route) => route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{"detail":"버전 재화 계산을 지원하지 않는 게임이에요."}' }))
+  await page.goto(`${BASE}/#genshin/codes`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${BASE}/#genshin/income`, { waitUntil: 'networkidle' })
+  await page.getByText('버전 재화는 준비 중이에요').waitFor()
+})
+
 // 흉내 내지 않은 진짜 서버: 공지를 받았으면 합계가 나오고, 아직이면 안내가 나온다
-for (const game of ['starrail', 'wuwa'])
+for (const game of ['starrail', 'wuwa', 'genshin'])
 await run(
   `the real server (${game})`,
   async (page) => {
