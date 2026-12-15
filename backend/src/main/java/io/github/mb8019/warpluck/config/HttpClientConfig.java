@@ -16,6 +16,7 @@ import io.github.mb8019.warpluck.codes.RedeemCodeProperties;
 import io.github.mb8019.warpluck.endgame.EndgameProperties;
 import io.github.mb8019.warpluck.ggst.GgstNewsProperties;
 import io.github.mb8019.warpluck.ggst.GgstProperties;
+import io.github.mb8019.warpluck.income.WuwaIncomeProperties;
 import io.github.mb8019.warpluck.limbus.LimbusProperties;
 import io.github.mb8019.warpluck.maplestory.MapleProperties;
 import io.github.mb8019.warpluck.notify.CharacterRevealProperties;
@@ -96,6 +97,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (endgame schedule; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 명조 버전 재화 (공식 사이트의 버전 업데이트 내용 안내) */
+    @Bean
+    RestClient wuwaIncomeRestClient(WuwaIncomeProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (version income; github.com/mb8019/devops)")
                 .build();
     }
 

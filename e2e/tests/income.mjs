@@ -1,4 +1,4 @@
-// 버전 재화(#starrail/income) 화면 테스트. 쓰는 법: node tests/income.mjs <base>
+// 버전 재화(#starrail/income, #wuwa/income) 화면 테스트. 쓰는 법: node tests/income.mjs <base>
 // 서버 응답을 정해 둔 값으로 바꿔 놓고 본다. 기대값은 앱 코드가 아니라 손으로 구한 값이다 (식을 주석에 적었다).
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -343,14 +343,129 @@ for (const width of [320, 360, 390, 768]) {
   )
 }
 
+// ---- 명조: 같은 화면을 다른 게임의 말과 숫자로 쓴다
+const WUWA_LEVELS = [
+  { label: '끝까지 (4주에 800)', jade: 200 },
+  { label: '4분의 3 (4주에 600)', jade: 150 },
+  { label: '절반 (4주에 400)', jade: 100 },
+  { label: '안 해요', jade: 0 },
+]
+/** 7.1 (11-10 22:00Z ~ 12-22 22:00Z): 9.1과 같은 기간이라 일일 초기화 42번, 주간 6번 */
+const WUWA = {
+  game: 'wuwa',
+  currency: '별의 소리',
+  ticket: '금빛 파도의 무늬',
+  pullCost: 160,
+  reset: { offsetHours: 8, hour: 4, weekday: 1 },
+  checkedAt: '2026-12-14T02:57:00Z',
+  stale: false,
+  versions: [
+    {
+      version: '7.1',
+      name: '시험 버전',
+      startsAt: '2026-11-10T22:00:00Z',
+      endsAt: '2026-12-22T22:00:00Z',
+      upcoming: false,
+      estimatedEnd: true,
+      detailed: true,
+      asOf: '2026-12-15',
+      items: [
+        item('routine-daily', 'routine', '일일 활약도 보상', 'daily', 60),
+        item('routine-weekly', 'routine', '주간 활약도 보상', 'weekly', 160),
+        item('endgame-tower', 'endgame', '역경의 탑', 'weekly', 200, { basis: 'estimate', levels: WUWA_LEVELS }),
+        item('endgame-wastes', 'endgame', '죽음의 노래와 바닷속 폐허', 'weekly', 200, { basis: 'estimate', levels: WUWA_LEVELS }),
+        item('endgame-matrix', 'endgame', '종말 매트릭스', 'once', 100, { basis: 'estimate' }),
+        item('event-a', 'event', '어림한 이벤트', 'once', 400, { basis: 'estimate' }),
+        item('gift-login', 'gift', '7일 출석 이벤트', 'once', 0, { tickets: 5, basis: 'estimate' }),
+        item('paid-monthly', 'paid', '달빛 관측 카드 (월정액)', 'daily', 100, { paid: 'monthly' }),
+        item('paid-pass', 'paid', '선약 방송국 유료 패스', 'once', 680, { tickets: 5, paid: 'pass' }),
+      ],
+    },
+  ],
+}
+const WUWA_KEY = 'warpluck.income.wuwa.v1'
+const openWuwa = async (page) => {
+  await page.route('**/api/games/wuwa/income', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(WUWA) }))
+  await page.goto(`${BASE}/#wuwa/income`, { waitUntil: 'networkidle' })
+  await page.locator('.income-totals').waitFor()
+}
+// 7.1 버전 전체 (고난이도는 처음 값인 둘째 단계 = 한 주 150): 일일 60×42 = 2,520 · 주간 160×6 = 960 · 탑 150×6 = 900 · 폐허 900 · 매트릭스 100 · 이벤트 400
+// → 5,780 = 36회(5,780÷160 = 36.1) + 티켓 5 = 41회. 월정액 +4,200 → 9,980 = 62회 + 5 = 67회. 패스 +680·티켓 5 → 10,660 = 66회 + 10 = 76회
+const WUWA_FULL = { 무과금: ['41회', '별의 소리 5,780 · 티켓 5장'], 월정액: ['67회', '별의 소리 9,980 · 티켓 5장'], '월정액 + 패스': ['76회', '별의 소리 10,660 · 티켓 10장'] }
+
+await run('wuwa: totals, words and the weekly share of the 4-week modes', async (page) => {
+  await openWuwa(page)
+  await sameTotals(page, WUWA_FULL, 'whole version')
+  expect((await amount(page, '역경의 탑')) === '900\n150 × 6주', await amount(page, '역경의 탑'))
+  expect((await amount(page, '주간 활약도 보상')) === '960\n160 × 6주', await amount(page, '주간 활약도 보상'))
+  const text = await page.locator('.income').innerText()
+  expect(text.includes('뽑기 한 번은 별의 소리 160개예요') && text.includes('금빛 파도의 무늬 한 장을 한 번으로'), 'the currency words')
+  expect(text.includes('출석 이벤트가 끝나는 다음 날로 어림했어요') && text.includes('4주마다 새로 열려서'), 'the wuwa hints')
+  expect(!/성옥|혼돈의 기억|화폐 전쟁|별의 궤도/.test(text), 'star rail words on the wuwa screen')
+  expect((await page.locator('.income-notes a').getAttribute('href')) === 'https://wutheringwaves.fandom.com/wiki/Version', 'the wiki link')
+  expect((await page.locator('.intro .lead').innerText()).includes('별의 소리와 뽑기 횟수'), await page.locator('.intro .lead').innerText())
+  // 끝까지: 탑·폐허가 한 주 200 → 1,200씩, 합계 6,380 = 39회 + 5 = 44회. 안 해요: 0씩, 합계 3,980 = 24회 + 5 = 29회
+  await page.getByRole('button', { name: /^끝까지/ }).click()
+  expect((await totals(page))['무과금'].join() === '44회,별의 소리 6,380 · 티켓 5장', JSON.stringify(await totals(page)))
+  await page.getByRole('button', { name: /^안 해요/ }).click()
+  expect((await totals(page))['무과금'].join() === '29회,별의 소리 3,980 · 티켓 5장', JSON.stringify(await totals(page)))
+  const found = await axe(page)
+  expect(found.length === 0, `axe: ${found.join(', ')}`)
+  await page.screenshot({ path: shot('wuwa'), fullPage: true })
+})
+
+await run('wuwa: choices are kept apart from star rail', async (page) => {
+  // 스타레일에서 일일 훈련을 빼 둔 사람: 명조의 일일 활약도(같은 이름표 routine-daily)는 그대로 센다
+  await page.addInitScript(([key]) => localStorage.getItem('income-test-set') || (localStorage.setItem(key, '{"level":1,"always":{"routine-daily":false},"picked":{"7.1":{"event-a":false}},"fromNow":false}'), localStorage.setItem('income-test-set', '1')), [KEY])
+  await openWuwa(page)
+  await sameTotals(page, WUWA_FULL, 'star rail choices leaked in')
+  // 명조에서 이벤트를 빼면: 5,380 = 33회 + 5 = 38회. 명조의 이름표에만 남는다
+  await row(page, '어림한 이벤트').getByRole('checkbox').uncheck()
+  expect((await totals(page))['무과금'].join() === '38회,별의 소리 5,380 · 티켓 5장', JSON.stringify(await totals(page)))
+  const stored = await page.evaluate(([a, b]) => [localStorage.getItem(a), localStorage.getItem(b)], [WUWA_KEY, KEY])
+  expect(JSON.parse(stored[0]).picked['7.1']['event-a'] === false, `wuwa choices: ${stored[0]}`)
+  expect(JSON.parse(stored[1]).always['routine-daily'] === false && stored[1] === '{"level":1,"always":{"routine-daily":false},"picked":{"7.1":{"event-a":false}},"fromNow":false}', `star rail choices changed: ${stored[1]}`)
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('.income-totals').waitFor()
+  expect((await totals(page))['무과금'][0] === '38회', 'the wuwa choice was not remembered')
+  // 스타레일 화면은 스타레일의 것대로: 일일 훈련 2,520이 빠져 3,850 = 24회 + 10 = 34회
+  await page.goto(`${BASE}/#starrail/income`, { waitUntil: 'networkidle' })
+  await page.locator('.income-totals').waitFor()
+  expect((await totals(page))['무과금'].join() === '34회,성옥 3,850 · 티켓 10장', JSON.stringify(await totals(page)))
+})
+
+await run('wuwa: broken saved values and an old server', async (page) => {
+  for (const value of ['x', '[]', '{"level":99,"always":7,"picked":{"7.1":"all"},"fromNow":"yes"}', 'null']) {
+    await page.goto(`${BASE}/#wuwa`, { waitUntil: 'domcontentloaded' })
+    await page.evaluate(([key, v]) => localStorage.setItem(key, v), [WUWA_KEY, value])
+    await openWuwa(page)
+    await sameTotals(page, WUWA_FULL, `saved ${value}`)
+    await page.unroute('**/api/games/wuwa/income')
+  }
+  // 새 화면 + 예전 서버(명조를 아직 모르는 서버는 404로 답한다)
+  await page.route('**/api/games/wuwa/income', (route) => route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{"detail":"버전 재화 계산을 지원하지 않는 게임이에요."}' }))
+  await page.goto(`${BASE}/#wuwa/codes`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${BASE}/#wuwa/income`, { waitUntil: 'networkidle' })
+  await page.getByText('버전 재화는 준비 중이에요').waitFor()
+})
+
 // 흉내 내지 않은 진짜 서버: 공지를 받았으면 합계가 나오고, 아직이면 안내가 나온다
+for (const game of ['starrail', 'wuwa'])
 await run(
-  'the real server',
+  `the real server (${game})`,
   async (page) => {
-    const response = await page.request.get(`${BASE}/api/games/starrail/income`)
+    const response = await page.request.get(`${BASE}/api/games/${game}/income`)
+    // 이 게임을 아직 모르는 예전 서버(배포 중간)나 꺼 둔 서버: 화면이 안내를 보여 주면 된다
+    if (response.status() === 404 || response.status() === 503) {
+      await page.goto(`${BASE}/#${game}/income`, { waitUntil: 'networkidle' })
+      await page.locator('.income [role="alert"], .income .error, .income .notice').first().waitFor()
+      const text = await page.locator('.income').innerText()
+      expect(/준비 중이에요|계산할 수 없어요/.test(text) && !/undefined|NaN/.test(text), text.slice(0, 200))
+      return `the server answered ${response.status()}`
+    }
     expect(response.status() === 200, `status ${response.status()}`)
     const report = await response.json()
-    await page.goto(`${BASE}/#starrail/income`, { waitUntil: 'networkidle' })
+    await page.goto(`${BASE}/#${game}/income`, { waitUntil: 'networkidle' })
     if (report.versions.length === 0) {
       await page.getByText('아직 버전 공지를 받아 오지 못했어요').waitFor()
       return 'no notices yet'

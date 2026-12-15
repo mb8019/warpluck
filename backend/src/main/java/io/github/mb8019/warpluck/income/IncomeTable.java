@@ -22,7 +22,8 @@ public final class IncomeTable {
 
     /** 손으로 넣는 묶음 (나머지 묶음은 서버가 규칙과 공지로 만든다) */
     static final List<String> GROUPS = List.of("event", "story", "explore", "gift");
-    private static final Set<String> BASES = Set.of("wiki", "estimate");
+    /** fixed는 공식 공지에 글로 적힌 숫자 */
+    private static final Set<String> BASES = Set.of("fixed", "wiki", "estimate");
     private static final int MAX_JADE = 20_000;
 
     /**

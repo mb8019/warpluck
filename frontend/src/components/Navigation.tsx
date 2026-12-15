@@ -12,10 +12,10 @@ export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'income' | 'starfor
  * 5성이 나온 횟수를 직접 적는 운 분석(#silverpalace)이 첫 화면이고, 뽑기 계획·리딤코드·특별방송이 있다.
  * 버전 특별방송이 있는 게임(원신·스타레일·젠레스·명조·블루 아카이브·실버 팰리스)은 특별방송(#게임/broadcasts)이 있다.
  * 뽑기 기록을 불러오는 게임(원신·스타레일·젠레스·명조)과 실버 팰리스에는 뽑기 계획(#게임/plan)이 있다: 지금 스택에서 몇 번 더 뽑으면 픽업을 얻을 확률.
- * 스타레일에는 버전 재화(#starrail/income)가 있다: 한 버전 동안 새로 얻을 수 있는 성옥을 항목마다 더한 것
+ * 스타레일·명조에는 버전 재화(#게임/income)가 있다: 한 버전 동안 새로 얻을 수 있는 뽑기 재화를 항목마다 더한 것
  */
 /** 버전 재화 화면이 있는 게임 (버전마다 모이는 뽑기 재화를 조사해 둔 게임) */
-const INCOME_GAMES: readonly SiteGame[] = ['starrail']
+const INCOME_GAMES: readonly SiteGame[] = ['starrail', 'wuwa']
 
 export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
   if (game === 'ggst') {
@@ -95,7 +95,7 @@ export function pageTitle(game: SiteGame, gameName: string, page: Page): string 
 /** 게임의 첫 화면 (메뉴의 첫 칸. 대부분 운 분석, 이터널 리턴은 쿠폰) */
 export const homePage = (game: SiteGame): Page => pagesOf(game)[0]?.page ?? 'luck'
 
-/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/compare = 운 비교, #게임/plan = 뽑기 계획(블루 아카이브는 청휘석 계획), #starrail/income = 버전 재화, #게임/codes = 리딤코드, #게임/broadcasts = 특별방송, #게임/checklist = 일퀘 체크, #게임/updates = 업데이트 기록, #게임/privacy = 개인정보·안내, #ggst/news = 길티기어 새소식, #bluearchive/futures = 미래시, #limbus/futures = 발푸밤·일정 */
+/** 주소: #게임 = 운 분석, #게임/records = 가챠 기록, #게임/compare = 운 비교, #게임/plan = 뽑기 계획(블루 아카이브는 청휘석 계획), #게임/income = 버전 재화(스타레일·명조), #게임/codes = 리딤코드, #게임/broadcasts = 특별방송, #게임/checklist = 일퀘 체크, #게임/updates = 업데이트 기록, #게임/privacy = 개인정보·안내, #ggst/news = 길티기어 새소식, #bluearchive/futures = 미래시, #limbus/futures = 발푸밤·일정 */
 export const pageHash = (game: SiteGame, page: Page) => (page === 'luck' ? `#${game}` : `#${game}/${page}`)
 
 interface Props {

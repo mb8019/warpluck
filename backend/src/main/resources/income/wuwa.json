@@ -1,0 +1,48 @@
+{
+  "about": "명조 버전마다 손으로 넣는 별의 소리 자료. 출처는 wutheringwaves.fandom.com의 버전·이벤트·임무 문서와 공식 사이트(한국어) 버전 업데이트 내용 안내. basis: fixed = 공식 공지에 글로 적힌 숫자, wiki = 위키에 적힌 합계, estimate = 어림 (위키에 아직 숫자가 없는 이벤트는 같은 이름의 지난 이벤트나 다른 이벤트만큼인 400으로 어림한다). 공지에 글로 있는 버전 기간·점검 보상과 날마다·주마다 받는 것은 서버가 넣으니 여기에 넣지 않는다. 시각은 공지의 한국 시간을 UTC로 옮긴 것",
+  "versions": {
+    "3.8": {
+      "asOf": "2026-12-15",
+      "items": [
+        {"id": "event-solaris", "group": "event", "label": "세컨드 솔라리스: 이름 없는 꿈", "jade": 400, "basis": "estimate", "endsAt": "2026-12-21T04:00:00Z", "note": "지난 세컨드 솔라리스가 400이었어요"},
+        {"id": "event-blocks", "group": "event", "label": "라하이 로이 퍼즐 · 역전", "jade": 400, "basis": "estimate", "startsAt": "2026-11-18T20:00:00Z", "endsAt": "2026-12-02T20:00:00Z", "note": "위키에 아직 숫자가 없어서 다른 이벤트만큼으로 어림했어요"},
+        {"id": "event-lollo", "group": "event", "label": "무무 기획 · 정비", "jade": 400, "basis": "estimate", "startsAt": "2026-12-03T02:00:00Z", "endsAt": "2026-12-16T20:00:00Z", "note": "지난 무무 기획이 늘 400이었어요"},
+        {"id": "event-dreamfield", "group": "event", "label": "꿈의 들판, 기이함을 찾아서", "jade": 400, "basis": "estimate", "startsAt": "2026-12-03T02:00:00Z", "endsAt": "2026-12-20T20:00:00Z", "note": "위키에 아직 숫자가 없어서 다른 이벤트만큼으로 어림했어요"},
+        {"id": "story-main", "group": "story", "label": "조수 임무 제4장 · 제5막 「내일에 부치는 꽃다발」", "jade": 200, "basis": "wiki"},
+        {"id": "explore-hologram", "group": "explore", "label": "홀로그램 전략 「하늘의 기관 인형 · 겁살」 (20 × 6단계)", "jade": 120, "basis": "wiki"},
+        {"id": "gift-codes", "group": "gift", "label": "4.0 버전 예고 방송 코드 (100 × 3)", "jade": 300, "basis": "wiki", "endsAt": "2026-12-13T16:00:00Z", "note": "방송 뒤 며칠 동안만 쓸 수 있었어요"}
+      ]
+    },
+    "3.7": {
+      "asOf": "2026-12-15",
+      "items": [
+        {"id": "event-blooms", "group": "event", "label": "그림자에 피는 꽃", "jade": 400, "basis": "wiki", "note": "버전이 끝나도 남아요"},
+        {"id": "event-past-dreams", "group": "event", "label": "오랜 꿈이 쫓는 약속 (30 × 6)", "jade": 180, "basis": "wiki", "note": "버전이 끝나도 남아요"},
+        {"id": "event-artisan", "group": "event", "label": "천공의 보물 찾기", "jade": 500, "basis": "wiki", "startsAt": "2026-10-07T20:00:00Z", "endsAt": "2026-10-25T20:00:00Z"},
+        {"id": "event-cubie", "group": "event", "label": "새알심 용사들의 난투극", "jade": 370, "basis": "estimate", "endsAt": "2026-11-11T04:00:00Z", "note": "위키에 적힌 것만 더했어요 (실제는 더 많을 수 있어요)"},
+        {"id": "event-capsule", "group": "event", "label": "상자 속에서 펼쳐진 꿈", "jade": 400, "basis": "estimate", "endsAt": "2026-11-10T20:00:00Z", "note": "위키에 아직 숫자가 없어서 다른 이벤트만큼으로 어림했어요"},
+        {"id": "event-echo-erase", "group": "event", "label": "무음 제거", "jade": 400, "basis": "estimate", "startsAt": "2026-10-22T02:00:00Z", "endsAt": "2026-11-08T20:00:00Z", "note": "위키에 아직 숫자가 없어서 다른 이벤트만큼으로 어림했어요"},
+        {"id": "event-beyond", "group": "event", "label": "조수 탐험 · 현방 지계", "jade": 400, "basis": "estimate", "startsAt": "2026-10-28T20:00:00Z", "endsAt": "2026-11-10T20:00:00Z", "note": "지난 조수 탐험이 늘 400이었어요"},
+        {"id": "story-main", "group": "story", "label": "조수 임무 제4장 · 제4막 「몽주의 궤적, 마음이 그리는 대로」", "jade": 200, "basis": "wiki"},
+        {"id": "story-quests", "group": "story", "label": "탐사 임무 2개·서브 임무 2개", "jade": 270, "basis": "wiki"},
+        {"id": "explore-achievement", "group": "explore", "label": "새 업적 72개", "jade": 390, "basis": "wiki", "note": "업적 등급마다 5·10·20으로 더했어요"},
+        {"id": "gift-drizzle", "group": "gift", "label": "빗소리의 선물 (기간 한정 출석)", "jade": 0, "tickets": 10, "basis": "fixed", "startsAt": "2026-10-22T02:00:00Z", "endsAt": "2026-11-10T20:00:00Z"}
+      ]
+    },
+    "3.6": {
+      "asOf": "2026-12-15",
+      "items": [
+        {"id": "event-solaris", "group": "event", "label": "세컨드 솔라리스 · 사라진 그림자의 행방", "jade": 400, "basis": "wiki", "startsAt": "2026-08-26T20:00:00Z", "endsAt": "2026-09-13T20:00:00Z"},
+        {"id": "event-sim-realm", "group": "event", "label": "군성 공진 시뮬레이션 영역", "jade": 400, "basis": "estimate", "startsAt": "2026-08-22T02:00:00Z", "endsAt": "2026-09-29T04:00:00Z", "note": "위키에 아직 숫자가 없어서 다른 이벤트만큼으로 어림했어요"},
+        {"id": "event-strings", "group": "event", "label": "맑은 현으로 새기는 세월", "jade": 400, "basis": "estimate", "startsAt": "2026-09-02T20:00:00Z", "endsAt": "2026-09-20T20:00:00Z", "note": "위키에 아직 숫자가 없어서 다른 이벤트만큼으로 어림했어요"},
+        {"id": "event-reverb", "group": "event", "label": "꿈속에서 메아리가 울린다면", "jade": 400, "basis": "estimate", "startsAt": "2026-09-10T02:00:00Z", "endsAt": "2026-09-28T20:00:00Z", "note": "위키에 아직 숫자가 없어서 다른 이벤트만큼으로 어림했어요"},
+        {"id": "story-main", "group": "story", "label": "조수 임무 제4장 · 제3막 「연운이 아득하니 심검이 우네」", "jade": 200, "basis": "wiki"},
+        {"id": "story-epilogue", "group": "story", "label": "조수 임무 제4장 · 에필로그", "jade": 50, "basis": "wiki"},
+        {"id": "story-quests", "group": "story", "label": "서브 임무 4개", "jade": 60, "basis": "wiki"},
+        {"id": "explore-hologram", "group": "explore", "label": "홀로그램 전략 「만와뢰 · 잔해」 (20 × 6단계)", "jade": 120, "basis": "wiki"},
+        {"id": "explore-achievement", "group": "explore", "label": "새 업적 35개", "jade": 205, "basis": "wiki", "note": "업적 등급마다 5·10·20으로 더했어요"},
+        {"id": "gift-codes", "group": "gift", "label": "3.7 버전 예고 방송 코드 (100 × 3)", "jade": 300, "basis": "wiki", "note": "방송 뒤 며칠 동안만 쓸 수 있었어요"}
+      ]
+    }
+  }
+}

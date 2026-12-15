@@ -87,6 +87,8 @@ function timesOf(kind: Kind, version: IncomeVersion, reset: Reset, from: number 
 // ---- 저장 (이 브라우저에만)
 
 export const INCOME_KEY = 'warpluck.income.v1'
+/** 게임마다 따로 기억한다 (버전 번호와 줄 이름표가 게임끼리 겹친다). 스타레일은 처음부터 쓰던 이름표 그대로 */
+export const incomeKey = (game: string) => (game === 'starrail' ? INCOME_KEY : `warpluck.income.${game}.v1`)
 
 export interface IncomePrefs {
   /** 고난이도를 얼마나 깨는지: 서버가 준 단계(levels)의 몇 번째 */
@@ -145,9 +147,9 @@ export function tidyPrefs(input: unknown): IncomePrefs {
   }
 }
 
-export function loadPrefs(): IncomePrefs {
+export function loadPrefs(game: string): IncomePrefs {
   try {
-    const raw = localStorage.getItem(INCOME_KEY)
+    const raw = localStorage.getItem(incomeKey(game))
     return raw ? tidyPrefs(JSON.parse(raw)) : DEFAULT_PREFS
   } catch {
     // 저장소를 못 쓰거나 값이 망가졌으면 처음 값
@@ -155,10 +157,10 @@ export function loadPrefs(): IncomePrefs {
   }
 }
 
-export function savePrefs(prefs: IncomePrefs) {
+export function savePrefs(game: string, prefs: IncomePrefs) {
   try {
     // 모양이 바뀌면 이름표(v1)를 바꾼다. 다시 걸러서 넣는다 (버전이 쌓여도 열두 개까지만 남는다)
-    localStorage.setItem(INCOME_KEY, JSON.stringify(tidyPrefs(prefs)))
+    localStorage.setItem(incomeKey(game), JSON.stringify(tidyPrefs(prefs)))
   } catch {
     // 저장소를 못 쓰는 환경이면 저장하지 않는다
   }

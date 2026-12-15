@@ -15,7 +15,7 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, ETERNAL_RETURN, SILVER_PALACE, SILVER_PALACE_PLAN, GAME_ORDER, gameName, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, type ExtraGame } from './games'
+import { BLUE_ARCHIVE, ETERNAL_RETURN, SILVER_PALACE, SILVER_PALACE_PLAN, GAME_ORDER, gameName, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, WALLET, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
@@ -62,7 +62,7 @@ import { ProgressCard } from './components/ProgressCard'
 import { SavePanel } from './components/SavePanel'
 import { SummaryCard } from './components/SummaryCard'
 import { ThemeToggle } from './components/ThemeToggle'
-import { grade, percent } from './format'
+import { grade, josa, percent } from './format'
 import { useIconIndex } from './icons'
 import { openTarget } from './install'
 import { loginResult, refreshAccount, startAuth, useAuth } from './account'
@@ -632,7 +632,7 @@ export default function App() {
           {extra === null && page === 'income' && (
             <div className="intro">
               <h1>버전 재화</h1>
-              <p className="lead">한 버전 동안 새로 얻을 수 있는 성옥과 뽑기 횟수를, 월정액을 샀을 때와 안 샀을 때로 나눠 계산해요.</p>
+              <p className="lead">한 버전 동안 새로 얻을 수 있는 {josa(game ? WALLET[game.slug].currency : '재화', '과', '와')} 뽑기 횟수를, 월정액을 샀을 때와 안 샀을 때로 나눠 계산해요.</p>
             </div>
           )}
           {extra === null && page === 'codes' && (

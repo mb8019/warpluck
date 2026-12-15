@@ -203,7 +203,7 @@ class StarRailIncomeTest {
                 "{\"versions\":{\"4.9\":{\"asOf\":\"2027-01-01\",\"items\":[]}}}",
                 "{\"versions\":{\"4.9\":{\"items\":[{\"id\":\"event-a\",\"group\":\"event\",\"label\":\"가\",\"jade\":100,\"basis\":\"wiki\"}]}}}",
                 "{\"versions\":{\"next\":{\"asOf\":\"2027-01-01\",\"items\":[{\"id\":\"event-a\",\"group\":\"event\",\"label\":\"가\",\"jade\":100,\"basis\":\"wiki\"}]}}}",
-                item("\"id\":\"event-a\",\"group\":\"event\",\"label\":\"가\",\"jade\":100,\"basis\":\"fixed\""),
+                item("\"id\":\"event-a\",\"group\":\"event\",\"label\":\"가\",\"jade\":100,\"basis\":\"guess\""),
                 item("\"id\":\"story-a\",\"group\":\"event\",\"label\":\"가\",\"jade\":100,\"basis\":\"wiki\""),
                 item("\"id\":\"event-a\",\"group\":\"paid\",\"label\":\"가\",\"jade\":100,\"basis\":\"wiki\""),
                 item("\"id\":\"event-a\",\"group\":\"event\",\"label\":\"\",\"jade\":100,\"basis\":\"wiki\""),

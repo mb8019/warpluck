@@ -37,6 +37,37 @@ const SCENARIO_LABELS: Record<Scenario, string> = { free: '무과금', monthly: 
 const UNITS = { daily: '일', weekly: '주', monthly: '달', once: '' } as const
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일']
 
+/** 게임마다 다른 말 (숫자와 항목은 서버가 주고, 설명 글만 여기서 가른다) */
+interface IncomeWords {
+  /** 끝나는 날을 어림했을 때의 안내 */
+  estimatedEnd: string
+  /** 고난이도 단계를 고르는 곳 아래의 설명 */
+  levels: string
+  /** 월정액을 어떻게 셌는지 */
+  monthly: string
+  /** 넣지 않은 것 */
+  left: string
+  /** 조사한 숫자의 출처 */
+  wiki: string
+}
+
+const WORDS: Record<string, IncomeWords> = {
+  starrail: {
+    estimatedEnd: '끝나는 날은 공지에 아직 없어서 6주로 어림했어요.',
+    levels: '혼돈의 기억·허구 이야기·종말의 환영 한 기수마다 받는 양이에요. 이 버전에 새로 열리는 기수만 세요.',
+    monthly: '월정액은 하루 90에, 살 때 받는 300을 30일로 나눠 하루 100으로 셌어요.',
+    left: '화폐 전쟁의 새 시즌 보상, 웹 이벤트와 추첨은 넣지 않았어요.',
+    wiki: 'https://honkai-star-rail.fandom.com/wiki/Version',
+  },
+  wuwa: {
+    estimatedEnd: '끝나는 날은 공지에 딱 적혀 있지 않아서, 출석 이벤트가 끝나는 다음 날로 어림했어요.',
+    levels: '역경의 탑과 죽음의 노래와 바닷속 폐허에서 받는 양이에요. 4주마다 새로 열려서(한 번에 800까지) 한 주 몫으로 나눠 세요.',
+    monthly: '월정액은 하루 90에, 살 때 받는 300을 30일로 나눠 하루 100으로 셌어요.',
+    left: '웹 이벤트와 추첨, 캐릭터 체험, 새 지역의 보물상자, 산호로 바꾸는 티켓, 무기 튜닝에만 쓰는 티켓은 넣지 않았어요.',
+    wiki: 'https://wutheringwaves.fandom.com/wiki/Version',
+  },
+}
+
 const num = (value: number) => value.toLocaleString('ko-KR')
 
 /** 초기화 시각을 한국 시간으로: 서버 시간(UTC+8) 4시 → "오전 5시" */
@@ -84,7 +115,7 @@ function Total({ label, total, currency, primary }: { label: string; total: Inco
 }
 
 /**
- * 버전 재화(#starrail/income): 한 버전 동안 새로 얻을 수 있는 뽑기 재화를 항목마다 더해, 돈을 안 쓸 때·월정액·월정액과 패스로 나눠 보여 준다.
+ * 버전 재화(#게임/income): 한 버전 동안 새로 얻을 수 있는 뽑기 재화를 항목마다 더해, 돈을 안 쓸 때·월정액·월정액과 패스로 나눠 보여 준다.
  * 항목은 서버가 준다(게임 규칙, 공식 버전 업데이트 안내의 글, 조사해 넣은 이벤트·스토리 자료). 한 번만 받는 예전 콘텐츠는 없다.
  * 세지 않을 줄과 고난이도를 얼마나 깨는지는 이 브라우저에만 기억한다
  */
@@ -92,7 +123,7 @@ export function IncomePanel({ game }: { game: string }) {
   const [data, setData] = useState<IncomeReport | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [chosen, setChosen] = useState<string | null>(null)
-  const [prefs, setPrefs] = useState<IncomePrefs>(loadPrefs)
+  const [prefs, setPrefs] = useState<IncomePrefs>(() => loadPrefs(game))
 
   useEffect(() => {
     const controller = new AbortController()
@@ -107,7 +138,7 @@ export function IncomePanel({ game }: { game: string }) {
 
   const change = (next: IncomePrefs) => {
     setPrefs(next)
-    savePrefs(next)
+    savePrefs(game, next)
   }
 
   // 화면을 연 때를 기준으로 센다 (그리는 동안 시각이 바뀌어 숫자가 줄마다 어긋나지 않게)
@@ -136,6 +167,7 @@ export function IncomePanel({ game }: { game: string }) {
   }
 
   const { currency, reset, pullCost } = data
+  const words = WORDS[game] ?? WORDS.starrail
   const phase = phaseOf(version, now)
   const fromNow = phase === 'current' && prefs.fromNow
   const lines = linesOf(version, reset, prefs, fromNow ? now : null)
@@ -172,7 +204,7 @@ export function IncomePanel({ game }: { game: string }) {
           {phase === 'past' && <span className="income-left"> · 지난 버전이에요</span>}
         </p>
         {version.upcoming && <p className="hint">아직 공지가 없는 버전이라 날짜와 숫자가 모두 어림이에요. 공지가 올라오면 바뀌어요.</p>}
-        {!version.upcoming && version.estimatedEnd && <p className="hint">끝나는 날은 공지에 아직 없어서 6주로 어림했어요.</p>}
+        {!version.upcoming && version.estimatedEnd && <p className="hint">{words.estimatedEnd}</p>}
         {!version.upcoming && !version.detailed && (
           <p className="hint">이 버전의 이벤트·스토리·탐사는 아직 조사하지 못해서 지난 버전들의 평균을 넣었어요.</p>
         )}
@@ -210,7 +242,7 @@ export function IncomePanel({ game }: { game: string }) {
               </button>
             ))}
           </div>
-          <p className="hint">혼돈의 기억·허구 이야기·종말의 환영 한 기수마다 받는 양이에요. 이 버전에 새로 열리는 기수만 세요.</p>
+          <p className="hint">{words.levels}</p>
         </section>
       )}
 
@@ -315,11 +347,11 @@ export function IncomePanel({ game }: { game: string }) {
           <li>
             날마다 받는 것은 한국 시간 {resetAt.hour}, 주마다 받는 것은 {resetAt.weekday} {resetAt.hour}에 새로 열려요. 버전 기간 안에 열리는 횟수만큼 셌어요.
           </li>
-          <li>월정액은 하루 90에, 살 때 받는 300을 30일로 나눠 하루 100으로 셌어요.</li>
-          <li>화폐 전쟁의 새 시즌 보상, 웹 이벤트와 추첨은 넣지 않았어요.</li>
+          <li>{words.monthly}</li>
+          <li>{words.left}</li>
           <li>
             이벤트·스토리·탐사·업적의 숫자는{' '}
-            <a href="https://honkai-star-rail.fandom.com/wiki/Version" target="_blank" rel="noreferrer">
+            <a href={words.wiki} target="_blank" rel="noreferrer">
               위키
             </a>
             의 보상 합계를 옮긴 것이라 실제와 조금 다를 수 있어요.{version.asOf && /^\d{4}-\d{2}-\d{2}$/.test(version.asOf) && ` 이 버전은 ${dateLabel(version.asOf)}에 조사했어요.`}

@@ -11,6 +11,7 @@ const routes =
         '#bluearchive',
         '#bluearchive/futures',
         '#starrail/income',
+        '#wuwa/income',
         '#bluearchive/plan',
         '#bluearchive/codes',
         '#bluearchive/broadcasts',

@@ -128,6 +128,7 @@
 | `WARPLUCK_BROADCAST_ALERTS_ENABLED` | `true` | 특별방송이 시작되면 같은 웹후크로 그 게임 역할을 불러 한 번 알릴지 |
 | `WARPLUCK_GGST_NEWS_ENABLED` | `true` | 길티기어 새소식 화면(아크 시스템 웍스 스팀 공식 공지를 30분마다 받아 둠) |
 | `WARPLUCK_ENDGAME_ENABLED` | `true` | 스타레일 고난이도 콘텐츠 기수 일정(HoYoLAB 공식 버전 업데이트 공지·점검 예고를 6시간마다 읽음, 일퀘 체크 초기화에 씀). 끄면 2주 기준일로 비우고, 이상 중재는 비우지 않아요 |
+| `WARPLUCK_WUWA_INCOME_ENABLED` | `true` | 명조 버전 재화(공식 사이트 공지의 버전 업데이트 내용 안내를 6시간마다 읽음). 끄면 그 화면만 안내가 나와요 |
 | `WARPLUCK_ENDGAME_ALERTS_ENABLED` | `true` | 스타레일 고난이도 콘텐츠 기수가 끝나기 하루 전에 같은 웹후크로 한 번 알릴지 (웹후크가 있어야 켜짐, 역할은 `starrail=…`) |
 | `WARPLUCK_FEED_ALERTS_ENABLED` | `true` | 받아 두는 목록을 오래 못 받으면 디스코드로 한 번 알리고, 다시 받기 시작하면 알릴지 (역할은 부르지 않음, 상태는 `GET /api/status`) |
 | `WARPLUCK_FEED_ALERTS_AFTER` | `12h` | 이만큼 넘게 못 받으면 알려요 |

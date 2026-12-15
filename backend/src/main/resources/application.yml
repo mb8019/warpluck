@@ -170,6 +170,14 @@ warpluck:
     refresh: 6h
     check-every: 10m
     timeout: 10s
+  # 명조 버전 재화: 공식 사이트(한국어) 공지의 버전 업데이트 내용 안내(최근 notices편)에서 버전 기간과 점검 보상을 6시간마다 읽어 둔다
+  wuwa-income:
+    enabled: ${WARPLUCK_WUWA_INCOME_ENABLED:true}
+    notice-url: https://hw-media-cdn-mingchao.kurogame.com/akiwebsite/website2.0/json/G152/kr
+    notices: 3
+    refresh: 6h
+    check-every: 10m
+    timeout: 10s
   # 길티기어 -Strive- 새소식 화면: 아크 시스템 웍스가 스팀에 올린 공식 공지(패치 노트, 새 캐릭터, 이벤트, 점검)를 30분마다 받아 둔다. 디스코드 알림은 없다
   ggst-news:
     enabled: ${WARPLUCK_GGST_NEWS_ENABLED:true}
