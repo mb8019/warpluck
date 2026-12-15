@@ -1,0 +1,40 @@
+{
+  "versions": {
+    "1.0": {
+      "asOf": "2026-12-15",
+      "items": [
+        {
+          "id": "gift-welcome",
+          "group": "gift",
+          "label": "환영 선물 (판별 탄환 20 · 추리 탄환 10)",
+          "jade": 0,
+          "tickets": 30,
+          "basis": "fixed",
+          "unusual": true,
+          "startsAt": "2026-12-15T02:00:00Z",
+          "note": "12월 15일부터 사흘 동안 우편으로 와요"
+        },
+        {
+          "id": "gift-opening",
+          "group": "gift",
+          "label": "개막 출석 (판별 탄환 10)",
+          "jade": 0,
+          "tickets": 10,
+          "basis": "fixed",
+          "unusual": true,
+          "note": "공지의 버전 일정표 그림에 적힌 숫자예요"
+        },
+        {
+          "id": "gift-code",
+          "group": "gift",
+          "label": "리딤코드 SILVERPALACE1214",
+          "jade": 1600,
+          "basis": "fixed",
+          "unusual": true,
+          "endsAt": "2026-12-21T16:00:00Z",
+          "note": "출시 기념 코드예요"
+        }
+      ]
+    }
+  }
+}

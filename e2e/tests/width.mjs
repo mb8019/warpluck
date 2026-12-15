@@ -14,6 +14,7 @@ const routes =
         '#wuwa/income',
         '#genshin/income',
         '#zzz/income',
+        '#silverpalace/income',
         '#bluearchive/plan',
         '#bluearchive/codes',
         '#bluearchive/broadcasts',

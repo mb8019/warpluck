@@ -155,12 +155,12 @@ const settledPlan = async (page) => {
   await page.locator('.plan-result:not([data-loading])').waitFor({ timeout: 10000 })
 }
 
-await run('the game opens on 운 분석; the menu has 운 분석, 뽑기 계획, 리딤코드 and 특별방송', async (page) => {
+await run('the game opens on 운 분석; the menu has 운 분석, 뽑기 계획, 버전 재화, 리딤코드 and 특별방송', async (page) => {
   await openLuck(page)
   expect((await page.title()) === '운 분석 · 실팰 | 워프럭', `title ${await page.title()}`)
   expect((await page.locator('h1').innerText()) === '개막 운 분석', 'heading')
   const menu = await page.locator('.site-nav .nav-item').allInnerTexts()
-  expect(menu.map((item) => item.trim()).join() === '운 분석,뽑기 계획,리딤코드,특별방송', `menu ${JSON.stringify(menu)}`)
+  expect(menu.map((item) => item.trim()).join() === '운 분석,뽑기 계획,버전 재화,리딤코드,특별방송', `menu ${JSON.stringify(menu)}`)
   expect((await page.locator('.site-nav .nav-item').first().getAttribute('aria-current')) === 'page', 'menu item not current')
   expect((await page.locator('.site-nav [aria-current="page"]').count()) === 1, 'more than one menu item is current')
   expect((await page.locator('html').getAttribute('data-game')) === 'silverpalace', 'data-game')
@@ -501,7 +501,7 @@ await run('broadcasts: none scheduled, the server could not read them, a broken 
     await openBroadcasts(page, context, answer)
     expect((await page.locator('#broadcasts-title').innerText()).trim() === '실버 팰리스 특별방송', `${name}: heading gone`)
     expect((await page.locator('a[href^="javascript"]').count()) === 0, `${name}: a javascript link`)
-    expect((await page.locator('.site-nav .nav-item').count()) === 4, `${name}: menu gone`)
+    expect((await page.locator('.site-nav .nav-item').count()) === 5, `${name}: menu gone`)
   }
   return 'ok'
 }, { allow: /Failed to load resource|404|500/ })

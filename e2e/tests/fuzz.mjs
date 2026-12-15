@@ -34,6 +34,7 @@ const PATHS = [
   '/#genshin/income',
   '/#zzz/income',
   '/#silverpalace/income',
+  '/#limbus/income',
   '/#bluearchive/records',
   '/#ggst/codes',
   '/#limbus/plan',

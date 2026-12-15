@@ -32,6 +32,7 @@ const ROUTES = [
   '#wuwa/income',
   '#genshin/income',
   '#zzz/income',
+  '#silverpalace/income',
   '#bluearchive',
   '#bluearchive/futures',
   '#bluearchive/plan',

@@ -116,8 +116,20 @@ class IncomeControllerTest {
         }
 
         @Test
+        void silverPalaceAnswersFromTheNoticesWrittenDownWithoutAskingOutside() throws Exception {
+            mockMvc.perform(get("/api/games/silverpalace/income"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.game").value("silverpalace"))
+                    .andExpect(jsonPath("$.currency").value("리액터 결정"))
+                    .andExpect(jsonPath("$.pullCost").value(160))
+                    .andExpect(jsonPath("$.versions[0].version").value("1.0"))
+                    .andExpect(jsonPath("$.versions[0].upcoming").value(false))
+                    .andExpect(jsonPath("$.stale").value(false));
+        }
+
+        @Test
         void otherGamesAreNotSupportedYet() throws Exception {
-            for (String game : new String[] {"zenless", "bluearchive", "silverpalace", "nope", "STARRAIL"}) {
+            for (String game : new String[] {"zenless", "bluearchive", "limbus", "nope", "STARRAIL"}) {
                 mockMvc.perform(get("/api/games/" + game + "/income"))
                         .andExpect(status().isNotFound())
                         .andExpect(jsonPath("$.detail").value("버전 재화 계산을 지원하지 않는 게임이에요."));

@@ -30,6 +30,7 @@ public class IncomeController {
     private final IncomeTable genshin = IncomeTable.load(GenshinIncome.GAME);
     private final ZzzNoticeService zzzNotices;
     private final IncomeTable zzz = IncomeTable.load(ZzzIncome.GAME);
+    private final IncomeTable silverPalace = IncomeTable.load(SilverPalaceIncome.GAME);
 
     public IncomeController(EndgameService endgame, EndgameProperties properties, WuwaNoticeService wuwaNotices, WuwaIncomeProperties wuwaProperties,
             GenshinNoticeService genshinNotices, ZzzNoticeService zzzNotices, HoyoIncomeProperties hoyoProperties) {
@@ -61,6 +62,10 @@ public class IncomeController {
                 throw new UserFacingException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 버전 재화를 계산할 수 없어요.");
             }
             return ZzzIncome.report(zzzNotices.versions(), zzz, Instant.now());
+        }
+        if (SilverPalaceIncome.GAME.equals(game)) {
+            // 공지에서 옮겨 적은 것만 답한다 (바깥에 묻지 않아서 끄는 값이 없다)
+            return SilverPalaceIncome.report(silverPalace);
         }
         if (!StarRailIncome.GAME.equals(game)) {
             throw new UserFacingException(HttpStatus.NOT_FOUND, "버전 재화 계산을 지원하지 않는 게임이에요.");

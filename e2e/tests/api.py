@@ -43,7 +43,9 @@ for game,daily in (('starrail',60),('wuwa',60),('genshin',60),('zzz',60)):
     s,raw,dt,h=get(f'/api/games/{game}/income'); d=json.loads(raw) if s==200 else {}
     items=[i for v in d.get('versions',[]) for i in v.get('items',[])]
     check(f'{game} income', s==200 and d.get('game')==game and d.get('pullCost')==160 and d.get('reset')=={'offsetHours':8,'hour':4,'weekday':1} and all(any(i['id']=='routine-daily' and i['jade']==daily for i in v['items']) for v in d['versions']) and all(isinstance(i['jade'],int) and isinstance(i['tickets'],int) and i['jade']>=0 and i['tickets']>=0 and i['kind'] in ('daily','weekly','monthly','once') for i in items), f"{s} {len(d.get('versions',[]))} versions {len(items)} items")
-s,raw,dt,h=get('/api/games/silverpalace/income'); check('income of a game without it', s==404 and '지원하지 않는' in raw.decode('utf-8','replace'), f'{s} {raw[:120]!r}')
+s,raw,dt,h=get('/api/games/silverpalace/income'); d=json.loads(raw) if s==200 else {}
+check('silverpalace income', s==200 and d.get('game')=='silverpalace' and d.get('pullCost')==160 and len(d.get('versions',[]))>=1 and all(i['jade']>=0 and i['tickets']>=0 and i['kind']=='once' for v in d['versions'] for i in v['items']), f'{s} {raw[:120]!r}')
+s,raw,dt,h=get('/api/games/bluearchive/income'); check('income of a game without it', s==404 and '지원하지 않는' in raw.decode('utf-8','replace'), f'{s} {raw[:120]!r}')
 for path in ['/api/bluearchive/codes','/api/eternalreturn/codes','/api/silverpalace/codes']:
     s,raw,dt,h=get(path); d=json.loads(raw)
     fresh(path, s, d, f"{[c['code'] for c in d.get('codes',[])]} {dt:.1f}s")

@@ -9,7 +9,7 @@ export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'income' | 'starfor
  * 첫 화면이고 특별방송이 있다 (운 분석 화면이 없다: homePage). 메이플스토리는 스타포스 계산(#maplestory/starforce)이 첫 화면이다
  * (뽑기 계획과 다른 화면이라 이름을 따로 둔다: 뽑기 계획의 게임 탭에 섞이지 않는다). 내 강화 기록을 확률과 견주는 스타포스 운 분석(#maplestory/starluck), 보스 결정으로 버는 메소 계획(#maplestory/meso)과
  * 썬데이 메이플·이벤트·점검 소식(#maplestory/news)도 있다. 실버 팰리스는 기록을 불러올 수 없어서
- * 5성이 나온 횟수를 직접 적는 운 분석(#silverpalace)이 첫 화면이고, 뽑기 계획·리딤코드·특별방송이 있다.
+ * 5성이 나온 횟수를 직접 적는 운 분석(#silverpalace)이 첫 화면이고, 뽑기 계획·버전 재화·리딤코드·특별방송이 있다.
  * 버전 특별방송이 있는 게임(원신·스타레일·젠레스·명조·블루 아카이브·실버 팰리스)은 특별방송(#게임/broadcasts)이 있다.
  * 뽑기 기록을 불러오는 게임(원신·스타레일·젠레스·명조)과 실버 팰리스에는 뽑기 계획(#게임/plan)이 있다: 지금 스택에서 몇 번 더 뽑으면 픽업을 얻을 확률.
  * 스타레일·명조·원신에는 버전 재화(#게임/income)가 있다: 한 버전 동안 새로 얻을 수 있는 뽑기 재화를 항목마다 더한 것
@@ -40,6 +40,7 @@ export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
     return [
       { page: 'luck', label: '운 분석' },
       { page: 'plan', label: '뽑기 계획' },
+      { page: 'income', label: '버전 재화' },
       { page: 'codes', label: '리딤코드' },
       { page: 'broadcasts', label: '특별방송' },
     ]

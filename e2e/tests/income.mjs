@@ -1,4 +1,4 @@
-// 버전 재화(#starrail/income, #wuwa/income, #genshin/income, #zzz/income) 화면 테스트. 쓰는 법: node tests/income.mjs <base>
+// 버전 재화(#starrail/income, #wuwa/income, #genshin/income, #zzz/income, #silverpalace/income) 화면 테스트. 쓰는 법: node tests/income.mjs <base>
 // 서버 응답을 정해 둔 값으로 바꿔 놓고 본다. 기대값은 앱 코드가 아니라 손으로 구한 값이다 (식을 주석에 적었다).
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -627,8 +627,77 @@ await run('zzz: an old server', async (page) => {
   await page.getByText('버전 재화는 준비 중이에요').waitFor()
 })
 
+/** 실버 팰리스 1.0 (12-14 03:00Z ~ 01-24 22:00Z): 공지에 숫자가 적힌 것뿐이라 날마다·주마다 줄과 월정액이 없다 */
+const SILVER = {
+  game: 'silverpalace',
+  currency: '리액터 결정',
+  ticket: '판별 탄환·추리 탄환',
+  pullCost: 160,
+  reset: { offsetHours: 8, hour: 4, weekday: 1 },
+  checkedAt: null,
+  stale: false,
+  versions: [
+    {
+      version: '1.0',
+      name: '',
+      startsAt: '2026-12-14T03:00:00Z',
+      endsAt: '2027-01-24T22:00:00Z',
+      upcoming: false,
+      estimatedEnd: false,
+      detailed: true,
+      asOf: '2026-12-15',
+      items: [
+        item('gift-welcome', 'gift', '환영 선물 (판별 탄환 20 · 추리 탄환 10)', 'once', 0, { tickets: 30, startsAt: '2026-12-15T02:00:00Z' }),
+        item('gift-opening', 'gift', '개막 출석 (판별 탄환 10)', 'once', 0, { tickets: 10 }),
+        item('gift-code', 'gift', '리딤코드 SILVERPALACE1214', 'once', 1600, { endsAt: '2026-12-21T16:00:00Z' }),
+        item('paid-pass', 'paid', '탐정의 지령 「진리의 여정」 (유료 패스)', 'once', 680, { tickets: 5, paid: 'pass' }),
+      ],
+    },
+  ],
+}
+// 버전 전체: 코드 1,600 = 10회 + 탄환 40 = 50회. 월정액 줄이 없어 월정액도 같다. 패스: 2,280 = 14회(14.25) + 탄환 45 = 59회
+// 12월 26일부터: 코드는 12월 22일 01:00(한국 시간)에 끝나서 0 → 탄환 40 = 40회, 패스 680 = 4회(4.25) + 45 = 49회
+await run(
+  'silverpalace: only what the notices state, with a plain warning that much is missing',
+  async (page) => {
+    await page.route('**/api/games/silverpalace/income', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SILVER) }))
+    await page.goto(`${BASE}/#silverpalace/income`, { waitUntil: 'networkidle' })
+    await page.locator('.income-totals').waitFor()
+    await sameTotals(
+      page,
+      { 무과금: ['50회', '리액터 결정 1,600 · 티켓 40장'], 월정액: ['50회', '리액터 결정 1,600 · 티켓 40장'], '월정액 + 패스': ['59회', '리액터 결정 2,280 · 티켓 45장'] },
+      'the whole version',
+    )
+    const text = await page.locator('.income').innerText()
+    expect(text.includes('공식 공지에 숫자가 적힌 것만 넣었어요') && text.includes('실제로는 이보다 많이 받아요'), 'the warning that much is missing')
+    expect(text.includes('월정액은 공지에 숫자가 없어서') && text.includes('숫자는 공식 공지에 적힌 것만 옮겼어요') && (await page.locator('.income-notes a').count()) === 0, 'the words of this game')
+    expect((await page.getByRole('heading', { name: '버전 재화' }).count()) === 1 && (await page.locator('.lead').innerText()).includes('리액터 결정'), 'the intro')
+    expect((await page.getByText('고난이도는 얼마나 깨나요?').count()) === 0, 'no endgame section without endgame lines')
+    expect(!/undefined|NaN|Invalid/.test(text), 'odd text on the screen')
+    await page.getByRole('button', { name: '오늘부터 남은 것' }).click()
+    await sameTotals(
+      page,
+      { 무과금: ['40회', '리액터 결정 0 · 티켓 40장'], 월정액: ['40회', '리액터 결정 0 · 티켓 40장'], '월정액 + 패스': ['49회', '리액터 결정 680 · 티켓 45장'] },
+      'from today',
+    )
+    const stored = await page.evaluate(() => [localStorage.getItem('warpluck.income.silverpalace.v1'), localStorage.getItem('warpluck.income.v1')])
+    expect(JSON.parse(stored[0]).fromNow === true && stored[1] === null, `stored: ${stored.join(' | ')}`)
+    const found = await axe(page)
+    expect(found.length === 0, `axe: ${found.join(', ')}`)
+    expect((await overflow(page)) <= 0, 'the page scrolls sideways')
+    await page.screenshot({ path: shot('silverpalace'), fullPage: true })
+  },
+  { now: '2026-12-26T00:00:00Z' },
+)
+
+await run('silverpalace: an old server', async (page) => {
+  await page.route('**/api/games/silverpalace/income', (route) => route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{"detail":"버전 재화 계산을 지원하지 않는 게임이에요."}' }))
+  await page.goto(`${BASE}/#silverpalace/income`, { waitUntil: 'networkidle' })
+  await page.getByText('버전 재화는 준비 중이에요').waitFor()
+})
+
 // 흉내 내지 않은 진짜 서버: 공지를 받았으면 합계가 나오고, 아직이면 안내가 나온다
-for (const game of ['starrail', 'wuwa', 'genshin', 'zzz'])
+for (const game of ['starrail', 'wuwa', 'genshin', 'zzz', 'silverpalace'])
 await run(
   `the real server (${game})`,
   async (page) => {

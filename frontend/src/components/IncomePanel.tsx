@@ -49,6 +49,10 @@ interface IncomeWords {
   left: string
   /** 조사한 숫자의 출처 */
   wiki: string
+  /** 아직 넣지 못한 것이 많은 게임의 안내 (합계 위에 크게 보여 준다) */
+  partial?: string
+  /** 숫자의 출처를 위키 대신 이 글로 알린다 */
+  source?: string
 }
 
 const WORDS: Record<string, IncomeWords> = {
@@ -79,6 +83,15 @@ const WORDS: Record<string, IncomeWords> = {
     monthly: '월정액은 하루 90에, 살 때 받는 300을 30일로 나눠 하루 100으로 셌어요.',
     left: '새 지역 탐사 보상, 에이전트가 있어야 하는 의뢰, 웹 이벤트와 추첨, 신문 가판대 복권, Bangboo 티켓은 넣지 않았어요.',
     wiki: 'https://zenless-zone-zero.fandom.com/wiki/Version',
+  },
+  silverpalace: {
+    estimatedEnd: '끝나는 날은 공지에 아직 없어서 어림했어요.',
+    levels: '',
+    monthly: '월정액은 공지에 숫자가 없어서 아직 넣지 못했어요. 그래서 무과금과 월정액의 횟수가 같아요.',
+    left: '날마다·주마다 받는 리액터 결정, 이벤트·스토리 보상, 상설 개막에만 쓰는 재연의 탄환, 돈으로 사는 상자는 넣지 않았어요.',
+    wiki: 'https://silverpalace.elementagames.com/ko-kr/news',
+    partial: '지금은 공식 공지에 숫자가 적힌 것만 넣었어요. 날마다·주마다 받는 리액터 결정과 이벤트·스토리 보상은 공지에 숫자가 없어서 빠져 있어요. 실제로는 이보다 많이 받아요.',
+    source: '숫자는 공식 공지에 적힌 것만 옮겼어요.',
   },
 }
 
@@ -207,6 +220,8 @@ export function IncomePanel({ game }: { game: string }) {
           </button>
         ))}
       </div>
+
+      {words.partial && <p className="card muted income-partial">{words.partial}</p>}
 
       <section className="card income-head" aria-labelledby="income-version">
         <div className="card-head">
@@ -366,13 +381,20 @@ export function IncomePanel({ game }: { game: string }) {
           </li>
           <li>{words.monthly}</li>
           <li>{words.left}</li>
-          <li>
-            이벤트·스토리·탐사·업적의 숫자는{' '}
-            <a href={words.wiki} target="_blank" rel="noreferrer">
-              위키
-            </a>
-            의 보상 합계를 옮긴 것이라 실제와 조금 다를 수 있어요.{version.asOf && /^\d{4}-\d{2}-\d{2}$/.test(version.asOf) && ` 이 버전은 ${dateLabel(version.asOf)}에 조사했어요.`}
-          </li>
+          {words.source ? (
+            <li>
+              {words.source}
+              {version.asOf && /^\d{4}-\d{2}-\d{2}$/.test(version.asOf) && ` 이 버전은 ${dateLabel(version.asOf)}에 조사했어요.`}
+            </li>
+          ) : (
+            <li>
+              이벤트·스토리·탐사·업적의 숫자는{' '}
+              <a href={words.wiki} target="_blank" rel="noreferrer">
+                위키
+              </a>
+              의 보상 합계를 옮긴 것이라 실제와 조금 다를 수 있어요.{version.asOf && /^\d{4}-\d{2}-\d{2}$/.test(version.asOf) && ` 이 버전은 ${dateLabel(version.asOf)}에 조사했어요.`}
+            </li>
+          )}
         </ul>
       </section>
     </div>

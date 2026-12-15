@@ -732,6 +732,12 @@ export default function App() {
               <p className="lead">지금 횟수에서 몇 번 더 개막하면 한정 5성을 얻을 수 있는지 확률로 봐요.</p>
             </div>
           )}
+          {extra === 'silverpalace' && page === 'income' && (
+            <div className="intro">
+              <h1>버전 재화</h1>
+              <p className="lead">한 버전 동안 새로 얻을 수 있는 리액터 결정과 개막 횟수를, 지금까지 공식 공지에 적힌 숫자만으로 계산해요.</p>
+            </div>
+          )}
           {extra === 'silverpalace' && page === 'codes' && (
             <div className="intro">
               <h1>리딤코드</h1>
@@ -802,6 +808,8 @@ export default function App() {
               <SilverPalaceLuck />
             ) : page === 'plan' ? (
               <PlanPanel key={SILVER_PALACE.slug} game={SILVER_PALACE_PLAN} report={null} />
+            ) : page === 'income' ? (
+              <IncomePanel key={SILVER_PALACE.slug} game={SILVER_PALACE.slug} />
             ) : (
               <CodesPanel game={SILVER_PALACE.slug} label={SILVER_PALACE.label} />
             )
