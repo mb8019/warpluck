@@ -181,6 +181,7 @@ warpluck:
   # 원신 버전 재화: HoYoLAB 공식 공지의 버전 업데이트 안내(최근 notices편)와 다음 버전 점검 예고에서 버전 기간과 점검 보상을 6시간마다 읽어 둔다
   hoyo-income:
     genshin-enabled: ${WARPLUCK_GENSHIN_INCOME_ENABLED:true}
+    zzz-enabled: ${WARPLUCK_ZZZ_INCOME_ENABLED:true}
     hoyolab-url: https://bbs-api-os.hoyolab.com
     notices: 3
     refresh: 6h

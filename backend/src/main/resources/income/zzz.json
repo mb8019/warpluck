@@ -1,0 +1,357 @@
+{
+  "about": "젠레스 존 제로 버전마다 손으로 넣는 폴리크롬 자료. 출처는 zenless-zone-zero.fandom.com의 버전·이벤트·임무·업적 문서. basis: fixed = 공식 공지에 글로 적힌 숫자, wiki = 위키에 적힌 합계, estimate = 어림. unusual: true인 줄은 다른 버전의 평균 어림에 넣지 않는다. 공지에 글로 있는 버전 기간·점검 보상과 일일 활약도·주간 리두·현상금 의뢰·시유 방어전·위험한 강습전·신규 프로그램(테이프 10장)은 서버가 넣으니 여기에 넣지 않는다. 새 지역 탐사 보상은 위키에 합계가 없어 넣지 않았다. 에이전트가 있어야 하는 의뢰, 웹 이벤트, Bangboo 티켓도 넣지 않는다. 시각은 위키의 서버 시간(UTC+8)을 UTC로 옮긴 것",
+  "versions": {
+    "3.4": {
+      "asOf": "2026-12-15",
+      "items": [
+        {
+          "id": "event-theater",
+          "group": "event",
+          "label": "연극 같은 꿈에 빠지다",
+          "jade": 920,
+          "basis": "wiki",
+          "startsAt": "2026-12-02T03:00:00Z",
+          "endsAt": "2027-01-11T20:00:00Z"
+        },
+        {
+          "id": "event-teaparty",
+          "group": "event",
+          "label": "다과회에선 마음껏 털어놓자!",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-12-09T02:00:00Z",
+          "endsAt": "2027-01-03T20:00:00Z"
+        },
+        {
+          "id": "event-heart",
+          "group": "event",
+          "label": "알 수 없는 마음!",
+          "jade": 300,
+          "basis": "estimate",
+          "startsAt": "2026-12-16T02:00:00Z",
+          "endsAt": "2027-01-03T20:00:00Z",
+          "note": "위키에 아직 숫자가 없어서 비슷한 이벤트만큼으로 어림했어요"
+        },
+        {
+          "id": "event-decibels",
+          "group": "event",
+          "label": "볼륨을 최대로 높여!",
+          "jade": 300,
+          "basis": "estimate",
+          "startsAt": "2026-12-23T02:00:00Z",
+          "endsAt": "2027-01-11T20:00:00Z",
+          "note": "위키에 아직 숫자가 없어서 비슷한 이벤트만큼으로 어림했어요"
+        },
+        {
+          "id": "event-starbound",
+          "group": "event",
+          "label": "별빛 여정의 약속 (출석)",
+          "jade": 240,
+          "basis": "estimate",
+          "startsAt": "2026-12-23T02:00:00Z",
+          "endsAt": "2027-01-11T20:00:00Z",
+          "note": "위키에 아직 확정된 숫자가 없어요"
+        },
+        {
+          "id": "event-snap",
+          "group": "event",
+          "label": "찰칵! 핫이슈를 찾아서!",
+          "jade": 300,
+          "basis": "estimate",
+          "startsAt": "2027-01-01T02:00:00Z",
+          "endsAt": "2027-01-11T20:00:00Z",
+          "note": "위키에 아직 숫자가 없어서 비슷한 이벤트만큼으로 어림했어요"
+        },
+        {
+          "id": "event-surprise",
+          "group": "event",
+          "label": "서프라이즈 배송 중 (7일 출석)",
+          "jade": 1600,
+          "basis": "wiki",
+          "startsAt": "2027-01-01T02:00:00Z",
+          "endsAt": "2027-01-11T20:00:00Z",
+          "note": "새해 선물이라 다른 버전의 어림에는 넣지 않아요",
+          "unusual": true
+        },
+        {
+          "id": "event-potential",
+          "group": "event",
+          "label": "잠재력 예행・뇌성의 깃털",
+          "jade": 40,
+          "basis": "wiki",
+          "startsAt": "2026-12-02T03:00:00Z",
+          "endsAt": "2027-01-12T22:00:00Z"
+        },
+        {
+          "id": "event-enigma",
+          "group": "event",
+          "label": "기이한 미궁: 경매왕을 향해",
+          "jade": 80,
+          "basis": "wiki",
+          "startsAt": "2026-12-02T03:00:00Z",
+          "endsAt": "2027-01-12T22:00:00Z",
+          "note": "위키에 지금까지 적힌 만큼이에요"
+        },
+        {
+          "id": "story-main",
+          "group": "story",
+          "label": "메인 스토리 시즌 3 제5장 「긴 나날의 끝자락」",
+          "jade": 170,
+          "tickets": 1,
+          "basis": "wiki"
+        },
+        {
+          "id": "explore-achievements",
+          "group": "explore",
+          "label": "새 업적",
+          "jade": 135,
+          "basis": "wiki",
+          "note": "위키의 업적 문서에 적힌 등급으로 더했어요 (5·10·20)"
+        },
+        {
+          "id": "gift-trial",
+          "group": "gift",
+          "label": "공개 오디션 (에이전트 체험 4번)",
+          "jade": 80,
+          "basis": "wiki"
+        },
+        {
+          "id": "gift-codes-small",
+          "group": "gift",
+          "label": "리딤코드 (버전 코드)",
+          "jade": 170,
+          "basis": "wiki",
+          "note": "20짜리 셋과 60, 50짜리 하나씩이에요"
+        },
+        {
+          "id": "gift-codes",
+          "group": "gift",
+          "label": "3.5 예고 방송 코드",
+          "jade": 300,
+          "basis": "estimate",
+          "note": "지난 방송마다 300이었어요"
+        }
+      ]
+    },
+    "3.3": {
+      "asOf": "2026-12-15",
+      "items": [
+        {
+          "id": "event-funhouse",
+          "group": "event",
+          "label": "괴상한 오싹오싹 유령의 집",
+          "jade": 900,
+          "basis": "wiki",
+          "startsAt": "2026-10-22T02:00:00Z",
+          "endsAt": "2026-11-29T20:00:00Z"
+        },
+        {
+          "id": "event-healer",
+          "group": "event",
+          "label": "사이버 명의, 출동!",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-10-28T02:00:00Z",
+          "endsAt": "2026-11-15T20:00:00Z"
+        },
+        {
+          "id": "event-crow",
+          "group": "event",
+          "label": "절름발이 까마귀 행방록",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-11-11T02:00:00Z",
+          "endsAt": "2026-11-29T20:00:00Z"
+        },
+        {
+          "id": "event-art",
+          "group": "event",
+          "label": "복원하자! 표류 화집",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-11-16T02:00:00Z",
+          "endsAt": "2026-11-29T20:00:00Z"
+        },
+        {
+          "id": "event-dawn",
+          "group": "event",
+          "label": "여명 전의 결전 (출석)",
+          "jade": 480,
+          "basis": "wiki",
+          "startsAt": "2026-11-20T11:30:00Z",
+          "endsAt": "2026-11-30T20:00:00Z"
+        },
+        {
+          "id": "event-enigma",
+          "group": "event",
+          "label": "기이한 미궁: 괴상한 시련",
+          "jade": 160,
+          "basis": "wiki",
+          "startsAt": "2026-10-21T03:00:00Z",
+          "endsAt": "2026-12-01T22:00:00Z"
+        },
+        {
+          "id": "event-simulacrum",
+          "group": "event",
+          "label": "모의 세계 섬멸전 시즌 2",
+          "jade": 580,
+          "basis": "wiki",
+          "startsAt": "2026-10-21T03:00:00Z",
+          "endsAt": "2027-01-12T22:00:00Z",
+          "note": "3.4 버전이 끝날 때까지 이어지는 시즌이라 다른 버전의 어림에는 넣지 않아요",
+          "unusual": true
+        },
+        {
+          "id": "story-main",
+          "group": "story",
+          "label": "메인 스토리 시즌 3 제4장 「다시 하늘을 향해」",
+          "jade": 170,
+          "tickets": 1,
+          "basis": "wiki"
+        },
+        {
+          "id": "story-hearsay",
+          "group": "story",
+          "label": "새 의뢰 (탐색 둘·도시 둘)",
+          "jade": 100,
+          "basis": "wiki"
+        },
+        {
+          "id": "explore-achievements",
+          "group": "explore",
+          "label": "새 업적",
+          "jade": 115,
+          "basis": "wiki",
+          "note": "위키의 업적 문서에 적힌 등급으로 더했어요 (5·10·20)"
+        },
+        {
+          "id": "gift-trial",
+          "group": "gift",
+          "label": "공개 오디션 (에이전트 체험 4번)",
+          "jade": 80,
+          "basis": "wiki"
+        },
+        {
+          "id": "gift-codes-small",
+          "group": "gift",
+          "label": "리딤코드 (버전 코드)",
+          "jade": 90,
+          "basis": "wiki",
+          "note": "20짜리 셋과 30짜리 하나예요"
+        },
+        {
+          "id": "gift-codes",
+          "group": "gift",
+          "label": "3.4 예고 방송 코드",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-11-20T11:30:00Z"
+        }
+      ]
+    },
+    "3.2": {
+      "asOf": "2026-12-15",
+      "items": [
+        {
+          "id": "event-pinball",
+          "group": "event",
+          "label": "「핀볼 히어로」 팅탕!",
+          "jade": 800,
+          "basis": "wiki",
+          "startsAt": "2026-09-10T02:00:00Z",
+          "endsAt": "2026-10-18T20:00:00Z"
+        },
+        {
+          "id": "event-chase",
+          "group": "event",
+          "label": "가상 그림자 추격전",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-09-16T02:00:00Z",
+          "endsAt": "2026-10-04T20:00:00Z"
+        },
+        {
+          "id": "event-screening",
+          "group": "event",
+          "label": "깜짝 상영 기획 (14일 출석)",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-09-23T02:00:00Z",
+          "endsAt": "2026-10-19T20:00:00Z"
+        },
+        {
+          "id": "event-orbie",
+          "group": "event",
+          "label": "「짜잔! 동글이 성장 일기」",
+          "jade": 300,
+          "basis": "wiki",
+          "startsAt": "2026-09-30T02:00:00Z",
+          "endsAt": "2026-10-18T20:00:00Z"
+        },
+        {
+          "id": "event-crow",
+          "group": "event",
+          "label": "절름발이 까마귀 탐정록",
+          "jade": 360,
+          "basis": "wiki",
+          "startsAt": "2026-10-03T02:00:00Z",
+          "endsAt": "2026-10-18T20:00:00Z"
+        },
+        {
+          "id": "event-potential",
+          "group": "event",
+          "label": "잠재력 예행・작열의 망치",
+          "jade": 20,
+          "basis": "wiki",
+          "startsAt": "2026-09-09T03:00:00Z",
+          "endsAt": "2026-10-20T22:00:00Z"
+        },
+        {
+          "id": "story-main",
+          "group": "story",
+          "label": "메인 스토리 시즌 3 제3장 「그녀들의 숨겨진 과거」",
+          "jade": 140,
+          "tickets": 1,
+          "basis": "wiki"
+        },
+        {
+          "id": "story-hearsay",
+          "group": "story",
+          "label": "새 의뢰 (탐색 둘·도시 둘)",
+          "jade": 100,
+          "basis": "wiki"
+        },
+        {
+          "id": "explore-achievements",
+          "group": "explore",
+          "label": "새 업적",
+          "jade": 185,
+          "basis": "wiki",
+          "note": "위키의 업적 문서에 적힌 등급으로 더했어요 (5·10·20)"
+        },
+        {
+          "id": "gift-trial",
+          "group": "gift",
+          "label": "공개 오디션 (에이전트 체험 4번)",
+          "jade": 80,
+          "basis": "wiki"
+        },
+        {
+          "id": "gift-codes-small",
+          "group": "gift",
+          "label": "리딤코드 (버전 코드)",
+          "jade": 60,
+          "basis": "wiki",
+          "note": "20짜리 셋이에요"
+        },
+        {
+          "id": "gift-codes",
+          "group": "gift",
+          "label": "3.3 예고 방송 코드",
+          "jade": 300,
+          "basis": "wiki"
+        }
+      ]
+    }
+  }
+}

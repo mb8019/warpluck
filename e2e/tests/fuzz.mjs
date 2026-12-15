@@ -33,6 +33,7 @@ const PATHS = [
   '/#wuwa/income/x',
   '/#genshin/income',
   '/#zzz/income',
+  '/#silverpalace/income',
   '/#bluearchive/records',
   '/#ggst/codes',
   '/#limbus/plan',
@@ -122,7 +123,7 @@ for (const values of STORAGE) {
       for (const [k, x] of Object.entries(v)) localStorage.setItem(k, x)
     } catch {}
   }, values)
-  for (const path of ['/', '/#starrail/checklist', '/#starrail/today', '/#starrail/codes', '/#bluearchive', '/#starrail/privacy', '/#starrail/account', '/#maplestory', '/#maplestory/meso', '/#starrail/income', '/#wuwa/income', '/#genshin/income', '/#silverpalace', '/#silverpalace/plan'])
+  for (const path of ['/', '/#starrail/checklist', '/#starrail/today', '/#starrail/codes', '/#bluearchive', '/#starrail/privacy', '/#starrail/account', '/#maplestory', '/#maplestory/meso', '/#starrail/income', '/#wuwa/income', '/#genshin/income', '/#zzz/income', '/#silverpalace', '/#silverpalace/plan'])
     await check(ctx, `storage ${Object.keys(values)[0]}`, path)
   await ctx.close()
 }

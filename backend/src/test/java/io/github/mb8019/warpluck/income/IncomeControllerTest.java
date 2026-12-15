@@ -16,7 +16,7 @@ class IncomeControllerTest {
 
     @Nested
     // 고난이도 일정을 꺼 두면 버전 기간도 읽지 않으니 "계산할 수 없어요"로 답한다
-    @SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.endgame.enabled=false", "warpluck.wuwa-income.enabled=false", "warpluck.hoyo-income.genshin-enabled=false", "warpluck.ggst-news.enabled=false",
+    @SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.endgame.enabled=false", "warpluck.wuwa-income.enabled=false", "warpluck.hoyo-income.genshin-enabled=false", "warpluck.hoyo-income.zzz-enabled=false", "warpluck.ggst-news.enabled=false",
             "warpluck.broadcasts.enabled=false", "warpluck.limbus.enabled=false", "warpluck.enka.enabled=false", "warpluck.codes.enabled=false",
             "warpluck.bluearchive.enabled=false", "warpluck.ggst.enabled=false"})
     @AutoConfigureMockMvc
@@ -35,6 +35,13 @@ class IncomeControllerTest {
         @Test
         void saysTheSameForGenshin() throws Exception {
             mockMvc.perform(get("/api/games/genshin/income"))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.detail").value("지금은 버전 재화를 계산할 수 없어요."));
+        }
+
+        @Test
+        void saysTheSameForZenless() throws Exception {
+            mockMvc.perform(get("/api/games/zzz/income"))
                     .andExpect(status().isServiceUnavailable())
                     .andExpect(jsonPath("$.detail").value("지금은 버전 재화를 계산할 수 없어요."));
         }
@@ -71,6 +78,17 @@ class IncomeControllerTest {
         }
 
         @Test
+        void answersForZenlessToo() throws Exception {
+            mockMvc.perform(get("/api/games/zzz/income"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.game").value("zzz"))
+                    .andExpect(jsonPath("$.currency").value("폴리크롬"))
+                    .andExpect(jsonPath("$.ticket").value("기밀 마스터 테이프"))
+                    .andExpect(jsonPath("$.pullCost").value(160))
+                    .andExpect(jsonPath("$.versions").isArray());
+        }
+
+        @Test
         void answersForWutheringWavesToo() throws Exception {
             mockMvc.perform(get("/api/games/wuwa/income"))
                     .andExpect(status().isOk())
@@ -99,7 +117,7 @@ class IncomeControllerTest {
 
         @Test
         void otherGamesAreNotSupportedYet() throws Exception {
-            for (String game : new String[] {"zzz", "bluearchive", "silverpalace", "nope", "STARRAIL"}) {
+            for (String game : new String[] {"zenless", "bluearchive", "silverpalace", "nope", "STARRAIL"}) {
                 mockMvc.perform(get("/api/games/" + game + "/income"))
                         .andExpect(status().isNotFound())
                         .andExpect(jsonPath("$.detail").value("버전 재화 계산을 지원하지 않는 게임이에요."));

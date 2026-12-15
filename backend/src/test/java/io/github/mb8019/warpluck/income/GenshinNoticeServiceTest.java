@@ -29,7 +29,7 @@ class GenshinNoticeServiceTest {
 
     private static final String BASE = "https://hoyolab.test";
     private static final String LIST = BASE + "/community/post/wapi/getNewsList?gids=2&page_size=50&type=1";
-    private static final HoyoIncomeProperties PROPERTIES = new HoyoIncomeProperties(true, BASE + "/", 3, Duration.ofHours(6), Duration.ofMinutes(10),
+    private static final HoyoIncomeProperties PROPERTIES = new HoyoIncomeProperties(true, true, BASE + "/", 3, Duration.ofHours(6), Duration.ofMinutes(10),
             Duration.ofSeconds(1));
     private static final Instant END_72 = Instant.parse("2026-12-15T22:00:00Z");
 
@@ -307,7 +307,7 @@ class GenshinNoticeServiceTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer none = MockRestServiceServer.bindTo(builder).build();
         GenshinNoticeService off = new GenshinNoticeService(builder.build(),
-                new HoyoIncomeProperties(false, BASE, 3, null, null, null), Clock.systemUTC());
+                new HoyoIncomeProperties(false, false, BASE, 3, null, null, null), Clock.systemUTC());
         off.tick();
         none.verify();
         assertThat(off.versions().versions()).isEmpty();

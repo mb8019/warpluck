@@ -17,6 +17,7 @@ import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.HtmlUtils;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -32,6 +33,7 @@ public class HoyoNoticeService implements SchedulingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(HoyoNoticeService.class);
     private static final int MAX_BODY = 4_000_000;
+    private static final int MIN_CONTENT = 40;
     /** 버전 하나의 길이로 믿을 수 있는 범위 (공지가 빠진 채 이어 붙으면 두 배가 된다) */
     private static final Duration SHORTEST = Duration.ofDays(20);
     private static final Duration LONGEST = Duration.ofDays(70);
@@ -174,7 +176,8 @@ public class HoyoNoticeService implements SchedulingConfigurer {
         }
         // 가장 새 버전은 다음 버전의 점검 예고가 올라와 있으면 그 점검이 시작할 때 끝난다
         boolean previewFailed = false;
-        if (!versions.isEmpty()) {
+        // (공지에 끝나는 때가 적혀 있는 게임은 그대로 둔다)
+        if (!versions.isEmpty() && versions.get(0).endsAt() == null) {
             GameVersion newest = versions.get(0);
             Listed preview = listing.previews().stream().filter(candidate -> candidate.version() > newest.number()).findFirst().orElse(null);
             Instant end = preview == null ? null : previewStart(preview);
@@ -290,8 +293,32 @@ public class HoyoNoticeService implements SchedulingConfigurer {
         if (body == null || body.path("retcode").asInt(-1) != 0) {
             return null;
         }
-        JsonNode content = body.path("data").path("post").path("post").path("content");
-        return content.isString() ? content.asString("") : null;
+        JsonNode post = body.path("data").path("post").path("post");
+        if (!post.path("content").isString()) {
+            return null;
+        }
+        String content = post.path("content").asString("");
+        // 오래된 글은 content에 언어 이름("ko-kr")만 있고 글은 structured_content(Quill delta JSON)에 있다
+        return content.length() >= MIN_CONTENT ? content : deltaText(post.path("structured_content").asString(""), content);
+    }
+
+    /** structured_content에서 글자만 (그림 등은 뺀다). 못 읽으면 fallback */
+    private static String deltaText(String json, String fallback) {
+        if (json.isBlank() || json.length() > MAX_BODY) {
+            return fallback;
+        }
+        try {
+            StringBuilder out = new StringBuilder();
+            for (JsonNode op : JsonMapper.shared().readTree(json)) {
+                if (op.path("insert").isString()) {
+                    // 이 글은 뒤에서 HTML처럼 읽힌다: 글자 그대로의 <…>가 꼬리표로 지워지지 않게 바꿔 둔다
+                    out.append(HtmlUtils.htmlEscape(op.path("insert").asString("")));
+                }
+            }
+            return out.isEmpty() ? fallback : out.toString();
+        } catch (JacksonException e) {
+            return fallback;
+        }
     }
 
     private String base() {

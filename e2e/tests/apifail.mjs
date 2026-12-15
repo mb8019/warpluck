@@ -9,6 +9,7 @@ const ROUTES = [
   '#starrail/income',
   '#wuwa/income',
   '#genshin/income',
+  '#zzz/income',
   '#bluearchive',
   '#bluearchive/futures',
   '#bluearchive/plan',

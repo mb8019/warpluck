@@ -1,4 +1,4 @@
-// 버전 재화(#starrail/income, #wuwa/income, #genshin/income) 화면 테스트. 쓰는 법: node tests/income.mjs <base>
+// 버전 재화(#starrail/income, #wuwa/income, #genshin/income, #zzz/income) 화면 테스트. 쓰는 법: node tests/income.mjs <base>
 // 서버 응답을 정해 둔 값으로 바꿔 놓고 본다. 기대값은 앱 코드가 아니라 손으로 구한 값이다 (식을 주석에 적었다).
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
@@ -539,8 +539,96 @@ await run('genshin: broken saved values and an old server', async (page) => {
   await page.getByText('버전 재화는 준비 중이에요').waitFor()
 })
 
+/** 3.4 (12-01 22:00Z ~ 01-12 22:00Z): 일일 초기화 42번, 주간 6번, 달 초기화(1월 1일) 1번 */
+const ZZZ = {
+  game: 'zzz',
+  currency: '폴리크롬',
+  ticket: '기밀 마스터 테이프',
+  pullCost: 160,
+  reset: { offsetHours: 8, hour: 4, weekday: 1 },
+  checkedAt: '2026-12-14T02:57:00Z',
+  stale: false,
+  versions: [
+    {
+      version: '3.4',
+      name: '시험 버전',
+      startsAt: '2026-12-01T22:00:00Z',
+      endsAt: '2027-01-12T22:00:00Z',
+      upcoming: false,
+      estimatedEnd: false,
+      detailed: true,
+      asOf: '2026-12-15',
+      items: [
+        item('routine-daily', 'routine', '일일 활약도', 'daily', 60),
+        item('routine-weekly', 'routine', '주간 리두', 'weekly', 60),
+        item('routine-bounty', 'routine', '현상금 의뢰 (제로 공동)', 'weekly', 160),
+        item('endgame-assault-1', 'endgame', '위험한 강습전 (12월 2일)', 'once', 300, { basis: 'wiki', startsAt: '2026-12-01T22:00:00Z', endsAt: '2026-12-17T20:00:00Z', levels: GENSHIN_LEVELS(300, 200, 150) }),
+        item('endgame-shiyu-1', 'endgame', '시유 방어전 격변 구간 (12월 11일)', 'once', 780, { basis: 'wiki', startsAt: '2026-12-10T20:00:00Z', endsAt: '2026-12-24T20:00:00Z', levels: GENSHIN_LEVELS(780, 520, 260) }),
+        item('endgame-shiyu-2', 'endgame', '시유 방어전 격변 구간 (12월 25일)', 'once', 780, { basis: 'wiki', startsAt: '2026-12-24T20:00:00Z', endsAt: '2027-01-07T20:00:00Z', levels: GENSHIN_LEVELS(780, 520, 260) }),
+        item('event-a', 'event', '조사한 이벤트', 'once', 900, { basis: 'wiki' }),
+        item('gift-compensation-1', 'gift', '서버 점검 업데이트 보상', 'once', 300),
+        item('gift-program', 'gift', '신규 프로그램 (7일 출석)', 'once', 0, { tickets: 10, basis: 'wiki' }),
+        item('paid-monthly', 'paid', '로프넷 회원 (월정액)', 'daily', 100, { paid: 'monthly' }),
+        item('paid-pass', 'paid', '리두 펀드 성장 플랜 (유료 패스)', 'once', 1480, { basis: 'wiki', paid: 'pass' }),
+        item('extra-signal', 'extra', '신호 상점 (달마다 기밀 마스터 테이프 5장)', 'monthly', 0, { tickets: 5, basis: 'wiki', optional: true }),
+      ],
+    },
+  ],
+}
+const openZzz = async (page) => {
+  await page.route('**/api/games/zzz/income', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ZZZ) }))
+  await page.goto(`${BASE}/#zzz/income`, { waitUntil: 'networkidle' })
+  await page.locator('.income-totals').waitFor()
+}
+
+// 3.4 버전 전체 (처음 값인 둘째 단계): 일일 60×42 = 2,520 · 주간 리두 60×6 = 360 · 현상금 160×6 = 960 · 강습전 200 · 격변 구간 520×2 = 1,040
+// · 이벤트 900 · 점검 보상 300 → 6,280 = 39회(6,280÷160 = 39.25) + 테이프 10장 = 49회
+// 월정액 +100×42 = 4,200 → 10,480 = 65회 + 10 = 75회. 패스 +1,480 → 11,960 = 74회(74.75) + 10 = 84회
+await run(
+  'zzz: totals, words, two weekly lines, and cycles that end when the next one opens',
+  async (page) => {
+    await openZzz(page)
+    await sameTotals(page, { 무과금: ['49회', '폴리크롬 6,280 · 티켓 10장'], 월정액: ['75회', '폴리크롬 10,480 · 티켓 10장'], '월정액 + 패스': ['84회', '폴리크롬 11,960 · 티켓 10장'] }, 'whole version')
+    const text = await page.locator('.income').innerText()
+    expect(text.includes('뽑기 한 번은 폴리크롬 160개예요') && text.includes('기밀 마스터 테이프 한 장을 한 번으로'), 'the currency words')
+    expect(text.includes('2주마다 새로 열리는 시유 방어전 격변 구간'), 'the zzz hints')
+    expect(!/성옥|별의 소리|원석|나선 비경|혼돈의 기억|역경의 탑/.test(text), 'other games\' words on the zzz screen')
+    expect((await page.locator('.income-notes a').getAttribute('href')) === 'https://zenless-zone-zero.fandom.com/wiki/Version', 'the wiki link')
+    // 단계마다 받는 양이 줄마다 달라서 단추에는 숫자를 적지 않는다
+    expect((await page.getByRole('button', { name: /^끝까지/ }).innerText()).trim() === '끝까지', await page.getByRole('button', { name: /^끝까지/ }).innerText())
+    // 끝까지: 300 + 780×2 = 1,860 → 6,900 = 43회 + 10 = 53회. 안 해요: 5,040 = 31회(31.5) + 10 = 41회
+    await page.getByRole('button', { name: /^끝까지/ }).click()
+    expect((await totals(page))['무과금'].join() === '53회,폴리크롬 6,900 · 티켓 10장', JSON.stringify(await totals(page)))
+    await page.getByRole('button', { name: /^안 해요/ }).click()
+    expect((await totals(page))['무과금'].join() === '41회,폴리크롬 5,040 · 티켓 10장', JSON.stringify(await totals(page)))
+    await page.getByRole('button', { name: /^거의 다/ }).click()
+    // 오늘(12월 26일 09:00 한국 시간)부터: 일일 60×19 = 1,140 · 주간 리두 60×4 = 240 · 현상금 160×4 = 640 · 끝난 강습전과 첫 격변 구간은 0
+    // · 열려 있는 격변 구간 520 · 이벤트 900 · 점검 보상 300 → 3,740 = 23회(23.375) + 10 = 33회
+    // 월정액 +100×19 = 1,900 → 5,640 = 35회 + 10 = 45회. 패스 +1,480 → 7,120 = 44회(44.5) + 10 = 54회
+    await page.getByRole('button', { name: '오늘부터 남은 것' }).click()
+    await sameTotals(page, { 무과금: ['33회', '폴리크롬 3,740 · 티켓 10장'], 월정액: ['45회', '폴리크롬 5,640 · 티켓 10장'], '월정액 + 패스': ['54회', '폴리크롬 7,120 · 티켓 10장'] }, 'from today')
+    expect((await amount(page, '위험한 강습전')) === '0' && (await amount(page, '12월 11일')) === '0' && (await amount(page, '12월 25일')) === '520', 'ended cycles are zero')
+    // 신호 상점을 더하면: 이 버전 안의 달 초기화(1월 1일) 한 번 → 테이프 5장, 33 + 5 = 38회
+    await row(page, '신호 상점').getByRole('checkbox').check()
+    expect((await totals(page))['무과금'].join() === '38회,폴리크롬 3,740 · 티켓 15장', JSON.stringify(await totals(page)))
+    const stored = await page.evaluate(() => [localStorage.getItem('warpluck.income.zzz.v1'), localStorage.getItem('warpluck.income.v1'), localStorage.getItem('warpluck.income.genshin.v1')])
+    expect(JSON.parse(stored[0]).fromNow === true && stored[1] === null && stored[2] === null, `stored: ${stored.join(' | ')}`)
+    const found = await axe(page)
+    expect(found.length === 0, `axe: ${found.join(', ')}`)
+    expect((await overflow(page)) <= 0, 'the page scrolls sideways')
+    await page.screenshot({ path: shot('zzz'), fullPage: true })
+  },
+  { now: '2026-12-26T00:00:00Z' },
+)
+
+await run('zzz: an old server', async (page) => {
+  await page.route('**/api/games/zzz/income', (route) => route.fulfill({ status: 404, contentType: 'application/problem+json', body: '{"detail":"버전 재화 계산을 지원하지 않는 게임이에요."}' }))
+  await page.goto(`${BASE}/#zzz/income`, { waitUntil: 'networkidle' })
+  await page.getByText('버전 재화는 준비 중이에요').waitFor()
+})
+
 // 흉내 내지 않은 진짜 서버: 공지를 받았으면 합계가 나오고, 아직이면 안내가 나온다
-for (const game of ['starrail', 'wuwa', 'genshin'])
+for (const game of ['starrail', 'wuwa', 'genshin', 'zzz'])
 await run(
   `the real server (${game})`,
   async (page) => {

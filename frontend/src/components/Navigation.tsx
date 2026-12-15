@@ -15,7 +15,7 @@ export type Page = 'luck' | 'records' | 'compare' | 'plan' | 'income' | 'starfor
  * 스타레일·명조·원신에는 버전 재화(#게임/income)가 있다: 한 버전 동안 새로 얻을 수 있는 뽑기 재화를 항목마다 더한 것
  */
 /** 버전 재화 화면이 있는 게임 (버전마다 모이는 뽑기 재화를 조사해 둔 게임) */
-const INCOME_GAMES: readonly SiteGame[] = ['starrail', 'wuwa', 'genshin']
+const INCOME_GAMES: readonly SiteGame[] = ['starrail', 'wuwa', 'genshin', 'zzz']
 
 export function pagesOf(game: SiteGame): { page: Page; label: string }[] {
   if (game === 'ggst') {

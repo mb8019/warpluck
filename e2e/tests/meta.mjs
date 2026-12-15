@@ -60,6 +60,7 @@ await run('tab title names the page and the game', async (page) => {
     ['#starrail/income', '버전 재화 · 스타레일 | 워프럭'],
     ['#wuwa/income', '버전 재화 · 명조 | 워프럭'],
     ['#genshin/income', '버전 재화 · 원신 | 워프럭'],
+    ['#zzz/income', '버전 재화 · 젠레스 | 워프럭'],
     ['#wuwa/codes', '리딤코드 · 명조 | 워프럭'],
     ['#genshin/broadcasts', '특별방송 · 원신 | 워프럭'],
     ['#bluearchive', '운 분석 · 블아 | 워프럭'],

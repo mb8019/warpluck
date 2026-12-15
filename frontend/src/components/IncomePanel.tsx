@@ -73,6 +73,13 @@ const WORDS: Record<string, IncomeWords> = {
     left: '새 지역의 보물상자·눈동자·신상 보상, 웹 이벤트와 추첨, 만남의 인연은 넣지 않았어요.',
     wiki: 'https://genshin-impact.fandom.com/wiki/Version',
   },
+  zzz: {
+    estimatedEnd: '공지에 적힌 끝나는 날이 지났는데 새 버전 공지가 아직 없어서, 끝나는 날을 어림했어요.',
+    levels: '2주마다 새로 열리는 시유 방어전 격변 구간(780·520·260)과 위험한 강습전(300·200·150)에서 받는 양이에요. 이 버전에 새로 열리는 것만 세요.',
+    monthly: '월정액은 하루 90에, 살 때 받는 300을 30일로 나눠 하루 100으로 셌어요.',
+    left: '새 지역 탐사 보상, 에이전트가 있어야 하는 의뢰, 웹 이벤트와 추첨, 신문 가판대 복권, Bangboo 티켓은 넣지 않았어요.',
+    wiki: 'https://zenless-zone-zero.fandom.com/wiki/Version',
+  },
 }
 
 const num = (value: number) => value.toLocaleString('ko-KR')
