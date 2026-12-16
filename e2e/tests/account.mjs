@@ -38,10 +38,11 @@ const PLAYERS = [
 
 /**
  * 흉내 낸 계정 서버. state를 바꾸면 다음 답이 바뀐다:
- * enabled(로그인 기능), user(로그인한 사람, null이면 로그아웃), codes·players(계정의 자료), fail(코드 저장 요청에 줄 상태 코드)
+ * enabled(로그인 기능), user(로그인한 사람, null이면 로그아웃), codes·players(계정의 자료), fail(코드 저장 요청에 줄 상태 코드),
+ * owner·settings(계정의 표시와 화면 자료), settingsFail(화면 자료 요청에 줄 상태 코드: 404는 이 기능을 모르는 예전 서버)
  */
 async function fake(context, start = {}) {
-  const state = { enabled: true, user: { name: '테스트 사용자' }, codes: {}, players: [], fail: null, calls: [], ...start }
+  const state = { enabled: true, user: { name: '테스트 사용자' }, codes: {}, players: [], fail: null, calls: [], owner: 'owner-a', settings: {}, settingsFail: null, ...start }
   const view = () => ({ name: state.user.name, codes: state.codes, players: state.players })
   const denied = (route) =>
     route.fulfill({ status: 401, contentType: 'application/problem+json', body: JSON.stringify({ status: 401, detail: '로그인이 풀렸어요. 다시 로그인해 주세요.' }) })
@@ -83,6 +84,32 @@ async function fake(context, start = {}) {
     for (const [game, codes] of Object.entries(body.codes ?? {})) state.codes[game] = [...new Set([...(state.codes[game] ?? []), ...codes])]
     return route.fulfill({ json: { codes: state.codes } })
   })
+  // 화면 자료 (일퀘 체크 등): 이름 → { rev, body }. 서버와 같은 규칙으로, 화면이 알던 번호가 다르면 저장하지 않고 지금 값을 돌려준다
+  await context.route('**/api/account/settings', (route) => {
+    const method = route.request().method()
+    const body = method === 'PUT' ? route.request().postDataJSON() : null
+    state.calls.push(['settings', method, body])
+    if (state.settingsFail === 404) return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ status: 404, detail: '없는 주소예요.' }) })
+    if (state.settingsFail) return route.fulfill({ status: state.settingsFail, contentType: 'text/html', body: '<html>bad gateway</html>' })
+    if (!state.user) return denied(route)
+    if (method === 'GET') return route.fulfill({ json: { owner: state.owner, settings: state.settings } })
+    // 진짜 서버처럼 JSON 객체가 아닌 값은 받지 않는다
+    try {
+      const parsed = JSON.parse(body.body)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object')
+    } catch {
+      return route.fulfill({ status: 400, contentType: 'application/problem+json', body: JSON.stringify({ status: 400, detail: '저장할 수 없는 값이에요.' }) })
+    }
+    const current = state.settings[body.name]
+    if (state.dropAnswer && (!current || current.rev === body.rev)) {
+      // 저장은 됐지만 답이 가다가 끊겼다
+      state.settings = { ...state.settings, [body.name]: { rev: (current?.rev ?? 0) + 1, body: body.body } }
+      return route.abort('connectionreset')
+    }
+    if (current && current.rev !== body.rev) return route.fulfill({ json: { saved: false, rev: current.rev, body: current.body } })
+    state.settings = { ...state.settings, [body.name]: { rev: (current?.rev ?? 0) + 1, body: body.body } }
+    return route.fulfill({ json: { saved: true, rev: state.settings[body.name].rev, body: null } })
+  })
   await context.route('**/api/account/players/**', (route) => {
     const [game, uid] = new URL(route.request().url()).pathname.split('/').slice(-2)
     state.calls.push(['drop', route.request().method(), game, uid])
@@ -93,6 +120,7 @@ async function fake(context, start = {}) {
 }
 
 async function run(name, fn, options = {}) {
+  if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', ...options })
   await context.route('**/api/games/starrail/codes', (route) => route.fulfill({ json: SR }))
   await context.route('**/api/comment', (route) => route.fulfill({ json: { text: '테스트 코멘트', source: 'template' } }))
@@ -100,8 +128,8 @@ async function run(name, fn, options = {}) {
   const errors = []
   page.on('pageerror', (e) => errors.push(`pageerror ${e}`))
   page.on('console', (m) => {
-    // 일부러 실패시키거나 끊은 요청(401·404·500·502, 연결 끊김)을 브라우저가 적는 줄은 뺀다
-    if (m.type() === 'error' && !/TUNNEL|CONNECTION_RESET|status of (401|404|500|502)/.test(m.text())) errors.push(`console ${m.text().slice(0, 160)}`)
+    // 일부러 실패시키거나 끊은 요청(400·401·404·500·502, 연결 끊김)을 브라우저가 적는 줄은 뺀다
+    if (m.type() === 'error' && !/TUNNEL|CONNECTION_RESET|status of (400|401|404|500|502)/.test(m.text())) errors.push(`console ${m.text().slice(0, 160)}`)
   })
   try {
     const note = await fn(page, context)
@@ -594,6 +622,329 @@ const started = await fetch(`${BASE}/api/auth/discord/login?page=starrail/codes`
 const MOCK_DISCORD = 'http://172.17.0.1:9012'
 const full = (started.headers.get('location') ?? '').startsWith(`${MOCK_DISCORD}/oauth2/authorize?`)
 
+// ---- 화면 자료(일퀘 체크 등)를 계정에 같이 두기
+
+const CHECK_KEY = 'warpluck.checklist.v1'
+const META = (name) => `warpluck.account.data.${name}`
+const stored = (page, key) => page.evaluate((k) => localStorage.getItem(k), key)
+const metaOf = async (page, name) => JSON.parse((await stored(page, META(name))) ?? 'null')
+const card = (page, game) => page.locator('.checklist-game', { hasText: game })
+const tick = (page, game, name) => card(page, game).getByRole('checkbox', { name, exact: true })
+/** 계정에 저장될 때까지 기다린다 (고친 뒤 1.5초쯤 뒤에 올린다) */
+const waitFor = async (page, check, what) => {
+  for (let i = 0; i < 60; i++) {
+    if (await check()) return
+    await page.waitForTimeout(100)
+  }
+  throw new Error(`waited too long: ${what}`)
+}
+const puts = (state) => state.calls.filter((call) => call[0] === 'settings' && call[1] === 'PUT')
+
+await run('screen data: what this browser has goes up when the account has none, what the account has comes down, and a change is saved a moment later', async (page, context) => {
+  // 계정에는 버전 재화에서 고른 것만 있다 (다른 기기에서 올린 것). 이 브라우저에는 일퀘 체크와, 그와 다른 버전 재화 값이 있다
+  const theirs = JSON.stringify({ level: 3, always: {}, picked: {}, fromNow: true })
+  const state = await fake(context, { settings: { 'income.v1': { rev: 4, body: theirs } } })
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return
+    sessionStorage.setItem('seeded', '1')
+    localStorage.setItem('warpluck.checklist.v1', JSON.stringify({ visible: ['starrail'], games: {}, known: ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory'] }))
+    localStorage.setItem('warpluck.income.v1', JSON.stringify({ level: 0, always: {}, picked: {}, fromNow: false }))
+  })
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await waitFor(page, async () => state.settings['checklist.v1'] !== undefined, 'the checklist of this browser was not sent')
+  expect(state.settings['checklist.v1'].rev === 1 && JSON.parse(state.settings['checklist.v1'].body).visible.join() === 'starrail', JSON.stringify(state.settings['checklist.v1']))
+  // 계정에 있던 값은 이 브라우저의 것을 바꾼다 (올리지 않는다)
+  expect((await stored(page, 'warpluck.income.v1')) === theirs && state.settings['income.v1'].rev === 4, `income ${await stored(page, 'warpluck.income.v1')}`)
+  expect(same(await metaOf(page, 'checklist.v1'), { rev: 1, dirty: false, owner: 'owner-a' }) && same(await metaOf(page, 'income.v1'), { rev: 4, dirty: false, owner: 'owner-a' }), JSON.stringify([await metaOf(page, 'checklist.v1'), await metaOf(page, 'income.v1')]))
+  expect((await page.locator('.checklist-games .hint').innerText()).startsWith('체크는 내 계정에도 저장돼서 로그인한 다른 기기에서 같이 봐요.'), await page.locator('.checklist-games .hint').innerText())
+  // 체크 둘을 이어서 누르면 한 번만 올린다
+  const before = puts(state).length
+  await tick(page, '붕괴: 스타레일', '일일 훈련').check()
+  await tick(page, '붕괴: 스타레일', '개척력 쓰기').check()
+  expect((await metaOf(page, 'checklist.v1')).dirty === true, 'not marked as changed')
+  await waitFor(page, async () => state.settings['checklist.v1'].rev === 2, 'the ticks were not saved')
+  await page.waitForTimeout(1800)
+  expect(puts(state).length === before + 1, `saved ${puts(state).length - before} times`)
+  const saved = JSON.parse(state.settings['checklist.v1'].body).games.starrail.checks
+  expect(Object.keys(saved).sort().join() === 'starrail.power,starrail.training', JSON.stringify(saved))
+  expect(same(await metaOf(page, 'checklist.v1'), { rev: 2, dirty: false, owner: 'owner-a' }), JSON.stringify(await metaOf(page, 'checklist.v1')))
+  // 다시 열어도(바뀐 것이 없으면) 올리지 않는다
+  const quiet = puts(state).length
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForTimeout(2000)
+  expect(puts(state).length === quiet && (await tick(page, '붕괴: 스타레일', '일일 훈련').isChecked()), `sent again ${JSON.stringify(puts(state).slice(quiet)).slice(0, 300)}`)
+  return `rev ${state.settings['checklist.v1'].rev}`
+})
+
+await run('screen data: a change made on another device shows here without reloading, and wins over a change this browser could not send', async (page, context) => {
+  const state = await fake(context)
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await tick(page, '붕괴: 스타레일', '일일 훈련').check()
+  await waitFor(page, async () => state.settings['checklist.v1']?.rev >= 1 && JSON.parse(state.settings['checklist.v1'].body).games.starrail !== undefined, 'not saved')
+  const mine = state.settings['checklist.v1']
+  // 다른 기기가 주간 보스를 체크해 저장했다 (번호가 하나 늘었다)
+  const other = JSON.parse(mine.body)
+  other.games.starrail.checks = { 'starrail.echo': 'w99999' }
+  other.games.zzz = { sections: { daily: [{ id: 'c-other', label: '다른 기기에서 더한 일' }] }, checks: {} }
+  state.settings = { ...state.settings, 'checklist.v1': { rev: mine.rev + 1, body: JSON.stringify(other) } }
+  // 그 사이 계정에 닿지 못한 채(502) 이 브라우저에서도 하나 고쳤다
+  state.settingsFail = 502
+  await tick(page, '붕괴: 스타레일', '개척력 쓰기').check()
+  await page.waitForTimeout(2200)
+  expect((await metaOf(page, 'checklist.v1')).dirty === true && (await metaOf(page, 'checklist.v1')).rev === mine.rev, JSON.stringify(await metaOf(page, 'checklist.v1')))
+  expect((await page.locator('.sidebar-login, .login-foot').first().innerText().catch(() => '')) !== '디스코드로 로그인', 'logged out by a failed save')
+  // 계정이 다시 답한다. 화면으로 돌아오면(1분이 지난 뒤) 계정의 값을 받는다: 화면을 새로 고치지 않아도 다른 기기의 것이 보인다
+  state.settingsFail = null
+  await page.clock.install({ time: new Date(Date.now() + 120_000) })
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await card(page, '젠레스 존 제로').getByText('다른 기기에서 더한 일').waitFor()
+  expect(!(await tick(page, '붕괴: 스타레일', '일일 훈련').isChecked()) && !(await tick(page, '붕괴: 스타레일', '개척력 쓰기').isChecked()), 'the change of this browser was kept over the newer one')
+  expect(state.settings['checklist.v1'].rev === mine.rev + 1 || JSON.parse(state.settings['checklist.v1'].body).games.zzz !== undefined, 'the other device lost its change')
+  expect((await metaOf(page, 'checklist.v1')).owner === 'owner-a' && (await metaOf(page, 'checklist.v1')).rev >= mine.rev + 1, JSON.stringify(await metaOf(page, 'checklist.v1')))
+  return 'ok'
+})
+
+await run('screen data: saving at the same moment as another device takes the value of the account (the answer says not saved)', async (page, context) => {
+  const state = await fake(context)
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await tick(page, '붕괴: 스타레일', '일일 훈련').check()
+  await waitFor(page, async () => state.settings['checklist.v1'] !== undefined && (await metaOf(page, 'checklist.v1'))?.dirty === false, 'not saved')
+  const other = JSON.parse(state.settings['checklist.v1'].body)
+  other.visible = ['wuwa']
+  state.settings = { 'checklist.v1': { rev: state.settings['checklist.v1'].rev + 5, body: JSON.stringify(other) } }
+  await tick(page, '붕괴: 스타레일', '개척력 쓰기').check()
+  // 저장이 거절되고 계정의 값(명조만 보기)으로 바뀐다
+  await card(page, '명조').waitFor()
+  await waitFor(page, async () => (await card(page, '붕괴: 스타레일').count()) === 0, 'the screen did not take the value of the account')
+  expect(same(await metaOf(page, 'checklist.v1'), { rev: state.settings['checklist.v1'].rev, dirty: false, owner: 'owner-a' }), JSON.stringify(await metaOf(page, 'checklist.v1')))
+  return 'ok'
+})
+
+for (const [label, status] of [
+  ['an older server that does not know screen data (404)', 404],
+  ['a server that fails (500)', 500],
+]) {
+  await run(`screen data: ${label} leaves the login and this browser as they are`, async (page, context) => {
+    const state = await fake(context, { settingsFail: status, codes: { starrail: ['STARRAILGIFT'] } })
+    await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+    await tick(page, '붕괴: 스타레일', '일일 훈련').check()
+    await page.waitForTimeout(2200)
+    expect(puts(state).length === 0 || status === 500, `sent to a server that does not know it: ${puts(state).length}`)
+    expect((await stored(page, CHECK_KEY)).includes('starrail.training'), 'the tick was not kept in this browser')
+    // 로그인과 사용완료 체크는 그대로 된다
+    await page.goto(`${BASE}/#starrail/codes`, { waitUntil: 'networkidle' })
+    await page.locator('.code-used-note', { hasText: '디스코드 계정(테스트 사용자)' }).waitFor()
+    expect(await box(page, 'STARRAILGIFT').isChecked(), 'the account marks are gone')
+    await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+    expect(await tick(page, '붕괴: 스타레일', '일일 훈련').isChecked(), 'the tick is gone after reopening')
+    if (status === 500) {
+      // 서버가 다시 답하면 다음에 열 때 올라간다
+      state.settingsFail = null
+      await page.reload({ waitUntil: 'networkidle' })
+      await waitFor(page, async () => state.settings['checklist.v1'] !== undefined, 'not sent after the server came back')
+      expect(state.settings['checklist.v1'].body.includes('starrail.training'), state.settings['checklist.v1'].body)
+    }
+    return 'ok'
+  })
+}
+
+await run('screen data: logging out keeps this browser as it is; changes made meanwhile go up at the next login; someone else does not get what the last account left', async (page, context) => {
+  const state = await fake(context)
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await tick(page, '붕괴: 스타레일', '일일 훈련').check()
+  await waitFor(page, async () => state.settings['checklist.v1']?.body.includes('starrail.training'), 'not saved')
+  // 로그아웃한 뒤의 체크는 이 브라우저에만 남는다
+  state.user = null
+  await page.reload({ waitUntil: 'networkidle' })
+  expect((await page.locator('.checklist-games .hint').innerText()).startsWith('체크는 이 브라우저에만 저장돼요.'), 'hint while logged out')
+  const sent = puts(state).length
+  await tick(page, '붕괴: 스타레일', '개척력 쓰기').check()
+  await page.waitForTimeout(2200)
+  expect(puts(state).length === sent && (await metaOf(page, 'checklist.v1')).dirty === true, 'sent while logged out, or not marked')
+  // 같은 계정으로 다시 로그인: 그동안 고친 것이 올라간다
+  state.user = { name: '테스트 사용자' }
+  await page.reload({ waitUntil: 'networkidle' })
+  await waitFor(page, async () => state.settings['checklist.v1'].body.includes('starrail.power'), 'the change made while logged out was not sent')
+  expect((await tick(page, '붕괴: 스타레일', '일일 훈련').isChecked()) && (await tick(page, '붕괴: 스타레일', '개척력 쓰기').isChecked()), 'ticks')
+  // 다른 사람이 이 브라우저에서 로그인한다 (계정에 아무것도 없다): 앞사람과 맞춰 둔 값은 올라가지 않는다
+  const first = state.settings
+  state.owner = 'owner-b'
+  state.settings = {}
+  state.user = { name: '다른 사람' }
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForTimeout(2200)
+  expect(Object.keys(state.settings).length === 0, `the data of the last account went to the new one: ${Object.keys(state.settings)}`)
+  // 그 사람이 여기서 고치면 그때 그 사람의 계정에 올라간다
+  await tick(page, '붕괴: 스타레일', '전쟁의 여운 (주간 보스) 3번').check()
+  await waitFor(page, async () => state.settings['checklist.v1'] !== undefined, 'the change of the new person was not sent')
+  expect(same(await metaOf(page, 'checklist.v1'), { rev: 1, dirty: false, owner: 'owner-b' }), JSON.stringify(await metaOf(page, 'checklist.v1')))
+  // 그 사람의 계정에 값이 있으면 그것을 받는다
+  expect(first['checklist.v1'].rev >= 2, 'first account')
+  return 'ok'
+})
+
+await run('screen data: a backup file leaves out the sync numbers; what is brought in from a file goes to the account; clearing this browser gets the account data back', async (page, context) => {
+  const state = await fake(context)
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await tick(page, '붕괴: 스타레일', '일일 훈련').check()
+  await waitFor(page, async () => state.settings['checklist.v1']?.body.includes('starrail.training'), 'not saved')
+  await page.goto(`${BASE}/#starrail/privacy`, { waitUntil: 'networkidle' })
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '파일로 내보내기' }).click()])
+  const file = JSON.parse(fs.readFileSync(await download.path(), 'utf8'))
+  expect(file.data[CHECK_KEY] !== undefined && !Object.keys(file.data).some((key) => key.startsWith('warpluck.account.data.')), `keys ${Object.keys(file.data)}`)
+  // 다른 기기가 그 뒤에 고쳤어도, 파일에서 가져온 것이 계정에 올라간다
+  state.settings = { 'checklist.v1': { rev: 9, body: JSON.stringify({ visible: ['wuwa'], games: {} }) } }
+  const imported = { ...file, data: { ...file.data, [CHECK_KEY]: JSON.stringify({ visible: ['zzz'], games: {}, known: ['zzz'] }), 'warpluck.account.data.checklist.v1': '{"rev":99,"dirty":false,"owner":"x"}' } }
+  await page.locator('input[type="file"]').setInputFiles({ name: 'warpluck-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(imported)) })
+  await page.locator('.confirm').getByRole('button', { name: '가져오기', exact: true }).click()
+  await waitFor(page, async () => state.settings['checklist.v1'].rev === 10, `the imported value was not sent: ${JSON.stringify(state.settings['checklist.v1'])}`)
+  expect(JSON.parse(state.settings['checklist.v1'].body).visible.join() === 'zzz', state.settings['checklist.v1'].body)
+  expect(same(await metaOf(page, 'checklist.v1'), { rev: 10, dirty: false, owner: 'owner-a' }), JSON.stringify(await metaOf(page, 'checklist.v1')))
+  // 이 브라우저에서 지우면 계정의 것을 다시 받는다
+  await page.getByRole('button', { name: '이 브라우저에서 지우기' }).click()
+  await page.locator('.confirm').getByRole('button', { name: '지우기', exact: true }).click()
+  await waitFor(page, async () => (await stored(page, CHECK_KEY)) === state.settings['checklist.v1'].body, 'the account data did not come back')
+  return 'ok'
+})
+
+await run('screen data: deleting the account here forgets the sync numbers, so what is left goes to a new account', async (page, context) => {
+  const state = await fake(context)
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await tick(page, '붕괴: 스타레일', '일일 훈련').check()
+  await waitFor(page, async () => state.settings['checklist.v1'] !== undefined && (await metaOf(page, 'checklist.v1'))?.dirty === false, 'not saved')
+  await page.goto(`${BASE}/#starrail/account`, { waitUntil: 'networkidle' })
+  expect((await page.locator('#account-data').innerText()) === '같이 저장되는 것' && (await page.locator('.account', { has: page.locator('#account-data') }).innerText()).includes('일퀘 체크'), 'the account page does not say what is saved')
+  await page.getByRole('button', { name: '계정 지우기' }).click()
+  await page.locator('.confirm').getByRole('button', { name: '계정 지우기' }).click()
+  await waitFor(page, async () => (await metaOf(page, 'checklist.v1')) === null, 'the sync number was kept')
+  expect((await stored(page, CHECK_KEY)).includes('starrail.training'), 'the tick of this browser was removed')
+  // 새 계정으로 로그인하면 남은 것이 올라간다
+  state.owner = 'owner-new'
+  state.settings = {}
+  state.user = { name: '새 계정' }
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await page.reload({ waitUntil: 'networkidle' })
+  await waitFor(page, async () => state.settings['checklist.v1']?.body.includes('starrail.training'), 'not sent to the new account')
+  return 'ok'
+})
+
+const BLANK_CHECKLIST = JSON.stringify({ visible: ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory'], games: {}, known: ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory'] })
+const BLANK_RECRUIT = JSON.stringify({ NORMAL: { pickups: [], current: 0 }, SPECIAL: { pickups: [], current: 0 }, mileage: 0 })
+
+await run('screen data: an untouched default is never sent, and one already in the account does not replace what this browser has', async (page, context) => {
+  // 예전에는 화면을 열기만 해도 빈 기본값이 저장됐다: 이 브라우저에는 빈 모집 기록과 진짜 일퀘 체크가, 계정에는 (다른 기기가 올린) 빈 일퀘 체크가 있다
+  const mine = JSON.stringify({ visible: ['starrail'], games: { starrail: { sections: {}, checks: { 'starrail.training': 'd1' } } }, known: JSON.parse(BLANK_CHECKLIST).known })
+  const state = await fake(context, { settings: { 'checklist.v1': { rev: 1, body: BLANK_CHECKLIST } } })
+  await page.addInitScript(
+    ([blank, checklist]) => {
+      if (sessionStorage.getItem('seeded')) return
+      sessionStorage.setItem('seeded', '1')
+      localStorage.setItem('warpluck.bluearchive.v1', blank)
+      localStorage.setItem('warpluck.checklist.v1', checklist)
+    },
+    [BLANK_RECRUIT, mine],
+  )
+  await page.goto(`${BASE}/#bluearchive`, { waitUntil: 'networkidle' })
+  // 진짜 자료가 있는 이 브라우저의 일퀘 체크가 계정의 빈 값을 바꾼다
+  await waitFor(page, async () => state.settings['checklist.v1'].rev === 2, 'the checklist of this browser did not replace the blank one')
+  expect(JSON.parse(state.settings['checklist.v1'].body).visible.join() === 'starrail' && (await stored(page, CHECK_KEY)).includes('starrail'), 'the blank value of the account won')
+  // 빈 모집 기록은 화면을 열어도, 다른 화면을 다녀와도 올라가지 않는다
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await page.goto(`${BASE}/#silverpalace`, { waitUntil: 'networkidle' })
+  await page.waitForTimeout(2200)
+  expect(state.settings['bluearchive.v1'] === undefined && state.settings['silverpalace.v1'] === undefined, `sent ${Object.keys(state.settings)}`)
+  expect((await stored(page, 'warpluck.silverpalace.v1')) === null, 'a default was stored just by opening the screen')
+  // 반대로: 계정에 진짜 자료가 있으면 이 브라우저의 빈 값은 계정의 것으로 바뀐다
+  const real = JSON.stringify({ NORMAL: { pickups: [120], current: 30 }, SPECIAL: { pickups: [], current: 0 }, mileage: 0 })
+  state.settings = { ...state.settings, 'bluearchive.v1': { rev: 3, body: real } }
+  await page.reload({ waitUntil: 'networkidle' })
+  await waitFor(page, async () => (await stored(page, 'warpluck.bluearchive.v1')) === real, 'the real record of the account did not come down')
+  return 'ok'
+})
+
+await run('screen data: a save whose answer was lost is not mistaken for a change from another device', async (page, context) => {
+  const state = await fake(context)
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await tick(page, '붕괴: 스타레일', '일일 훈련').check()
+  await waitFor(page, async () => (await metaOf(page, 'checklist.v1'))?.dirty === false, 'not saved')
+  // 둘째 체크: 계정에는 저장됐지만 답이 끊겼다 (이 브라우저는 저장된 줄 모른다)
+  state.dropAnswer = true
+  await tick(page, '붕괴: 스타레일', '개척력 쓰기').check()
+  await waitFor(page, async () => state.settings['checklist.v1'].rev === 2, 'the second tick did not reach the account')
+  state.dropAnswer = false
+  expect((await metaOf(page, 'checklist.v1')).dirty === true, 'thinks it was saved')
+  // 셋째 체크를 올릴 때 번호가 다르다고 거절되지만, 계정의 값이 내가 올린 것이라 셋 다 남는다
+  await tick(page, '붕괴: 스타레일', '전쟁의 여운 (주간 보스) 3번').check()
+  await waitFor(page, async () => state.settings['checklist.v1'].rev === 3, 'the third tick was not saved')
+  const checks = Object.keys(JSON.parse(state.settings['checklist.v1'].body).games.starrail.checks)
+  expect(checks.length === 3, `account has ${checks}`)
+  expect((await tick(page, '붕괴: 스타레일', '전쟁의 여운 (주간 보스) 3번').isChecked()) && (await tick(page, '붕괴: 스타레일', '개척력 쓰기').isChecked()), 'a tick was undone')
+  expect(same(await metaOf(page, 'checklist.v1'), { rev: 3, dirty: false, owner: 'owner-a' }), JSON.stringify(await metaOf(page, 'checklist.v1')))
+  // 답이 끊긴 채 화면을 닫았다가 다시 열어도(다시 맞출 때) 내 것으로 알아본다
+  state.dropAnswer = true
+  await tick(page, '붕괴: 스타레일', '일일 훈련').uncheck()
+  await waitFor(page, async () => state.settings['checklist.v1'].rev === 4, 'the fourth change did not reach the account')
+  state.dropAnswer = false
+  await page.reload({ waitUntil: 'networkidle' })
+  await waitFor(page, async () => (await metaOf(page, 'checklist.v1'))?.dirty === false, 'still marked as changed after syncing again')
+  expect(!(await tick(page, '붕괴: 스타레일', '일일 훈련').isChecked()) && (await tick(page, '붕괴: 스타레일', '개척력 쓰기').isChecked()), 'the change was lost')
+  return `rev ${state.settings['checklist.v1'].rev}`
+})
+
+await run('screen data: one value the account refuses does not stop the others, and another tab follows a change', async (page, context) => {
+  const theirs = JSON.stringify({ level: 2, always: {}, picked: {}, fromNow: true })
+  const state = await fake(context, { settings: { 'income.v1': { rev: 4, body: theirs } } })
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return
+    sessionStorage.setItem('seeded', '1')
+    // 맨 먼저 맞추는 일퀘 체크가 망가져 있다 (JSON 객체가 아니라서 서버가 거절한다)
+    localStorage.setItem('warpluck.checklist.v1', '"broken"')
+  })
+  await page.goto(`${BASE}/#starrail/codes`, { waitUntil: 'networkidle' })
+  await waitFor(page, async () => (await stored(page, 'warpluck.income.v1')) === theirs, 'the other values were not synced after one was refused')
+  expect(same(await metaOf(page, 'income.v1'), { rev: 4, dirty: false, owner: 'owner-a' }), JSON.stringify(await metaOf(page, 'income.v1')))
+  // 다른 탭에서 체크하면 이 탭의 일퀘 체크도 그 값으로 다시 그린다 (옛 값을 통째로 다시 저장하지 않게)
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  const second = await context.newPage()
+  await second.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  await tick(second, '붕괴: 스타레일', '일일 훈련').check()
+  await waitFor(page, async () => tick(page, '붕괴: 스타레일', '일일 훈련').isChecked(), 'the first tab did not follow the second')
+  await tick(page, '붕괴: 스타레일', '개척력 쓰기').check()
+  await waitFor(page, async () => Object.keys(JSON.parse(state.settings['checklist.v1']?.body ?? '{"games":{}}').games.starrail?.checks ?? {}).length === 2, 'the account does not have both ticks')
+  await second.close()
+  return 'ok'
+})
+
+await run('screen data: a broken value from the account does not break the screens, and a value too long for the account stays in this browser', async (page, context) => {
+  const state = await fake(context, {
+    settings: {
+      'checklist.v1': { rev: 2, body: '{"visible":"x","games":{"starrail":{"checks":[1,2],"sections":{"daily":"<img src=x onerror=alert(1)>"}}}}' },
+      'income.v1': { rev: 1, body: 'not json at all' },
+      'bluearchive.plan.v1': { rev: 1, body: '{"v":999,"targets":null}' },
+      'maplestory.meso.v1': { rev: 1, body: '[]' },
+      'unknown.name': { rev: 1, body: '{}' },
+    },
+  })
+  for (const hash of ['#starrail/checklist', '#starrail/income', '#bluearchive/plan', '#maplestory/meso', '#starrail/today', '#starrail/plan']) {
+    await page.goto(`${BASE}/${hash}`, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(300)
+    expect((await page.locator('main h1, h1').first().innerText()).length > 0 && (await page.locator('.error-boundary, [data-crashed]').count()) === 0, `${hash} broke`)
+  }
+  expect((await stored(page, 'warpluck.unknown.name')) === null, 'a name this screen does not know was written')
+  // 아주 긴 값(6만 자 넘게)은 올리지 않는다
+  await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+  const sent = puts(state).length
+  await page.evaluate(() => localStorage.setItem('warpluck.account.data.silverpalace.v1', JSON.stringify({ rev: 0, dirty: true, owner: 'owner-a' })))
+  await page.evaluate(() => localStorage.setItem('warpluck.silverpalace.v1', JSON.stringify({ pad: 'x'.repeat(61_000) })))
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForTimeout(1500)
+  expect(!puts(state).slice(sent).some((call) => call[2].name === 'silverpalace.v1'), 'a value the server refuses was sent')
+  return 'ok'
+})
+
 await run('real server: says whether login is on, keeps account data behind a login, and never caches it', async (page, context) => {
   expect(me && typeof me.enabled === 'boolean' && me.user === null, `/api/auth/me: ${JSON.stringify(me)}`)
   const meResponse = await context.request.get(`${BASE}/api/auth/me`)
@@ -758,6 +1109,60 @@ if (full) {
       expect(!(await context.cookies(BASE)).some((cookie) => cookie.name.startsWith('warpluck')), 'a login cookie was left behind')
     })
   }
+
+  await run('real login (mock discord): the checklist follows the account across browsers, a stale save is refused, and deleting the account removes it', async (page, context) => {
+    const C = '900000000000000203'
+    await asUser(context, who(C, '테스트 수아'))
+    const settings = (target) => target.evaluate(() => fetch('/api/account/settings').then(async (r) => ({ status: r.status, cache: r.headers.get('cache-control'), body: await r.json().catch(() => null) })))
+    // 로그인하기 전에 체크 하나
+    await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
+    await tick(page, '붕괴: 스타레일', '일일 훈련').check()
+    await login(page)
+    await waitFor(page, async () => (await settings(page)).body?.settings?.['checklist.v1'] !== undefined, 'the checklist was not sent after logging in')
+    let mine = await settings(page)
+    expect(mine.status === 200 && mine.cache === 'no-store' && /^[0-9a-f]{16}$/.test(mine.body.owner) && mine.body.settings['checklist.v1'].body.includes('starrail.training'), JSON.stringify(mine).slice(0, 300))
+    // 다른 브라우저(같은 계정): 로그인하면 같은 체크가 보이고, 거기서 한 체크가 첫 브라우저에도 온다
+    const other = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+    await asUser(other, who(C, '테스트 수아'))
+    const second = await other.newPage()
+    await login(second)
+    await second.goto(`${BASE}/#starrail/checklist`)
+    await waitFor(second, async () => tick(second, '붕괴: 스타레일', '일일 훈련').isChecked(), 'the second browser does not show the tick of the account')
+    await tick(second, '붕괴: 스타레일', '개척력 쓰기').check()
+    await waitFor(second, async () => (await settings(second)).body.settings['checklist.v1'].body.includes('starrail.power'), 'the tick of the second browser was not saved')
+    await page.goto(`${BASE}/#starrail/checklist`)
+    await page.reload({ waitUntil: 'networkidle' })
+    await waitFor(page, async () => tick(page, '붕괴: 스타레일', '개척력 쓰기').isChecked(), 'the first browser did not follow')
+    // 옛 번호로 저장하면 서버가 저장하지 않고 지금 값을 돌려준다
+    const rev = (await settings(page)).body.settings['checklist.v1'].rev
+    const stale = await page.evaluate(
+      (old) => fetch('/api/account/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'checklist.v1', rev: old, body: '{"visible":[]}' }) }).then((r) => r.json()),
+      rev - 1,
+    )
+    expect(stale.saved === false && stale.rev === rev && stale.body.includes('starrail.power'), JSON.stringify(stale).slice(0, 200))
+    // 다른 계정에는 보이지 않는다
+    const stranger = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+    await asUser(stranger, who(B, '테스트 지호'))
+    const third = await stranger.newPage()
+    await login(third)
+    const theirs = await settings(third)
+    expect(theirs.status === 200 && theirs.body.owner !== mine.body.owner && Object.keys(theirs.body.settings).length === 0, JSON.stringify(theirs).slice(0, 200))
+    await third.evaluate(() => fetch('/api/account', { method: 'DELETE' }))
+    await stranger.close()
+    // 계정을 지우면 화면 자료도 지워진다: 다시 로그인한 다른 브라우저는 빈 계정을 본다 (그 브라우저에 남은 것이 새 계정에 올라간다)
+    await page.evaluate(() => fetch('/api/account', { method: 'DELETE' }))
+    expect((await settings(second)).status === 401, 'the other browser is still logged in')
+    await other.clearCookies({ name: 'warpluck_session' })
+    await second.evaluate(() => localStorage.clear())
+    // 열려 있던 화면은 아직 로그인한 줄 안다: 새로 열어서 로그인한다
+    await second.goto('about:blank')
+    await login(second)
+    const again = await settings(second)
+    expect(again.status === 200 && again.body.settings['checklist.v1'] === undefined, JSON.stringify(again).slice(0, 200))
+    await second.evaluate(() => fetch('/api/account', { method: 'DELETE' }))
+    await other.close()
+    return 'ok'
+  })
 
   await run('real login (mock discord): a login link made in another browser does not log this one in', async (page, context) => {
     // 공격자가 자기 브라우저에서 로그인을 시작해 받은 돌아오는 주소를 남에게 열게 해도 (확인 값 쿠키가 없어서) 로그인되지 않는다

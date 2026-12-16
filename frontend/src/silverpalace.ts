@@ -1,3 +1,5 @@
+import { writeStored } from './accountData'
+
 /**
  * 실버 팰리스 개막(뽑기) 기록: 뽑기 기록을 받아 올 길이 없어서 방문자가 직접 적는다. 이 브라우저에만 저장하고,
  * 운을 계산할 때는 이름 없이 숫자만 보낸다. 운 분석 화면과 뽑기 계획(지금 횟수 채우기)이 같이 쓴다
@@ -123,7 +125,7 @@ export function loadSilverPalace(): SilverPalaceRecord {
 
 export function saveSilverPalace(record: SilverPalaceRecord) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(record))
+    writeStored(STORAGE_KEY, JSON.stringify(record), JSON.stringify(emptySilverPalace()))
   } catch {
     // 저장소를 못 쓰는 환경이면 이번 화면에서만 쓴다
   }

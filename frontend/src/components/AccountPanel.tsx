@@ -14,7 +14,7 @@ interface Props {
 const gameLabel = (slug: string) => (slug in GUIDES ? GUIDES[slug as GameSlug].short : (extraGame(slug as SiteGame)?.short ?? slug))
 
 /**
- * 내 계정: 디스코드로 로그인하고, 넣어 둔 UID와 사용완료 체크를 보고, 로그아웃하거나 계정을 지운다.
+ * 내 계정: 디스코드로 로그인하고, 넣어 둔 UID와 사용완료 체크, 같이 저장되는 화면 자료를 보고, 로그아웃하거나 계정을 지운다.
  * 서버에 로그인 설정이 없으면 준비 중이라고만 알린다
  */
 export function AccountPanel({ game }: Props) {
@@ -77,6 +77,9 @@ export function AccountPanel({ game }: Props) {
             리딤코드·쿠폰의 <b>사용완료</b> 체크가 계정에 저장돼요. 지금 이 브라우저에 있는 체크도 계정에 합쳐져요.
           </li>
           <li>
+            <b>일퀘 체크</b>, 버전 재화에서 고른 것, 직접 적는 계획·기록(블루 아카이브·실버 팰리스·메이플스토리)도 계정에 저장돼요.
+          </li>
+          <li>
             로그인한 채로 <b>UID로 저장</b>하면 그 UID가 내 계정에도 들어가서, 다음부터 "UID로 보기"에서 골라서 볼 수 있어요.
           </li>
         </ul>
@@ -100,7 +103,7 @@ export function AccountPanel({ game }: Props) {
           <p>
             디스코드 <b>{auth.user.name}</b> 님으로 로그인해 있어요.
           </p>
-          <button type="button" className="ghost" disabled={busy} onClick={() => act(signOut, '로그아웃했어요. 이 브라우저의 사용완료 체크는 그대로 남아 있어요.')}>
+          <button type="button" className="ghost" disabled={busy} onClick={() => act(signOut, '로그아웃했어요. 이 브라우저에 있는 것(사용완료 체크, 일퀘 체크 등)은 그대로 남아 있어요.')}>
             로그아웃
           </button>
         </div>
@@ -193,15 +196,27 @@ export function AccountPanel({ game }: Props) {
         <p className="hint">체크는 계정에 저장돼서, 같은 디스코드 계정으로 로그인한 다른 기기에서도 보여요. 게임마다 최근 200개까지 기억해요.</p>
       </section>
 
+      <section className="card account" aria-labelledby="account-data">
+        <h2 id="account-data">같이 저장되는 것</h2>
+        <p>
+          <a href={pageHash(game, 'checklist')}>일퀘 체크</a>, 버전 재화에서 고른 것, 블루 아카이브 모집 기록·청휘석 계획, 실버 팰리스 개막 기록, 메이플스토리 스타포스 계산·메소
+          계획, 오늘 한눈에서 감춘 게임이 계정에 저장돼요.
+        </p>
+        <p className="hint">
+          고치면 잠깐 뒤에 계정에 저장되고, 다른 기기에서는 사이트를 열거나 화면으로 돌아올 때 받아 와요. 계정에 이미 저장된 것이 있으면 처음 로그인한 기기의 것은 계정
+          것으로 바뀌어요. 두 기기에서 같은 것을 따로 고쳤으면 먼저 저장된 쪽이 남아요.
+        </p>
+      </section>
+
       <section className="card account" aria-labelledby="account-delete">
         <h2 id="account-delete">계정 지우기</h2>
         <p>
-          내 계정을 지우면 서버에 있는 사용완료 체크와 내 UID 목록이 지워지고, 모든 기기에서 로그아웃돼요. UID로 저장한 기록은 지워지지 않아요.
+          내 계정을 지우면 서버에 있는 사용완료 체크와 내 UID 목록, 같이 저장한 것(일퀘 체크 등)이 지워지고, 모든 기기에서 로그아웃돼요. UID로 저장한 기록은 지워지지 않아요.
         </p>
         {deleting ? (
           <div className="confirm">
             <span>정말 지울까요? 되돌릴 수 없어요.</span>
-            <button type="button" className="danger" disabled={busy} onClick={() => act(removeAccount, '계정을 지웠어요. 이 브라우저의 사용완료 체크는 그대로 남아 있어요.')}>
+            <button type="button" className="danger" disabled={busy} onClick={() => act(removeAccount, '계정을 지웠어요. 이 브라우저에 있는 것(사용완료 체크, 일퀘 체크 등)은 그대로 남아 있어요.')}>
               계정 지우기
             </button>
             <button type="button" className="ghost" onClick={() => setDeleting(false)}>

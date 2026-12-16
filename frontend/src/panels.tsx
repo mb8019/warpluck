@@ -1,3 +1,4 @@
+import { useStoredVersion } from './accountData'
 import { lazy, Suspense, useState, type ComponentType } from 'react'
 import { GAME_ORDER } from './games'
 import type { SiteGame } from './types'
@@ -64,9 +65,12 @@ function PieceFailed() {
 /**
  * 떼어 둔 화면: 조각을 받는 동안에는 그 자리에 한 줄 안내를 보여 준다 (제목과 메뉴는 그대로 둔다).
  * games: 이 조각을 메뉴에 둔 게임 (그 게임을 볼 때 미리 받는다). first: 이 조각이 첫 화면인 게임 (게임을 고르려 할 때 미리 받는다).
- * when: 언제 미리 받는지 (위 When)
+ * when: 언제 미리 받는지 (위 When). stored: 이 화면이 읽는 저장값의 이름 앞부분 (로그인한 계정에서 그 값을 받아 바뀌면 화면을 새로 놓는다:
+ * 화면은 놓일 때 저장값을 한 번 읽는다)
  */
-function panel<P extends object>(games: Games, load: () => Promise<ComponentType<P>>, first: readonly SiteGame[] = [], when: When = 'idle'): Piece<P> {
+const NO_STORED: readonly string[] = []
+
+function panel<P extends object>(games: Games, load: () => Promise<ComponentType<P>>, first: readonly SiteGame[] = [], when: When = 'idle', stored: readonly string[] = NO_STORED): Piece<P> {
   /** 이미 받아 둔 화면 */
   let ready: ComponentType<P> | null = null
   /** 조각은 한 번만 받는다. 못 받았으면 그 실패를 그대로 둔다 (위 PieceFailed의 설명) */
@@ -88,6 +92,7 @@ function panel<P extends object>(games: Games, load: () => Promise<ComponentType
           }
         }),
     )
+    const version = useStoredVersion(stored)
     return (
       <Suspense
         fallback={
@@ -96,7 +101,7 @@ function panel<P extends object>(games: Games, load: () => Promise<ComponentType
           </p>
         }
       >
-        <View {...props} />
+        <View key={version} {...props} />
       </Suspense>
     )
   }
@@ -116,27 +121,27 @@ function panel<P extends object>(games: Games, load: () => Promise<ComponentType
 export const AccountPanel = panel(ALL, () => import('./components/AccountPanel').then((m) => m.AccountPanel), [], 'intent')
 export const BroadcastsPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn', 'maplestory', 'silverpalace'], () => import('./components/BroadcastsPanel').then((m) => m.BroadcastsPanel))
 export const ChangelogPanel = panel(ALL, () => import('./components/ChangelogPanel').then((m) => m.ChangelogPanel), [], 'intent')
-export const ChecklistPanel = panel(ALL, () => import('./components/ChecklistPanel').then((m) => m.ChecklistPanel))
+export const ChecklistPanel = panel(ALL, () => import('./components/ChecklistPanel').then((m) => m.ChecklistPanel), [], 'idle', ['warpluck.checklist.'])
 export const CodesPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn', 'silverpalace'], () => import('./components/CodesPanel').then((m) => m.CodesPanel), ['eternalreturn'])
 export const ComparePanel = panel(GACHA, () => import('./components/ComparePanel').then((m) => m.ComparePanel))
 export const FuturesPanel = panel(['bluearchive'], () => import('./components/FuturesPanel').then((m) => m.FuturesPanel))
 export const GgstNewsPanel = panel(['ggst'], () => import('./components/GgstNewsPanel').then((m) => m.GgstNewsPanel))
 export const GgstPanel = panel(['ggst'], () => import('./components/GgstPanel').then((m) => m.GgstPanel), ['ggst'])
 export const HistoryPanel = panel(GACHA, () => import('./components/HistoryPanel').then((m) => m.HistoryPanel), [], 'result')
-export const IncomePanel = panel(['starrail', 'wuwa', 'genshin', 'zzz', 'silverpalace'], () => import('./components/IncomePanel').then((m) => m.IncomePanel))
+export const IncomePanel = panel(['starrail', 'wuwa', 'genshin', 'zzz', 'silverpalace'], () => import('./components/IncomePanel').then((m) => m.IncomePanel), [], 'idle', ['warpluck.income.'])
 export const LimbusPanel = panel(['limbus'], () => import('./components/LimbusPanel').then((m) => m.LimbusPanel), ['limbus'])
 export const MapleNewsPanel = panel(['maplestory'], () => import('./components/MapleNewsPanel').then((m) => m.MapleNewsPanel))
-export const MesoPlanPanel = panel(['maplestory'], () => import('./components/MesoPlanPanel').then((m) => m.MesoPlanPanel))
-export const PlanPanel = panel([...GAME_ORDER, 'silverpalace'], () => import('./components/PlanPanel').then((m) => m.PlanPanel))
+export const MesoPlanPanel = panel(['maplestory'], () => import('./components/MesoPlanPanel').then((m) => m.MesoPlanPanel), [], 'idle', ['warpluck.maplestory.meso.'])
+export const PlanPanel = panel([...GAME_ORDER, 'silverpalace'], () => import('./components/PlanPanel').then((m) => m.PlanPanel), [], 'idle', ['warpluck.income.', 'warpluck.silverpalace.'])
 export const PrivacyPanel = panel(ALL, () => import('./components/PrivacyPanel').then((m) => m.PrivacyPanel), [], 'intent')
-export const PyroxenePlan = panel(['bluearchive'], () => import('./components/PyroxenePlan').then((m) => m.PyroxenePlan))
-export const RecruitmentCalculator = panel(['bluearchive'], () => import('./components/RecruitmentCalculator').then((m) => m.RecruitmentCalculator), ['bluearchive'])
+export const PyroxenePlan = panel(['bluearchive'], () => import('./components/PyroxenePlan').then((m) => m.PyroxenePlan), [], 'idle', ['warpluck.bluearchive.'])
+export const RecruitmentCalculator = panel(['bluearchive'], () => import('./components/RecruitmentCalculator').then((m) => m.RecruitmentCalculator), ['bluearchive'], 'idle', ['warpluck.bluearchive.v1'])
 export const ShareCard = panel(GACHA, () => import('./components/ShareCard').then((m) => m.ShareCard), [], 'result')
-export const SilverPalaceLuck = panel(['silverpalace'], () => import('./components/SilverPalaceLuck').then((m) => m.SilverPalaceLuck), ['silverpalace'])
+export const SilverPalaceLuck = panel(['silverpalace'], () => import('./components/SilverPalaceLuck').then((m) => m.SilverPalaceLuck), ['silverpalace'], 'idle', ['warpluck.silverpalace.'])
 export const StarforceLuckPanel = panel(['maplestory'], () => import('./components/StarforceLuckPanel').then((m) => m.StarforceLuckPanel))
-export const StarforcePanel = panel(['maplestory'], () => import('./components/StarforcePanel').then((m) => m.StarforcePanel), ['maplestory'])
+export const StarforcePanel = panel(['maplestory'], () => import('./components/StarforcePanel').then((m) => m.StarforcePanel), ['maplestory'], 'idle', ['warpluck.maplestory.starforce.'])
 export const StatsPanel = panel(GACHA, () => import('./components/StatsPanel').then((m) => m.StatsPanel), [], 'result')
-export const TodayPanel = panel(ALL, () => import('./components/TodayPanel').then((m) => m.TodayPanel))
+export const TodayPanel = panel(ALL, () => import('./components/TodayPanel').then((m) => m.TodayPanel), [], 'idle', ['warpluck.checklist.', 'warpluck.today.'])
 
 /** 데이터 절약을 켠 기기나 연결이 끊긴 때에는 미리 받지 않는다 (그때는 화면을 열 때 받는다) */
 const sparing = () => {

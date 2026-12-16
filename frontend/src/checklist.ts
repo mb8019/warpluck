@@ -1,3 +1,4 @@
+import { writeStored } from './accountData'
 import type { EndgameSeason, FutureSchedule, LimbusReward } from './types'
 
 /**
@@ -451,7 +452,14 @@ export function loadChecklist(): ChecklistState {
 
 export function saveChecklist(state: ChecklistState) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, known: CHECKLIST_GAMES }))
+    // 읽은 값을 그대로 다시 저장하면 글자까지 같게 한다 (달라지면 고친 것으로 보고 계정에 또 올린다)
+    const games: ChecklistState['games'] = {}
+    for (const game of Object.keys(state.games) as ChecklistGame[]) {
+      const entry = state.games[game]
+      if (entry) games[game] = { sections: entry.sections ?? {}, checks: entry.checks ?? {}, ...(entry.anchor ? { anchor: entry.anchor } : {}) }
+    }
+    const body = (value: ChecklistState) => JSON.stringify({ visible: value.visible, games: value.games, known: CHECKLIST_GAMES })
+    writeStored(STORAGE_KEY, body({ visible: state.visible, games }), body(emptyChecklist()))
   } catch {
     // 저장소를 쓸 수 없는 브라우저면 이번 화면에서만 기억한다
   }

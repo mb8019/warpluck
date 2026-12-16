@@ -1,3 +1,4 @@
+import { writeStored } from './accountData'
 import { cycle, GAME_DEFS, type ChecklistGame, type ChecklistState, type Period } from './checklist'
 import type { SiteGame } from './types'
 
@@ -190,7 +191,7 @@ export function loadHidden(): SiteGame[] {
 
 export function saveHidden(hidden: SiteGame[]) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ hidden }))
+    writeStored(STORAGE_KEY, JSON.stringify({ hidden }))
   } catch {
     // 저장소를 쓸 수 없는 브라우저면 이번 화면에서만 기억한다
   }

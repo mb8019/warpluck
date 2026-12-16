@@ -569,4 +569,116 @@ class AccountApiTest {
                 .andExpect(jsonPath("$.players").isEmpty());
         mockMvc.perform(delete("/api/jobs/" + job + "/saved")).andExpect(status().isOk());
     }
+
+    private org.springframework.test.web.servlet.ResultActions saveSetting(Cookie session, String name, Long rev, String body) throws Exception {
+        java.util.Map<String, Object> request = new java.util.LinkedHashMap<>();
+        request.put("name", name);
+        request.put("rev", rev);
+        request.put("body", body);
+        return mockMvc.perform(put("/api/account/settings").cookie(session).contentType(MediaType.APPLICATION_JSON)
+                .content(tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(request)));
+    }
+
+    @Test
+    void keepsScreenDataPerAccountAndRefusesAStaleSave() throws Exception {
+        Cookie phone = login("900000000000000021", "자료");
+        Cookie desktop = login("900000000000000021", "자료");
+        Cookie other = login("900000000000000022", "남");
+        MvcResult empty = mockMvc.perform(get("/api/account/settings").cookie(phone))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.settings").isEmpty())
+                .andReturn();
+        String owner = JsonPath.read(empty.getResponse().getContentAsString(), "$.owner");
+        assertThat(owner).matches("[0-9a-f]{16}");
+        // 처음 저장: 번호 1
+        saveSetting(phone, "checklist.v1", 0L, "{\"visible\":[\"zzz\"],\"games\":{}}")
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.saved").value(true))
+                .andExpect(jsonPath("$.rev").value(1))
+                .andExpect(jsonPath("$.body").value(nullValue()));
+        // 같은 계정의 다른 기기가 본다. 계정 표시는 같고, 다른 계정은 표시가 다르고 비어 있다
+        mockMvc.perform(get("/api/account/settings").cookie(desktop))
+                .andExpect(jsonPath("$.owner").value(owner))
+                .andExpect(jsonPath("$.settings['checklist.v1'].rev").value(1))
+                .andExpect(jsonPath("$.settings['checklist.v1'].body").value("{\"visible\":[\"zzz\"],\"games\":{}}"));
+        MvcResult others = mockMvc.perform(get("/api/account/settings").cookie(other)).andExpect(jsonPath("$.settings").isEmpty()).andReturn();
+        assertThat((String) JsonPath.read(others.getResponse().getContentAsString(), "$.owner")).isNotEqualTo(owner);
+        // 다른 기기가 번호 1을 보고 고친다: 번호 2
+        saveSetting(desktop, "checklist.v1", 1L, "{\"visible\":[],\"games\":{}}").andExpect(jsonPath("$.saved").value(true)).andExpect(jsonPath("$.rev").value(2));
+        // 첫 기기는 아직 번호 1만 안다: 저장하지 않고 지금 값을 돌려준다
+        saveSetting(phone, "checklist.v1", 1L, "{\"visible\":[\"wuwa\"],\"games\":{}}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.saved").value(false))
+                .andExpect(jsonPath("$.rev").value(2))
+                .andExpect(jsonPath("$.body").value("{\"visible\":[],\"games\":{}}"));
+        // 처음이라고 알고(번호 0·비움) 저장해도 이미 있으면 저장하지 않는다
+        saveSetting(phone, "checklist.v1", 0L, "{}").andExpect(jsonPath("$.saved").value(false)).andExpect(jsonPath("$.rev").value(2));
+        saveSetting(phone, "checklist.v1", null, "{}").andExpect(jsonPath("$.saved").value(false));
+        // 계정에 없는 이름은 화면이 알던 번호가 무엇이든 새로 넣는다
+        saveSetting(phone, "income.zzz.v1", 7L, "{\"level\":2}").andExpect(jsonPath("$.saved").value(true)).andExpect(jsonPath("$.rev").value(1));
+        // 한글과 그림 글자도 그대로 돌아온다
+        String korean = "{\"games\":{\"zzz\":{\"sections\":{\"daily\":[{\"id\":\"c-1\",\"label\":\"커피 마시기 ☕😀\"}]}}}}";
+        saveSetting(phone, "checklist.v1", 2L, korean).andExpect(jsonPath("$.saved").value(true)).andExpect(jsonPath("$.rev").value(3));
+        mockMvc.perform(get("/api/account/settings").cookie(desktop)).andExpect(jsonPath("$.settings['checklist.v1'].body").value(korean));
+        // 계정을 지우면 같이 지워진다
+        mockMvc.perform(delete("/api/account").cookie(phone)).andExpect(status().isOk());
+        assertThat(jdbc.sql("select count(*) from account_setting").query(Integer.class).single())
+                .isEqualTo(jdbc.sql("select count(*) from account_setting s join account a on a.id = s.account_id").query(Integer.class).single());
+        Cookie again = login("900000000000000021", "자료");
+        mockMvc.perform(get("/api/account/settings").cookie(again)).andExpect(jsonPath("$.settings").isEmpty());
+    }
+
+    @Test
+    void refusesScreenDataItCannotKeepWithoutBreaking() throws Exception {
+        Cookie session = login("900000000000000023", "이상한 값");
+        String ok = "{\"a\":1}";
+        // 이름: 모양이 틀린 것, 너무 긴 것, 없는 것
+        for (String name : new String[] {"", "Checklist.v1", "checklist..v1", ".checklist", "checklist.v1.", "a/b", "../x", "한글", "a".repeat(21), "a.b.c.d.e.f", "a b", "a\u0000b"}) {
+            saveSetting(session, name, 0L, ok).andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("저장할 수 없는 값이에요."));
+        }
+        saveSetting(session, null, 0L, ok).andExpect(status().isBadRequest());
+        // 값: JSON 객체가 아닌 것, 깨진 것, 널 문자, 짝 잃은 글자, 너무 긴 것, 아주 깊은 것, 없는 것
+        for (String body : new String[] {"", "[]", "1", "\"x\"", "null", "{", "{\"a\":}", "{\"a\":\"\u0000\"}",
+                "{\"a\":\"" + "x".repeat(60_000) + "\"}", "{\"a\":" + "[".repeat(5000) + "]".repeat(5000) + "}"}) {
+            saveSetting(session, "checklist.v1", 0L, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("저장할 수 없는 값이에요."));
+        }
+        saveSetting(session, "checklist.v1", 0L, null).andExpect(status().isBadRequest());
+        // 짝 잃은 글자 (요청 JSON의 \\ud83d 같은 이스케이프로 들어온다): DB가 받지 못하는 글자라 거절한다
+        for (String escaped : new String[] {"\\ud83d", "\\ude00x", "x\\ud83d\\ud83d"}) {
+            mockMvc.perform(put("/api/account/settings").cookie(session).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\":\"checklist.v1\",\"rev\":0,\"body\":\"{\\\"a\\\":\\\"" + escaped + "\\\"}\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        saveSetting(session, "checklist.v1", -1L, ok).andExpect(status().isBadRequest());
+        // 모양이 틀린 요청
+        mockMvc.perform(put("/api/account/settings").cookie(session).contentType(MediaType.APPLICATION_JSON).content("{\"name\":[],\"body\":{}}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/account/settings").cookie(session).contentType(MediaType.APPLICATION_JSON).content("not json"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/account/settings").cookie(session).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isMethodNotAllowed());
+        mockMvc.perform(get("/api/account/settings").cookie(session)).andExpect(jsonPath("$.settings").isEmpty());
+        // 가장 긴 값은 들어간다
+        String longest = "{\"a\":\"" + "가".repeat(60_000 - 8) + "\"}";
+        saveSetting(session, "checklist.v1", 0L, longest).andExpect(jsonPath("$.saved").value(true));
+        // 이름은 서른 개까지
+        for (int i = 0; i < 29; i++) {
+            saveSetting(session, "n" + i, 0L, ok).andExpect(jsonPath("$.saved").value(true));
+        }
+        saveSetting(session, "onemore", 0L, ok).andExpect(status().isBadRequest());
+        // 있던 이름은 그대로 고칠 수 있다
+        saveSetting(session, "n0", 1L, "{\"a\":2}").andExpect(jsonPath("$.saved").value(true)).andExpect(jsonPath("$.rev").value(2));
+    }
+
+    @Test
+    void needsALoginForScreenData() throws Exception {
+        mockMvc.perform(get("/api/account/settings")).andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/account/settings").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"checklist.v1\",\"rev\":0,\"body\":\"{}\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/account/settings").cookie(new Cookie(Sessions.COOKIE, "x".repeat(43))).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"checklist.v1\",\"rev\":0,\"body\":\"{}\"}"))
+                .andExpect(status().isUnauthorized());
+    }
 }

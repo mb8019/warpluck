@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../account'
 import { fetchEndgame, fetchFutures, fetchLimbusRewards } from '../api'
 import {
   CHECKLIST_GAMES,
@@ -116,6 +117,7 @@ const WEEKDAY = ['월', '화', '수', '목', '금', '토', '일']
 
 /** 일퀘 체크리스트: 게임마다 일일·주간·고난이도 콘텐츠(블아는 시즌) 할 일. 이 브라우저에만 저장한다 */
 export function ChecklistPanel() {
+  const { linked } = useAuth()
   const [state, setState] = useState<ChecklistState>(loadChecklist)
   const [now, setNow] = useState(() => Date.now())
   const schedule = useSchedule()
@@ -152,7 +154,9 @@ export function ChecklistPanel() {
             </label>
           ))}
         </div>
-        <p className="hint">체크는 이 브라우저에만 저장돼요. 초기화 시각이 되면 저절로 비워져요 (호요버스 게임·명조·실버 팰리스는 오전 5시, 블루 아카이브는 오전 4시, 림버스 컴퍼니는 오전 6시, 메이플스토리는 자정).</p>
+        <p className="hint">
+          {linked ? '체크는 내 계정에도 저장돼서 로그인한 다른 기기에서 같이 봐요.' : '체크는 이 브라우저에만 저장돼요.'} 초기화 시각이 되면 저절로 비워져요 (호요버스 게임·명조·실버 팰리스는 오전 5시, 블루 아카이브는 오전 4시, 림버스 컴퍼니는 오전 6시, 메이플스토리는 자정).
+        </p>
       </section>
       {state.visible.length === 0 && <p className="card muted">위에서 볼 게임을 골라 주세요.</p>}
       {state.visible.map((game) => (

@@ -1,3 +1,4 @@
+import { writeStored } from './accountData'
 import { iconUrl, type IconIndex } from './icons'
 import type { FutureRecruitment, FutureSchedule, StackKind } from './types'
 import { kstDate } from './time'
@@ -135,7 +136,7 @@ export function loadRecord(): RecruitmentRecord {
 
 export function saveRecord(record: RecruitmentRecord) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(record))
+    writeStored(STORAGE_KEY, JSON.stringify(record), JSON.stringify(emptyRecord()))
   } catch {
     // 저장소를 못 쓰는 환경이면 이번 화면에서만 쓴다
   }

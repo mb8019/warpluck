@@ -21,7 +21,7 @@ export function LoginNotice({ result, signedIn, name, onClose }: Props) {
   // 서버는 로그인시켰는데 이 브라우저가 쿠키를 받지 않은 경우를 따로 알린다
   const ok = result === 'ok' && signedIn
   const text = ok
-    ? `디스코드${name ? ` ${name} 님으로` : '로'} 로그인했어요. 사용완료 체크와 저장하는 UID가 계정에 저장돼요.`
+    ? `디스코드${name ? ` ${name} 님으로` : '로'} 로그인했어요. 사용완료 체크와 일퀘 체크, 적어 둔 계획·기록, 저장하는 UID가 계정에 저장돼요.`
     : result === 'ok'
       ? '로그인했지만 이 브라우저가 로그인 쿠키를 받지 않았어요. 쿠키를 막아 두었는지 확인해 주세요.'
       : FAILED[result]

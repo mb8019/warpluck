@@ -1,3 +1,4 @@
+import { writeStored } from './accountData'
 import { HALF_PITY, HALF_PITY_RATE, HARD_PITY, PICKUP_RATE, PYROXENE_PER_PULL, STACK_TYPES, TICKET_MILEAGE, type RecruitmentRecord } from './bluearchive'
 import type { FutureSchedule, StackKind } from './types'
 
@@ -207,7 +208,7 @@ export function loadSettings(): PlanSettings {
 
 export function saveSettings(settings: PlanSettings) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...settings, v: SAVED_VERSION }))
+    writeStored(STORAGE_KEY, JSON.stringify({ ...settings, v: SAVED_VERSION }))
   } catch {
     // 저장소를 못 쓰는 환경이면 이번 화면에서만 쓴다
   }

@@ -1,3 +1,4 @@
+import { writeStored } from './accountData'
 import { CLEARS, clearKey } from './mapleBosses'
 import { MAX_CHARACTERS, MAX_MESO, MAX_NAME, MAX_PARTY, type Character, type MesoPlan, type Pick } from './mesoPlan'
 
@@ -69,7 +70,7 @@ export function loadMesoPlan(): MesoPlan {
 export function saveMesoPlan(plan: MesoPlan) {
   try {
     // 모양이 바뀌면 이름표(v1)를 바꾼다
-    localStorage.setItem(MESO_KEY, JSON.stringify(plan))
+    writeStored(MESO_KEY, JSON.stringify(plan))
   } catch {
     // 저장소를 못 쓰는 환경이면 저장하지 않는다
   }

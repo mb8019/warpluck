@@ -1,3 +1,4 @@
+import { writeStored } from './accountData'
 import { solveStarforce, spreadOf, type Solved, type Spread, type Step } from './starforceMath'
 
 /**
@@ -253,7 +254,7 @@ export function loadPlan(): Plan {
 
 export function savePlan(plan: Plan) {
   try {
-    localStorage.setItem(STARFORCE_KEY, JSON.stringify(plan))
+    writeStored(STARFORCE_KEY, JSON.stringify(plan))
   } catch {
     // 저장소를 못 쓰는 환경이면 저장하지 않는다
   }

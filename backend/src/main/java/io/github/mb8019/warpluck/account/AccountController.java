@@ -19,11 +19,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import tools.jackson.databind.json.JsonMapper;
+
 import io.github.mb8019.warpluck.config.FixedWindowRateLimiter;
 import io.github.mb8019.warpluck.config.UserFacingException;
 
 /**
- * 로그인한 계정에 둔 것: 리딤코드·쿠폰 사용완료 표시와 넣어 둔 UID. 모두 로그인 쿠키가 있어야 하고, 자기 계정 것만 보고 바꾼다.
+ * 로그인한 계정에 둔 것: 리딤코드·쿠폰 사용완료 표시, 넣어 둔 UID, 화면 자료(일퀘 체크 등). 모두 로그인 쿠키가 있어야 하고, 자기 계정 것만 보고 바꾼다.
  * 답은 브라우저나 중간 장비가 담아 두지 않게 한다 (no-store)
  */
 @RestController
@@ -38,6 +40,7 @@ public class AccountController {
     /** 합치기 요청 하나가 실을 수 있는 게임 수와 게임마다의 코드 수 (넘으면 거절한다: 화면은 이만큼 보내지 않는다) */
     private static final int MAX_MERGED_GAMES = 40;
     private static final int MAX_MERGED_CODES = 400;
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /**
      * @param name    디스코드에서 보이는 이름
@@ -54,6 +57,29 @@ public class AccountController {
     }
 
     public record MergeRequest(Map<String, List<String>> codes) {
+    }
+
+    /**
+     * @param owner    이 계정을 가리키는 표시 (계정 번호의 해시 앞부분). 화면이 "이 브라우저가 마지막으로 맞춘 계정"과 같은지 볼 때 쓴다
+     * @param settings 이름 → 값
+     */
+    public record SettingsView(String owner, Map<String, AccountStore.Setting> settings) {
+    }
+
+    /**
+     * @param name 이름 (checklist.v1 …)
+     * @param rev  화면이 마지막으로 본 번호 (처음이면 0이나 비움)
+     * @param body 저장할 값 (JSON 글)
+     */
+    public record SettingRequest(String name, Long rev, String body) {
+    }
+
+    /**
+     * @param saved 저장했는지. false면 다른 기기가 먼저 고쳐서 저장하지 않았다
+     * @param rev   지금 계정의 번호
+     * @param body  저장하지 않았을 때, 지금 계정에 있는 값
+     */
+    public record SettingSavedView(boolean saved, long rev, String body) {
     }
 
     private final Sessions sessions;
@@ -98,6 +124,39 @@ public class AccountController {
         }
         store.mergeUsed(account.id(), codes, Instant.now());
         return fresh(new CodesView(store.usedCodes(account.id())));
+    }
+
+    /** 계정에 둔 화면 자료 전부 (일퀘 체크, 버전 재화에서 고른 것, 직접 적는 계획·기록) */
+    @GetMapping("/settings")
+    public ResponseEntity<SettingsView> settings(HttpServletRequest request) {
+        Account account = sessions.require(request);
+        limit(reads, account);
+        return fresh(new SettingsView(Sessions.hash(account.id()).substring(0, 16), store.settings(account.id())));
+    }
+
+    /** 화면 자료 하나를 저장한다. 화면이 알던 번호가 계정의 번호와 다르면(다른 기기가 먼저 고쳤다) 저장하지 않고 지금 값을 돌려준다 */
+    @PutMapping("/settings")
+    public ResponseEntity<SettingSavedView> saveSetting(@RequestBody SettingRequest body, HttpServletRequest request) {
+        Account account = sessions.require(request);
+        limit(changes, account);
+        if (!isJsonObject(body.body())) {
+            throw new UserFacingException(HttpStatus.BAD_REQUEST, "저장할 수 없는 값이에요.");
+        }
+        AccountStore.SettingSaved result = store.saveSetting(account.id(), body.name(), body.body(), body.rev() == null ? 0 : body.rev(), Instant.now())
+                .orElseThrow(() -> new UserFacingException(HttpStatus.BAD_REQUEST, "저장할 수 없는 값이에요."));
+        return fresh(new SettingSavedView(result.saved(), result.current().rev(), result.saved() ? null : result.current().body()));
+    }
+
+    /** 화면이 저장하는 값은 모두 JSON 객체다. 다른 것은 받지 않는다 */
+    private static boolean isJsonObject(String text) {
+        if (text == null || text.length() > AccountStore.MAX_SETTING_LENGTH) {
+            return false;
+        }
+        try {
+            return JSON.readTree(text).isObject();
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** 넣어 둔 UID를 계정에서 뺀다. UID로 저장한 기록은 그대로 남는다 */

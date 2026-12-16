@@ -494,6 +494,44 @@ export const setAccountUsed = (game: string, code: string, used: boolean) =>
 export const mergeAccountUsed = (codes: Record<string, string[]>) =>
   request<{ codes: Record<string, string[]> }>('/api/account/codes/merge', json({ codes })).then(codesShape)
 
+export interface AccountSettings {
+  /** 이 계정을 가리키는 표시 */
+  owner: string
+  /** 이름 → 계정에 둔 값과 그 번호 */
+  settings: Record<string, { rev: number; body: string }>
+}
+
+const isRev = (value: unknown) => whole(value, 1, Number.MAX_SAFE_INTEGER)
+
+/** 계정에 둔 화면 자료 전부 (일퀘 체크, 버전 재화에서 고른 것 등). 서버가 이 주소를 모르면(예전 서버) 404 */
+export const fetchAccountSettings = () =>
+  request<AccountSettings>('/api/account/settings', { cache: 'no-store' }).then(
+    shaped<AccountSettings>(
+      (data) =>
+        isText(data.owner) &&
+        data.owner.length > 0 &&
+        !!data.settings &&
+        typeof data.settings === 'object' &&
+        !Array.isArray(data.settings) &&
+        Object.values(data.settings).every((entry) => !!entry && isRev(entry.rev) && isText(entry.body)),
+    ),
+  )
+
+export interface AccountSettingSaved {
+  /** 저장했는지. false면 다른 기기가 먼저 고쳤다 */
+  saved: boolean
+  /** 지금 계정의 번호 */
+  rev: number
+  /** 저장하지 않았을 때, 지금 계정에 있는 값 */
+  body?: string | null
+}
+
+/** 화면 자료 하나를 계정에 저장한다. rev는 이 브라우저가 마지막으로 본 번호 (처음이면 0) */
+export const saveAccountSetting = (name: string, rev: number, body: string) =>
+  request<AccountSettingSaved>('/api/account/settings', json({ name, rev, body }, 'PUT')).then(
+    shaped<AccountSettingSaved>((data) => typeof data.saved === 'boolean' && isRev(data.rev) && isOptional(data.body, isText)),
+  )
+
 /** 넣어 둔 UID를 계정에서 뺀다 (UID로 저장한 기록은 남는다) */
 export const removeAccountPlayer = (game: string, uid: string) =>
   request<AccountView>(`/api/account/players/${encodeURIComponent(game)}/${encodeURIComponent(uid)}`, { method: 'DELETE' }).then(accountShape)

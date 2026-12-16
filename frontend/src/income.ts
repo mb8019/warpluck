@@ -1,3 +1,4 @@
+import { writeStored } from './accountData'
 import type { IncomeItem, IncomeReport, IncomeVersion } from './types'
 
 /**
@@ -160,7 +161,7 @@ export function loadPrefs(game: string): IncomePrefs {
 export function savePrefs(game: string, prefs: IncomePrefs) {
   try {
     // 모양이 바뀌면 이름표(v1)를 바꾼다. 다시 걸러서 넣는다 (버전이 쌓여도 열두 개까지만 남는다)
-    localStorage.setItem(incomeKey(game), JSON.stringify(tidyPrefs(prefs)))
+    writeStored(incomeKey(game), JSON.stringify(tidyPrefs(prefs)))
   } catch {
     // 저장소를 못 쓰는 환경이면 저장하지 않는다
   }

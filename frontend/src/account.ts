@@ -1,10 +1,11 @@
 /**
- * 디스코드로 로그인한 계정. 로그인하면 리딤코드·쿠폰 사용완료 표시와 UID로 저장한 계정을 서버의 내 계정에 두어
- * 다른 기기에서도 같이 본다. 로그인 쿠키는 스크립트가 읽지 못해서(HttpOnly), 로그인했는지는 서버에 물어야 안다.
+ * 디스코드로 로그인한 계정. 로그인하면 리딤코드·쿠폰 사용완료 표시와 UID로 저장한 계정, 일퀘 체크 같은 화면 자료(accountData.ts)를
+ * 서버의 내 계정에 두어 다른 기기에서도 같이 본다. 로그인 쿠키는 스크립트가 읽지 못해서(HttpOnly), 로그인했는지는 서버에 물어야 안다.
  * 서버에 로그인 설정이 없으면(enabled가 false) 로고 옆 로그인 단추는 준비 중이라는 내 계정 화면으로 가고, 다른 로그인 링크는 보이지 않고, 사이트는 전처럼 돈다
  */
 
 import { useSyncExternalStore } from 'react'
+import { accountDataImported, forgetAccountData, syncAccountData, unlinkAccountData } from './accountData'
 import { ApiError, deleteAccount, fetchAccount, fetchMe, logout, mergeAccountUsed, removeAccountPlayer, setAccountUsed } from './api'
 import type { AccountPlayer } from './types'
 import { cleanUsed, currentUsed, reloadUsed, replaceUsed, setRemote, usedOnlyIn, withUsed } from './usedCodes'
@@ -105,6 +106,7 @@ export function loginResult(search: string = typeof window === 'undefined' ? '' 
 
 /** 로그인이 풀렸다 (쿠키가 지워졌거나 기한이 지났다, 다른 기기에서 계정을 지웠다) */
 function signedOut() {
+  unlinkAccountData()
   setRemote(null)
   store(SYNCED_KEY, false)
   set({ user: null, linked: false, players: [], error: null })
@@ -155,6 +157,8 @@ export function syncAccount(): Promise<void> {
       replaceUsed(codes)
       saveBase(currentUsed())
       set({ user: { name: account.name }, linked: true, players: account.players, error: null })
+      // 일퀘 체크 같은 화면 자료도 맞춘다 (못 맞춰도 위의 것은 그대로다)
+      void syncAccountData(signedOut)
     } catch (error) {
       if (lost(error)) signedOut()
       // 못 받았으면 이 브라우저의 표시를 그대로 두고(계정에 저장하지 않는다) 까닭을 내 계정 화면에 보인다
@@ -205,6 +209,7 @@ export async function removeAccount(): Promise<void> {
   // 계정이 없어졌으니 이 브라우저에 남은 표시는 이 브라우저만의 것이다 (다시 로그인하면 새 계정에 더한다)
   saveBase(null)
   signedOut()
+  forgetAccountData()
 }
 
 /** 넣어 둔 UID를 계정에서 뺀다 */
@@ -232,6 +237,7 @@ export function localDataChanged() {
   store(SYNCED_KEY, false)
   saveBase(null)
   reloadUsed()
+  accountDataImported()
   if (auth.user) void syncAccount()
 }
 
@@ -261,6 +267,7 @@ if (typeof window !== 'undefined') {
           set({ enabled: true, user: me.user })
           void syncAccount()
         } else if (auth.user) {
+          unlinkAccountData()
           setRemote(null)
           set({ user: null, linked: false, players: [], error: null })
         }

@@ -9,6 +9,9 @@ import { KST, kstDate } from './time'
 /** 이 브라우저에 남기는 값은 모두 이 이름으로 시작한다 (고른 게임, 테마, 블루 아카이브 모집 기록, 길티기어 검색어 등) */
 export const LOCAL_PREFIX = 'warpluck.'
 
+/** 계정에 같이 두는 값마다 적어 두는, 계정과 마지막으로 맞춘 번호 (accountData.ts) */
+const SYNC_PREFIX = 'warpluck.account.data.'
+
 const APP = 'warpluck'
 const VERSION = 1
 /** 가져올 수 있는 이름: warpluck.으로 시작하고 글자·숫자·점·밑줄·붙임표만 */
@@ -45,7 +48,8 @@ const SETTINGS = '화면 설정'
 function readLocal(): Record<string, string> {
   const data: Record<string, string> = {}
   for (const key of Object.keys(localStorage)) {
-    const value = key.startsWith(LOCAL_PREFIX) ? localStorage.getItem(key) : null
+    // 계정과 맞춘 번호(이 브라우저만의 것)는 내보내지 않는다: 다른 브라우저에 넣으면 틀린 번호가 된다
+    const value = key.startsWith(LOCAL_PREFIX) && !key.startsWith(SYNC_PREFIX) ? localStorage.getItem(key) : null
     if (value !== null) data[key] = value
   }
   return data
@@ -93,7 +97,7 @@ export function readBackup(text: string): ReadBackup {
   const data: Record<string, string> = {}
   for (const [key, value] of Object.entries(file.data as Record<string, unknown>).slice(0, MAX_KEYS)) {
     // 이름이 다르거나 글이 아닌 값은 건너뛴다 (다른 사이트의 값을 덮어쓰지 않는다)
-    if (KEY.test(key) && typeof value === 'string') data[key] = value
+    if (KEY.test(key) && !key.startsWith(SYNC_PREFIX) && typeof value === 'string') data[key] = value
   }
   if (Object.keys(data).length === 0) return wrong('파일에 가져올 자료가 없어요.')
   const exportedAt = typeof file.exportedAt === 'string' && !Number.isNaN(Date.parse(file.exportedAt)) ? file.exportedAt : new Date(0).toISOString()
