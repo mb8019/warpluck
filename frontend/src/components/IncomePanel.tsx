@@ -18,8 +18,9 @@ import {
   type Scenario,
 } from '../income'
 import { dateLabel, dayLabel, untilLabel } from '../time'
-import type { IncomeReport, IncomeVersion } from '../types'
+import type { IncomeReport, IncomeVersion, SiteGame } from '../types'
 import { CheckedBadge } from './CheckedBadge'
+import { pageHash } from './Navigation'
 import './IncomePanel.css'
 
 const GROUP_LABELS = new Map<string, string>([
@@ -260,6 +261,12 @@ export function IncomePanel({ game }: { game: string }) {
         <p className="hint">
           뽑기 한 번은 {currency} {num(pullCost)}개예요. 티켓은 {data.ticket} 한 장을 한 번으로 셌어요.
           {fromNow && ' 오늘 할 일은 아직 안 한 것으로 셌어요.'}
+          {phase === 'current' && (
+            <>
+              {' '}
+              <a href={pageHash(game as SiteGame, 'plan')}>뽑기 계획</a>에서 오늘부터 남은 것을 뽑을 횟수에 더해 픽업을 얻을 확률을 볼 수 있어요.
+            </>
+          )}
         </p>
       </section>
 

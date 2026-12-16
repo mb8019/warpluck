@@ -211,6 +211,185 @@ await run('address, back button and games without a plan page', async (page) => 
   return 'ok'
 })
 
+// ---- 버전 재화와 잇기: 이번 버전이 끝날 때까지 더 모이는 것을 뽑을 횟수에 더한다
+
+const incomeItem = (id, group, kind, jade, more = {}) => ({ id, group, label: id, kind, jade, tickets: 0, paid: null, basis: 'fixed', optional: false, startsAt: null, endsAt: null, note: null, levels: [], ...more })
+/**
+ * 정해 둔 버전 재화 응답. 지금은 2026-12-16 03:00Z, 버전은 12-22 22:00Z에 끝난다. 일일 초기화는 20:00Z라서
+ * 지금 열려 있는 것(12-15 20:00Z)부터 12-22 20:00Z까지 8번 남았다.
+ * 무과금: 일일 60 × 8 = 480 + 선물 300 = 780 (끝난 이벤트 500은 0) + 티켓 10장 → 780 ÷ 160 = 4회 + 10 = 14회
+ * 월정액: + 90 × 8 = 720 → 1,500 ÷ 160 = 9회 + 10 = 19회
+ * 월정액 + 패스: + 680과 티켓 4장 → 2,180 ÷ 160 = 13회 + 14 = 27회
+ */
+const incomeReport = (game, more = {}) => ({
+  game,
+  currency: '성옥',
+  ticket: '별의 궤도 전용티켓',
+  pullCost: 160,
+  reset: { offsetHours: 8, hour: 4, weekday: 1 },
+  checkedAt: '2026-12-16T02:00:00Z',
+  stale: false,
+  versions: [
+    {
+      version: '9.1',
+      name: '',
+      startsAt: '2026-11-10T22:00:00Z',
+      endsAt: '2026-12-22T22:00:00Z',
+      upcoming: false,
+      estimatedEnd: false,
+      detailed: true,
+      asOf: '2026-12-01',
+      items: [
+        incomeItem('routine-daily', 'routine', 'daily', 60),
+        incomeItem('event-over', 'event', 'once', 500, { endsAt: '2026-12-10T22:00:00Z' }),
+        incomeItem('gift-open', 'gift', 'once', 300, { tickets: 10 }),
+        incomeItem('paid-monthly', 'paid', 'daily', 90, { paid: 'monthly' }),
+        incomeItem('paid-pass', 'paid', 'once', 680, { tickets: 4, paid: 'pass' }),
+      ],
+    },
+  ],
+  ...more,
+})
+const withIncome = async (page, game, body) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T03:00:00Z'))
+  await page.route(`**/api/games/${game}/income`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }))
+}
+const chips = (page) => page.locator('.plan-income .chip')
+const pressed = async (page) => (await page.locator('.plan-income .chip[aria-pressed="true"]').allInnerTexts()).join('|')
+const pullsField = (page) => page.getByLabel('뽑을 횟수')
+
+await run('income: what the rest of this version brings is added to the pulls', async (page) => {
+  await withIncome(page, 'starrail', incomeReport('starrail'))
+  await page.goto(`${BASE}/#starrail/plan`, { waitUntil: 'networkidle' })
+  await page.locator('.plan-income').waitFor()
+  expect((await page.locator('.plan-income .field-label').innerText()) === '9.1 버전이 끝날 때까지 더 모으면', await page.locator('.plan-income .field-label').innerText())
+  expect((await chips(page).allInnerTexts()).join('|') === '더하지 않기|무과금 +14회|월정액 +19회|월정액 + 패스 +27회', (await chips(page).allInnerTexts()).join('|'))
+  expect((await pressed(page)) === '더하지 않기', 'nothing added at first')
+  expect((await page.locator('.plan-income .plan-note').innerText()).includes('오늘부터 12월 23일 (수)까지'), await page.locator('.plan-income .plan-note').innerText())
+  expect((await page.locator('.plan-income a').getAttribute('href')) === '#starrail/income', 'link to the income screen')
+  // 횟수를 직접 둔 채(기본 90회) 더하면 90 + 14
+  await chips(page).nth(1).click()
+  await settled(page)
+  expect((await pullsField(page).inputValue()) === '104', `pulls ${await pullsField(page).inputValue()}`)
+  expect((await page.locator('.plan-hero-label').innerText()) === '104회 안에 픽업을 얻을 확률', await page.locator('.plan-hero-label').innerText())
+  const d = await api(page, 'starrail', { pulls: 104 })
+  expect((await hero(page).innerText()) === pct(d.chance), `hero ${await hero(page).innerText()} vs ${pct(d.chance)}`)
+  expect((await page.locator('.plan-income .plan-note').innerText()).includes('성옥 780개와 뽑기권 10장을 더했어요'), await page.locator('.plan-income .plan-note').innerText())
+  // 다른 합계로 바꾸면 앞에 더한 것을 빼고 더한다: 90 + 19, 90 + 27. 빼면 90
+  await chips(page).nth(2).click()
+  expect((await pullsField(page).inputValue()) === '109', `monthly ${await pullsField(page).inputValue()}`)
+  await chips(page).nth(3).click()
+  expect((await pullsField(page).inputValue()) === '117', `pass ${await pullsField(page).inputValue()}`)
+  await chips(page).nth(0).click()
+  expect((await pullsField(page).inputValue()) === '90' && (await pressed(page)) === '더하지 않기', `back ${await pullsField(page).inputValue()}`)
+  // 재화를 적었으면 합친 뒤에 나눈다: (100 + 780) ÷ 160 = 5회 + 뽑기권 2 + 10 = 17회 (따로 나누면 0 + 4 + 12 = 16회)
+  await page.getByLabel('또는 성옥').fill('100')
+  await page.getByLabel('뽑기권', { exact: true }).fill('2')
+  expect((await pullsField(page).inputValue()) === '2', `wallet ${await pullsField(page).inputValue()}`)
+  await chips(page).nth(1).click()
+  expect((await pullsField(page).inputValue()) === '17', `wallet + income ${await pullsField(page).inputValue()}`)
+  // 더한 채 재화를 고치면 같이 맞춰진다: (260 + 780) ÷ 160 = 6회 + 12 = 18회
+  await page.getByLabel('또는 성옥').fill('260')
+  expect((await pullsField(page).inputValue()) === '18', `wallet edited ${await pullsField(page).inputValue()}`)
+  await settled(page)
+  expect((await page.locator('.plan-hero-label').innerText()) === '18회 안에 픽업을 얻을 확률', await page.locator('.plan-hero-label').innerText())
+  // 횟수를 직접 고치면 더한 것이 풀리고 재화 칸이 비워진다
+  await pullsField(page).fill('50')
+  expect((await pressed(page)) === '더하지 않기' && (await page.getByLabel('또는 성옥').inputValue()) === '', 'typing the pulls clears what was added')
+  await settled(page)
+  const v = await axe(page)
+  expect(v.length === 0, `axe ${v}`)
+  expect((await overflow(page)) <= 0, 'overflow')
+  await page.screenshot({ path: shot('income'), fullPage: true })
+  return '90 → 104 → 109 → 117 → 90, wallet 17 → 18'
+})
+
+await run('income: counts what was chosen on the income screen, and the largest number stays 2,000', async (page) => {
+  await withIncome(page, 'starrail', incomeReport('starrail'))
+  // 버전 재화 화면에서 일일을 세지 않기로 한 사람: 무과금 300 ÷ 160 = 1회 + 10 = 11회, 월정액 1,020 → 6 + 10 = 16회
+  await page.addInitScript(() => localStorage.setItem('warpluck.income.v1', JSON.stringify({ level: 1, always: { 'routine-daily': false }, picked: {}, fromNow: false })))
+  await page.goto(`${BASE}/#starrail/plan`, { waitUntil: 'networkidle' })
+  await page.locator('.plan-income').waitFor()
+  expect((await chips(page).allInnerTexts()).join('|') === '더하지 않기|무과금 +11회|월정액 +16회|월정액 + 패스 +24회', (await chips(page).allInnerTexts()).join('|'))
+  await pullsField(page).fill('1995')
+  await chips(page).nth(1).click()
+  expect((await pullsField(page).inputValue()) === '2000', `capped ${await pullsField(page).inputValue()}`)
+  await settled(page)
+  return 'ok'
+})
+
+await run('income: a phone screen, an answer of the wrong shape, and a time between versions', async (page) => {
+  await withIncome(page, 'genshin', incomeReport('genshin', { currency: '원석', ticket: '뒤얽힌 인연' }))
+  await page.goto(`${BASE}/#genshin/plan`, { waitUntil: 'networkidle' })
+  await page.locator('.plan-income').waitFor()
+  await chips(page).nth(3).click()
+  await settled(page)
+  expect((await pullsField(page).inputValue()) === '117', `phone ${await pullsField(page).inputValue()}`)
+  expect((await page.locator('.plan-income .plan-note').innerText()).includes('원석 2,180개와 뽑기권 14장을 더했어요'), await page.locator('.plan-income .plan-note').innerText())
+  expect((await overflow(page)) <= 0, 'overflow on a phone')
+  await page.screenshot({ path: shot('income-phone'), fullPage: true })
+  // 모양이 틀린 답: 그 칸만 없고 계획은 그대로 된다
+  await page.unroute('**/api/games/genshin/income')
+  await page.route('**/api/games/genshin/income', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{"versions":"x","reset":null}' }))
+  await page.reload({ waitUntil: 'networkidle' })
+  await settled(page)
+  expect((await page.locator('.plan-income').count()) === 0 && (await pullsField(page).inputValue()) === '90', 'wrong shape')
+  // 버전과 버전 사이(끝난 뒤): 칸이 없다
+  await page.unroute('**/api/games/genshin/income')
+  await page.route('**/api/games/genshin/income', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(incomeReport('genshin')) }))
+  await page.clock.setFixedTime(new Date('2026-12-22T22:00:00Z'))
+  await page.reload({ waitUntil: 'networkidle' })
+  await settled(page)
+  expect((await page.locator('.plan-income').count()) === 0, 'after the version ended')
+  // 끝나기 1분 전: 날마다 받는 것은 지금 열려 있는 한 번(12-22 20:00Z)만 남았다 → 60 + 300 = 360 → 2회 + 10 = 12회
+  await page.clock.setFixedTime(new Date('2026-12-22T21:59:00Z'))
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('.plan-income').waitFor()
+  expect((await chips(page).nth(1).innerText()) === '무과금 +12회', await chips(page).nth(1).innerText())
+  return 'ok'
+}, { ...devices['iPhone 13'], locale: 'ko-KR', timezoneId: 'Asia/Seoul' })
+
+await run('income: 실버 팰리스 adds only 리액터 결정 (탄환 differ by banner)', async (page) => {
+  await withIncome(page, 'silverpalace', incomeReport('silverpalace', { currency: '리액터 결정', ticket: '판별 탄환·추리 탄환' }))
+  await page.goto(`${BASE}/#silverpalace/plan`, { waitUntil: 'networkidle' })
+  await page.locator('.plan-income').waitFor()
+  // 탄환은 빼고: 780 → 4회, 1,500 → 9회, 2,180 → 13회
+  expect((await chips(page).allInnerTexts()).join('|') === '더하지 않기|무과금 +4회|월정액 +9회|월정액 + 패스 +13회', (await chips(page).allInnerTexts()).join('|'))
+  const before = Number(await pullsField(page).inputValue())
+  await chips(page).nth(1).click()
+  await settled(page)
+  expect(Number(await pullsField(page).inputValue()) === before + 4, `pulls ${await pullsField(page).inputValue()}`)
+  const note = await page.locator('.plan-income .plan-note').innerText()
+  expect(note.includes('리액터 결정 780개를 더했어요') && note.includes('탄환은 배너마다 달라서 더하지 않았고'), note)
+  expect((await page.locator('.plan-income a').getAttribute('href')) === '#silverpalace/income', 'link')
+  return note.slice(0, 60)
+})
+
+await run('income: the real server gives a number for every game with a plan', async (page) => {
+  const out = []
+  for (const game of ['genshin', 'starrail', 'zzz', 'wuwa', 'silverpalace']) {
+    await page.goto(`${BASE}/#${game}/plan`, { waitUntil: 'networkidle' })
+    await settled(page)
+    const response = await page.request.get(`${BASE}/api/games/${game}/income`)
+    const now = Date.now()
+    const current = response.ok() ? (await response.json()).versions.find((version) => !version.upcoming && Date.parse(version.startsAt) <= now && now < Date.parse(version.endsAt)) : null
+    if (!current) {
+      // 점검 중이거나 버전 사이: 칸이 없어야 한다
+      expect((await page.locator('.plan-income').count()) === 0, `${game}: a field without a current version`)
+      out.push(`${game} none`)
+      continue
+    }
+    await page.locator('.plan-income').waitFor()
+    const texts = await chips(page).allInnerTexts()
+    expect(texts.length === 4 && texts.slice(1).every((text) => /\+[\d,]+회$/.test(text)), `${game} ${texts}`)
+    expect((await page.locator('.plan-income .field-label').innerText()).startsWith(`${current.version} 버전`), `${game} version`)
+    const count = (text) => Number(text.replace(/.*\+([\d,]+)회$/, '$1').replace(/,/g, ''))
+    expect(count(texts[1]) <= count(texts[2]) && count(texts[2]) <= count(texts[3]), `${game} order ${texts}`)
+    out.push(`${game} ${texts[1]}`)
+  }
+  return out.join(', ')
+})
+
 await browser.close()
 const failed = results.filter((r) => !r[0])
 console.log(`\nSUMMARY ${results.length - failed.length}/${results.length} passed`)

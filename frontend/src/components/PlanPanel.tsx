@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { fetchPlan } from '../api'
+import { fetchIncome, fetchPlan } from '../api'
 import { josa } from '../format'
 import { PLAN_WORDS, type PlanGame, type PlanSlug } from '../games'
 import { SP_KINDS, loadSilverPalace, type SilverPalaceKind } from '../silverpalace'
 import { pageHash } from './Navigation'
-import type { AnalysisReport, PlanOption, PullPlan } from '../types'
-import { chancePct } from '../time'
+import { linesOf, loadPrefs, phaseOf, SCENARIOS, totalsOf, type Scenario } from '../income'
+import type { AnalysisReport, IncomeReport, PlanOption, PullPlan } from '../types'
+import { chancePct, dayLabel } from '../time'
 import './PlanPanel.css'
 
 const MAX_PULLS = 2000
@@ -24,6 +25,9 @@ interface Props {
   /** 운 분석에서 불러온 기록 (있으면 지금 스택과 확정 여부를 채울 수 있다) */
   report: AnalysisReport | null
 }
+
+/** 버전 재화의 세 가지 합계를 부르는 말 */
+const SCENARIO_LABELS: Record<Scenario, string> = { free: '무과금', monthly: '월정액', pass: '월정액 + 패스' }
 
 const isSilverPalaceKind = (key: string): key is SilverPalaceKind => (SP_KINDS as string[]).includes(key)
 
@@ -48,7 +52,37 @@ export function PlanPanel({ game, report }: Props) {
   const [pulls, setPulls] = useState<string | null>(null)
   const [currency, setCurrency] = useState('')
   const [tickets, setTickets] = useState('')
+  /** 버전 재화의 자료 (못 받으면 그 칸만 없다: 예전 서버, 끊긴 연결) */
+  const [income, setIncome] = useState<IncomeReport | null>(null)
+  /** 이번 버전이 끝날 때까지 더 모이는 것을 뽑을 횟수에 더했는지 (어느 합계로) */
+  const [extra, setExtra] = useState<Scenario | null>(null)
+  /** 더하기 전에 적혀 있던 횟수 (더한 것을 풀면 이 값으로 돌아간다) */
+  const [base, setBase] = useState(0)
+  const [now] = useState(() => Date.now())
   const id = useId()
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setIncome(null)
+    setExtra(null)
+    fetchIncome(game.slug, controller.signal)
+      .then(setIncome)
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [game.slug])
+
+  /** 지금 버전에서 오늘부터 더 모이는 양: 버전 재화 화면에서 고른 대로(고난이도 단계, 세지 않기로 한 줄) 센다 */
+  const rest = useMemo(() => {
+    const version = income?.versions.find((candidate) => !candidate.upcoming && phaseOf(candidate, now) === 'current')
+    if (!income || !version) return null
+    return { version, totals: totalsOf(linesOf(version, income.reset, loadPrefs(game.slug), now), wallet.perPull) }
+  }, [income, now, game.slug, wallet.perPull])
+  /** 더할 재화와 뽑기권. 실버 팰리스의 탄환은 배너마다 달라서(판별 탄환·추리 탄환) 더하지 않는다 */
+  const gain = (scenario: Scenario | null) => {
+    const total = scenario && rest ? rest.totals[scenario] : null
+    return { jade: total?.jade ?? 0, tickets: silverPalace ? 0 : (total?.tickets ?? 0) }
+  }
+  const gainPulls = (scenario: Scenario | null) => Math.floor(gain(scenario).jade / wallet.perPull) + gain(scenario).tickets
 
   const options: PlanOption[] = plan?.banners ?? []
   const option = options.find((candidate) => candidate.key === (banner ?? plan?.banner)) ?? null
@@ -110,11 +144,26 @@ export function PlanPanel({ game, report }: Props) {
   }
 
   /** 재화·뽑기권을 적으면 뽑을 횟수를 맞춘다 */
-  const fromWallet = (nextCurrency: string, nextTickets: string) => {
+  const fromWallet = (nextCurrency: string, nextTickets: string, scenario: Scenario | null = extra) => {
     setCurrency(nextCurrency)
     setTickets(nextTickets)
-    const total = Math.floor(toInt(nextCurrency, 10_000_000) / wallet.perPull) + toInt(nextTickets, MAX_PULLS)
+    // 더 모이는 재화는 가진 재화와 합친 뒤에 나눈다 (남는 재화끼리 합쳐 한 번이 더 될 수 있다)
+    const more = gain(scenario)
+    const total = Math.floor((toInt(nextCurrency, 10_000_000) + more.jade) / wallet.perPull) + toInt(nextTickets, MAX_PULLS) + more.tickets
     setPulls(String(Math.min(MAX_PULLS, total)))
+  }
+
+  /** 이번 버전이 끝날 때까지 더 모이는 것을 뽑을 횟수에 더하거나 뺀다 */
+  const pickExtra = (scenario: Scenario | null) => {
+    if (scenario === extra) return
+    if (currency !== '' || tickets !== '') fromWallet(currency, tickets, scenario)
+    else {
+      // 횟수를 직접 적었으면 더하기 전의 횟수에 새로 더한다
+      const from = extra === null ? (pullsNumber ?? 0) : base
+      setBase(from)
+      setPulls(String(Math.min(MAX_PULLS, from + gainPulls(scenario))))
+    }
+    setExtra(scenario)
   }
 
   // 불러온 기록에 이 배너가 있으면 지금 스택·확정 여부를 채울 수 있다
@@ -238,9 +287,10 @@ export function PlanPanel({ game, report }: Props) {
               value={pulls ?? ''}
               onChange={(event) => {
                 setPulls(event.target.value)
-                // 횟수를 직접 고치면 재화 칸은 비운다 (서로 다른 숫자가 남지 않게)
+                // 횟수를 직접 고치면 재화 칸은 비우고 더한 것도 푼다 (서로 다른 숫자가 남지 않게)
                 setCurrency('')
                 setTickets('')
+                setExtra(null)
               }}
               onBlur={() => setPulls(String(pullsNumber ?? 0))}
             />
@@ -277,6 +327,30 @@ export function PlanPanel({ game, report }: Props) {
             />
           </div>
         </div>
+        {rest && (
+          <div className="plan-field plan-income" role="group" aria-labelledby={`${id}-income`}>
+            <span className="field-label" id={`${id}-income`}>
+              {rest.version.version} 버전이 끝날 때까지 더 모으면
+            </span>
+            <div className="chip-row">
+              <button type="button" className="chip" aria-pressed={extra === null} disabled={pulls === null} onClick={() => pickExtra(null)}>
+                더하지 않기
+              </button>
+              {SCENARIOS.map((scenario) => (
+                <button key={scenario} type="button" className="chip" aria-pressed={extra === scenario} disabled={pulls === null} onClick={() => pickExtra(scenario)}>
+                  {SCENARIO_LABELS[scenario]} +{gainPulls(scenario).toLocaleString()}회
+                </button>
+              ))}
+            </div>
+            <span className="plan-note" aria-live="polite">
+              <a href={pageHash(game.slug, 'income')}>버전 재화</a>에서 고른 대로, 오늘부터 {dayLabel(rest.version.endsAt)}까지 새로 모이는 양이에요
+              {rest.version.estimatedEnd && ' (끝나는 날은 어림이에요)'}.
+              {extra &&
+                ` ${wallet.currency} ${gain(extra).jade.toLocaleString()}개${gain(extra).tickets > 0 ? `와 ${wallet.ticket} ${gain(extra).tickets.toLocaleString()}장을` : '를'} 더했어요.`}
+              {silverPalace && ' 탄환은 배너마다 달라서 더하지 않았고, 공지에 숫자가 적힌 것만이라 실제로는 더 받아요.'}
+            </span>
+          </div>
+        )}
         <p className="hint">
           {wallet.currency} {wallet.perPull}개를 {game.pullTerm} 1회로 계산해요. {josa(wallet.currency, '이나', '나')} {josa(wallet.ticket, '을', '를')} 적으면 뽑을 횟수가 맞춰져요.
           {!canFill && (
