@@ -18,6 +18,12 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-12-17',
+    items: [
+      { kind: 'new', text: '일퀘 체크에 메이플스토리가 생겼어요. 심볼 일일 퀘스트·몬스터파크·일일 보스(자정), 주간 보스·에픽 던전(목요일), 아케인 리버 주간 퀘스트·무릉도장(월요일)을 체크해요.' },
+    ],
+  },
+  {
     date: '2026-12-15',
     items: [
       { kind: 'new', text: '실버 팰리스에 버전 재화가 생겼어요. 지금은 공식 공지에 숫자가 적힌 것(환영 선물, 개막 출석, 출시 코드, 탐정의 지령)만 넣었어요. 날마다·주마다 받는 양은 숫자가 알려지면 더할게요.' },

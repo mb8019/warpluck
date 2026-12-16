@@ -3,12 +3,12 @@ import type { EndgameSeason, FutureSchedule, LimbusReward } from './types'
 /**
  * 일퀘 체크리스트 (#게임/checklist). 게임마다 일일·주간·고난이도 콘텐츠 할 일을 체크하고, 초기화 시각이 되면 저절로 비워진다.
  * 체크는 이 브라우저에만 저장한다 (서버에 보내지 않는다). 초기화는 모두 한국 시간 기준:
- * 호요버스 게임·명조·실버 팰리스는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)는 04:00, 림버스 컴퍼니는 06:00
+ * 호요버스 게임·명조·실버 팰리스는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)는 04:00, 림버스 컴퍼니는 06:00, 메이플스토리는 자정
  */
 
-export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive' | 'limbus' | 'silverpalace'
+export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive' | 'limbus' | 'silverpalace' | 'maplestory'
 
-export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace']
+export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory']
 
 /** 보는 게임을 고르는 칸이 생기기 전부터 있던 게임. 저장값에 없는 새 게임은 처음 열 때 보이게 더한다 */
 const FIRST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive']
@@ -21,6 +21,7 @@ export const CHECKLIST_NAMES: Record<ChecklistGame, string> = {
   bluearchive: '블루 아카이브',
   limbus: '림버스 컴퍼니',
   silverpalace: '실버 팰리스',
+  maplestory: '메이플스토리',
 }
 
 /**
@@ -197,6 +198,35 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
         items: [item('sp.tour', '도시 유람 (일일 퀘스트)'), item('sp.order-daily', '탐정의 지령 · 당일 기록')],
       },
       { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('sp.order-weekly', '탐정의 지령 · 이번 주 기록')] },
+    ],
+  },
+  /**
+   * 메이플스토리: 하루는 자정(한국 시간)에 바뀐다. 주간 보스와 에픽 던전은 목요일 자정(공식 공지: "매주 목요일 오전 0시에 맞춰 주간 초기화"),
+   * 아케인 리버의 주간 퀘스트와 무릉도장은 월요일 자정에 바뀐다. 주간이 둘이라 월요일 것은 셋째 구역 자리에 둔다.
+   * 캐릭터마다 하는 일이 달라서 흔한 것만 넣었다: 화면의 편집에서 더하거나 지울 수 있다
+   */
+  maplestory: {
+    game: 'maplestory',
+    resetHour: 0,
+    sections: [
+      {
+        id: 'daily',
+        title: '일일',
+        period: { kind: 'daily' },
+        items: [item('maple.symbol', '심볼 일일 퀘스트'), item('maple.park', '몬스터파크'), item('maple.daily-boss', '일일 보스')],
+      },
+      {
+        id: 'weekly',
+        title: '주간 보스·던전',
+        period: { kind: 'weekly', weekday: 3 },
+        items: [item('maple.weekly-boss', '주간 보스'), item('maple.epic', '에픽 던전')],
+      },
+      {
+        id: 'endgame',
+        title: '주간 퀘스트',
+        period: { kind: 'weekly' },
+        items: [item('maple.weekly-quest', '아케인 리버 주간 퀘스트'), item('maple.dojo', '무릉도장')],
+      },
     ],
   },
 }

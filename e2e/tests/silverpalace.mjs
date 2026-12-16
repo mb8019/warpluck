@@ -970,6 +970,38 @@ await run('checklist: 실버 팰리스 has its dailies and a weekly; they empty 
   return labels.join(', ')
 })
 
+await run('checklist: 메이플스토리 empties at midnight, bosses on Thursday and quests on Monday', async (page, context) => {
+  // 지금: 한국 시간 2026년 12월 14일 (월) 오후 1시
+  await page.goto(`${BASE}/#maplestory/checklist`, { waitUntil: 'networkidle' })
+  const card = page.locator('.checklist-game', { hasText: '메이플스토리' })
+  await card.waitFor()
+  const labels = (await card.locator('.checklist-item').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim())
+  expect(labels.join('|') === '심볼 일일 퀘스트|몬스터파크|일일 보스|주간 보스|에픽 던전|아케인 리버 주간 퀘스트|무릉도장', `items ${JSON.stringify(labels)}`)
+  expect((await card.innerText()).includes('매주 목요일'), 'the Thursday note')
+  expect((await page.locator('.checklist-games .hint').innerText()).includes('메이플스토리는 자정'), 'reset hour in the hint')
+  const box = (name) => card.getByRole('checkbox', { name, exact: true })
+  const at = async (iso) => {
+    await context.clock.setFixedTime(new Date(iso))
+    await page.reload({ waitUntil: 'networkidle' })
+    await card.waitFor()
+    return [await box('심볼 일일 퀘스트').isChecked(), await box('주간 보스').isChecked(), await box('무릉도장').isChecked()].map((on) => (on ? 'o' : 'x')).join('')
+  }
+  await box('심볼 일일 퀘스트').check()
+  await box('주간 보스').check()
+  await box('무릉도장').check()
+  // 월요일 밤 11시 59분: 그대로. 화요일 자정: 일일만 비워진다
+  expect((await at('2026-12-14T14:59:00Z')) === 'ooo', 'emptied before midnight')
+  expect((await at('2026-12-14T15:00:30Z')) === 'xoo', 'Tuesday midnight')
+  // 목요일 자정(12월 17일): 주간 보스가 비워진다. 그 1분 전에는 그대로
+  expect((await at('2026-12-16T14:59:00Z')) === 'xoo', 'before Thursday midnight')
+  expect((await at('2026-12-16T15:00:30Z')) === 'xxo', 'Thursday midnight')
+  // 다음 월요일 자정(12월 21일): 주간 퀘스트가 비워진다
+  expect((await at('2026-12-20T14:59:00Z')) === 'xxo', 'before Monday midnight')
+  expect((await at('2026-12-20T15:00:30Z')) === 'xxx', 'Monday midnight')
+  expect((await overflow(page)) <= 0, 'overflow')
+  return labels.join(', ')
+})
+
 // ---- 실제 서버
 
 await run('real server: the list has the shape of the other code lists, with only usable codes', async (page, context) => {

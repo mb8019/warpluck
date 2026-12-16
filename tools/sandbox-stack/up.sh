@@ -33,13 +33,20 @@ docker info >/dev/null 2>&1 || {
 # 이미지: 만들어 둔 jar와 dist를 그대로 담는다
 cp "${JAR:-$REPO/backend/build/libs/app.jar}" "$STACK_TMP/app.jar" || { echo "jar가 없어요: cd backend && ./gradlew bootJar"; exit 1; }
 cp "$HERE/Dockerfile.backend" "$STACK_TMP/Dockerfile.backend"
-docker build -q -t warpluck-test-backend -f "$STACK_TMP/Dockerfile.backend" "$STACK_TMP" >/dev/null
+docker build -q -t warpluck-test-backend -f "$STACK_TMP/Dockerfile.backend" "$STACK_TMP" >/dev/null 2>&1 || {
+  # 바탕 이미지를 못 받을 때(도커 허브의 요청 제한 등): 전에 만든 이미지에 jar만 바꿔 넣는다. 조용히 예전 jar로 뜨면 안 된다
+  docker image inspect warpluck-test-backend >/dev/null 2>&1 || { echo "서버 이미지를 만들지 못했어요 (바탕 이미지를 못 받았어요)"; exit 1; }
+  docker tag warpluck-test-backend warpluck-test-backend-base
+  printf 'FROM warpluck-test-backend-base\nCOPY app.jar /app/app.jar\n' > "$STACK_TMP/Dockerfile.swap"
+  DOCKER_BUILDKIT=0 docker build -q -t warpluck-test-backend -f "$STACK_TMP/Dockerfile.swap" "$STACK_TMP" >/dev/null 2>&1 || { echo "서버 이미지에 새 jar를 넣지 못했어요"; exit 1; }
+  echo "바탕 이미지를 못 받아서, 전에 만든 이미지에 jar만 바꿔 넣었어요"
+}
 [ -d "$REPO/frontend/dist" ] || { echo "dist가 없어요: cd frontend && npm run build"; exit 1; }
 rm -rf "$STACK_TMP/fe/dist" && cp -r "$REPO/frontend/dist" "$STACK_TMP/fe/dist"
 cp "$REPO/frontend/nginx.conf" "$STACK_TMP/fe/nginx.conf" && cp "$HERE/fe/Dockerfile" "$STACK_TMP/fe/Dockerfile"
 # 실제 이미지처럼 미리 압축한 파일을 같이 둔다 (html은 nginx가 주소를 끼워 넣어야 해서 압축하지 않는다)
 (cd "$STACK_TMP/fe/dist" && find . -type f \( -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' \) -exec gzip -9 -k -f {} \;)
-docker build -q -t warpluck-test-frontend "$STACK_TMP/fe" >/dev/null
+docker build -q -t warpluck-test-frontend "$STACK_TMP/fe" >/dev/null 2>&1 || DOCKER_BUILDKIT=0 docker build -q -t warpluck-test-frontend "$STACK_TMP/fe" >/dev/null 2>&1 || { echo "화면 이미지를 만들지 못했어요"; exit 1; }
 
 # 도우미: 바깥 요청 전달기(백엔드 컨테이너 → 이 기계의 프록시), 가짜 디스코드 웹후크, 유튜브·넥슨·디스코드 로그인 흉내 서버
 PROXY_PORT="$(echo "${HTTPS_PROXY:-}" | sed 's/.*://; s#/##g')"
