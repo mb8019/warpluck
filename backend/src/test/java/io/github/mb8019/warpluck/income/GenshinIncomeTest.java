@@ -37,12 +37,12 @@ class GenshinIncomeTest {
 
     @Test
     void theDataFileLoadsAndLeavesTheAnniversaryOutOfTheAverages() {
-        assertThat(TABLE.size()).isEqualTo(3);
+        assertThat(TABLE.size()).isEqualTo(4);
         assertThat(TABLE.of("7.2").items()).extracting(IncomeReport.Item::id).contains("event-defense", "story-bonus", "gift-codes");
         assertThat(TABLE.of("7.1").unusual()).containsExactly("gift-anniversary");
-        // 이벤트 (1,820 + 1,880 + 1,760) ÷ 3 = 1,820, 스토리 (1,130 + 750 + 1,500) ÷ 3 ≈ 1,130, 탐사·업적 (770 + 60 + 1,045) ÷ 3 = 625 → 630,
-        // 선물은 주년 선물 1,600을 빼고 380씩
-        assertThat(TABLE.averages()).containsEntry("event", 1820).containsEntry("story", 1130).containsEntry("explore", 630).containsEntry("gift", 380);
+        // 이벤트 (1,760 + 1,820 + 1,880 + 1,760) ÷ 4 = 1,805 → 1,810, 스토리 (740 + 1,130 + 750 + 1,500) ÷ 4 = 1,030,
+        // 탐사·업적 (15 + 770 + 60 + 1,045) ÷ 4 = 472.5 → 470, 선물은 주년 선물 1,600을 빼고 (80 + 1,140) ÷ 4 = 305 → 310
+        assertThat(TABLE.averages()).containsEntry("event", 1810).containsEntry("story", 1030).containsEntry("explore", 470).containsEntry("gift", 310);
     }
 
     @Test
@@ -111,8 +111,8 @@ class GenshinIncomeTest {
         // 12/16 06:00 ~ 1/27 06:00 (UTC+8): 환상극 1월 1일, 나선 비경 1월 16일 (12월 16일 04:00은 앞 버전 것)
         assertThat(labels(next, "endgame")).containsExactly("현실 속 환상극 (1월 1일)", "나선 비경 (1월 16일)", "지맥 제압전");
         assertThat(item(next, "gift-compensation").jade()).isEqualTo(600);
-        assertThat(item(next, "event-usual").jade()).isEqualTo(1820);
-        assertThat(item(next, "gift-usual").jade()).isEqualTo(380);
+        assertThat(item(next, "event-usual").jade()).isEqualTo(1810);
+        assertThat(item(next, "gift-usual").jade()).isEqualTo(310);
         assertThat(item(next, "event-usual").basis()).isEqualTo("estimate");
     }
 
@@ -140,7 +140,7 @@ class GenshinIncomeTest {
         IncomeReport.Version old = report.versions().get(1);
         assertThat(old.detailed()).isFalse();
         assertThat(old.asOf()).isNull();
-        assertThat(item(old, "story-usual").jade()).isEqualTo(1130);
+        assertThat(item(old, "story-usual").jade()).isEqualTo(1030);
         assertThat(item(old, "gift-compensation").basis()).isEqualTo("estimate");
     }
 

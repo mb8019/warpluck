@@ -1,6 +1,70 @@
 {
   "about": "원신 버전마다 손으로 넣는 원석 자료. 출처는 genshin-impact.fandom.com의 버전·이벤트·임무·업적 문서. basis: fixed = 공식 공지에 글로 적힌 숫자, wiki = 위키에 적힌 합계(임무·업적은 문서마다의 원석을 더한 것), estimate = 어림. unusual: true인 줄(주년 선물)은 다른 버전의 평균 어림에 넣지 않는다. 공지에 글로 있는 버전 기간·점검 보상과 일일 의뢰·나선 비경·현실 속 환상극·지맥 제압전은 서버가 넣으니 여기에 넣지 않는다. 새 지역의 보물상자·눈동자·신상 보상은 위키에 합계가 없어 넣지 않았다. 시각은 위키의 서버 시간(UTC+8)을 UTC로 옮긴 것",
   "versions": {
+    "7.3": {
+      "asOf": "2026-12-22",
+      "items": [
+        {
+          "id": "event-refrain",
+          "group": "event",
+          "label": "바람의 노래와 꽃의 이름",
+          "jade": 920,
+          "basis": "wiki",
+          "startsAt": "2026-12-31T02:00:00Z",
+          "endsAt": "2027-01-17T20:00:00Z"
+        },
+        {
+          "id": "event-divergence",
+          "group": "event",
+          "label": "이미지 비교 식별 연구",
+          "jade": 420,
+          "basis": "wiki",
+          "startsAt": "2026-12-18T02:00:00Z",
+          "endsAt": "2026-12-27T20:00:00Z"
+        },
+        {
+          "id": "event-planning",
+          "group": "event",
+          "label": "1월 8일에 열리는 이벤트 (Strategic Planning: Insightful Inquiry)",
+          "jade": 420,
+          "basis": "wiki",
+          "startsAt": "2027-01-08T02:00:00Z",
+          "endsAt": "2027-01-17T20:00:00Z",
+          "note": "한국어 이름이 아직 공지에 없어요"
+        },
+        {
+          "id": "story-bonus",
+          "group": "story",
+          "label": "마신 임무를 기한 안에 끝내면 받는 보상",
+          "jade": 620,
+          "basis": "wiki",
+          "endsAt": "2027-01-26T07:00:00Z"
+        },
+        {
+          "id": "story-archon",
+          "group": "story",
+          "label": "마신 임무 제7장 7~8막",
+          "jade": 120,
+          "basis": "wiki"
+        },
+        {
+          "id": "explore-achievements",
+          "group": "explore",
+          "label": "새 업적",
+          "jade": 15,
+          "basis": "wiki",
+          "note": "위키에 올라온 업적 3개만 더했어요. 문서가 더 생기면 늘어나요"
+        },
+        {
+          "id": "gift-trial",
+          "group": "gift",
+          "label": "솜씨 시험 (5성 캐릭터 체험 4번)",
+          "jade": 80,
+          "basis": "wiki",
+          "note": "뒤쪽 두 명은 위키에 문서가 아직 없어 앞쪽과 같이 20씩으로 봤어요"
+        }
+      ]
+    },
     "7.2": {
       "asOf": "2026-12-15",
       "items": [
