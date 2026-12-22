@@ -96,17 +96,17 @@ const openLuck = async (page, hash = '#silverpalace') => {
 }
 const STORE = 'warpluck.silverpalace.v1'
 /**
- * 따로 짠 계산. 공지(「개막 규칙 설명」)의 숫자: 기본 확률과 확정 횟수. start는 화면에 적은 어림
- * (그 순번부터 확정 횟수까지 고르게 올라 100%): 종합 확률이 공지(1.4%·1.5%·1.8%)와 같아지는 자리
+ * 따로 짠 계산. 공지(「개막 규칙 설명」과 12월 19일의 「스튜디오 편지」)의 숫자: 기본 확률, 확정 횟수,
+ * 확률이 오르기 시작하는 순번(start, 66번째)과 확정 바로 앞 순번의 확률(top). 그 사이는 고르게 오른다고 본다
  */
 const MODELS = {
-  LIMITED_CHARACTER: { base: 0.004, start: 79, hard: 100 },
-  LIMITED_WEAPON: { base: 0.004, start: 76, hard: 80 },
-  STANDARD_CHARACTER: { base: 0.008, start: 70, hard: 80 },
-  STANDARD_WEAPON: { base: 0.008, start: 70, hard: 80 },
+  LIMITED_CHARACTER: { base: 0.004, start: 66, top: 0.3, hard: 100 },
+  LIMITED_WEAPON: { base: 0.004, start: 66, top: 0.144, hard: 80 },
+  STANDARD_CHARACTER: { base: 0.008, start: 66, top: 0.358, hard: 80 },
+  STANDARD_WEAPON: { base: 0.008, start: 66, top: 0.358, hard: 80 },
 }
 /** n번째 개막에서 나올 확률 */
-const hazardOf = ({ base, start, hard }) => (n) => (n < start ? base : Math.min(1, base + ((n - start + 1) * (1 - base)) / (hard - start + 1)))
+const hazardOf = ({ base, start, top, hard }) => (n) => (n >= hard ? 1 : n < start ? base : base + ((n - start + 1) * (top - base)) / (hard - start))
 /** 하나를 얻기까지의 평균 횟수 = Σ (n번째 전까지 안 나왔을 확률) */
 const expectedPulls = (model) => {
   const hazard = hazardOf(model)
@@ -544,18 +544,18 @@ await run('luck: typed records give the list, the counts and the numbers of the 
   expect(sent.length >= 1 && !sent.some((text) => text.includes('탐정') || text.includes('굵게') || text.includes('name')), `names were sent: ${sent.at(-1)}`)
   const last = JSON.parse(sent.at(-1))
   expect(JSON.stringify(Object.keys(last)) === '["stacks"]' && last.stacks.every((stack) => JSON.stringify(Object.keys(stack)) === '["kind","pickups","current"]'), `request ${sent.at(-1)}`)
-  // 숫자: 평균은 (41 + 100 + 7) / 3 = 49.3, 기대는 따로 계산한 평균(71.1), 계산한 개막은 148 + 57 = 205
+  // 숫자: 평균은 (41 + 100 + 7) / 3 = 49.3, 기대는 따로 계산한 평균(67.1), 계산한 개막은 148 + 57 = 205
   const expected = expectedPulls(MODELS.LIMITED_CHARACTER)
-  expect(expected.toFixed(1) === '71.1', `oracle ${expected}`)
+  expect(expected.toFixed(1) === '67.1', `oracle ${expected}`)
   const stats = (await page.locator('.summary .summary-stats').innerText()).replace(/\s+/g, ' ')
-  expect(stats.includes('계산한 개막 205회') && stats.includes('적은 5성 3개') && stats.includes('평균 횟수 49.3') && stats.includes('기대 71.1') && stats.includes('기대보다 21.8회 빨리'), `stats ${stats}`)
-  expect(body.overall.averagePity === 49.3 && body.overall.expectedAveragePity === 71.1 && body.overall.pulls === 205, `server ${JSON.stringify(body.overall)}`)
+  expect(stats.includes('계산한 개막 205회') && stats.includes('적은 5성 3개') && stats.includes('평균 횟수 49.3') && stats.includes('기대 67.1') && stats.includes('기대보다 17.8회 빨리'), `stats ${stats}`)
+  expect(body.overall.averagePity === 49.3 && body.overall.expectedAveragePity === 67.1 && body.overall.pulls === 205, `server ${JSON.stringify(body.overall)}`)
   // 평균보다 훨씬 빨리 얻었으니 운이 좋은 쪽이다. 화면의 숫자는 서버가 준 그대로
   expect(body.overall.topPercent > 0 && body.overall.topPercent < 50, `topPercent ${body.overall.topPercent}`)
   expect((await page.locator('.summary-percent').innerText()).includes(String(body.overall.topPercent)), `percent ${await page.locator('.summary-percent').innerText()} vs ${body.overall.topPercent}`)
   expect((await page.locator('.summary .eyebrow').innerText()) === '실버 팰리스 개막 운', 'eyebrow')
   const card = (await page.locator('.card.banner', { has: page.locator('#sp-stack-LIMITED_CHARACTER') }).innerText()).replace(/\s+/g, ' ')
-  for (const part of ['기간 한정 공연', '한정 5성 캐릭터 평균 49.3회 · 기대 71.1회보다 21.8회 빨랐어요', '한정 5성 캐릭터 3명', '0.4%', '종합 1.4%', '지금 57회', '한정 5성 캐릭터 확정까지 43회']) expect(card.includes(part), `card lacks "${part}": ${card}`)
+  for (const part of ['기간 한정 공연', '한정 5성 캐릭터 평균 49.3회 · 기대 67.1회보다 17.8회 빨랐어요', '한정 5성 캐릭터 3명', '0.4%', '종합 1.4%', '지금 57회', '한정 5성 캐릭터 확정까지 43회']) expect(card.includes(part), `card lacks "${part}": ${card}`)
   expect((await page.locator('.card.banner').count()) === 1, 'cards of stacks without records')
   // 이 브라우저에는 이름까지 남고, 다시 열어도 그대로다
   const saved = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), STORE)
@@ -607,10 +607,10 @@ await run('luck: each kind keeps its own records and limits; the four kinds are 
   await settledLuck(page)
   const counts = (await page.getByRole('tab').allInnerTexts()).map((text) => text.replace(/\D+/g, '')).join()
   expect(counts === '0,1,0,1', `tab counts ${counts}`)
-  // 묶음마다의 기대: 기간 한정 독백 66.8, 상설 55.4 (따로 계산). 합친 평균은 (80 + 70) / 2 = 75
-  expect(expectedPulls(MODELS.LIMITED_WEAPON).toFixed(1) === '66.8' && expectedPulls(MODELS.STANDARD_WEAPON).toFixed(1) === '55.4', 'oracle')
+  // 묶음마다의 기대: 기간 한정 독백 65.4, 상설 55.2 (따로 계산). 합친 평균은 (80 + 70) / 2 = 75
+  expect(expectedPulls(MODELS.LIMITED_WEAPON).toFixed(1) === '65.4' && expectedPulls(MODELS.STANDARD_WEAPON).toFixed(1) === '55.2', 'oracle')
   const byKind = Object.fromEntries(body.stacks.map((stack) => [stack.kind, stack]))
-  expect(byKind.LIMITED_WEAPON.luck.expectedAveragePity === 66.8 && byKind.STANDARD_WEAPON.luck.expectedAveragePity === 55.4, JSON.stringify(body.stacks.map((stack) => stack.luck)))
+  expect(byKind.LIMITED_WEAPON.luck.expectedAveragePity === 65.4 && byKind.STANDARD_WEAPON.luck.expectedAveragePity === 55.2, JSON.stringify(body.stacks.map((stack) => stack.luck)))
   expect(body.overall.averagePity === 75 && body.overall.pulls === 150 && body.overall.topPercent > 50, JSON.stringify(body.overall))
   const cards = await page.locator('.card.banner h3').allInnerTexts()
   expect(cards.join() === '기간 한정 독백,상설 독백', `cards ${cards}`)
@@ -699,7 +699,7 @@ await run('luck: broken saved values open as far as they can be read', async (pa
 
 await run('luck: when the server cannot answer the typed records stay and the screen says so', async (page, context) => {
   let mode = 'ok'
-  const GOOD = { kind: 'LIMITED_CHARACTER', label: '기간 한정 공연', target: '한정 5성 캐릭터', weapon: false, hardPity: 100, baseRate: 0.004, officialRate: 0.014, rampStart: 79, pickups: 1, current: 0, luck: { fiveStarCount: 1, completedPulls: 41, pulls: 41, averagePity: 41, expectedAveragePity: 71.1, topPercent: 20.5 } }
+  const GOOD = { kind: 'LIMITED_CHARACTER', label: '기간 한정 공연', target: '한정 5성 캐릭터', weapon: false, hardPity: 100, baseRate: 0.004, officialRate: 0.014, rampStart: 66, pickups: 1, current: 0, luck: { fiveStarCount: 1, completedPulls: 41, pulls: 41, averagePity: 41, expectedAveragePity: 67.1, topPercent: 20.5 } }
   const answers = {
     // 서버가 아니라 앞단(프록시)이 답한 5xx: 본문이 우리 모양이 아니다
     500: (route) => route.fulfill({ status: 500, body: 'boom' }),
@@ -817,17 +817,18 @@ await run('plan: 100회 is certain on 기간 한정 공연; the numbers match a 
   expect((await page.getByLabel(/확정이에요/).count()) === 0, 'a guarantee box')
   expect((await page.getByLabel('목표').locator('option').count()) === 7 && (await page.getByLabel('목표').locator('option').first().innerText()) === '픽업 캐릭터 1개', 'goal options')
   const hint = (await page.locator('.plan-result .hint').innerText()).replace(/\s+/g, ' ')
-  for (const part of ['공식 공지의 숫자', '79번째부터 고르게 오른다고 어림', '한정이 아닌 5성이 나와도 카운트는 그대로']) expect(hint.includes(part), `hint lacks "${part}": ${hint}`)
-  // 지금 50회에서 20회 더: 그 구간은 0.4%씩이라 1 − 0.996^20 = 7.7%
+  for (const part of ['공식 공지의 숫자', '66번째부터 매회 올라요(확정 바로 앞에 30%)', '한정이 아닌 5성이 나와도 카운트는 그대로']) expect(hint.includes(part), `hint lacks "${part}": ${hint}`)
+  // 지금 50회에서 20회 더: 51~65번째는 0.4%씩, 66~70번째는 1.27%, 2.14%, 3.01%, 3.88%, 4.75%로 올라서
+  // 1 − 0.996^15 · 0.9873·0.9786·0.9699·0.9612·0.9525 = 19.2%
   await page.getByLabel('지금 횟수').fill('50')
   await page.getByLabel('뽑을 횟수').fill('20')
   await settledPlan(page)
-  expect(pct(1 - 0.996 ** 20) === '7.7%' && (await page.locator('.plan-hero-value').innerText()) === '7.7%', `50 + 20: ${await page.locator('.plan-hero-value').innerText()}`)
-  // 지금 78회에서 5회 더: 79~83번째는 4.9%, 9.5%, 14.0%, 18.5%, 23.0%로 올라서 1 − 0.9507·0.9055·0.8602·0.8149·0.7696 = 53.6%
+  expect(pct(1 - 0.996 ** 15 * 0.9873 * 0.9786 * 0.9699 * 0.9612 * 0.9525) === '19.2%' && (await page.locator('.plan-hero-value').innerText()) === '19.2%', `50 + 20: ${await page.locator('.plan-hero-value').innerText()}`)
+  // 지금 78회에서 5회 더: 79~83번째는 12.6%, 13.5%, 14.3%, 15.2%, 16.1%로 올라서 1 − 0.8741·0.8654·0.8567·0.8480·0.8393 = 53.9%
   await page.getByLabel('지금 횟수').fill('78')
   await page.getByLabel('뽑을 횟수').fill('5')
   await settledPlan(page)
-  expect(pct(chanceOf(model, 78, 1, 5)) === '53.6%' && (await page.locator('.plan-hero-value').innerText()) === '53.6%', `78 + 5: ${await page.locator('.plan-hero-value').innerText()} vs ${pct(chanceOf(model, 78, 1, 5))}`)
+  expect(pct(chanceOf(model, 78, 1, 5)) === '53.9%' && (await page.locator('.plan-hero-value').innerText()) === '53.9%', `78 + 5: ${await page.locator('.plan-hero-value').innerText()} vs ${pct(chanceOf(model, 78, 1, 5))}`)
   // 2개를 200회 안에: 확정 두 번이라 100%, 150회면 따로 계산한 값
   await page.getByLabel('지금 횟수').fill('0')
   await page.getByLabel('목표').selectOption('2')
@@ -857,7 +858,7 @@ await run('plan: 100회 is certain on 기간 한정 공연; the numbers match a 
   expect((await page.locator('.plan-hero-value').innerText()) === pct(weapon), `독백 77회: ${await page.locator('.plan-hero-value').innerText()} vs ${pct(weapon)}`)
   const weaponStats = (await page.locator('.plan-result .stats').innerText()).replace(/\s+/g, ' ')
   expect(weaponStats.includes(`평균 ${expectedPulls(MODELS.LIMITED_WEAPON).toFixed(1)}회`) && weaponStats.includes('확정 횟수 80회'), `독백 stats ${weaponStats}`)
-  expect((await page.locator('.plan-result .hint').innerText()).includes('76번째부터'), 'ramp start of 독백')
+  expect((await page.locator('.plan-result .hint').innerText()).includes('66번째부터 매회 올라요(확정 바로 앞에 14.4%)'), 'ramp of 독백')
   expect((await page.locator('.error').count()) === 0, 'error shown')
   const v = await axe(page)
   expect(v.length === 0, `axe ${v}`)
@@ -1054,8 +1055,8 @@ await run('real server: the list has the shape of the other code lists, with onl
 
 await run('real server: the plan and the luck match a calculation made apart; odd input is refused in Korean', async (page, context) => {
   const get = (query) => context.request.get(`${BASE}/api/silverpalace/plan${query}`)
-  // 종합 확률 = 1 ÷ 평균 횟수: 공지의 1.4%·1.5%·1.8%와 같다 (반올림해서)
-  for (const [kind, official] of [['LIMITED_CHARACTER', '1.4'], ['LIMITED_WEAPON', '1.5'], ['STANDARD_CHARACTER', '1.8']]) {
+  // 종합 확률 = 1 ÷ 평균 횟수: 공지의 1.5%·1.8%와 같다 (반올림해서). 한정 공연만 1.49%로 공지(1.4%)보다 조금 높다
+  for (const [kind, official] of [['LIMITED_CHARACTER', '1.5'], ['LIMITED_WEAPON', '1.5'], ['STANDARD_CHARACTER', '1.8']]) {
     expect((100 / expectedPulls(MODELS[kind])).toFixed(1) === official, `${kind}: ${100 / expectedPulls(MODELS[kind])}% vs ${official}%`)
   }
   let checked = 0
@@ -1087,7 +1088,7 @@ await run('real server: the plan and the luck match a calculation made apart; od
   // 평균 횟수는 손으로: (41 + 100 + 7) / 3 = 49.3, 기대는 따로 계산한 평균
   const good = await (await post({ stacks: [{ kind: 'LIMITED_CHARACTER', pickups: [41, 100, 7], current: 57 }, { kind: 'STANDARD_CHARACTER', pickups: [], current: 0 }] })).json()
   expect(good.stacks.length === 2 && good.stacks[0].luck.averagePity === 49.3 && good.stacks[0].luck.expectedAveragePity === Number(expectedPulls(MODELS.LIMITED_CHARACTER).toFixed(1)) && good.stacks[1].luck === null, JSON.stringify(good).slice(0, 400))
-  expect(good.stacks[0].baseRate === 0.004 && good.stacks[0].officialRate === 0.014 && good.stacks[0].hardPity === 100 && good.stacks[0].rampStart === 79, 'numbers of the notice')
+  expect(good.stacks[0].baseRate === 0.004 && good.stacks[0].officialRate === 0.014 && good.stacks[0].hardPity === 100 && good.stacks[0].rampStart === 66, 'numbers of the notice')
   // 확정에서만 나온 사람은 가장 운이 나쁜 쪽, 첫 개막마다 나온 사람은 가장 좋은 쪽
   const worst = await (await post({ stacks: [{ kind: 'LIMITED_WEAPON', pickups: [80, 80, 80, 80], current: 0 }] })).json()
   const best = await (await post({ stacks: [{ kind: 'LIMITED_WEAPON', pickups: [1, 1, 1, 1], current: 0 }] })).json()

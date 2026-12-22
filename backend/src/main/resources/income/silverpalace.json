@@ -1,7 +1,7 @@
 {
   "versions": {
     "1.0": {
-      "asOf": "2026-12-15",
+      "asOf": "2026-12-22",
       "items": [
         {
           "id": "gift-welcome",
@@ -23,6 +23,17 @@
           "basis": "fixed",
           "unusual": true,
           "note": "공지의 버전 일정표 그림에 적힌 숫자예요"
+        },
+        {
+          "id": "gift-pity-fix",
+          "group": "gift",
+          "label": "확정 획득 카운트 오류 보상 (판별 탄환 10 · 추리 탄환 10)",
+          "jade": 0,
+          "tickets": 20,
+          "basis": "fixed",
+          "unusual": true,
+          "startsAt": "2026-12-19T10:00:00Z",
+          "note": "12월 19일부터 우편으로 와요. 같이 오는 재연의 탄환 10은 상설 개막용이라 세지 않았어요"
         },
         {
           "id": "gift-code",

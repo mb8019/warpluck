@@ -371,7 +371,7 @@ export interface SilverPalaceStack {
   baseRate: number
   /** 종합 확률 (공지, 0~1) */
   officialRate: number
-  /** 확률이 오르기 시작한다고 본 순번 (어림) */
+  /** 확률이 오르기 시작하는 순번 (공지) */
   rampStart: number
   pickups: number
   current: number

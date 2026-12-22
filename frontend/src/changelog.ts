@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2026-12-22',
+    items: [
+      {
+        kind: 'improve',
+        text: '실버 팰리스 운 분석과 뽑기 계획의 확률을 공식 공지(12월 19일 스튜디오 편지)의 숫자로 바꿨어요. 확률이 66번째 개막부터 오른다고 공지에 적혀서, 전에 어림으로 잡았던 구간(한정 공연 79번째부터)을 고쳤어요. 버전 재화에는 확정 획득 카운트 오류 보상(탄환 20)을 더했어요.',
+      },
+    ],
+  },
+  {
     date: '2026-12-17',
     items: [
       {

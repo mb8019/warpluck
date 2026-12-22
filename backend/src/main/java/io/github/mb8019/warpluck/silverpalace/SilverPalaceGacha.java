@@ -16,10 +16,11 @@ import io.github.mb8019.warpluck.luck.BannerModel;
  *   <li>상설 공연·상설 독백: 5성의 기본 확률 0.8%, 최대 80회 안에 확정, 종합 확률 1.8%</li>
  * </ul>
  *
- * <p>공지에 없는 것: 확률이 몇 번째부터 얼마나 오르는지. 기본 확률과 확정 횟수만으로 계산하면 종합 확률이 공지보다 낮게 나오므로
- * (한정 공연 1.21%, 상설 1.69%) 중간에 확률이 오르는 구간이 있다. 여기서는 "어느 순번부터 확정 순번까지 고르게 오른다"고 보고,
- * 종합 확률이 공지와 같아지는 시작 순번을 골랐다 (한정 공연 79번째, 한정 독백 76번째, 상설 70번째).
- * 평균은 공지와 같지만 구간의 모양은 어림이다: 화면에도 그렇게 적는다. 종합 확률이 공지와 맞는지는 테스트로 본다.
+ * <p>확률이 오르는 구간은 공식 공지 「스튜디오 편지」(2026-12-19, 공지 378)에 적힌 대로다: 네 묶음 모두 66번째 개막부터 매회 오르고,
+ * 확정 바로 앞 순번에 한정 공연은 30%(99번째), 한정 독백은 14.4%(79번째), 상설은 35.8%(79번째)가 된다. 그다음 순번이 확정이다.
+ * 그 사이를 어떻게 오르는지는 "매회 증가"뿐이라 고르게 오른다고 본다 (한정 독백은 한 번에 정확히 1%p, 상설은 2.5%p가 된다).
+ * 이렇게 계산한 종합 확률은 한정 독백 1.53%·상설 1.81%로 공지(1.5%·1.8%)와 맞고, 한정 공연은 1.49%로 공지(1.4%)보다 조금 높다:
+ * 한정 공연의 구간은 고르게 오르지 않을 수 있다. 화면에도 그렇게 적는다.
  *
  * <p>데뷔 공연(최대 50회, 10회 개막만)은 한 번 채우면 끝나는 배너라 다루지 않는다.
  */
@@ -46,19 +47,22 @@ public final class SilverPalaceGacha {
         }
     }
 
-    /** 확률이 오르기 시작하는 순번부터 확정 순번까지 고르게 오르는 모델 */
-    private static BannerModel ramp(double baseRate, int rampStart, int hardPity) {
-        return new BannerModel(baseRate, rampStart, (1.0 - baseRate) / (hardPity - rampStart + 1), hardPity, 1.0);
+    /** 확률이 오르기 시작하는 순번 (공지: 네 묶음 모두 66번째) */
+    public static final int RAMP_START = 66;
+
+    /** 66번째부터 고르게 올라 확정 바로 앞 순번에 공지의 확률(top)이 되고, 확정 순번에 100%가 되는 모델 */
+    private static BannerModel ramp(double baseRate, double top, int hardPity) {
+        return new BannerModel(baseRate, RAMP_START, (top - baseRate) / (hardPity - RAMP_START), hardPity, 1.0);
     }
 
     public static final Banner LIMITED_CHARACTER =
-            new Banner("LIMITED_CHARACTER", "기간 한정 공연", "한정 5성 캐릭터", false, true, ramp(0.004, 79, 100), 0.014);
+            new Banner("LIMITED_CHARACTER", "기간 한정 공연", "한정 5성 캐릭터", false, true, ramp(0.004, 0.30, 100), 0.014);
     public static final Banner LIMITED_WEAPON =
-            new Banner("LIMITED_WEAPON", "기간 한정 독백", "한정 5성 동기", true, true, ramp(0.004, 76, 80), 0.015);
+            new Banner("LIMITED_WEAPON", "기간 한정 독백", "한정 5성 동기", true, true, ramp(0.004, 0.144, 80), 0.015);
     public static final Banner STANDARD_CHARACTER =
-            new Banner("STANDARD_CHARACTER", "상설 공연", "5성 캐릭터", false, false, ramp(0.008, 70, 80), 0.018);
+            new Banner("STANDARD_CHARACTER", "상설 공연", "5성 캐릭터", false, false, ramp(0.008, 0.358, 80), 0.018);
     public static final Banner STANDARD_WEAPON =
-            new Banner("STANDARD_WEAPON", "상설 독백", "5성 동기", true, false, ramp(0.008, 70, 80), 0.018);
+            new Banner("STANDARD_WEAPON", "상설 독백", "5성 동기", true, false, ramp(0.008, 0.358, 80), 0.018);
 
     /** 화면에 보여 주는 순서 */
     public static final List<Banner> BANNERS = List.of(LIMITED_CHARACTER, LIMITED_WEAPON, STANDARD_CHARACTER, STANDARD_WEAPON);

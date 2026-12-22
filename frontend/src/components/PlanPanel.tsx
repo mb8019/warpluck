@@ -432,8 +432,8 @@ export function PlanPanel({ game, report }: Props) {
         {silverPalace ? (
           <p className="hint">
             운 분석과 같은 확률 모델로 모든 경우를 계산한 값이에요 (흉내 뽑기가 아니라 매번 같은 값이 나와요). 기본 확률(0.4%)과 확정 횟수({plan.hardPity}회),
-            종합 확률은 공식 공지의 숫자예요. 확률이 몇 번째부터 오르는지는 공지에 없어서, 종합 확률이 공지와 같아지게 {plan.softPityStart}번째부터 고르게
-            오른다고 어림했어요. {note(game.slug, option)}
+            확률이 오르는 구간은 공식 공지의 숫자예요: {plan.softPityStart}번째부터 매회 올라요(확정 바로 앞에{' '}
+            {option.weapon ? '14.4%' : '30%'}). 그 사이는 고르게 오른다고 봤어요. {note(game.slug, option)}
           </p>
         ) : (
           <p className="hint">

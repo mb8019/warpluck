@@ -29,7 +29,7 @@ public final class SilverPalaceLuck {
      * @param target       이 카운트가 세는 것 ("한정 5성 캐릭터")
      * @param baseRate     기본 확률 (공지)
      * @param officialRate 종합 확률 (공지)
-     * @param rampStart    확률이 오르기 시작한다고 본 순번 (어림)
+     * @param rampStart    확률이 오르기 시작하는 순번 (공지)
      * @param luck         이 묶음의 운 (적은 것이 없으면 null)
      */
     public record Stack(String kind, String label, String target, boolean weapon, int hardPity, double baseRate, double officialRate, int rampStart,

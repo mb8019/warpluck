@@ -52,9 +52,9 @@ class SilverPalacePlanTest {
         assertThat(plan.chance()).isEqualTo(1.0);
         assertThat(plan.worstPulls()).isEqualTo(100);
         assertThat(plan.hardPity()).isEqualTo(100);
-        assertThat(plan.softPityStart()).isEqualTo(79);
-        // 공지의 종합 확률 1.4% → 평균 71번쯤
-        assertThat(plan.expectedPulls()).isCloseTo(71.14, within(0.01));
+        assertThat(plan.softPityStart()).isEqualTo(66);
+        // 공지의 구간대로 계산하면 종합 확률 1.49% → 평균 67번쯤
+        assertThat(plan.expectedPulls()).isCloseTo(67.11, within(0.01));
         // 카운트가 한정 5성만 세서 놓치는 일이 없다
         assertThat(plan.wantedRate()).isEqualTo(1.0);
         assertThat(plan.guaranteeAfterMiss()).isFalse();

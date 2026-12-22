@@ -18,15 +18,21 @@ class SilverPalaceGachaTest {
     }
 
     @Test
-    void combinedRatesMatchTheOfficialNotice() {
-        // 공지: 한정 공연 1.4%, 한정 독백 1.5%, 상설 1.8% (확정 획득 포함). 어림한 구간으로 계산한 값이 0.01%p 안에서 같아야 한다
-        for (SilverPalaceGacha.Banner banner : SilverPalaceGacha.BANNERS) {
-            assertThat(combinedRate(banner.model())).as(banner.label()).isCloseTo(banner.officialRate(), within(0.0001));
-        }
+    void combinedRatesAreCloseToTheOfficialNotice() {
+        // 공지: 한정 공연 1.4%, 한정 독백 1.5%, 상설 1.8% (확정 획득 포함)
         assertThat(SilverPalaceGacha.LIMITED_CHARACTER.officialRate()).isEqualTo(0.014);
         assertThat(SilverPalaceGacha.LIMITED_WEAPON.officialRate()).isEqualTo(0.015);
         assertThat(SilverPalaceGacha.STANDARD_CHARACTER.officialRate()).isEqualTo(0.018);
         assertThat(SilverPalaceGacha.STANDARD_WEAPON.officialRate()).isEqualTo(0.018);
+        // 공지의 구간(66번째부터, 확정 앞 순번의 확률)을 고르게 오른다고 보고 계산한 값. 손으로 따로 구한 값과 견준다:
+        // 한정 독백 1.528%·상설 1.813%는 공지의 숫자로 반올림되고, 한정 공연 1.490%는 공지보다 0.09%p 높다
+        assertThat(combinedRate(SilverPalaceGacha.LIMITED_CHARACTER.model())).isCloseTo(0.0149010, within(1e-6));
+        assertThat(combinedRate(SilverPalaceGacha.LIMITED_WEAPON.model())).isCloseTo(0.0152812, within(1e-6));
+        assertThat(combinedRate(SilverPalaceGacha.STANDARD_CHARACTER.model())).isCloseTo(0.0181319, within(1e-6));
+        assertThat(combinedRate(SilverPalaceGacha.STANDARD_WEAPON.model())).isCloseTo(0.0181319, within(1e-6));
+        for (SilverPalaceGacha.Banner banner : SilverPalaceGacha.BANNERS) {
+            assertThat(combinedRate(banner.model())).as(banner.label()).isCloseTo(banner.officialRate(), within(0.001));
+        }
     }
 
     @Test
@@ -42,22 +48,28 @@ class SilverPalaceGachaTest {
     }
 
     @Test
-    void theRateStaysAtBaseThenRisesEvenlyToTheGuarantee() {
+    void theRateRisesFromThe66thAsTheNoticeSays() {
+        // 공지 378: 66번째부터 매회 오르고 한정 공연은 99번째에 30%, 한정 독백은 79번째에 14.4%, 상설은 79번째에 35.8%
+        assertThat(SilverPalaceGacha.LIMITED_CHARACTER.model().rate(99)).isCloseTo(0.30, within(1e-12));
+        assertThat(SilverPalaceGacha.LIMITED_WEAPON.model().rate(79)).isCloseTo(0.144, within(1e-12));
+        assertThat(SilverPalaceGacha.STANDARD_CHARACTER.model().rate(79)).isCloseTo(0.358, within(1e-12));
+        assertThat(SilverPalaceGacha.STANDARD_WEAPON.model().rate(79)).isCloseTo(0.358, within(1e-12));
+        // 고르게 오르면 한정 독백은 한 번에 1%p, 상설은 2.5%p
+        assertThat(SilverPalaceGacha.LIMITED_WEAPON.model().rate(66)).isCloseTo(0.014, within(1e-12));
+        assertThat(SilverPalaceGacha.STANDARD_WEAPON.model().rate(67)).isCloseTo(0.058, within(1e-12));
         for (SilverPalaceGacha.Banner banner : SilverPalaceGacha.BANNERS) {
             BannerModel model = banner.model();
-            int start = model.softPityStart();
             int hard = model.hardPity();
-            for (int n = 1; n < start; n++) {
+            assertThat(model.softPityStart()).isEqualTo(66);
+            for (int n = 1; n < 66; n++) {
                 assertThat(model.rate(n)).as("%s %d번째", banner.label(), n).isEqualTo(model.baseRate());
             }
-            double step = model.rate(start) - model.baseRate();
+            double step = model.rate(66) - model.baseRate();
             assertThat(step).isGreaterThan(0.0);
-            for (int n = start; n < hard; n++) {
-                assertThat(model.rate(n)).as("%s %d번째", banner.label(), n).isCloseTo(model.baseRate() + step * (n - start + 1), within(1e-12));
+            for (int n = 66; n < hard; n++) {
+                assertThat(model.rate(n)).as("%s %d번째", banner.label(), n).isCloseTo(model.baseRate() + step * (n - 65), within(1e-12));
                 assertThat(model.rate(n)).isLessThan(1.0);
             }
-            // 확정 순번에 딱 100%가 되는 기울기
-            assertThat(model.baseRate() + step * (hard - start + 1)).isCloseTo(1.0, within(1e-12));
             assertThat(model.rate(hard)).isEqualTo(1.0);
             double[] pmf = LuckCalculator.pityDistribution(model);
             assertThat(pmf).hasSize(hard + 1);

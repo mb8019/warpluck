@@ -42,7 +42,7 @@ class SilverPalaceLuckTest {
         assertThat(plain.overall().topPercent()).isBetween(25.0, 75.0);
         assertThat(lucky.overall().averagePity()).isEqualTo(7.7);
         // 공지의 종합 확률 1.4% → 평균 71번쯤
-        assertThat(lucky.overall().expectedAveragePity()).isCloseTo(71.1, within(0.05));
+        assertThat(lucky.overall().expectedAveragePity()).isCloseTo(67.1, within(0.05));
         assertThat(lucky.overall().fiveStarCount()).isEqualTo(3);
         assertThat(lucky.overall().pulls()).isEqualTo(23);
         // 묶음이 하나뿐이면 종합은 그 묶음 결과 그대로
@@ -57,8 +57,8 @@ class SilverPalaceLuckTest {
 
         assertThat(limited).isLessThan(50.0);
         assertThat(standard).isGreaterThan(50.0);
-        assertThat(calculate(stack("LIMITED_WEAPON", 0, 10)).stacks().getFirst().luck().expectedAveragePity()).isCloseTo(66.8, within(0.05));
-        assertThat(calculate(stack("STANDARD_WEAPON", 0, 10)).stacks().getFirst().luck().expectedAveragePity()).isCloseTo(55.4, within(0.05));
+        assertThat(calculate(stack("LIMITED_WEAPON", 0, 10)).stacks().getFirst().luck().expectedAveragePity()).isCloseTo(65.4, within(0.05));
+        assertThat(calculate(stack("STANDARD_WEAPON", 0, 10)).stacks().getFirst().luck().expectedAveragePity()).isCloseTo(55.2, within(0.05));
     }
 
     @Test
@@ -85,7 +85,7 @@ class SilverPalaceLuckTest {
         assertThat(result.stacks()).extracting(SilverPalaceLuck.Stack::hardPity).containsExactly(100, 80, 80, 80);
         assertThat(result.stacks()).extracting(SilverPalaceLuck.Stack::baseRate).containsExactly(0.004, 0.004, 0.008, 0.008);
         assertThat(result.stacks()).extracting(SilverPalaceLuck.Stack::officialRate).containsExactly(0.014, 0.015, 0.018, 0.018);
-        assertThat(result.stacks()).extracting(SilverPalaceLuck.Stack::rampStart).containsExactly(79, 76, 70, 70);
+        assertThat(result.stacks()).extracting(SilverPalaceLuck.Stack::rampStart).containsExactly(66, 66, 66, 66);
         assertThat(result.stacks()).extracting(SilverPalaceLuck.Stack::weapon).containsExactly(false, true, false, true);
         assertThat(result.stacks()).extracting(SilverPalaceLuck.Stack::current).containsExactly(57, 12, 5, 0);
         // 적은 것이 없는 묶음은 운이 없고 종합에서 빠진다
