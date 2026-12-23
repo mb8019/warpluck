@@ -20,8 +20,17 @@
   - 공지에서 쿠폰과 기한 읽기: `backend/src/main/java/io/github/mb8019/warpluck/codes/`, `eternalreturn/`, `limbus/`
   - 브라우저 테스트와 로컬 테스트 스택: `e2e/`, `tools/sandbox-stack/`
   - 쓴 기술 전체와 배포 방법: [docs/STACK_AND_DEPLOY.md](docs/STACK_AND_DEPLOY.md)
+  - 디자인 시안(Figma): [docs/DESIGN.md](docs/DESIGN.md) (디자인 토큰, 컴포넌트, 휴대폰·PC 화면)
 - **만든 방식:** 기획·판단·확인은 직접 하고, 구현은 Claude Code와 함께 했어요. 정해 둔 규칙(하지 않는 것, 올리는 순서, 테스트 방법)과 그때그때 알게 된 것은 [CLAUDE.md](CLAUDE.md)에 적어 두었어요.
 - 커밋 제목 끝의 `(#번호)`는 개발 저장소의 PR 번호예요.
+
+## 디자인 시안 (Figma)
+
+색·글자·컴포넌트와 휴대폰(390)·PC(1280) 화면을 Figma에 정리했어요: **[WarpLuck 웹 디자인](https://www.figma.com/design/fY33KDOc9Yp48SvIRRrJBg/WarpLuck-%EC%9B%B9-%EB%94%94%EC%9E%90%EC%9D%B8)**. 토큰·컴포넌트와 화면별 그림은 [docs/DESIGN.md](docs/DESIGN.md)에 있어요.
+
+| 디자인 토큰 | PC 시안 (운 분석 결과) |
+| --- | --- |
+| ![디자인 토큰: 테마 색, 게임 강조색, 글자 스타일](docs/design/foundations.png) | ![PC 운 분석 결과 시안](docs/design/pc-luck-result-dark.png) |
 
 ## 소개
 
