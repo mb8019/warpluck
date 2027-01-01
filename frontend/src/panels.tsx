@@ -138,6 +138,7 @@ export const PyroxenePlan = panel(['bluearchive'], () => import('./components/Py
 export const RecruitmentCalculator = panel(['bluearchive'], () => import('./components/RecruitmentCalculator').then((m) => m.RecruitmentCalculator), ['bluearchive'], 'idle', ['warpluck.bluearchive.v1'])
 export const ShareCard = panel(GACHA, () => import('./components/ShareCard').then((m) => m.ShareCard), [], 'result')
 export const SilverPalaceLuck = panel(['silverpalace'], () => import('./components/SilverPalaceLuck').then((m) => m.SilverPalaceLuck), ['silverpalace'], 'idle', ['warpluck.silverpalace.'])
+export const SilverPalaceRewards = panel(['silverpalace'], () => import('./components/SilverPalaceRewards').then((m) => m.SilverPalaceRewards))
 export const StarforceLuckPanel = panel(['maplestory'], () => import('./components/StarforceLuckPanel').then((m) => m.StarforceLuckPanel))
 export const StarforcePanel = panel(['maplestory'], () => import('./components/StarforcePanel').then((m) => m.StarforcePanel), ['maplestory'], 'idle', ['warpluck.maplestory.starforce.'])
 export const StatsPanel = panel(GACHA, () => import('./components/StatsPanel').then((m) => m.StatsPanel), [], 'result')

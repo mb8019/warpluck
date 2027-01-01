@@ -55,7 +55,8 @@ export function kindLabel(item: AgendaItem): string {
     case 'code-end':
       return item.game === 'bluearchive' || item.game === 'eternalreturn' ? '쿠폰 마감' : '리딤코드 마감'
     case 'reward-end':
-      return '우편 보상 마감'
+      // 실버 팰리스는 우편 보상과 이벤트 보상이 섞여 있다
+      return item.game === 'silverpalace' ? '보상 마감' : '우편 보상 마감'
     case 'broadcast':
       return '특별방송'
     case 'pickup-start':

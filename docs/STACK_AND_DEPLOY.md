@@ -122,6 +122,8 @@
 | `WARPLUCK_WALPURGIS_ALERTS_ENABLED` | `true` | 새 발푸르기스의 밤 공지를 같은 웹후크로 한 번 알릴지 |
 | `WARPLUCK_ETERNALRETURN_ENABLED` | `true` | 이터널 리턴 쿠폰(님블뉴런 스팀 공지 한국어판을 5분마다 읽음, 새 쿠폰·마감 전날은 같은 웹후크로 알림). 특별방송은 `WARPLUCK_BROADCASTS_ENABLED`를 따라요 |
 | `WARPLUCK_SILVERPALACE_ENABLED` | `true` | 실버 팰리스 리딤코드(공식 공지로 확인해 설정에 넣어 둔 목록. 바깥에 묻지 않음, 새 코드·마감 전날은 같은 웹후크로 알림) |
+| `WARPLUCK_SILVERPALACE_REWARDS_ENABLED` | `true` | 실버 팰리스 보상 소식(공식 유튜브 채널의 게시물 탭을 30분마다 읽음, 키 필요 없음, `www.youtube.com`에 나갈 수 있어야 해요) |
+| `WARPLUCK_SILVERPALACE_REWARD_ALERTS_ENABLED` | `true` | 새 보상 글과 마감 하루 전을 같은 웹후크로 알릴지 (웹후크가 있어야 켜짐, `silverpalace` 역할) |
 | `WARPLUCK_LIMBUS_REWARDS_ENABLED` | `true` | 림버스 컴퍼니 게임 내 우편 보상(스팀 공지 한국어판을 30분마다 읽음, `store.steampowered.com`에 나갈 수 있어야 해요) |
 | `WARPLUCK_LIMBUS_REWARD_ALERTS_ENABLED` | `true` | 새 우편 보상과 마감 하루 전을 같은 웹후크로 알릴지 (웹후크가 있어야 켜짐) |
 | `WARPLUCK_BROADCASTS_ENABLED` | `true` | 게임별 특별방송 화면(HoYoLAB 공식 소식·블아 한섭 공식 커뮤니티·일섭 공식 사이트 페스 방송과 각 게임 공식 유튜브에 예약된 방송 라이브를 30분마다 받아 둠) |

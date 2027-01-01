@@ -433,7 +433,7 @@ UID만으로는 호요버스가 뽑기 기록을 주지 않아요. 그래서 저
 
 ## 새 소식 꼬리표 (게임 고르기·메뉴)
 
-- 새 리딤코드·쿠폰(원신·스타레일·젠레스·명조·실버 팰리스, 블루 아카이브·이터널 리턴), 새로 잡힌 특별방송(끝나지 않은 것), 림버스 우편 보상이 생기면 꼬리표를 붙여요.
+- 새 리딤코드·쿠폰(원신·스타레일·젠레스·명조·실버 팰리스, 블루 아카이브·이터널 리턴), 새로 잡힌 특별방송(끝나지 않은 것), 림버스 우편 보상, 실버 팰리스 보상 소식(리딤코드 메뉴에)이 생기면 꼬리표를 붙여요.
   - 게임 고르기(펼침 목록): 그 게임 옆에 "새 소식". 닫혀 있을 때는 다른 게임에 새 소식이 있으면 점 하나.
   - 메뉴: 지금 게임의 리딤코드·쿠폰, 특별방송, 림버스 최신 소식 옆에 "새로".
   - 리딤코드·특별방송 화면 위 게임 탭: 그 화면에 새 소식이 있는 게임에 점.
@@ -546,10 +546,16 @@ UID만으로는 호요버스가 뽑기 기록을 주지 않아요. 그래서 저
   - 적은 기록은 이 브라우저에만 저장해요(`warpluck.silverpalace.v1`, 묶음마다 100개까지). 계산할 때 서버에는 **이름 없이 숫자만** 보내고(`POST /api/silverpalace/luck`), 서버는 저장하지 않아요.
 - **뽑기 계획** (`#silverpalace/plan`): 아래 "뽑기 계획"과 같은 화면이에요. 배너는 기간 한정 공연·독백, 목표는 캐릭터 1~7개·동기 1~5개, 재화는 리액터 결정 160개를 개막 1회로 계산하고 탄환 수를 따로 적어요. 한정이 아닌 5성이 나와도 카운트가 그대로라 "다음은 픽업 확정" 체크가 없어요. 운 분석에 적어 둔 기록이 있으면 **적어 둔 기록으로 채우기**로 지금 횟수를 넣어요. `GET /api/silverpalace/plan`(다른 게임의 뽑기 계획과 같은 모양).
 - **일퀘 체크**: 일일(「도시 유람」, 탐정의 지령 당일 기록)과 주간(탐정의 지령 이번 주 기록). 공식 공지의 초기화 시각(매일·매주 월요일 04:00 서버 시간)을 UTC+8로 봐서 한국 시간 오전 5시에 비워요.
-- 코드는 **공식 공지로 확인한 것만** `application.yml`의 `warpluck.silverpalace.codes`에 직접 넣어요(코드·보상·만료 시각 `expires-at`·공지 주소 `notice-url`). 공식 사이트(`silverpalace.elementagames.com`) 공지는 코드를 그림으로만 실어서 자동으로 읽지 못해요. 서버는 실버 팰리스 때문에 바깥에 묻는 것이 없어요.
+- 코드는 **공식 공지로 확인한 것만** `application.yml`의 `warpluck.silverpalace.codes`에 직접 넣어요(코드·보상·만료 시각 `expires-at`·공지 주소 `notice-url`). 공식 사이트(`silverpalace.elementagames.com`) 공지는 코드를 그림으로만 실어서 자동으로 읽지 못해요. 리딤코드 목록은 바깥에 묻지 않아요.
   - 만료 시각이 없거나 읽을 수 없는 코드는 쓰지 않고, 만료 시각이 지나면 저절로 빠져요. 공지의 "12/21 23:59 (UTC+8)까지"는 그 분이 끝나는 시각(`2026-12-22T00:00:00+08:00`)으로 적어요: 화면에는 한국 시간으로 "12월 22일 오전 12:59까지"로 보여요.
   - 교환은 공식 사이트의 교환 코드 페이지(`/special/gift/`)에서 로그인하고 코드를 넣어요(캐릭터당 한 번, 보상은 게임 안 우편으로 오고 우편은 30일 동안 받을 수 있어요). 그 페이지는 코드가 채워진 채로 열리지 않아서 단추 이름이 "교환 페이지"예요. `GET /api/silverpalace/codes`(리딤코드와 같은 모양).
   - 디스코드: 아래 "디스코드 알림"에 같이 나가요(새 코드, 마감 하루 전). 역할은 `WARPLUCK_DISCORD_ROLES`의 `silverpalace=역할번호`. 오늘 한눈에와 새 소식 꼬리표에도 나와요.
+- **보상 소식** (`#silverpalace/codes`의 리딤코드 아래): 공식 유튜브(영어 채널)의 **게시물 탭**을 30분마다 읽어서(키 필요 없음) 보상이 적힌 글을 찾아요. 공식 사이트 공지에는 없고 게시물로만 올라오는 보상이 있어요.
+  - 보상 글로 보는 것: "Reactor Crystal ×300"처럼 개수가 적히고 선물·보상·우편 같은 말이 있는 글, "Event Rewards" 아래에 보상 이름이 적힌 글, "Code: …"가 적힌 글. 아는 아이템은 공식 한국어 이름으로 바꾸고 모르는 것은 영어 그대로 둬요(`SilverPalacePosts`).
+  - 기한은 글의 "Distribution Period"·"Event Duration"에서 읽어 한국 시간으로 보여 주고, 기한이 없는 글은 올라온 지 14일까지만 보여요. 유튜브가 올라온 때를 "1 day ago"로만 알려 줘서 날짜는 어림이에요.
+  - 기한이 적힌 글은 DB에 둬서, 최근 글만 보이는 유튜브 페이지에서 밀려나거나 서버를 다시 켜도 기한까지 보여 주고 마감 전에 알려요(`silverpalace_reward`, 기한이 지나면 지워요).
+  - 디스코드: 새 글이 올라오면 한 번, 기한이 적힌 보상은 마감 하루 전 아침에 한 번 더(`silverpalace` 역할). 올라온 지 3일이 지난 글은 알리지 않고, 밤(0시~9시)에는 아침 9시까지 미뤄요. 오늘 한눈에(마감)와 새 소식 꼬리표에도 나와요.
+  - `GET /api/silverpalace/rewards`. 끄려면 `WARPLUCK_SILVERPALACE_REWARDS_ENABLED=false`, 디스코드 알림만 끄려면 `WARPLUCK_SILVERPALACE_REWARD_ALERTS_ENABLED=false`.
 - **특별방송**: 아래 "특별방송"의 실버 팰리스 칸을 봐요. 공식 사이트 공지는 방송 시각도 그림으로만 실어서 **공식 유튜브(영어 채널 @SilverPalace-Official)만** 봐요(한국어 채널에는 영상이 없어요). 방송이 시작되면 디스코드로 알리고, 오늘 한눈에와 새 소식 꼬리표에도 나와요.
 - **캐릭터 PV 알림**: 같은 채널에 "Silver Palace | 캐릭터 이름 Character Trailer - …" 영상이 올라오면 디스코드로 한 번 알려요(아래 "새 캐릭터 공개").
 - 리딤코드를 끄려면 `WARPLUCK_SILVERPALACE_ENABLED=false` (운 분석·뽑기 계획의 계산은 바깥에 묻지 않아서 꺼도 그대로 돼요. 특별방송은 `WARPLUCK_BROADCASTS_ENABLED`, 캐릭터 PV 알림은 `WARPLUCK_CHARACTER_REVEALS_ENABLED`).
@@ -901,6 +907,7 @@ GitHub Actions(`.github/workflows/ci.yml`)가 백엔드 테스트, 프론트 빌
 | GET | `/api/silverpalace/codes` | 실버 팰리스 리딤코드 (리딤코드와 같은 모양, 공식 교환 코드 페이지 `redeemUrl`과 공지 주소 `noticeUrl`) |
 | POST | `/api/silverpalace/luck` | `{ "stacks": [{ "kind": "LIMITED_CHARACTER", "pickups": [41, 100], "current": 57 }, … ] }` 실버 팰리스 개막 운 (`kind`: `LIMITED_CHARACTER`·`LIMITED_WEAPON`·`STANDARD_CHARACTER`·`STANDARD_WEAPON`. 저장하지 않아요. IP당 분당 60번) |
 | GET | `/api/silverpalace/plan?banner=&pity=&copies=&pulls=` | 실버 팰리스 뽑기 계획 (위 뽑기 계획과 같은 모양. `banner`: `LIMITED_CHARACTER`·`LIMITED_WEAPON`. IP당 분당 120번) |
+| GET | `/api/silverpalace/rewards` | 실버 팰리스 공식 유튜브 게시물의 보상 글 중 아직 받을 수 있는 것 (종류, 보상, 코드, 기한, 게시물 링크) |
 | GET | `/api/limbus/rewards` | 림버스 컴퍼니 게임 내 우편 보상 중 아직 받을 수 있는 것 (보상, 대상, 언제부터, 마감, 한국어 스팀 공지 링크) |
 | GET | `/api/agenda?games=` | 오늘 한눈에: 앞으로 30일의 일정. `games`는 화면이 아는 게임(쉼표로 이음)이고 그 게임의 일정만 줘요. 없으면 2026-12-14 전의 화면이 알던 게임만 (`kind`: `code-end`·`reward-end`·`broadcast`·`pickup-start`·`pickup-end`·`raid-start`·`raid-end`·`endgame-end`·`schedule`, 게임, 이름, 시각, 날짜만 아는지, 예상인지, 사이트의 어느 화면인지) |
 | GET | `/api/status` | 서버가 받아 두는 목록 17개의 상태: 이름, 켜 둔 기능인지, 마지막으로 받은 때, 예전 것을 보여 주는 중인지, 못 받기 시작한 때 (10분마다 다시 봄) |

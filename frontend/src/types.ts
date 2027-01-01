@@ -532,6 +532,28 @@ export interface LimbusRewardList {
   stale: boolean
 }
 
+/** 실버 팰리스 공식 유튜브 게시물의 보상 글 */
+export interface SilverPalaceReward {
+  id: string
+  kind: 'mail' | 'event' | 'code' | 'giveaway'
+  /** 글의 첫 줄 (영어 그대로) */
+  title: string
+  /** "리액터 결정 ×300" (개수가 글에 없으면 이름만) */
+  items: string[]
+  codes: string[]
+  /** 올라온 때 (어림. 모르면 null) */
+  postedAt: string | null
+  from: string | null
+  until: string | null
+  url: string
+}
+
+export interface SilverPalaceRewardList {
+  rewards: SilverPalaceReward[]
+  checkedAt: string | null
+  stale: boolean
+}
+
 export interface LimbusNews {
   announcements: LimbusAnnouncement[]
   videos: LimbusVideo[]

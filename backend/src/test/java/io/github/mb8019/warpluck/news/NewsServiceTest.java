@@ -25,6 +25,8 @@ import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
 
 class NewsServiceTest {
 
@@ -37,6 +39,7 @@ class NewsServiceTest {
     private final SilverPalaceCodeService silverPalace = mock(SilverPalaceCodeService.class);
     private final BroadcastService broadcasts = mock(BroadcastService.class);
     private final BroadcastProperties broadcastProperties = mock(BroadcastProperties.class);
+    private final SilverPalaceRewardService silverPalaceRewards = mock(SilverPalaceRewardService.class);
     private final LimbusRewardService limbus = mock(LimbusRewardService.class);
 
     private static RedeemCodes codes(String game, Instant checked, String... codes) {
@@ -76,7 +79,7 @@ class NewsServiceTest {
     }
 
     private NewsService service() {
-        return new NewsService(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, limbus, Clock.fixed(NOW, ZoneOffset.UTC));
+        return new NewsService(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, limbus, silverPalaceRewards, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -104,6 +107,16 @@ class NewsServiceTest {
         assertThat(limbusNews.rewards()).containsExactly("690899935132911478#0");
         assertThat(limbusNews.codes()).isNull();
         assertThat(limbusNews.broadcasts()).isNull();
+    }
+
+    @Test
+    void silverPalaceRewardPostsCountAsNewsOfTheCodesScreen() {
+        when(silverPalaceRewards.rewards()).thenReturn(new SilverPalaceRewardList(List.of(new SilverPalaceRewardList.Reward("Ugkx_sorry00", "mail", "Compensation", List.of("리액터 결정 ×300"), List.of(), null, null, null, null)), NOW, false));
+        assertThat(service().summary().games().get("silverpalace").codes()).containsExactly("SILVERPALACE1214", "Ugkx_sorry00");
+        // 켜 두었는데 아직 못 받았으면 모르는 것으로
+        when(silverPalaceRewards.rewards()).thenReturn(new SilverPalaceRewardList(List.of(), null, false));
+        when(silverPalaceRewards.enabled()).thenReturn(true);
+        assertThat(service().summary().games().get("silverpalace").codes()).isNull();
     }
 
     @Test

@@ -58,12 +58,28 @@ const AGENDA = {
   ],
 }
 
+/** 보상 소식: 기한이 있는 우편, 아직 안 열린 이벤트, 기한 없는 코드, 이미 끝난 것 */
+const POST = 'https://www.youtube.com/post/UgkxTESTPOST0001'
+const reward = (id, extra) => ({ id, kind: 'mail', title: id, items: [], codes: [], postedAt: '2026-12-13T04:00:00Z', from: null, until: null, url: POST, ...extra })
+const REWARDS = {
+  rewards: [
+    // 12월 20일 23:59(UTC+8)까지 = 한국 시간 12월 21일 오전 12:59까지
+    reward('Additional Compensation', { items: ['리액터 결정 ×300', '안정제 ×15'], until: '2026-12-20T15:59:00Z' }),
+    reward('Event Details', { kind: 'event', items: ['온스'], from: '2026-12-16T20:00:00Z', until: '2026-12-30T19:59:59Z' }),
+    reward('Code Gift', { kind: 'code', codes: ['POSTCODE1'] }),
+    reward('Already Over', { items: ['온스 ×1'], until: '2026-12-14T03:59:00Z' }),
+  ],
+  checkedAt: NOW,
+  stale: false,
+}
+
 async function run(name, fn, options = {}) {
   const { codes = CODES, clock = true, mock = true, allow = null, ...ctx } = options
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR', timezoneId: 'Asia/Seoul', ...ctx })
   if (clock) await context.clock.install({ time: new Date(NOW) })
   if (mock) {
     await context.route('**/api/silverpalace/codes', (route) => (typeof codes === 'function' ? codes(route) : route.fulfill({ json: codes })))
+    await context.route('**/api/silverpalace/rewards', (route) => route.fulfill({ json: REWARDS }))
     await context.route('**/api/agenda*', (route) => route.fulfill({ json: AGENDA }))
   }
   const page = await context.newPage()
@@ -358,6 +374,58 @@ await run('no codes, a list never fetched, and a turned-off server each say so',
   await page.locator('.codes [role="alert"]', { hasText: '지금은 실버 팰리스 리딤코드를 볼 수 없어요.' }).waitFor({ timeout: 5000 })
   return 'ok'
 }, { allow: /503|Failed to load resource/ })
+
+await run('reward posts: items, the deadline in Korean time, the link; what ended is left out', async (page) => {
+  const out = []
+  for (const theme of ['light', 'dark']) {
+    for (const width of [360, 1280]) {
+      await page.emulateMedia({ colorScheme: theme })
+      await page.setViewportSize({ width, height: 900 })
+      await open(page)
+      const card = page.locator('section', { has: page.locator('#sp-rewards-title') })
+      await card.locator('.limbus-item').first().waitFor({ timeout: 5000 })
+      const rows = await card.locator('.limbus-item').allInnerTexts()
+      expect(rows.length === 3, `${rows.length} rows`)
+      expect(/우편 보상/.test(rows[0]) && rows[0].includes('12월 21일 오전 12:59까지') && rows[0].includes('리액터 결정 ×300 · 안정제 ×15') && rows[0].includes('12월 13일 (일)쯤 올라옴'), rows[0])
+      // 12월 17일 오전 5시부터, 12월 31일 오전 4:59까지
+      expect(/이벤트 보상/.test(rows[1]) && rows[1].includes('12월 17일 (목)부터') && rows[1].includes('12월 31일 오전 4:59까지'), rows[1])
+      expect(rows[2].includes('코드 POSTCODE1') && rows[2].includes('기한은 글에 없어요'), rows[2])
+      expect((await card.locator('.limbus-item a').first().getAttribute('href')) === POST, 'link')
+      expect((await overflow(page)) <= 0, `overflow at ${width}`)
+      const problems = await axe(page)
+      expect(problems.length === 0, `axe ${theme} ${width}: ${problems.join(', ')}`)
+      await page.screenshot({ path: shot(`rewards-${theme}-${width}`), fullPage: true })
+      out.push(`${theme} ${width}`)
+    }
+  }
+  return out.join(', ')
+})
+
+await run('reward posts: an older server and odd answers leave a line, and the codes stay', async (page, context) => {
+  let answer
+  await context.unroute('**/api/silverpalace/rewards')
+  await context.route('**/api/silverpalace/rewards', (route) => route.fulfill(answer))
+  const card = page.locator('section', { has: page.locator('#sp-rewards-title') })
+  for (const [name, response, text] of [
+    ['404', { status: 404, json: { status: 404 } }, '받아 오지 못했어요'],
+    ['html', { status: 200, contentType: 'text/html', body: '<html></html>' }, '받아 오지 못했어요'],
+    ['null', { json: null }, '받아 오지 못했어요'],
+    ['not a list', { json: { ...REWARDS, rewards: 'x' } }, '받아 오지 못했어요'],
+    ['never fetched', { json: { rewards: [], checkedAt: null, stale: false } }, '받아 오지 못했어요'],
+    ['empty', { json: { ...REWARDS, rewards: [] } }, '보상 소식이 없어요'],
+    ['stale', { json: { ...REWARDS, stale: true } }, '예전에 받아 둔 소식'],
+    ['odd rows', { json: { ...REWARDS, rewards: [null, 7, {}, reward('x', { items: 'x' }), reward('Odd', { kind: '?', items: ['온스'], until: 'soon', from: 5, postedAt: 'x', url: 'javascript:alert(1)' })] } }, 'Odd'],
+  ]) {
+    answer = response
+    // 주소의 #만 같으면 다시 받지 않아서 새로 고친다
+    await open(page)
+    await page.reload({ waitUntil: 'networkidle' })
+    await card.getByText(text).first().waitFor({ timeout: 5000 }).catch(() => { throw new Error(`${name}: no "${text}"`) })
+    expect((await page.locator('.code-row').count()) === 2, `${name}: codes gone`)
+    expect((await card.locator('a[href^="javascript"]').count()) === 0 && !/NaN|Invalid|undefined/.test(await card.innerText()), `${name}: ${await card.innerText()}`)
+  }
+  return 'ok'
+}, { allow: /404|Failed to load resource/ })
 
 // 배포 중간(새 화면 + 예전 서버): 예전 서버는 이 주소를 모른다(404). 깨진 응답도 안내만 보여 준다
 const BROKEN = [
@@ -1040,7 +1108,14 @@ await run('real server: the list has the shape of the other code lists, with onl
     expect(status < 500, `/api/agenda${query.slice(0, 30)} → ${status}`)
   }
   const news = (await (await context.request.get(`${BASE}/api/news`)).json()).games.silverpalace
-  expect(news && JSON.stringify(news.codes) === JSON.stringify(body.codes.map((code) => code.code)) && Array.isArray(news.broadcasts), `news ${JSON.stringify(news)}`)
+  // 보상 소식: 게시물마다 보상이나 코드가 있고, 기한이 지난 것은 없다. 새 소식에는 코드 뒤에 글 번호가 붙는다
+  const posts = await (await context.request.get(`${BASE}/api/silverpalace/rewards`)).json()
+  expect(Array.isArray(posts.rewards), JSON.stringify(posts).slice(0, 200))
+  for (const post of posts.rewards) {
+    expect(['mail', 'event', 'code', 'giveaway'].includes(post.kind) && post.items.length + post.codes.length > 0 && post.title, JSON.stringify(post))
+    expect(/^https:\/\/www\.youtube\.com\/post\/Ug[A-Za-z0-9_-]+$/.test(post.url) && (post.until === null || Date.parse(post.until) > Date.now()), JSON.stringify(post))
+  }
+  expect(news && JSON.stringify(news.codes) === JSON.stringify([...body.codes.map((code) => code.code), ...posts.rewards.map((post) => post.id)]) && Array.isArray(news.broadcasts), `news ${JSON.stringify(news)}`)
   // 특별방송: 다른 게임과 같은 모양이고, 방송마다 공식 유튜브 영상으로 간다
   const broadcasts = await (await context.request.get(`${BASE}/api/broadcasts/silverpalace`)).json()
   expect(broadcasts.game === 'silverpalace' && Array.isArray(broadcasts.broadcasts), JSON.stringify(broadcasts).slice(0, 200))

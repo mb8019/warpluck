@@ -30,6 +30,7 @@ import type {
   RecruitmentLuck,
   RedeemCodes,
   SilverPalaceLuck,
+  SilverPalaceRewardList,
   SiteGame,
   StackKind,
   StarforceHistory,
@@ -325,6 +326,15 @@ export const fetchStarforceHistory = (key: string, from: string, to: string, sig
 /** 림버스 컴퍼니 게임 내 우편 보상 (서버가 30분마다 스팀 공지에서 읽어 둔 것) */
 export const fetchLimbusRewards = (signal?: AbortSignal) =>
   request<LimbusRewardList>('/api/limbus/rewards', { signal }).then(withLists('rewards'))
+
+/** 실버 팰리스 보상 소식. 보상과 코드가 목록이 아닌 줄은 뺀다 (서버가 이상한 값을 줘도 화면이 멈추지 않게) */
+export const fetchSilverPalaceRewards = (signal?: AbortSignal) =>
+  request<SilverPalaceRewardList>('/api/silverpalace/rewards', { signal })
+    .then(withLists('rewards'))
+    .then((list) => ({
+      ...list,
+      rewards: list.rewards.filter((r) => r && typeof r.id === 'string' && typeof r.title === 'string' && Array.isArray(r.items) && Array.isArray(r.codes)),
+    }))
 
 /** 게임별 새 소식 번호 (리딤코드·쿠폰, 다가오는 특별방송, 림버스 우편 보상) */
 export const fetchNews = (signal?: AbortSignal) =>

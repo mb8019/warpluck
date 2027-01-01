@@ -42,6 +42,7 @@ import {
   RecruitmentCalculator,
   ShareCard,
   SilverPalaceLuck,
+  SilverPalaceRewards,
   StarforceLuckPanel,
   StarforcePanel,
   StatsPanel,
@@ -741,7 +742,7 @@ export default function App() {
           {extra === 'silverpalace' && page === 'codes' && (
             <div className="intro">
               <h1>리딤코드</h1>
-              <p className="lead">실버 팰리스 공식 공지로 확인한 리딤코드 중 아직 쓸 수 있는 것들이에요. 기한이 지나면 빠져요.</p>
+              <p className="lead">실버 팰리스 공식 공지로 확인한 리딤코드와, 공식 유튜브 게시물에 올라온 보상 소식이에요. 기한이 지나면 빠져요.</p>
             </div>
           )}
           {extra === 'maplestory' && page === 'starforce' && (
@@ -811,7 +812,10 @@ export default function App() {
             ) : page === 'income' ? (
               <IncomePanel key={SILVER_PALACE.slug} game={SILVER_PALACE.slug} />
             ) : (
-              <CodesPanel game={SILVER_PALACE.slug} label={SILVER_PALACE.label} />
+              <>
+                <CodesPanel game={SILVER_PALACE.slug} label={SILVER_PALACE.label} />
+                <SilverPalaceRewards />
+              </>
             )
           ) : extra === 'maplestory' ? (
             page === 'meso' ? <MesoPlanPanel /> : page === 'news' ? <MapleNewsPanel /> : page === 'starluck' ? <StarforceLuckPanel /> : <StarforcePanel />
@@ -1008,7 +1012,7 @@ export default function App() {
                 비공식 팬 사이트이며 Elementa와 관련이 없어요. 운 분석은 직접 적은 횟수로 계산하고, 적은 기록은 이 브라우저에만 남아요(계산할 때는
                 이름 없이 숫자만 보내요). 확률과 확률이 오르는 구간(66번째부터)은 공식 공지의 숫자예요.
                 리딤코드는 실버 팰리스 공식 사이트의 공지에서 확인한 것만 올려요. 공지에 코드가 그림으로만 실려서 자동으로 모으지 못하고 직접 확인해
-                넣어요. 방송 일정은 공식 유튜브에서 가져와요.
+                넣어요. 방송 일정과 보상 소식은 공식 유튜브에서 가져와요.
               </p>
             ) : extra === 'maplestory' ? (
               <p>

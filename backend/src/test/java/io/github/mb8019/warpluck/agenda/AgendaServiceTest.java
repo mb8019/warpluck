@@ -35,6 +35,8 @@ import io.github.mb8019.warpluck.limbus.LimbusNews;
 import io.github.mb8019.warpluck.limbus.LimbusNewsService;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
 
 class AgendaServiceTest {
 
@@ -50,6 +52,7 @@ class AgendaServiceTest {
     private final BroadcastProperties broadcastProperties = mock(BroadcastProperties.class);
     private final MollulogFutureService futures = mock(MollulogFutureService.class);
     private final EndgameService endgame = mock(EndgameService.class);
+    private final SilverPalaceRewardService silverPalaceRewards = mock(SilverPalaceRewardService.class);
     private final LimbusRewardService limbusRewards = mock(LimbusRewardService.class);
     private final LimbusNewsService limbusNews = mock(LimbusNewsService.class);
 
@@ -87,7 +90,7 @@ class AgendaServiceTest {
 
     private Agenda agenda() {
         return new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
-                Clock.fixed(NOW, ZoneOffset.UTC)).agenda();
+                silverPalaceRewards, Clock.fixed(NOW, ZoneOffset.UTC)).agenda();
     }
 
     @Test
@@ -148,7 +151,7 @@ class AgendaServiceTest {
         when(silverPalace.codesForPage()).thenReturn(codes("silverpalace", code("SILVERPALACE1214", "2026-12-21T16:00:00Z")));
         when(eternalReturn.codesForPage()).thenReturn(codes("eternalreturn", code("KGA26ESPORTS", "2026-11-27T15:00:00Z")));
         AgendaService service = new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, futures, endgame,
-                limbusRewards, limbusNews, Clock.fixed(NOW, ZoneOffset.UTC));
+                limbusRewards, limbusNews, silverPalaceRewards, Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(service.agenda().items()).extracting(Agenda.Item::game).containsExactly("eternalreturn", "silverpalace");
         // 실버 팰리스가 생기기 전에 받아 둔 화면(아는 게임을 알려 주지 않는다)에는 그 일정을 주지 않는다
@@ -273,6 +276,18 @@ class AgendaServiceTest {
                 .containsExactly(
                         tuple("starrail", "endgame-end", "허구 이야기", "취상 작문", at("2026-11-29T20:00:00Z"), "checklist"),
                         tuple("starrail", "endgame-end", "혼돈의 기억", "적자생존", at("2026-12-13T20:00:00Z"), "checklist"));
+    }
+
+    @Test
+    void silverPalaceRewardDeadlines() {
+        when(silverPalaceRewards.rewards()).thenReturn(new SilverPalaceRewardList(List.of(
+                new SilverPalaceRewardList.Reward("Ugkx_a", "mail", "Compensation", List.of("리액터 결정 ×300"), List.of(), null, null, at("2026-12-03T01:00:00Z"), null),
+                new SilverPalaceRewardList.Reward("Ugkx_b", "code", "Code", List.of(), List.of("SPGIFT1"), null, null, at("2026-12-04T01:00:00Z"), null),
+                // 기한을 모르는 글은 일정에 넣지 않는다
+                new SilverPalaceRewardList.Reward("Ugkx_c", "mail", "Gift", List.of("온스 ×1"), List.of(), null, null, null, null)), CHECKED, false));
+        assertThat(agenda().items()).extracting(Agenda.Item::id, Agenda.Item::game, Agenda.Item::kind, Agenda.Item::title, Agenda.Item::page)
+                .containsExactly(tuple("reward:Ugkx_a", "silverpalace", "reward-end", "리액터 결정 ×300", "codes"),
+                        tuple("reward:Ugkx_b", "silverpalace", "reward-end", "SPGIFT1", "codes"));
     }
 
     @Test

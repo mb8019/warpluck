@@ -32,6 +32,9 @@ import io.github.mb8019.warpluck.limbus.LimbusProperties;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardProperties;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardProperties;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
 
 /**
  * 서버가 받아 두는 목록들을 한 번에 훑어 지금 상태를 모은다. 화면이 쓰는 것과 같은 "받아 둔 것"을 읽는다
@@ -68,13 +71,16 @@ public class FeedHealth {
     private final LimbusRewardProperties limbusRewardProperties;
     private final GgstNewsService ggstNews;
     private final GgstNewsProperties ggstNewsProperties;
+    private final SilverPalaceRewardService silverPalaceRewards;
+    private final SilverPalaceRewardProperties silverPalaceRewardProperties;
 
     public FeedHealth(RedeemCodeService redeemCodes, RedeemCodeProperties redeemCodeProperties, BlueArchiveCouponService blueArchiveCoupons,
             MollulogFutureService futures, BlueArchiveProperties blueArchiveProperties, EternalReturnCouponService eternalReturnCoupons,
             EternalReturnProperties eternalReturnProperties, BroadcastService broadcasts, BroadcastProperties broadcastProperties,
             EndgameService endgame, EndgameProperties endgameProperties, LimbusNewsService limbusNews, LimbusProperties limbusProperties,
             LimbusRewardService limbusRewards, LimbusRewardProperties limbusRewardProperties, GgstNewsService ggstNews,
-            GgstNewsProperties ggstNewsProperties) {
+            GgstNewsProperties ggstNewsProperties, SilverPalaceRewardService silverPalaceRewards,
+            SilverPalaceRewardProperties silverPalaceRewardProperties) {
         this.redeemCodes = redeemCodes;
         this.redeemCodeProperties = redeemCodeProperties;
         this.blueArchiveCoupons = blueArchiveCoupons;
@@ -92,6 +98,8 @@ public class FeedHealth {
         this.limbusRewardProperties = limbusRewardProperties;
         this.ggstNews = ggstNews;
         this.ggstNewsProperties = ggstNewsProperties;
+        this.silverPalaceRewards = silverPalaceRewards;
+        this.silverPalaceRewardProperties = silverPalaceRewardProperties;
     }
 
     /** 모든 목록의 지금 상태 (downSince는 비어 있다) */
@@ -119,6 +127,8 @@ public class FeedHealth {
         out.add(feed("limbus-news", "림버스 컴퍼니 소식", limbusProperties.enabled(), news.checkedAt(), news.stale()));
         LimbusRewardList rewards = limbusRewards.rewards();
         out.add(feed("limbus-rewards", "림버스 컴퍼니 우편 보상", limbusRewardProperties.enabled(), rewards.checkedAt(), rewards.stale()));
+        SilverPalaceRewardList posts = silverPalaceRewards.rewards();
+        out.add(feed("silverpalace-rewards", "실버 팰리스 보상 소식", silverPalaceRewardProperties.enabled(), posts.checkedAt(), posts.stale()));
         GgstNews ggst = ggstNews.news();
         out.add(feed("ggst-news", "길티기어 새소식", ggstNewsProperties.enabled(), ggst.checkedAt(), ggst.stale()));
         return List.copyOf(out);

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,8 @@ import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
 
 /**
  * "새 소식" 꼬리표에 쓰는 번호 모음. 화면과 같이 받아 둔 목록만 읽는다 (오래됐으면 화면처럼 뒤에서 다시 받는다):
@@ -40,16 +43,19 @@ public class NewsService {
     private final BroadcastService broadcasts;
     private final BroadcastProperties broadcastProperties;
     private final LimbusRewardService limbusRewards;
+    private final SilverPalaceRewardService silverPalaceRewards;
     private final Clock clock;
 
     @Autowired
     public NewsService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchive, EternalReturnCouponService eternalReturn,
-            SilverPalaceCodeService silverPalace, BroadcastService broadcasts, BroadcastProperties broadcastProperties, LimbusRewardService limbusRewards) {
-        this(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, limbusRewards, Clock.systemUTC());
+            SilverPalaceCodeService silverPalace, BroadcastService broadcasts, BroadcastProperties broadcastProperties, LimbusRewardService limbusRewards,
+            SilverPalaceRewardService silverPalaceRewards) {
+        this(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, limbusRewards, silverPalaceRewards, Clock.systemUTC());
     }
 
     NewsService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchive, EternalReturnCouponService eternalReturn,
-            SilverPalaceCodeService silverPalace, BroadcastService broadcasts, BroadcastProperties broadcastProperties, LimbusRewardService limbusRewards, Clock clock) {
+            SilverPalaceCodeService silverPalace, BroadcastService broadcasts, BroadcastProperties broadcastProperties, LimbusRewardService limbusRewards,
+            SilverPalaceRewardService silverPalaceRewards, Clock clock) {
         this.redeemCodes = redeemCodes;
         this.blueArchive = blueArchive;
         this.eternalReturn = eternalReturn;
@@ -57,6 +63,7 @@ public class NewsService {
         this.broadcasts = broadcasts;
         this.broadcastProperties = broadcastProperties;
         this.limbusRewards = limbusRewards;
+        this.silverPalaceRewards = silverPalaceRewards;
         this.clock = clock;
     }
 
@@ -68,10 +75,22 @@ public class NewsService {
         }
         games.put("bluearchive", new NewsSummary.Game(codes(blueArchive.codesForPage()), broadcasts("bluearchive", now), null));
         games.put("eternalreturn", new NewsSummary.Game(codes(eternalReturn.codesForPage()), broadcasts("eternalreturn", now), null));
-        games.put("silverpalace", new NewsSummary.Game(codes(silverPalace.codesForPage()), broadcasts("silverpalace", now), null));
+        games.put("silverpalace", new NewsSummary.Game(silverPalace(), broadcasts("silverpalace", now), null));
         games.put("maplestory", new NewsSummary.Game(null, broadcasts("maplestory", now), null));
         games.put("limbus", new NewsSummary.Game(null, null, rewards(limbusRewards.rewards())));
         return new NewsSummary(games);
+    }
+
+    /** 실버 팰리스는 리딤코드 화면에 보상 소식(공식 유튜브 게시물)도 같이 보여서, 그 글의 번호도 코드 쪽에 넣는다 */
+    private List<String> silverPalace() {
+        List<String> codes = codes(silverPalace.codesForPage());
+        SilverPalaceRewardList rewards = silverPalaceRewards.rewards();
+        if (rewards == null || rewards.checkedAt() == null) {
+            // 켜 두었는데 아직 못 받았으면 모르는 것으로 (코드만 본 것으로 적으면, 곧 받은 지난 글이 모두 새 소식이 된다)
+            return silverPalaceRewards.enabled() ? null : codes;
+        }
+        return Stream.concat(codes == null ? Stream.empty() : codes.stream(), rewards.rewards().stream().map(SilverPalaceRewardList.Reward::id))
+                .distinct().toList();
     }
 
     /** 받은 적 없는 목록은 null */

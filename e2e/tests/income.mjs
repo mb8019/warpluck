@@ -669,8 +669,8 @@ await run(
       'the whole version',
     )
     const text = await page.locator('.income').innerText()
-    expect(text.includes('공식 공지에 숫자가 적힌 것만 넣었어요') && text.includes('실제로는 이보다 많이 받아요'), 'the warning that much is missing')
-    expect(text.includes('월정액은 공지에 숫자가 없어서') && text.includes('숫자는 공식 공지에 적힌 것만 옮겼어요') && (await page.locator('.income-notes a').count()) === 0, 'the words of this game')
+    expect(text.includes('공식 공지와 공식 유튜브 게시글에 숫자가 적힌 것만 넣었어요') && text.includes('실제로는 이보다 많이 받아요'), 'the warning that much is missing')
+    expect(text.includes('월정액은 공지에 숫자가 없어서') && text.includes('숫자는 공식 공지와 공식 유튜브 게시글에 적힌 것만 옮겼어요') && (await page.locator('.income-notes a').count()) === 0, 'the words of this game')
     expect((await page.getByRole('heading', { name: '버전 재화' }).count()) === 1 && (await page.locator('.lead').innerText()).includes('리액터 결정'), 'the intro')
     expect((await page.getByText('고난이도는 얼마나 깨나요?').count()) === 0, 'no endgame section without endgame lines')
     expect(!/undefined|NaN|Invalid/.test(text), 'odd text on the screen')

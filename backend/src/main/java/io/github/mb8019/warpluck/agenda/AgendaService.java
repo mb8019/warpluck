@@ -35,6 +35,8 @@ import io.github.mb8019.warpluck.limbus.LimbusNewsService;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
+import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
 
 /**
  * "오늘 한눈에" 화면의 일정 모음. 화면마다 따로 받아 두는 목록(리딤코드·쿠폰, 특별방송, 블루 아카이브 미래시, 스타레일 고난이도 기수,
@@ -63,19 +65,20 @@ public class AgendaService {
     private final EndgameService endgame;
     private final LimbusRewardService limbusRewards;
     private final LimbusNewsService limbusNews;
+    private final SilverPalaceRewardService silverPalaceRewards;
     private final Clock clock;
 
     @Autowired
     public AgendaService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchiveCoupons, EternalReturnCouponService eternalReturnCoupons,
             SilverPalaceCodeService silverPalaceCodes, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
-            LimbusRewardService limbusRewards, LimbusNewsService limbusNews) {
+            LimbusRewardService limbusRewards, LimbusNewsService limbusNews, SilverPalaceRewardService silverPalaceRewards) {
         this(redeemCodes, blueArchiveCoupons, eternalReturnCoupons, silverPalaceCodes, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
-                Clock.systemUTC());
+                silverPalaceRewards, Clock.systemUTC());
     }
 
     AgendaService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchiveCoupons, EternalReturnCouponService eternalReturnCoupons,
             SilverPalaceCodeService silverPalaceCodes, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
-            LimbusRewardService limbusRewards, LimbusNewsService limbusNews, Clock clock) {
+            LimbusRewardService limbusRewards, LimbusNewsService limbusNews, SilverPalaceRewardService silverPalaceRewards, Clock clock) {
         this.redeemCodes = redeemCodes;
         this.blueArchiveCoupons = blueArchiveCoupons;
         this.eternalReturnCoupons = eternalReturnCoupons;
@@ -86,6 +89,7 @@ public class AgendaService {
         this.endgame = endgame;
         this.limbusRewards = limbusRewards;
         this.limbusNews = limbusNews;
+        this.silverPalaceRewards = silverPalaceRewards;
         this.clock = clock;
     }
 
@@ -114,6 +118,7 @@ public class AgendaService {
         futures(futures.scheduleForPage(), now, end, items);
         endgame(endgame.schedule(), now, end, items);
         rewards(limbusRewards.rewards(), now, end, items);
+        silverPalaceRewards(silverPalaceRewards.rewards(), now, end, items);
         schedule(limbusNews.news(), now, end, items);
         List<Agenda.Item> sorted = items.values().stream()
                 .sorted(Comparator.comparing(Agenda.Item::at).thenComparing(Agenda.Item::game).thenComparing(Agenda.Item::id))
@@ -238,6 +243,20 @@ public class AgendaService {
             if (within(reward.until(), now, end)) {
                 add(items, new Agenda.Item("reward:" + reward.id(), "limbus", "reward-end", reward.items(), reward.name(), reward.until(), false, false,
                         "luck", reward.url()));
+            }
+        }
+    }
+
+    /** 실버 팰리스 공식 유튜브 게시물의 보상 마감 (기한이 글에 적힌 것만) */
+    private static void silverPalaceRewards(SilverPalaceRewardList list, Instant now, Instant end, Map<String, Agenda.Item> items) {
+        if (list == null || list.checkedAt() == null) {
+            return;
+        }
+        for (SilverPalaceRewardList.Reward reward : list.rewards()) {
+            if (within(reward.until(), now, end)) {
+                String what = few(reward.codes().isEmpty() ? reward.items() : reward.codes());
+                add(items, new Agenda.Item("reward:" + reward.id(), "silverpalace", "reward-end", what == null ? reward.title() : what,
+                        reward.title(), reward.until(), false, false, "codes", reward.url()));
             }
         }
     }

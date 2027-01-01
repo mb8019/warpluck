@@ -1,0 +1,13 @@
+/* SilverPalaceRewards 화면에서만 쓰는 모양 (목록의 모양은 styles.css의 .limbus-*를 같이 쓴다) */
+
+.limbus-item p.sp-reward-note {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.sp-reward-note a {
+  color: inherit;
+  font-weight: 700;
+}

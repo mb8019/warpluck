@@ -25,12 +25,17 @@ public class SilverPalaceController {
 
     private final SilverPalaceCodeService codes;
     private final SilverPalaceProperties properties;
+    private final SilverPalaceRewardService rewards;
+    private final SilverPalaceRewardProperties rewardProperties;
     private final FixedWindowRateLimiter luckLimiter = new FixedWindowRateLimiter(LUCK_REQUESTS_PER_MINUTE);
     private final FixedWindowRateLimiter planLimiter = new FixedWindowRateLimiter(PLAN_REQUESTS_PER_MINUTE);
 
-    public SilverPalaceController(SilverPalaceCodeService codes, SilverPalaceProperties properties) {
+    public SilverPalaceController(SilverPalaceCodeService codes, SilverPalaceProperties properties, SilverPalaceRewardService rewards,
+            SilverPalaceRewardProperties rewardProperties) {
         this.codes = codes;
         this.properties = properties;
+        this.rewards = rewards;
+        this.rewardProperties = rewardProperties;
     }
 
     /** 지금 쓸 수 있는 리딤코드 (공식 공지로 확인해 넣어 둔 목록) */
@@ -40,6 +45,15 @@ public class SilverPalaceController {
             throw new UserFacingException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 실버 팰리스 리딤코드를 볼 수 없어요.");
         }
         return codes.codesForPage();
+    }
+
+    /** 공식 유튜브 게시물의 보상 소식 (받아 둔 것만 돌려준다) */
+    @GetMapping("/rewards")
+    public SilverPalaceRewardList rewards() {
+        if (!rewardProperties.enabled()) {
+            throw new UserFacingException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 실버 팰리스 보상 소식을 볼 수 없어요.");
+        }
+        return rewards.rewards();
     }
 
     /** 직접 적은 개막 기록의 운. 바깥에 묻지 않고 바로 계산하며 아무것도 저장하지 않는다 */

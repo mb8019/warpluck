@@ -14,7 +14,7 @@ import io.github.mb8019.warpluck.config.UserFacingException;
 /** 계산 요청의 주소당 한도 (바깥에 묻지 않는 계산이라 서비스는 쓰지 않는다) */
 class SilverPalaceLimitsTest {
 
-    private final SilverPalaceController controller = new SilverPalaceController(null, null);
+    private final SilverPalaceController controller = new SilverPalaceController(null, null, null, null);
 
     private static MockHttpServletRequest from(String ip) {
         MockHttpServletRequest request = new MockHttpServletRequest();
