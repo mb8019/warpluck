@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2027-01-01',
+    items: [
+      {
+        kind: 'improve',
+        text: '실버 팰리스 버전 재화에 빠져 있던 우편 보상 600개를 더했어요. 오류 수정 보상 100개씩 세 번(12월 18일·24일·31일)과, 공식 유튜브 게시글에만 올라온 추가 사과 보상 300개(12월 31일)예요.',
+      },
+    ],
+  },
+  {
     date: '2026-12-22',
     items: [
       {

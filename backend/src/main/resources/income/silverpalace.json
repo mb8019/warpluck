@@ -1,7 +1,7 @@
 {
   "versions": {
     "1.0": {
-      "asOf": "2026-12-22",
+      "asOf": "2027-01-01",
       "items": [
         {
           "id": "gift-welcome",
@@ -34,6 +34,46 @@
           "unusual": true,
           "startsAt": "2026-12-19T10:00:00Z",
           "note": "12월 19일부터 우편으로 와요. 같이 오는 재연의 탄환 10은 상설 개막용이라 세지 않았어요"
+        },
+        {
+          "id": "gift-fix-1218",
+          "group": "gift",
+          "label": "오류 수정 보상 (12월 18일)",
+          "jade": 100,
+          "basis": "fixed",
+          "unusual": true,
+          "startsAt": "2026-12-18T00:00:00Z",
+          "note": "공식 공지에 적힌 보상이에요. 우편으로 와요"
+        },
+        {
+          "id": "gift-fix-1224",
+          "group": "gift",
+          "label": "오류 수정 보상 (12월 24일)",
+          "jade": 100,
+          "basis": "fixed",
+          "unusual": true,
+          "startsAt": "2026-12-24T00:00:00Z",
+          "note": "공식 공지에 적힌 보상이에요. 우편으로 와요"
+        },
+        {
+          "id": "gift-fix-1231",
+          "group": "gift",
+          "label": "오류 수정 보상 (12월 31일)",
+          "jade": 100,
+          "basis": "fixed",
+          "unusual": true,
+          "startsAt": "2026-12-31T00:00:00Z",
+          "note": "공식 공지에 적힌 보상이에요. 우편으로 와요"
+        },
+        {
+          "id": "gift-sorry-1231",
+          "group": "gift",
+          "label": "추가 사과 보상 (12월 31일)",
+          "jade": 300,
+          "basis": "fixed",
+          "unusual": true,
+          "startsAt": "2026-12-31T07:00:00Z",
+          "note": "공식 유튜브 게시글에 올라온 보상이에요. 1월 25일 점검 전까지 우편으로 오고(받은 날부터 30일 보관), 안정제 15개도 같이 와요"
         },
         {
           "id": "gift-code",
