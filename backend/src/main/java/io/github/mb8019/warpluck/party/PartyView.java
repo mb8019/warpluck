@@ -7,13 +7,16 @@ import java.util.List;
  * 파티 하나. 들어와 있는 사람에게만 준다.
  *
  * @param game    무슨 게임의 파티인지 (화면이 쓰는 이름)
+ * @param name    파티 이름. 종합게임(etc)이면 하려는 게임의 이름
+ * @param time    종합게임 파티에 적은 시간 (글 그대로). 안 적었으면 null
+ * @param memo    종합게임 파티에 적은 메모. 안 적었으면 null
  * @param invite  늘 빈 글. 초대 링크가 있던 때(2027-01-02)에 열어 둔 화면이 이 칸이 없으면 답을 읽지 못한다
  * @param weekEnds  이 게임의 주간 체크가 비워지는 때
  * @param monthEnds 월간 체크가 비워지는 때
  * @param members 들어온 순서. 첫 사람이 파티장이다
  * @param bosses  더한 순서
  */
-public record PartyView(String id, String game, String name, String invite, Instant weekEnds, Instant monthEnds, List<Member> members, List<Boss> bosses) {
+public record PartyView(String id, String game, String name, String time, String memo, String invite, Instant weekEnds, Instant monthEnds, List<Member> members, List<Boss> bosses) {
 
     /**
      * @param id       이 파티 안에서만 쓰는 값 (계정 번호가 아니다)

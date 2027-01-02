@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -36,6 +37,11 @@ public class PartyStore {
     static final int MAX_OPEN = 100;
     static final int MAX_PARTY_NAME = 20;
     static final int MAX_BOSS_NAME = 30;
+    /** 종합게임: 사이트에 없는 게임까지 아무 게임이나. 보스 체크 대신 게임 이름(party.name)·시간·메모를 적는다 */
+    static final String ETC = "etc";
+    static final int MAX_GAME_NAME = 30;
+    static final int MAX_TIME = 30;
+    static final int MAX_MEMO = 100;
 
     private static final Pattern ID = Pattern.compile("[0-9a-f-]{36}");
     /** 게임 이름의 모양 (화면이 쓰는 이름: maplestory, starrail …). 어떤 게임이 있는지는 화면만 안다 */
@@ -58,10 +64,15 @@ public class PartyStore {
     /**
      * 내가 들어가 있지 않은 파티: 참가하기 전에 누가 있는지 본다.
      *
+     * @param time   종합게임 파티에 적은 시간. 없으면 null
+     * @param memo   종합게임 파티에 적은 메모. 없으면 null
      * @param bosses 넣은 보스의 이름
      * @param full   자리가 없는지
      */
-    public record Open(String id, String game, String name, List<PartyView.Member> members, List<String> bosses, boolean full) {
+    public record Open(String id, String game, String name, String time, String memo, List<PartyView.Member> members, List<String> bosses, boolean full) {
+    }
+
+    public record NewBoss(String name, String period) {
     }
 
     private record Seat(String memberId, boolean leader) {
@@ -127,27 +138,41 @@ public class PartyStore {
                 })
                 .list();
         return jdbc.sql("""
-                        select p.id, p.game, p.name from party p join party_member m on m.party_id = p.id
+                        select p.id, p.game, p.name, p.play_time, p.memo from party p join party_member m on m.party_id = p.id
                         where m.account_id = :account order by m.joined_at, p.id""")
                 .param("account", accountId)
                 .query((rs, row) -> {
                     PartyCycle cycle = PartyCycle.at(now, rs.getString("game"));
-                    return new PartyView(rs.getString("id"), rs.getString("game"), rs.getString("name"), "", cycle.weekEnds(), cycle.monthEnds(),
+                    return new PartyView(rs.getString("id"), rs.getString("game"), rs.getString("name"), rs.getString("play_time"), rs.getString("memo"), "", cycle.weekEnds(), cycle.monthEnds(),
                             members.getOrDefault(rs.getString("id"), List.of()), bosses.getOrDefault(rs.getString("id"), List.of()));
                 })
                 .list();
     }
 
+    /** boss: 만들면서 같이 넣을 보스. 없으면 null */
     @Transactional
-    public Result create(String accountId, String game, String name, Instant now) {
+    public Result create(String accountId, String game, String name, NewBoss boss, Instant now) {
+        return create(accountId, game, name, null, null, boss, now);
+    }
+
+    /** 종합게임 파티 */
+    @Transactional
+    public Result create(String accountId, String game, String name, String time, String memo, Instant now) {
+        return create(accountId, game, name, time, memo, null, now);
+    }
+
+    private Result create(String accountId, String game, String name, String time, String memo, NewBoss boss, Instant now) {
         if (partyCount(accountId) >= MAX_PARTIES) {
             return Result.FULL;
         }
         String id = UUID.randomUUID().toString();
-        jdbc.sql("insert into party (id, game, name, invite, created_at) values (:id, :game, :name, :invite, :now)")
-                .param("id", id).param("game", game).param("name", name).param("invite", newInvite()).param("now", time(now))
+        jdbc.sql("insert into party (id, game, name, play_time, memo, invite, created_at) values (:id, :game, :name, :time, :memo, :invite, :now)")
+                .param("id", id).param("game", game).param("name", name).param("time", time, Types.VARCHAR).param("memo", memo, Types.VARCHAR).param("invite", newInvite()).param("now", time(now))
                 .update();
         addMember(id, accountId, now);
+        if (boss != null) {
+            insertBoss(id, boss, now);
+        }
         return Result.OK;
     }
 
@@ -174,11 +199,11 @@ public class PartyStore {
                 .query(rs -> {
                     bosses.computeIfAbsent(rs.getString("party_id"), id -> new ArrayList<>()).add(rs.getString("name"));
                 });
-        return jdbc.sql("select q.id, q.game, q.name from party q where q.id in (%s) order by q.created_at desc, q.id".formatted(listed))
+        return jdbc.sql("select q.id, q.game, q.name, q.play_time, q.memo from party q where q.id in (%s) order by q.created_at desc, q.id".formatted(listed))
                 .param("account", accountId).param("person", person)
                 .query((rs, row) -> {
                     List<PartyView.Member> in = members.getOrDefault(rs.getString("id"), List.of());
-                    return new Open(rs.getString("id"), rs.getString("game"), rs.getString("name"), in, bosses.getOrDefault(rs.getString("id"), List.of()),
+                    return new Open(rs.getString("id"), rs.getString("game"), rs.getString("name"), rs.getString("play_time"), rs.getString("memo"), in, bosses.getOrDefault(rs.getString("id"), List.of()),
                             in.size() >= MAX_MEMBERS);
                 })
                 .list().stream().filter(party -> !party.members().isEmpty()).toList();
@@ -206,6 +231,16 @@ public class PartyStore {
 
     public Result rename(String accountId, String partyId, String name) {
         return asLeader(accountId, partyId, () -> jdbc.sql("update party set name = :name where id = :id").param("name", name).param("id", partyId).update());
+    }
+
+    /** 종합게임 파티의 게임 이름·시간·메모를 고친다. 시간·메모가 null이면 지운다 */
+    public Result edit(String accountId, String partyId, String name, String time, String memo) {
+        return asLeader(accountId, partyId, () -> jdbc.sql("update party set name = :name, play_time = :time, memo = :memo where id = :id")
+                .param("name", name).param("time", time, Types.VARCHAR).param("memo", memo, Types.VARCHAR).param("id", partyId).update());
+    }
+
+    boolean isEtc(String partyId) {
+        return jdbc.sql("select count(*) from party where id = :id and game = :etc").param("id", partyId).param("etc", ETC).query(Integer.class).single() > 0;
     }
 
     public Result delete(String accountId, String partyId) {
@@ -251,9 +286,7 @@ public class PartyStore {
             return Result.FULL;
         }
         try {
-            jdbc.sql("insert into party_boss (id, party_id, name, period, added_at) values (:id, :party, :name, :period, :now) on conflict do nothing")
-                    .param("id", UUID.randomUUID().toString()).param("party", partyId).param("name", name).param("period", period).param("now", time(now))
-                    .update();
+            insertBoss(partyId, new NewBoss(name, period), now);
             return Result.OK;
         } catch (DataIntegrityViolationException gone) {
             return Result.NOT_FOUND;
@@ -369,6 +402,12 @@ public class PartyStore {
             invite.append(INVITE_LETTERS.charAt(RANDOM.nextInt(INVITE_LETTERS.length())));
         }
         return invite.toString();
+    }
+
+    private void insertBoss(String partyId, NewBoss boss, Instant now) {
+        jdbc.sql("insert into party_boss (id, party_id, name, period, added_at) values (:id, :party, :name, :period, :now) on conflict do nothing")
+                .param("id", UUID.randomUUID().toString()).param("party", partyId).param("name", boss.name()).param("period", boss.period()).param("now", time(now))
+                .update();
     }
 
     private void addMember(String partyId, String accountId, Instant now) {

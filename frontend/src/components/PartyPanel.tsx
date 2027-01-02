@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { loginHref, syncAccount, useAuth } from '../account'
 import { ApiError } from '../api'
+import { bossIcon } from '../bossIcons'
 import { josa } from '../format'
 import {
   addBoss,
-  BOSS_CHOICES,
+  bossChoices,
+  bossOf,
+  createEtcParty,
   createParty,
   deleteParty,
+  editEtcParty,
+  ETC,
   fetchParties,
   inOrder,
   joinParty,
@@ -20,7 +25,7 @@ import {
   setCleared,
   setGoing,
 } from '../party'
-import type { OpenParty, Parties, Party, PartyBoss, PartyMember } from '../party'
+import type { BossChoice, EtcNote, OpenParty, Parties, Party, PartyBoss, PartyMember } from '../party'
 import { dayLabel, httpsUrl } from '../time'
 import type { SiteGame } from '../types'
 import './PartyPanel.css'
@@ -74,9 +79,10 @@ export function PartyPanel({ game }: { game: SiteGame }) {
 function Points() {
   return (
     <ul className="party-points">
-      <li>로그인하면 만들어 둔 파티가 보이고, 참가 버튼으로 바로 들어가요. 탈퇴도 언제든 할 수 있어요.</li>
-      <li>같이 잡을 보스를 넣고, 이번 주에 갈 보스에 각자 체크해요. 누가 가는지 파티원 모두에게 보여요.</li>
-      <li>체크는 매주 저절로 비워져요. 메이플스토리는 목요일 0시, 로스트아크는 수요일 오전 6시, 다른 게임은 금요일 0시예요.</li>
+      <li>로그인하면 보스 아이콘을 눌러 그 보스에 가는 파티를 찾고, 참가 버튼으로 바로 들어가요. 탈퇴도 언제든 할 수 있어요.</li>
+      <li>메이플스토리·로스트아크는 같이 잡을 보스를 넣고, 이번 주에 갈 보스에 각자 체크해요. 누가 가는지 파티원 모두에게 보여요.</li>
+      <li>체크는 매주 저절로 비워져요. 메이플스토리는 목요일 0시, 로스트아크는 수요일 오전 6시예요.</li>
+      <li>다른 게임은 종합게임으로 만들어요. 게임 이름과 시간, 메모를 적으면 돼요.</li>
     </ul>
   )
 }
@@ -174,94 +180,258 @@ function Joined({ game }: { game: SiteGame }) {
         </p>
       )}
       {data?.parties.map((party) => <PartyCard key={party.id} party={party} act={act} />)}
-      {data && <OpenCard parties={data.open ?? []} current={game} act={act} />}
-      {data && <CreateCard key={game} first={data.parties.length === 0} current={game} act={act} />}
+      {data && <FindCard key={game} data={data} current={game} act={act} error={error} />}
     </>
   )
 }
 
-/** 참가할 수 있는 파티: 지금 보고 있는 게임의 파티를 먼저 */
-function OpenCard({ parties, current, act }: { parties: OpenParty[]; current: SiteGame; act: Act }) {
+/** 파티를 나누어 보이는 게임: 메이플·로아가 아니면 모두 종합게임 쪽에 */
+const kindOf = (game: string) => (PARTY_GAMES.includes(game) ? game : ETC)
+
+function BossIcon({ boss }: { boss: string | null }) {
+  const [color, path] = bossIcon(boss)
+  return (
+    <svg className="party-icon" viewBox="-6 -6 36 36" aria-hidden="true">
+      <rect x="-6" y="-6" width="36" height="36" rx="9" fill={color} />
+      <path d={path} fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+/** 보스 아이콘들: 누르면 그 보스에 가는 파티가 아래에 뜨고, 다시 누르면 모두 */
+function BossGrid({ choices, chosen, countOf, onChoose, disabled }: { choices: BossChoice[]; chosen: string | null; countOf: (boss: string) => number; onChoose: (boss: string | null) => void; disabled: boolean }) {
+  const groups = [...new Set(choices.map((choice) => choice.group))]
+  return groups.map((group) => (
+    <div key={group ?? ''} className="party-group">
+      {group && <h4>{group}</h4>}
+      <ul className="party-grid">
+        {choices
+          .filter((choice) => choice.group === group)
+          .map(({ boss }) => {
+            const count = countOf(boss)
+            return (
+              <li key={boss}>
+                <button type="button" disabled={disabled} aria-pressed={chosen === boss} onClick={() => onChoose(chosen === boss ? null : boss)}>
+                  <BossIcon boss={boss} />
+                  <span>{boss}</span>
+                  {count > 0 && <small>파티 {count}</small>}
+                </button>
+              </li>
+            )
+          })}
+      </ul>
+    </div>
+  ))
+}
+
+/**
+ * 파티 구하기: 게임을 고르고, 보스 아이콘을 누르면 그 보스에 가는 파티(참가)와 파티 만들기가 나온다.
+ * current: 지금 보고 있는 게임 (처음에 골라져 있다. 메이플·로아가 아니면 종합게임)
+ */
+function FindCard({ data, current, act, error }: { data: Parties; current: SiteGame; act: Act; error: string | null }) {
+  const [game, setGame] = useState(kindOf(current))
+  const [boss, setBoss] = useState<string | null>(null)
+  const [making, setMaking] = useState(false)
   const [busy, setBusy] = useState(false)
+  /** 만들 파티에 적던 것: 아이콘이나 게임을 바꿔도 남는다 */
+  const [draft, setDraft] = useState(EMPTY_DRAFT)
+  /** 여기서 누른 것이 안 됐다: 맨 위의 안내는 화면 밖일 수 있어서 여기에도 적는다 */
+  const [failed, setFailed] = useState(false)
+  const results = useRef<HTMLDivElement>(null)
+  const open = data.open ?? []
+  const choices = bossChoices(game)
+  const chosen = choices.find((choice) => choice.boss === boss)
+  const has = (names: string[], wanted: string) => names.some((name) => bossOf(name) === wanted)
+  const namesOf = (party: Party) => party.bosses.map((each) => each.name)
+  const shown = open.filter((party) => kindOf(party.game) === game)
+  const found = boss ? shown.filter((party) => has(party.bosses, boss)) : shown
+  const mine = boss ? data.parties.filter((party) => party.game === game && has(namesOf(party), boss)) : []
+  const what = game === ETC ? '종합게임' : game === 'maplestory' ? '메이플 보스' : '로아 레이드'
+
+  useEffect(() => {
+    // 휴대폰에서는 아이콘이 여러 줄이라, 누른 뒤에 뜬 것이 화면 밖일 수 있다
+    if (boss) results.current?.scrollIntoView({ block: 'nearest' })
+  }, [boss])
+
   const join = async (party: OpenParty) => {
     setBusy(true)
     // 둘째 값은 바꾸는 것이 없다: 참가하지 못하면(그 사이 없어졌거나 꽉 찼으면) 목록을 다시 받게 한다
-    await act(
+    const joined = await act(
       () => joinParty(party.id),
-      (data) => data,
+      (now) => now,
     )
+    setFailed(!joined)
     setBusy(false)
   }
-  const sorted = [...parties.filter((party) => party.game === current), ...parties.filter((party) => party.game !== current)]
+  const create = async (send: () => Promise<Parties>) => {
+    setBusy(true)
+    const made = await act(send)
+    setFailed(!made)
+    setBusy(false)
+    if (!made) return
+    setDraft(EMPTY_DRAFT)
+    setMaking(false)
+  }
   return (
-    <section className="card party" aria-labelledby="party-open">
-      <h2 id="party-open">참가할 수 있는 파티</h2>
-      {sorted.length === 0 ? (
-        <p className="muted">지금은 다른 파티가 없어요. 아래에서 파티를 만들면 로그인한 사람들에게 보여요.</p>
-      ) : (
+    <section className="card party" aria-labelledby="party-find">
+      <h2 id="party-find">파티 구하기</h2>
+      {data.parties.length === 0 && <Points />}
+      <div className="party-form">
+        <label htmlFor="party-game">게임</label>
+        <select
+          id="party-game"
+          className="party-input"
+          value={game}
+          disabled={busy}
+          onChange={(event) => {
+            setGame(event.target.value)
+            setBoss(null)
+          }}
+        >
+          {PARTY_GAMES.map((slug) => {
+            const count = open.filter((party) => kindOf(party.game) === slug).length
+            return (
+              <option key={slug} value={slug}>
+                {partyGameName(slug)}
+                {count > 0 && ` · 파티 ${count}`}
+              </option>
+            )
+          })}
+        </select>
+      </div>
+      {choices.length > 0 && (
         <>
-          <p className="hint">참가하면 내 디스코드 이름·아이디·사진이 로그인한 사람들에게 보여요.</p>
-          <ul className="party-open">
-            {sorted.map((party) => (
-              <li key={party.id}>
-                <div>
-                  <h3>
-                    {party.name} <span className="tag">{partyGameName(party.game)}</span>
-                  </h3>
-                  <ul className="party-members" aria-label={`${party.name} 파티원`}>
-                    {party.members.map((member) => (
-                      <li key={member.id}>
-                        <Who member={member} />
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="hint">{party.bosses.length > 0 ? party.bosses.join(' · ') : '아직 넣은 보스가 없어요'}</p>
-                </div>
-                <button type="button" className="primary" disabled={busy || party.full} aria-label={party.full ? undefined : `${party.name} 참가`} onClick={() => void join(party)}>
-                  {party.full ? '자리 없음' : '참가'}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <h3>{what}</h3>
+          <p className="hint">아이콘을 누르면 그 보스에 가는 파티가 아래에 나와요.</p>
+          <BossGrid choices={choices} chosen={boss} countOf={(each) => shown.filter((party) => has(party.bosses, each)).length} onChoose={setBoss} disabled={busy} />
         </>
       )}
+      <div className="party-box" ref={results}>
+        <h3>{chosen ? `${chosen.boss} 파티` : `참가할 수 있는 ${game === ETC ? '종합게임' : partyGameName(game)} 파티`}</h3>
+        {mine.length > 0 && <p className="hint">내 파티 {mine.map((party) => party.name).join(', ')}에 이미 들어 있는 보스예요.</p>}
+        {found.length === 0 ? (
+          <p className="muted">{chosen ? `지금은 ${chosen.boss}에 가는 다른 파티가 없어요.` : '지금은 다른 파티가 없어요.'} 파티를 만들면 로그인한 사람들에게 보여요.</p>
+        ) : (
+          <>
+            <p className="hint">참가하면 내 디스코드 이름·아이디·사진이 로그인한 사람들에게 보여요.</p>
+            <ul className="party-open">
+              {found.map((party) => (
+                <li key={party.id}>
+                  <div>
+                    <h4>
+                      {party.name}
+                      {party.game !== game && <span className="tag">{partyGameName(party.game)}</span>}
+                    </h4>
+                    <ul className="party-members" aria-label={`${party.name} 파티원`}>
+                      {party.members.map((member) => (
+                        <li key={member.id}>
+                          <Who member={member} />
+                        </li>
+                      ))}
+                    </ul>
+                    {party.game === ETC ? <Note party={party} /> : <p className="hint">{party.bosses.length > 0 ? party.bosses.join(' · ') : '아직 넣은 보스가 없어요'}</p>}
+                  </div>
+                  <button type="button" className="primary" disabled={busy || party.full} aria-label={party.full ? undefined : `${party.name} 참가`} onClick={() => void join(party)}>
+                    {party.full ? '자리 없음' : '참가'}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {chosen && found.length === 0 && shown.length > 0 && (
+          <p className="hint">보스 이름을 직접 적은 파티는 여기에 안 나올 수 있어요. 아이콘을 한 번 더 누르면 {partyGameName(game)} 파티 {shown.length}개가 모두 나와요.</p>
+        )}
+        {failed && error && <p className="error party-failed">{error}</p>}
+        <div className="party-actions">
+          <button type="button" className="ghost" aria-expanded={making} disabled={busy} onClick={() => setMaking(!making)}>
+            {making ? '만들기 닫기' : chosen ? `${chosen.boss} 파티 만들기` : '파티 만들기'}
+          </button>
+        </div>
+        {making && <CreateForm key={`${game}:${boss ?? ''}`} game={game} choice={chosen} draft={draft} onDraft={setDraft} busy={busy} onCreate={(send) => void create(send)} />}
+      </div>
     </section>
   )
 }
 
-/** current: 지금 보고 있는 게임 (처음에 골라져 있다) */
-function CreateCard({ first, current, act }: { first: boolean; current: SiteGame; act: Act }) {
-  const [game, setGame] = useState<string>(current)
-  const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const submit = async (event: FormEvent) => {
+interface Draft {
+  name: string
+  note: EtcNote
+}
+const EMPTY_DRAFT: Draft = { name: '', note: { name: '', time: '', memo: '' } }
+
+/** choice: 아이콘으로 고른 보스. 난이도를 골라 파티에 같이 넣고, 이름을 안 적으면 보스 이름으로 짓는다 */
+function CreateForm({ game, choice, draft, onDraft, busy, onCreate }: { game: string; choice?: BossChoice; draft: Draft; onDraft: (draft: Draft) => void; busy: boolean; onCreate: (send: () => Promise<Parties>) => void }) {
+  const [tier, setTier] = useState(choice?.tiers[0].name ?? '')
+  const { name, note } = draft
+  const etc = game === ETC
+  const fallback = choice ? `${tier} 파티` : ''
+  const submit = (event: FormEvent) => {
     event.preventDefault()
-    setBusy(true)
-    if (await act(() => createParty(game, name))) setName('')
-    setBusy(false)
+    onCreate(() => (etc ? createEtcParty(note) : createParty(game, name.trim() || fallback, choice && { name: tier, period: choice.period })))
   }
   return (
-    <section className="card party" aria-labelledby="party-create">
-      <h2 id="party-create">{first ? '파티 만들기' : '파티 더 만들기'}</h2>
-      {first && <Points />}
-      <form className="party-form" onSubmit={(event) => void submit(event)}>
-        <label htmlFor="party-game">게임</label>
-        <select id="party-game" className="party-input" value={game} onChange={(event) => setGame(event.target.value)}>
-          {PARTY_GAMES.map((slug) => (
-            <option key={slug} value={slug}>
-              {partyGameName(slug)}
-            </option>
-          ))}
-        </select>
-        <p className="hint">체크는 매주 {resetText(game)}에 비워져요.</p>
-        <label htmlFor="party-name">파티 이름</label>
-        <input id="party-name" className="party-input" value={name} maxLength={20} placeholder="예: 목요일 파티" autoComplete="off" onChange={(event) => setName(event.target.value)} />
-        <button type="submit" className="primary" disabled={busy || !name.trim()}>
-          만들기
-        </button>
-      </form>
-      <p className="hint">파티 이름·보스·파티원은 로그인한 사람 모두에게 보이고, 누구나 참가할 수 있어요. 체크는 파티원에게만 보여요. 한 파티에 12명까지, 파티는 10개까지 들어갈 수 있어요.</p>
-    </section>
+    <form className="party-form" onSubmit={submit}>
+      {etc ? (
+        <NoteFields id="party-etc" note={note} onChange={(next) => onDraft({ ...draft, note: next })} />
+      ) : (
+        <>
+          {choice && (
+            <div className="party-tiers" role="group" aria-label="난이도">
+              {choice.tiers.map((each) => (
+                <button key={each.name} type="button" className="chip" aria-pressed={tier === each.name} onClick={() => setTier(each.name)}>
+                  {each.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <label htmlFor="party-name">파티 이름{choice && ' (안 적어도 돼요)'}</label>
+          <input id="party-name" className="party-input" value={name} maxLength={20} placeholder={fallback || '예: 주말 파티'} autoComplete="off" onChange={(event) => onDraft({ ...draft, name: event.target.value })} />
+        </>
+      )}
+      <button type="submit" className="primary" disabled={busy || !(etc ? note.name.trim() : name.trim() || fallback)}>
+        만들기
+      </button>
+      <p className="hint party-form-note">
+        {etc ? '게임 이름·시간·메모와 파티원은 로그인한 사람 모두에게 보이고, 누구나 참가할 수 있어요.' : `파티 이름·보스·파티원은 로그인한 사람 모두에게 보이고, 누구나 참가할 수 있어요. 체크는 파티원에게만 보이고 매주 ${resetText(game)}에 비워져요.`} 한
+        파티에 12명까지, 파티는 10개까지 들어갈 수 있어요.
+      </p>
+    </form>
+  )
+}
+
+/** 종합게임 파티에 적은 시간과 메모 */
+function Note({ party }: { party: Pick<Party, 'time' | 'memo'> }) {
+  if (!party.time && !party.memo) return null
+  return (
+    <dl className="party-note">
+      {party.time && (
+        <div>
+          <dt>시간</dt>
+          <dd>{party.time}</dd>
+        </div>
+      )}
+      {party.memo && (
+        <div>
+          <dt>메모</dt>
+          <dd>{party.memo}</dd>
+        </div>
+      )}
+    </dl>
+  )
+}
+
+/** 종합게임 파티에 적는 칸: 게임 이름만 꼭 적는다 */
+function NoteFields({ id, note, onChange }: { id: string; note: EtcNote; onChange: (note: EtcNote) => void }) {
+  return (
+    <>
+      <label htmlFor={`${id}-game`}>게임 이름</label>
+      <input id={`${id}-game`} className="party-input" value={note.name} maxLength={30} placeholder="예: 리그 오브 레전드" autoComplete="off" onChange={(event) => onChange({ ...note, name: event.target.value })} />
+      <label htmlFor={`${id}-time`}>시간 (안 적어도 돼요)</label>
+      <input id={`${id}-time`} className="party-input" value={note.time} maxLength={30} placeholder="예: 토요일 밤 9시" autoComplete="off" onChange={(event) => onChange({ ...note, time: event.target.value })} />
+      <label htmlFor={`${id}-memo`}>메모 (안 적어도 돼요)</label>
+      <input id={`${id}-memo`} className="party-input party-memo" value={note.memo} maxLength={100} placeholder="예: 초보 환영, 음성 채팅 해요" autoComplete="off" onChange={(event) => onChange({ ...note, memo: event.target.value })} />
+    </>
   )
 }
 
@@ -307,6 +477,7 @@ function PartyCard({ party, act }: { party: Party; act: Act }) {
   const monthly = bosses.some((boss) => boss.period === 'month')
   const me = party.members.find((member) => member.me)
   const leader = party.members[0]?.me === true
+  const etc = party.game === ETC
   const mine = me ? bosses.filter((boss) => boss.going.includes(me.id)).length : 0
   return (
     <section className="card party" aria-labelledby={id}>
@@ -322,7 +493,9 @@ function PartyCard({ party, act }: { party: Party; act: Act }) {
           ))}
         </ul>
       </div>
-      {bosses.length === 0 ? (
+      {etc ? (
+        <Note party={party} />
+      ) : bosses.length === 0 ? (
         <p className="muted">아직 넣은 보스가 없어요. 아래 "보스 넣기·빼기"에서 같이 잡을 보스를 골라 주세요.</p>
       ) : (
         <>
@@ -346,9 +519,11 @@ function PartyCard({ party, act }: { party: Party; act: Act }) {
         </>
       )}
       <div className="party-actions">
-        <button type="button" className="ghost" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-          {adding ? '보스 넣기 닫기' : '보스 넣기·빼기'}
-        </button>
+        {!etc && (
+          <button type="button" className="ghost" aria-expanded={adding} onClick={() => setAdding(!adding)}>
+            {adding ? '보스 넣기 닫기' : '보스 넣기·빼기'}
+          </button>
+        )}
         {leader && (
           <button type="button" className="ghost" aria-expanded={managing} onClick={() => setManaging(!managing)}>
             {managing ? '파티 관리 닫기' : '파티 관리'}
@@ -365,7 +540,7 @@ function PartyCard({ party, act }: { party: Party; act: Act }) {
           text={
             party.members.length === 1
               ? '탈퇴하면 아무도 없어서 파티가 없어져요. 탈퇴할까요?'
-              : `${josa(party.name, '을', '를')} 탈퇴할까요? 내 체크가 지워져요.${leader ? ' 다음으로 들어온 사람이 파티장이 돼요.' : ''}`
+              : `${josa(party.name, '을', '를')} 탈퇴할까요?${etc ? '' : ' 내 체크가 지워져요.'}${leader ? ' 다음으로 들어온 사람이 파티장이 돼요.' : ''}`
           }
           button="탈퇴하기"
           onYes={() => {
@@ -394,6 +569,7 @@ function BossRow({ party, boss, me, removable, act }: { party: Party; boss: Part
   return (
     <li data-cleared={boss.cleared || undefined}>
       <div className="party-boss">
+        <BossIcon boss={bossOf(boss.name)} />
         <b>{boss.name}</b>
         {boss.period === 'month' && <span className="tag">월간</span>}
         {boss.cleared && <span className="tag party-done">잡았어요</span>}
@@ -454,8 +630,9 @@ function BossRow({ party, boss, me, removable, act }: { party: Party; boss: Part
 
 function BossPicker({ party, act }: { party: Party; act: Act }) {
   const [name, setName] = useState('')
-  // 보스 표는 메이플스토리 것만 있다. 다른 게임은 이름을 직접 적는다
-  const listed = party.game === 'maplestory'
+  // 보스 표가 없는 게임은 이름을 직접 적는다
+  const choices = bossChoices(party.game)
+  const listed = choices.length > 0
   const added = new Map(party.bosses.map((boss) => [boss.name, boss.id]))
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -467,11 +644,14 @@ function BossPicker({ party, act }: { party: Party; act: Act }) {
       {listed && <p className="hint">난이도를 누르면 파티에 들어가고, 다시 누르면 빠져요.</p>}
       {listed && (
       <ul className="party-choices">
-        {BOSS_CHOICES.map((choice) => (
-          <li key={choice.boss + choice.period}>
-            <span>
-              {choice.boss}
-              {choice.period === 'month' && ' (월간)'}
+        {choices.map((choice) => (
+          <li key={choice.boss}>
+            <span className="party-who">
+              <BossIcon boss={choice.boss} />
+              <span>
+                {choice.boss}
+                {choice.period === 'month' && ' (월간)'}
+              </span>
             </span>
             <span className="party-tiers">
               {choice.tiers.map((tier) => {
@@ -537,11 +717,14 @@ function Confirm({ text, button, onYes, onNo }: { text: string; button: string; 
 
 /** 파티장만 보는 것: 내보내기, 이름 바꾸기, 없애기 */
 function Manage({ party, act }: { party: Party; act: Act }) {
+  const etc = party.game === ETC
   const [name, setName] = useState(party.name)
+  const [note, setNote] = useState<EtcNote>({ name: party.name, time: party.time ?? '', memo: party.memo ?? '' })
+  const same = etc ? note.name.trim() === party.name && note.time.trim() === (party.time ?? '') && note.memo.trim() === (party.memo ?? '') : name.trim() === party.name
   const [ask, setAsk] = useState<Ask | null>(null)
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    void act(() => renameParty(party.id, name))
+    void act(() => (etc ? editEtcParty(party.id, note) : renameParty(party.id, name)))
   }
   return (
     <div className="party-box">
@@ -568,10 +751,16 @@ function Manage({ party, act }: { party: Party; act: Act }) {
       </ul>
 
       <form className="party-form" onSubmit={submit}>
-        <label htmlFor={`party-rename-${party.id}`}>파티 이름</label>
-        <input id={`party-rename-${party.id}`} className="party-input" value={name} maxLength={20} autoComplete="off" onChange={(event) => setName(event.target.value)} />
-        <button type="submit" className="ghost" disabled={!name.trim() || name.trim() === party.name}>
-          이름 바꾸기
+        {etc ? (
+          <NoteFields id={`party-edit-${party.id}`} note={note} onChange={setNote} />
+        ) : (
+          <>
+            <label htmlFor={`party-rename-${party.id}`}>파티 이름</label>
+            <input id={`party-rename-${party.id}`} className="party-input" value={name} maxLength={20} autoComplete="off" onChange={(event) => setName(event.target.value)} />
+          </>
+        )}
+        <button type="submit" className="ghost" disabled={!(etc ? note.name : name).trim() || same}>
+          {etc ? '고치기' : '이름 바꾸기'}
         </button>
       </form>
 

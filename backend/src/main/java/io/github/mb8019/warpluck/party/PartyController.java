@@ -39,10 +39,12 @@ public class PartyController {
     public record PartiesView(List<PartyView> parties, List<PartyStore.Open> open) {
     }
 
-    public record CreateRequest(String game, String name) {
+    /** 시간·메모는 종합게임 파티에만, 보스(만들면서 같이 넣을 것)는 다른 파티에만 쓴다 */
+    public record CreateRequest(String game, String name, String time, String memo, String boss, String period) {
     }
 
-    public record NameRequest(String name) {
+    /** 시간·메모는 종합게임 파티에만 쓴다 */
+    public record EditRequest(String name, String time, String memo) {
     }
 
     public record BossRequest(String name, String period) {
@@ -81,7 +83,9 @@ public class PartyController {
             if (!PartyStore.isGame(body.game())) {
                 throw bad("게임을 골라 주세요.");
             }
-            return store.create(account, body.game(), partyName(body.name()), now);
+            return PartyStore.ETC.equals(body.game())
+                    ? store.create(account, body.game(), gameName(body.name()), playTime(body.time()), memo(body.memo()), now)
+                    : store.create(account, body.game(), partyName(body.name()), body.boss() == null ? null : boss(body.boss(), body.period()), now);
         });
     }
 
@@ -92,8 +96,16 @@ public class PartyController {
     }
 
     @PutMapping("/{party}")
-    public ResponseEntity<PartiesView> rename(@PathVariable String party, @RequestBody NameRequest body, HttpServletRequest request) {
-        return change(request, null, (account, now) -> store.rename(account, party, partyName(body.name())));
+    public ResponseEntity<PartiesView> edit(@PathVariable String party, @RequestBody EditRequest body, HttpServletRequest request) {
+        return change(request, null, (account, now) -> {
+            if (!store.isEtc(party)) {
+                return store.rename(account, party, partyName(body.name()));
+            }
+            // 시간과 메모를 모르는 예전 화면은 이름만 보낸다: 적어 둔 것을 지우지 않는다 (지울 때는 빈 글을 보낸다)
+            return body.time() == null && body.memo() == null
+                    ? store.rename(account, party, gameName(body.name()))
+                    : store.edit(account, party, gameName(body.name()), playTime(body.time()), memo(body.memo()));
+        });
     }
 
     @DeleteMapping("/{party}")
@@ -109,12 +121,8 @@ public class PartyController {
     @PostMapping("/{party}/bosses")
     public ResponseEntity<PartiesView> addBoss(@PathVariable String party, @RequestBody BossRequest body, HttpServletRequest request) {
         return change(request, "보스는 파티마다 " + PartyStore.MAX_BOSSES + "개까지 넣을 수 있어요.", (account, now) -> {
-            String name = PartyStore.clean(body.name(), PartyStore.MAX_BOSS_NAME)
-                    .orElseThrow(() -> bad("보스 이름은 1~" + PartyStore.MAX_BOSS_NAME + "자로 적어 주세요."));
-            if (!PartyStore.WEEK.equals(body.period()) && !PartyStore.MONTH.equals(body.period())) {
-                throw bad("넣을 수 없는 보스예요.");
-            }
-            return store.addBoss(account, party, name, body.period(), now);
+            PartyStore.NewBoss boss = boss(body.name(), body.period());
+            return store.addBoss(account, party, boss.name(), boss.period(), now);
         });
     }
 
@@ -152,6 +160,40 @@ public class PartyController {
 
     private static String partyName(String name) {
         return PartyStore.clean(name, PartyStore.MAX_PARTY_NAME).orElseThrow(() -> bad("파티 이름은 1~" + PartyStore.MAX_PARTY_NAME + "자로 적어 주세요."));
+    }
+
+    private static PartyStore.NewBoss boss(String text, String period) {
+        String name = PartyStore.clean(text, PartyStore.MAX_BOSS_NAME).orElseThrow(() -> bad("보스 이름은 1~" + PartyStore.MAX_BOSS_NAME + "자로 적어 주세요."));
+        if (!PartyStore.WEEK.equals(period) && !PartyStore.MONTH.equals(period)) {
+            throw bad("넣을 수 없는 보스예요.");
+        }
+        return new PartyStore.NewBoss(name, period);
+    }
+
+    private static String gameName(String name) {
+        return PartyStore.clean(name, PartyStore.MAX_GAME_NAME).orElseThrow(() -> bad("게임 이름은 1~" + PartyStore.MAX_GAME_NAME + "자로 적어 주세요."));
+    }
+
+    private static String playTime(String time) {
+        return optional(time, PartyStore.MAX_TIME, "시간은 " + PartyStore.MAX_TIME + "자까지 적을 수 있어요.");
+    }
+
+    private static String memo(String memo) {
+        return optional(memo, PartyStore.MAX_MEMO, "메모는 " + PartyStore.MAX_MEMO + "자까지 적을 수 있어요.");
+    }
+
+    /** 안 적어도 되는 글. 비었으면 null, 길면 안내 */
+    private static String optional(String text, int max, String tooLong) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        // 보이지 않는 글자뿐이면 안 적은 것과 같다
+        return PartyStore.clean(text, max).orElseGet(() -> {
+            if (text.length() > max) {
+                throw bad(tooLong);
+            }
+            return null;
+        });
     }
 
     private static boolean on(CheckRequest body) {

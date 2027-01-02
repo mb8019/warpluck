@@ -699,7 +699,7 @@ export default function App() {
           {party && (
             <div className="intro">
               <h1>보스 파티</h1>
-              <p className="lead">같이 잡을 보스나 레이드를 친구와 정하고, 이번 주에 갈 것에 체크해요. 체크는 매주 저절로 비워져요.</p>
+              <p className="lead">같이 게임할 사람을 모으는 곳이에요. 메이플·로아는 이번 주에 갈 보스에 체크하고, 다른 게임은 시간과 메모를 적어요.</p>
             </div>
           )}
           {account && (

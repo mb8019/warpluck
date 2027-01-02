@@ -120,6 +120,56 @@ class PartyApiTest {
     }
 
     @Test
+    void anyGamePartyHasAGameNameATimeAndAMemo() throws Exception {
+        User a = user("민수");
+        User b = user("지영");
+        post(a, "", Map.of("game", "etc", "name", " 리그  오브 레전드 ", "time", "토요일 밤 9시", "memo", "초보\n환영")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.parties[0].name").value("리그 오브 레전드"))
+                .andExpect(jsonPath("$.parties[0].time").value("토요일 밤 9시"))
+                .andExpect(jsonPath("$.parties[0].memo").value("초보 환영"));
+        String id = read(a, "$.parties[0].id");
+        // 참가하기 전에도 시간과 메모가 보인다
+        assertThat(this.<List<String>>read(b, "$.open[?(@.id == '" + id + "')].time")).containsExactly("토요일 밤 9시");
+        assertThat(this.<List<String>>read(b, "$.open[?(@.id == '" + id + "')].memo")).containsExactly("초보 환영");
+        join(a, b);
+        put(b, "/" + id, Map.of("name", "남의 것")).andExpect(status().isForbidden());
+        put(a, "/" + id, Map.of("name", "가".repeat(30), "time", "나".repeat(30), "memo", "다".repeat(100))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.parties[0].name").value("가".repeat(30)))
+                .andExpect(jsonPath("$.parties[0].memo").value("다".repeat(100)));
+        // 시간과 메모를 모르는 예전 화면이 이름만 바꾸면 그대로 남는다
+        put(a, "/" + id, Map.of("name", "롤")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.parties[0].name").value("롤"))
+                .andExpect(jsonPath("$.parties[0].time").value("나".repeat(30)))
+                .andExpect(jsonPath("$.parties[0].memo").value("다".repeat(100)));
+        // 비우면 지워진다 (보이지 않는 글자뿐이어도)
+        put(a, "/" + id, Map.of("name", "발로란트", "time", "  ", "memo", "\u200b")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.parties[0].time").value(nullValue()))
+                .andExpect(jsonPath("$.parties[0].memo").value(nullValue()));
+        for (Map<String, String> bad : List.of(Map.of("name", " "), Map.of("name", "가".repeat(31)), Map.of("name", "게임", "time", "가".repeat(31)),
+                Map.of("name", "게임", "memo", "가".repeat(101)), Map.of("name", "게임", "memo", "가".repeat(5000)))) {
+            put(a, "/" + id, bad).andExpect(status().isBadRequest());
+            Map<String, String> body = new java.util.HashMap<>(bad);
+            body.put("game", "etc");
+            post(a, "", body).andExpect(status().isBadRequest());
+        }
+        // 보스를 골라 만들면 그 보스가 들어 있다
+        User c = user("현우");
+        post(c, "", Map.of("game", "maplestory", "name", "검마", "boss", " 하드  검은 마법사", "period", "month")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.parties[0].bosses[0].name").value("하드 검은 마법사"))
+                .andExpect(jsonPath("$.parties[0].bosses[0].period").value("month"));
+        for (Map<String, String> bad : List.of(Map.of("boss", "하드 윌"), Map.of("boss", " ", "period", "week"), Map.of("boss", "가".repeat(31), "period", "week"), Map.of("boss", "윌", "period", "day"))) {
+            Map<String, String> body = new java.util.HashMap<>(bad);
+            body.putAll(Map.of("game", "maplestory", "name", "파티"));
+            post(c, "", body).andExpect(status().isBadRequest());
+        }
+        assertThat(this.<List<String>>read(c, "$.parties[*].id")).hasSize(1);
+        // 게임 이름만 적어도 된다. 다른 게임의 파티에는 시간과 메모가 들어가지 않는다
+        post(a, "", Map.of("game", "etc", "name", "마인크래프트")).andExpect(status().isOk()).andExpect(jsonPath("$.parties[1].time").value(nullValue()));
+        post(a, "", Map.of("game", "lostark", "name", "레이드", "time", "9시", "memo", "메모")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.parties[2].time").value(nullValue())).andExpect(jsonPath("$.parties[2].memo").value(nullValue()));
+    }
+
+    @Test
     void onePersonHasPartiesOfSeveralGames() throws Exception {
         User a = user("민수");
         User b = user("지영");
@@ -205,7 +255,7 @@ class PartyApiTest {
         String me = a.account().id();
         Instant tuesday = Instant.parse("2027-01-05T20:59:00Z");
         for (String game : List.of("lostark", "maplestory", "starrail")) {
-            store.create(me, game, game, tuesday);
+            store.create(me, game, game, null, tuesday);
         }
         for (PartyView party : store.parties(me, tuesday)) {
             store.addBoss(me, party.id(), "레이드", "week", tuesday);

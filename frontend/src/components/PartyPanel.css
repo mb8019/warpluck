@@ -280,6 +280,78 @@ select.party-input {
   overflow-wrap: anywhere;
 }
 
+/* 보스 아이콘 */
+.party > h3 {
+  margin: 0;
+}
+
+.party-icon {
+  flex: none;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+}
+
+.party-group {
+  display: grid;
+  gap: 8px;
+}
+
+.party-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.party-grid button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;
+  cursor: pointer;
+}
+
+.party-grid button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .party-grid button:hover {
+    border-color: var(--accent);
+  }
+}
+
+.party-grid .party-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.party-grid small {
+  color: var(--muted);
+}
+
+.party-form .party-form-note,
+.party-form .party-tiers {
+  flex-basis: 100%;
+}
+
 /* 참가할 수 있는 파티: 글은 늘어나고 단추는 오른쪽 */
 .party-open > li > div {
   display: grid;
@@ -288,13 +360,15 @@ select.party-input {
   min-width: 0;
 }
 
-.party-open h3 {
+.party-open h4,
+.party-group h4 {
   margin: 0;
   font-size: 1rem;
   overflow-wrap: anywhere;
 }
 
 .party-open .tag {
+  margin-left: 6px;
   font-weight: 400;
 }
 
@@ -305,4 +379,32 @@ select.party-input {
 .party-open button.primary {
   align-self: center;
   padding: 8px 22px;
+}
+
+/* 종합게임 파티의 시간과 메모 */
+.party-note {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.party-note > div {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.party-note dt {
+  flex: none;
+  color: var(--muted);
+}
+
+.party-note dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.party-memo {
+  max-width: 560px;
 }

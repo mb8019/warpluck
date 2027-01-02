@@ -69,7 +69,8 @@ async function fake(context, start = {}) {
       return view(route)
     }
     if (path.length === 0) {
-      state.parties.push({ id: `n${state.parties.length}`, game: body.game, ...ends(body.game), name: body.name.trim(), members: [member('n', '민수', true)], bosses: [] })
+      state.parties.push({ id: `n${state.parties.length}`, game: body.game, ...ends(body.game), name: body.name.trim(), time: body.time?.trim() || null, memo: body.memo?.trim() || null, members: [member('n', '민수', true)], bosses: body.boss ? [boss(`nb${state.calls.length}`, body.boss, [], false, body.period)] : [] })
+      if (state.slow) await new Promise((resolve) => setTimeout(resolve, state.slow))
       return view(route)
     }
     const party = state.parties.find((p) => p.id === path[0])
@@ -87,7 +88,7 @@ async function fake(context, start = {}) {
       }
       else party.members = party.members.filter((m) => m.id !== path[2])
     }
-    if (path.length === 1 && method === 'PUT') party.name = body.name
+    if (path.length === 1 && method === 'PUT') Object.assign(party, body)
     if (path.length === 1 && method === 'DELETE') state.parties = state.parties.filter((p) => p !== party)
     // 답은 이 순간의 것으로 정해 두고 늦게 준다
     const answer = JSON.stringify({ parties: state.parties, open: state.open })
@@ -131,6 +132,10 @@ await run('login off: says it is getting ready and asks the server for nothing',
   expect(state.calls.length === 0 && (await page.locator('.party a[href^="/api/auth"]').count()) === 0, 'a login link or a party request while login is off')
 })
 
+/** 보스 아이콘 (게임의 아이콘 묶음 안에서만) */
+const icon = (page, name) => page.locator('.party-grid button', { has: page.getByText(name, { exact: true }) })
+const pick = (page) => page.locator('#party-game')
+const making = (page) => page.getByRole('button', { name: /파티 만들기$/ })
 const open = (page, name) => page.locator('.party-open > li', { has: page.getByRole('heading', { name }) })
 
 await run('logged out: login comes first, and an old invite link just opens the party screen', async (page, context) => {
@@ -145,9 +150,13 @@ await run('logged out: login comes first, and an old invite link just opens the 
 await run('joining and leaving: every party is listed after the login, one button goes in and one goes out', async (page, context) => {
   const state = await fake(context, { parties: [] })
   await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
-  // 지금 보고 있는 게임의 파티가 먼저
-  const names = (await page.locator('.party-open h3').allInnerTexts()).map((text) => text.replace(/\s+/g, ' '))
-  expect(JSON.stringify(names) === JSON.stringify(['초보 환영 메이플', '꽉 찬 파티 메이플', '레일 모임 스타레일']), names.join('|'))
+  // 고른 게임의 파티만. 메이플·로아가 아닌 게임의 파티는 종합게임에
+  const names = async () => (await page.locator('.party-open h4').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ')).join('|')
+  expect((await names()) === '초보 환영|꽉 찬 파티', await names())
+  expect((await pick(page).locator('option').allInnerTexts()).join('|') === '메이플 · 파티 2|로아|종합게임 · 파티 1', 'the three games')
+  await pick(page).selectOption('etc')
+  expect((await names()) === '레일 모임스타레일', await names())
+  await pick(page).selectOption('maplestory')
   const text = (await open(page, '초보 환영').innerText()).replace(/\s+/g, ' ')
   expect(text.includes('지영 @jiyoung') && text.includes('하드 루시드 · 하드 윌'), text)
   expect(await open(page, '꽉 찬 파티').getByRole('button', { name: '자리 없음' }).isDisabled(), 'a full party can be joined')
@@ -172,6 +181,7 @@ await run('joining and leaving: every party is listed after the login, one butto
   expect(JSON.stringify(posted(state).map(([method, path]) => `${method} ${path}`)) === JSON.stringify(['POST o2/join', 'DELETE o2/members/me']), JSON.stringify(posted(state)))
 
   // 그 사이 없어진 파티: 까닭을 말하고 목록에서 뺀다
+  await pick(page).selectOption('etc')
   state.open = state.open.filter((p) => p.id !== 'o1')
   await page.getByRole('button', { name: '레일 모임 참가' }).click()
   await page.locator('.party-error', { hasText: '찾지 못했어요' }).waitFor()
@@ -252,7 +262,7 @@ await run('a friend\'s change and a new party come in while the screen is open',
   await page.goto(URL_PARTY)
   await row(page, '하드 윌').waitFor()
   state.parties[0].bosses.find((b) => b.id === 'b2').going = ['m3']
-  state.open.push({ id: 'o9', game: 'zzz', name: '방금 만든 파티', members: [member('z', '수아')], bosses: [], full: false })
+  state.open.push({ id: 'o9', game: 'maplestory', name: '방금 만든 파티', members: [member('z', '수아')], bosses: [], full: false })
   await page.clock.runFor(31_000)
   await open(page, '방금 만든 파티').waitFor()
   await row(page, '하드 윌').locator('.party-going', { hasText: /^1명현우$/ }).waitFor()
@@ -307,29 +317,33 @@ await run('managing: the leader renames, removes a friend, and deletes after a q
   expect(problems.length === 0, problems.join(' | '))
   await page.getByRole('button', { name: '파티 없애기' }).click()
   await page.getByRole('button', { name: '없애기', exact: true }).click()
-  await page.getByRole('heading', { name: '파티 만들기' }).waitFor()
+  await page.getByRole('heading', { name: '파티 구하기' }).waitFor()
+  await making(page).click()
   await page.getByLabel('파티 이름').fill('  우리  ')
   await page.keyboard.press('Enter')
   await page.getByRole('heading', { name: '우리 메이플' }).waitFor()
   await page.getByText('지금은 혼자예요.').waitFor()
 })
 
-await run('several parties of several games: the game is chosen when making one, other games type the name, every game shows them all', async (page, context) => {
-  const state = await fake(context)
+await run('several parties of several games: three choices when making one, an older party of another game stays, every game shows them all', async (page, context) => {
+  // 전에 만든 스타레일 파티는 그대로 쓴다
+  const state = await fake(context, { parties: [PARTY(), { id: 'old', game: 'starrail', ...ends('starrail'), name: '주간 보스', members: [member('s', '민수', true)], bosses: [] }] })
   await page.goto(`${BASE}/#starrail/party`, { waitUntil: 'networkidle' })
-  // 다른 게임에서 열어도 메이플 파티가 보이고, 새 파티는 보고 있던 게임이 골라져 있다
+  // 다른 게임에서 열어도 메이플 파티가 보이고, 새 파티는 종합게임이 골라져 있다
   await page.getByRole('heading', { name: '목요일 보스팟 메이플' }).waitFor()
-  const game = page.getByLabel('게임', { exact: true }).last()
-  expect((await game.inputValue()) === 'starrail', await game.inputValue())
-  expect((await game.locator('option').count()) >= 11, 'games to choose')
-  for (const [slug, name, when] of [['starrail', '주간 보스', '금요일 0시'], ['lostark', '토요일 레이드', '수요일 오전 6시']]) {
+  const game = pick(page)
+  expect((await game.inputValue()) === 'etc', await game.inputValue())
+  const choices = await game.locator('option').allInnerTexts()
+  expect(choices.join('|') === '메이플 · 파티 2|로아|종합게임 · 파티 1', choices.join('|'))
+  for (const [slug, name, when] of [['maplestory', '둘째 파티', '목요일 0시'], ['lostark', '토요일 레이드', '수요일 오전 6시']]) {
     await game.selectOption(slug)
-    await page.getByText(`체크는 매주 ${when}에 비워져요.`).waitFor()
+    await making(page).click()
+    await page.getByText(`매주 ${when}에 비워져요.`).waitFor()
     await page.getByLabel('파티 이름').fill(name)
     await page.keyboard.press('Enter')
     await page.getByRole('heading', { name }).waitFor()
   }
-  expect(JSON.stringify(posted(state).map(([, , body]) => body)) === JSON.stringify([{ game: 'starrail', name: '주간 보스' }, { game: 'lostark', name: '토요일 레이드' }]), JSON.stringify(posted(state)))
+  expect(JSON.stringify(posted(state).map(([, , body]) => body)) === JSON.stringify([{ game: 'maplestory', name: '둘째 파티' }, { game: 'lostark', name: '토요일 레이드' }]), JSON.stringify(posted(state)))
   const card = page.locator('section.party', { has: page.getByRole('heading', { name: '주간 보스' }) })
   await card.getByRole('button', { name: '보스 넣기·빼기' }).click()
   expect((await page.locator('.party-choices').count()) === 0, 'maple bosses in a star rail party')
@@ -339,13 +353,159 @@ await run('several parties of several games: the game is chosen when making one,
   expect(JSON.stringify(posted(state).at(-1)[2]) === JSON.stringify({ name: '하드 검은 마법사', period: 'week' }), JSON.stringify(posted(state).at(-1)))
   const ark = page.locator('section.party', { has: page.getByRole('heading', { name: '토요일 레이드 로아' }) })
   await ark.getByRole('button', { name: '보스 넣기·빼기' }).click()
-  await ark.getByLabel('보스나 레이드 이름').fill('토요일 레이드')
-  await page.keyboard.press('Enter')
+  await ark.getByRole('button', { name: '나이트메어 벨가르딘' }).click()
+  await going(ark, '나이트메어 벨가르딘').waitFor()
+  expect(JSON.stringify(posted(state).at(-1)[2]) === JSON.stringify({ name: '나이트메어 벨가르딘', period: 'week' }), 'raid sent')
   await ark.getByText('체크는 1월 6일 (수) 오전 6시에 비워져요.').waitFor()
   await card.getByText('체크는 1월 8일 (금) 0시에 비워져요.').waitFor()
   const problems = await axe(page)
   expect(problems.length === 0, problems.join(' | '))
   await page.screenshot({ path: shot('many'), fullPage: true })
+})
+
+await run('boss icons: pressing one shows the parties of that boss and a way to make one, maple and lost ark apart', async (page, context) => {
+  const raid = { id: 'r1', game: 'lostark', name: '벨가 숙련', members: [member('x', '수아')], bosses: ['마스터 벨가르딘', '하드 세르카'], full: false }
+  const state = await fake(context, { open: [...OPEN(), raid] })
+  await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
+  expect((await page.locator('.party-grid button').count()) === 25 && (await icon(page, '벨가르딘').count()) === 0, `${await page.locator('.party-grid button').count()} maple icons`)
+  expect((await icon(page, '루시드').innerText()).replace(/\s+/g, ' ') === '루시드 파티 1' && (await icon(page, '스우').innerText()).trim() === '스우', 'counts')
+  await icon(page, '루시드').click()
+  expect((await icon(page, '루시드').getAttribute('aria-pressed')) === 'true', 'pressed')
+  await page.getByRole('heading', { name: '루시드 파티', exact: true }).waitFor()
+  expect((await page.locator('.party-open > li').count()) === 1 && (await open(page, '초보 환영').count()) === 1, 'only parties of this boss')
+  // 내 파티에도 있는 보스
+  await page.getByText('내 파티 목요일 보스팟에 이미 들어 있는 보스예요.').waitFor()
+  let problems = await axe(page)
+  expect(problems.length === 0, problems.join(' | '))
+  await page.screenshot({ path: shot('icons'), fullPage: true })
+  // 다시 누르면 모두
+  await icon(page, '루시드').click()
+  expect((await page.locator('.party-open > li').count()) === 2, 'all again')
+  // 아무 파티도 없는 보스: 난이도만 고르면 만들어진다
+  await icon(page, '검은 마법사').click()
+  await page.getByText('지금은 검은 마법사에 가는 다른 파티가 없어요.').waitFor()
+  await page.getByRole('button', { name: '검은 마법사 파티 만들기' }).click()
+  await page.getByRole('button', { name: '익스트림', exact: true }).click()
+  await page.getByRole('button', { name: '만들기', exact: true }).click()
+  await page.getByRole('heading', { name: '익스트림 검은 마법사 파티 메이플' }).waitFor()
+  expect(JSON.stringify(posted(state).at(-1)[2]) === JSON.stringify({ game: 'maplestory', name: '익스트림 검은 마법사 파티', boss: '익스트림 검은 마법사', period: 'month' }), JSON.stringify(posted(state).at(-1)))
+  // 게임을 바꾸면 그 게임의 아이콘
+  await pick(page).selectOption('lostark')
+  expect((await page.locator('.party-grid button').count()) === 16 && (await icon(page, '루시드').count()) === 0, 'lost ark icons')
+  await icon(page, '세르카').click()
+  await open(page, '벨가 숙련').waitFor()
+  await page.screenshot({ path: shot('raids'), fullPage: true })
+  await page.getByRole('button', { name: '벨가 숙련 참가' }).click()
+  await page.getByRole('button', { name: '벨가 숙련 탈퇴' }).waitFor()
+  await page.getByText('내 파티 벨가 숙련에 이미 들어 있는 보스예요.').waitFor()
+  await icon(page, '군단장 발탄').click()
+  await page.getByRole('button', { name: '군단장 발탄 파티 만들기' }).waitFor()
+  problems = await axe(page)
+  expect(problems.length === 0, problems.join(' | '))
+})
+
+await run('boss icons: what was typed stays while looking around, nothing moves while it is sent, and a refusal shows right there', async (page, context) => {
+  const typed = { id: 'r1', game: 'lostark', name: '직접 적은 파티', members: [member('x', '수아')], bosses: ['카멘 하드'], full: false }
+  const state = await fake(context, { open: [typed] })
+  await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
+  await making(page).click()
+  const name = page.getByLabel(/^파티 이름/)
+  await name.fill('주말 파티')
+  await icon(page, '루시드').click()
+  expect((await name.inputValue()) === '주말 파티', 'the name was lost by choosing an icon')
+  await page.getByRole('button', { name: '하드', exact: true }).click()
+  await icon(page, '윌').click()
+  await icon(page, '윌').click()
+  expect((await name.inputValue()) === '주말 파티', 'the name was lost by letting go of the icon')
+  await pick(page).selectOption('etc')
+  await page.getByLabel('게임 이름').fill('발로란트')
+  await pick(page).selectOption('maplestory')
+  expect((await name.inputValue()) === '주말 파티', 'the name was lost by changing the game')
+  await pick(page).selectOption('etc')
+  expect((await page.getByLabel('게임 이름').inputValue()) === '발로란트', 'the game name was lost')
+  // 거절되면 적은 것이 남고, 안내가 바로 거기에 보인다
+  const box = page.locator('.party-box')
+  state.fail = 404
+  await page.getByRole('button', { name: '만들기', exact: true }).click()
+  await box.getByText('파티나 보스를 찾지 못했어요.').waitFor()
+  expect((await page.getByLabel('게임 이름').inputValue()) === '발로란트', 'a refusal emptied the form')
+  // 보내는 동안에는 아이콘도 게임도 바뀌지 않는다
+  Object.assign(state, { fail: null, slow: 1000 })
+  await pick(page).selectOption('maplestory')
+  await icon(page, '루시드').click()
+  await page.getByRole('button', { name: '만들기', exact: true }).click()
+  expect((await pick(page).isDisabled()) && (await icon(page, '윌').isDisabled()), 'something can change while sending')
+  await page.getByRole('heading', { name: '주말 파티 메이플' }).waitFor()
+  expect((await box.locator('.party-failed').count()) === 0 && (await name.count()) === 0, 'the form or the old refusal stayed')
+  await making(page, '루시드 ').click()
+  expect((await name.inputValue()) === '', 'the old name came back')
+  // 이름을 직접 적은 파티는 아이콘이 모른다: 그렇다고 알린다
+  await pick(page).selectOption('lostark')
+  await icon(page, '군단장 카멘').click()
+  await page.getByText('아이콘을 한 번 더 누르면 로아 파티 1개가 모두 나와요.').waitFor()
+  await icon(page, '군단장 카멘').click()
+  await open(page, '직접 적은 파티').waitFor()
+})
+
+await run('every name made from an icon fits the limits', async (page, context) => {
+  const state = await fake(context, { parties: [], open: [] })
+  await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
+  for (const game of ['maplestory', 'lostark']) {
+    await pick(page).selectOption(game)
+    await making(page).click()
+    for (const button of await page.locator('.party-grid button').all()) {
+      await button.click()
+      const name = await page.getByLabel(/^파티 이름/).getAttribute('placeholder')
+      const longest = Math.max(...(await page.getByRole('group', { name: '난이도' }).getByRole('button').allInnerTexts()).map((tier) => tier.length))
+      const boss = (await button.locator('span').innerText()).length
+      expect(longest + 1 + boss + 3 <= 20, `${name}: ${longest + boss + 4} letters`)
+      await button.click()
+    }
+    await page.getByRole('button', { name: '만들기 닫기' }).click()
+  }
+  expect(posted(state).length === 0, 'looking sent something')
+})
+
+await run('any game: a game name is enough, a time and a memo can be added, and the leader edits them', async (page, context) => {
+  const other = { id: 'e1', game: 'etc', name: '발로란트', time: '금요일 <b>밤</b> 10시', memo: null, members: [member('x', '수아')], bosses: [], full: false }
+  const state = await fake(context, { parties: [], open: [...OPEN(), other] })
+  await page.goto(`${BASE}/#genshin/party`, { waitUntil: 'networkidle' })
+  // 메이플·로아가 아닌 화면에서는 종합게임이 골라져 있다. 보스 이야기는 없다
+  expect((await page.locator('.party-grid').count()) === 0, 'boss icons for any game')
+  const first = (await open(page, '발로란트').innerText()).replace(/\s+/g, ' ')
+  expect(first === '발로란트 수아 시간 금요일 <b>밤</b> 10시 참가', first)
+  await making(page).click()
+  const make = page.getByRole('button', { name: '만들기', exact: true })
+  expect(await make.isDisabled(), 'a party without a game name')
+  await page.getByLabel('게임 이름').fill('리그 오브 레전드')
+  await page.getByLabel('시간 (안 적어도 돼요)').fill('토요일 밤 9시')
+  await page.getByLabel('메모 (안 적어도 돼요)').fill('초보 환영')
+  await page.screenshot({ path: shot('etc-form'), fullPage: true })
+  await make.click()
+  const card = page.locator('section.party', { has: page.getByRole('heading', { name: '리그 오브 레전드 종합게임' }) })
+  await card.waitFor()
+  expect(JSON.stringify(posted(state)) === JSON.stringify([['POST', '', { game: 'etc', name: '리그 오브 레전드', time: '토요일 밤 9시', memo: '초보 환영' }]]), JSON.stringify(posted(state)))
+  const text = (await card.innerText()).replace(/\s+/g, ' ')
+  expect(text.includes('시간 토요일 밤 9시 메모 초보 환영') && !/보스|비워져요/.test(text), text)
+  expect((await page.getByLabel('게임 이름').count()) === 0, 'the form stayed open')
+  await card.getByRole('button', { name: '파티 관리' }).click()
+  expect(await card.getByRole('button', { name: '고치기' }).isDisabled(), 'nothing changed yet')
+  await card.getByLabel('시간 (안 적어도 돼요)').fill('')
+  await card.getByLabel('메모 (안 적어도 돼요)').fill('새 메모')
+  let problems = await axe(page)
+  expect(problems.length === 0, problems.join(' | '))
+  await page.screenshot({ path: shot('etc'), fullPage: true })
+  await card.getByRole('button', { name: '고치기' }).click()
+  await card.locator('.party-note', { hasText: /^메모새 메모$/ }).waitFor()
+  await card.getByRole('button', { name: '리그 오브 레전드 탈퇴' }).click()
+  await card.getByText('탈퇴하면 아무도 없어서 파티가 없어져요.').waitFor()
+  // 다른 사람의 파티에 참가: 보스 체크가 없으니 그 말도 없다
+  await page.getByRole('button', { name: '발로란트 참가' }).click()
+  await page.getByRole('button', { name: '발로란트 탈퇴' }).click()
+  await page.locator('.confirm', { hasText: /^발로란트를 탈퇴할까요\?탈퇴하기취소$/ }).waitFor()
+  // 메이플 화면에서는 메이플이 골라져 있다
+  await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
+  expect((await pick(page).inputValue()) === 'maplestory', 'the game of the maple screen')
 })
 
 await run('strange answers: an old server, a failing server, a wrong shape, and a login that ended', async (page, context) => {
@@ -371,11 +531,16 @@ await run('a 320px phone in the light theme: long names do not push the page wid
   const party = PARTY()
   party.name = 'W'.repeat(20)
   party.members = Array.from({ length: 12 }, (_, i) => member(`m${i}`, `아주긴디스코드이름${'ㅋ'.repeat(20)}${i}`, i === 0, `u${'w'.repeat(30)}`, FACE))
+  const etc = { ...PARTY(), id: 'e', game: 'etc', name: 'G'.repeat(30), time: 'T'.repeat(30), memo: 'M'.repeat(100), members: [member('q', '나', true)], bosses: [] }
   party.bosses.push(boss('long', 'M'.repeat(30), party.members.map((m) => m.id)))
-  await fake(context, { parties: [party] })
+  await fake(context, { parties: [party, etc], open: [{ ...etc, id: 'e2', full: false }] })
   await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: '보스 넣기·빼기' }).click()
-  await page.getByRole('button', { name: '파티 관리' }).click()
+  await page.getByRole('button', { name: '파티 관리', exact: true }).nth(1).click()
+  await page.getByRole('button', { name: '파티 관리', exact: true }).first().click()
+  await page.getByLabel('게임 이름').waitFor()
+  await making(page).click()
+  await icon(page, '가디언 엔젤 슬라임').click()
   await page.getByRole('button', { name: /11 내보내기$/ }).click()
   expect((await overflow(page)) <= 0, `overflow ${await overflow(page)}px`)
   const problems = await axe(page)
@@ -400,11 +565,12 @@ if ((started.headers.get('location') ?? '').startsWith(`${MOCK_DISCORD}/oauth2/a
     await as(context, '900000000000000301', '파티 민수')
     await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
     await page.locator('.party-login').click()
-    await page.getByLabel('파티 이름').fill('진짜 파티')
+    await icon(page, '루시드').click()
+    await making(page).click()
+    await page.getByRole('button', { name: '하드', exact: true }).click()
+    await page.getByLabel(/^파티 이름/).fill('진짜 파티')
     await page.keyboard.press('Enter')
     await page.getByRole('heading', { name: '진짜 파티' }).waitFor()
-    await page.getByRole('button', { name: '보스 넣기·빼기' }).click()
-    await page.locator('.party-tiers').getByRole('button', { name: '하드 루시드', exact: true }).click()
     await going(page, '하드 루시드').check()
 
     const other = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR' })
@@ -413,6 +579,7 @@ if ((started.headers.get('location') ?? '').startsWith(`${MOCK_DISCORD}/oauth2/a
     const friend = await other.newPage()
     await friend.goto(URL_PARTY, { waitUntil: 'networkidle' })
     await friend.locator('.party-login').click()
+    await icon(friend, '루시드').click()
     await open(friend, '진짜 파티').locator('.party-members', { hasText: '파티 민수 @e2e301' }).waitFor()
     await friend.getByRole('button', { name: '진짜 파티 참가' }).click()
     await row(friend, '하드 루시드').waitFor()
@@ -431,6 +598,17 @@ if ((started.headers.get('location') ?? '').startsWith(`${MOCK_DISCORD}/oauth2/a
     await page.reload({ waitUntil: 'networkidle' })
     await row(page, '하드 루시드').locator('.party-going', { hasText: /^2명파티 민수파티 지영$/ }).waitFor()
     expect(await cleared(page, '하드 루시드').isChecked(), 'cleared by a friend')
+
+    // 종합게임: 적은 시간과 메모가 친구의 목록에 보인다
+    await pick(page).selectOption('etc')
+    await making(page).click()
+    await page.getByLabel('게임 이름').fill('진짜 게임')
+    await page.getByLabel('시간 (안 적어도 돼요)').fill('오늘 밤 9시')
+    await page.keyboard.press('Enter')
+    await page.getByRole('heading', { name: '진짜 게임 종합게임' }).waitFor()
+    await friend.reload({ waitUntil: 'networkidle' })
+    await pick(friend).selectOption('etc')
+    await open(friend, '진짜 게임').getByText('오늘 밤 9시').waitFor()
 
     // 파티장이 계정을 지우면 남은 사람이 파티장이 되고, 그 사람까지 지우면 남는 것이 없다
     const drop = (p) => p.evaluate(() => fetch('/api/account', { method: 'DELETE' }).then((r) => r.status))

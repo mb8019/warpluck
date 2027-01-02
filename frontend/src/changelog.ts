@@ -18,6 +18,19 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2027-01-03',
+    items: [
+      {
+        kind: 'new',
+        text: '보스 파티에 보스 아이콘이 생겼어요. 메이플 보스와 로아 레이드를 따로 모았고, 아이콘을 누르면 그 보스에 가는 파티와 참가 버튼이 나와요. 난이도만 고르면 그 보스의 파티를 바로 만들 수도 있어요.',
+      },
+      {
+        kind: 'improve',
+        text: '보스 파티를 만들 때 메이플·로아·종합게임 가운데 골라요. 종합게임은 게임 이름만 적으면 아무 게임이나 만들 수 있고, 시간과 메모를 같이 적어 둘 수 있어요. 전에 만든 다른 게임의 파티는 그대로 있어요.',
+      },
+    ],
+  },
+  {
     date: '2027-01-02',
     items: [
       {
