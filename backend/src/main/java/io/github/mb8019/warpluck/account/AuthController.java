@@ -148,7 +148,7 @@ public class AuthController {
         }
         ResponseCookie session;
         try {
-            Account account = store.login(user.get().id(), user.get().name(), Instant.now());
+            Account account = store.login(user.get(), Instant.now());
             session = sessions.start(account, secure(site));
         } catch (RuntimeException e) {
             // 계정을 만들거나 로그인을 적지 못했다 (DB가 잠깐 안 되거나, 그 순간 다른 기기에서 계정을 지웠다): 오류 화면 대신 사이트로 돌려보낸다

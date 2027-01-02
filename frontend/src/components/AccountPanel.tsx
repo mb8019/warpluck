@@ -80,6 +80,9 @@ export function AccountPanel({ game }: Props) {
             <b>일퀘 체크</b>, 버전 재화에서 고른 것, 직접 적는 계획·기록(블루 아카이브·실버 팰리스·메이플스토리)도 계정에 저장돼요.
           </li>
           <li>
+            메이플스토리 <a href={pageHash('maplestory', 'party')}>보스 파티</a>에서 이번 주에 갈 보스를 친구와 같이 체크할 수 있어요.
+          </li>
+          <li>
             로그인한 채로 <b>UID로 저장</b>하면 그 UID가 내 계정에도 들어가서, 다음부터 "UID로 보기"에서 골라서 볼 수 있어요.
           </li>
         </ul>
@@ -87,7 +90,7 @@ export function AccountPanel({ game }: Props) {
           디스코드로 로그인
         </a>
         <p className="hint">
-          디스코드에서 받는 것은 계정 번호와 이름뿐이에요. 이메일, 들어가 있는 서버, 메시지는 받지 않고 대신 글을 쓰지도 않아요. 자세한 것은{' '}
+          디스코드에서 받는 것은 계정 번호, 이름, 아이디, 프로필 사진뿐이에요. 이메일, 들어가 있는 서버, 메시지는 받지 않고 대신 글을 쓰지도 않아요. 자세한 것은{' '}
           <a href={pageHash(game, 'privacy')}>개인정보·안내</a>에 있어요.
         </p>
       </section>
@@ -211,7 +214,7 @@ export function AccountPanel({ game }: Props) {
       <section className="card account" aria-labelledby="account-delete">
         <h2 id="account-delete">계정 지우기</h2>
         <p>
-          내 계정을 지우면 서버에 있는 사용완료 체크와 내 UID 목록, 같이 저장한 것(일퀘 체크 등)이 지워지고, 모든 기기에서 로그아웃돼요. UID로 저장한 기록은 지워지지 않아요.
+          내 계정을 지우면 서버에 있는 사용완료 체크와 내 UID 목록, 같이 저장한 것(일퀘 체크 등)이 지워지고, 메이플스토리 보스 파티에서도 빠지고, 모든 기기에서 로그아웃돼요. UID로 저장한 기록은 지워지지 않아요.
         </p>
         {deleting ? (
           <div className="confirm">

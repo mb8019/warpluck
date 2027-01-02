@@ -1,0 +1,40 @@
+package io.github.mb8019.warpluck.party;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * 파티 하나. 들어와 있는 사람에게만 준다.
+ *
+ * @param game    무슨 게임의 파티인지 (화면이 쓰는 이름)
+ * @param invite  초대 링크의 값 (들어와 있는 사람은 누구나 친구를 부를 수 있다)
+ * @param weekEnds  이 게임의 주간 체크가 비워지는 때
+ * @param monthEnds 월간 체크가 비워지는 때
+ * @param members 들어온 순서. 첫 사람이 파티장이다
+ * @param bosses  더한 순서
+ */
+public record PartyView(String id, String game, String name, String invite, Instant weekEnds, Instant monthEnds, List<Member> members, List<Boss> bosses) {
+
+    /**
+     * @param id       이 파티 안에서만 쓰는 값 (계정 번호가 아니다)
+     * @param name     디스코드에서 보이는 이름 (마음대로 바꿀 수 있어 남과 같을 수 있다)
+     * @param username 디스코드 아이디 (사람마다 하나뿐이다). 모르면 null
+     * @param avatar   프로필 사진 주소. 없으면 null
+     * @param me       묻는 사람 자신인지
+     */
+    public record Member(String id, String name, String username, String avatar, boolean me) {
+
+        /** 디스코드 사진 주소 (주소에 디스코드 계정 번호가 들어간다: 파티원에게만 준다) */
+        static String avatarUrl(String discordId, String avatar) {
+            return avatar == null ? null : "https://cdn.discordapp.com/avatars/" + discordId + "/" + avatar + ".png?size=64";
+        }
+    }
+
+    /**
+     * @param period  week 또는 month
+     * @param going   이번 주(달)에 가겠다고 체크한 사람의 id
+     * @param cleared 이번 주(달)에 잡았는지
+     */
+    public record Boss(String id, String name, String period, List<String> going, boolean cleared) {
+    }
+}

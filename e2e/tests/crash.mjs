@@ -77,7 +77,7 @@ for (const [label, ctx] of [
 /** 떼어 둔 화면 조각의 파일 이름 앞부분 (frontend/src/panels.tsx) */
 const PIECES = [
   'AccountPanel', 'BroadcastsPanel', 'ChangelogPanel', 'ChecklistPanel', 'CodesPanel', 'ComparePanel', 'FuturesPanel', 'GgstNewsPanel', 'GgstPanel', 'HistoryPanel', 'IncomePanel',
-  'LimbusPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'SilverPalaceLuck', 'SilverPalaceRewards', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel', 'TrickcalPlan',
+  'LimbusPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PartyPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'SilverPalaceLuck', 'SilverPalaceRewards', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel', 'TrickcalPlan',
 ]
 const PIECE_URL = new RegExp(`/assets/(${PIECES.join('|')})-[^/]+\\.js$`)
 /**
@@ -86,7 +86,7 @@ const PIECE_URL = new RegExp(`/assets/(${PIECES.join('|')})-[^/]+\\.js$`)
  */
 const EVERY_GAME = ['ChecklistPanel', 'TodayPanel']
 /** 잘 열지 않는 화면: 쉬는 틈에 받지 않고 그 화면으로 가는 링크에 손을 댈 때 받는다 (조각 → 사이드바의 링크) */
-const ON_INTENT = { ChangelogPanel: '.sidebar-updates', PrivacyPanel: '.sidebar-privacy', AccountPanel: '.sidebar-login' }
+const ON_INTENT = { ChangelogPanel: '.sidebar-updates', PrivacyPanel: '.sidebar-privacy', AccountPanel: '.sidebar-login', PartyPanel: '.sidebar-party' }
 /** 결과가 있어야 보이는 조각: 쉬는 틈에 받지 않고 분석을 시작할 때 받는다 */
 const WITH_RESULTS = ['HistoryPanel', 'ShareCard', 'StatsPanel']
 const BY_GAME = {

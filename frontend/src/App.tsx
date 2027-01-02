@@ -36,6 +36,7 @@ import {
   MapleNewsPanel,
   IncomePanel,
   MesoPlanPanel,
+  PartyPanel,
   PlanPanel,
   PrivacyPanel,
   PyroxenePlan,
@@ -67,6 +68,7 @@ import { ThemeToggle } from './components/ThemeToggle'
 import { grade, josa, percent } from './format'
 import { useIconIndex } from './icons'
 import { openTarget } from './install'
+import { rememberInvite } from './partyInvite'
 import { loginResult, refreshAccount, startAuth, useAuth } from './account'
 import { useTheme } from './theme'
 import { newsByPage, totalNews } from './news'
@@ -91,9 +93,11 @@ const RECORD_GAME_KEY = 'warpluck.recordGame'
 /** 주소의 #게임, #게임/records, #게임/codes, #게임/broadcasts, #게임/checklist, #게임/updates, #게임/privacy, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
 function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
+  // 보스 파티의 초대 링크: 초대값은 따로 기억하고 보스 파티 화면을 연다
+  if (isSiteGame(game) && page === 'party' && rest.length === 1 && rememberInvite(rest[0])) return { game, page }
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: homePage(game) }
-  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'income' || page === 'starforce' || page === 'starluck' || page === 'meso' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'account' || page === 'news') &&
+  return (page === 'records' || page === 'compare' || page === 'plan' || page === 'income' || page === 'starforce' || page === 'starluck' || page === 'meso' || page === 'party' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'account' || page === 'news') &&
     hasPage(game, page)
     ? { game, page }
     : null
@@ -231,6 +235,8 @@ export default function App() {
       if (next) {
         selectSiteRef.current(next.game)
         setPage(next.page)
+        // 이미 보고 있는 화면으로 온 초대 링크도 주소에서 초대값을 뗀다
+        if (window.location.hash !== pageHash(next.game, next.page)) history.replaceState(null, '', pageHash(next.game, next.page))
       } else {
         // 모르는 값(#nope 등)은 지금 화면으로 바꿔 둔다: 뒤로 가기가 엉뚱한 주소에 멈추지 않게
         history.replaceState(null, '', pageHash(locationRef.current.slug, locationRef.current.page))
@@ -557,6 +563,7 @@ export default function App() {
   const privacy = page === 'privacy'
   const account = page === 'account'
   const checklist = page === 'checklist'
+  const party = page === 'party'
   const today = page === 'today'
   const general = isGeneralPage(page)
   // 운 계산 방법·아이콘 출처는 운 분석·가챠 기록 화면에서만 (리딤코드·특별방송 화면 맨 아래까지 길어지지 않게)
@@ -590,6 +597,9 @@ export default function App() {
         </a>
         <a className="sidebar-checklist" href={pageHash(shown, 'checklist')} aria-current={checklist ? 'page' : undefined}>
           일퀘 체크
+        </a>
+        <a className="sidebar-party" href={pageHash(shown, 'party')} aria-current={party ? 'page' : undefined} {...onIntent(PartyPanel)}>
+          보스 파티
         </a>
         {/* 잘 열지 않는 화면이라 조각을 미리 받지 않는다: 링크에 손을 대면 받기 시작한다 */}
         <a className="sidebar-updates" href={pageHash(shown, 'updates')} aria-current={updates ? 'page' : undefined} {...onIntent(ChangelogPanel)}>
@@ -684,6 +694,12 @@ export default function App() {
             <div className="intro">
               <h1>일퀘 체크</h1>
               <p className="lead">게임별 일일·주간·고난이도 콘텐츠 체크리스트예요. 초기화 시각이 지나면 비워져요.</p>
+            </div>
+          )}
+          {party && (
+            <div className="intro">
+              <h1>보스 파티</h1>
+              <p className="lead">같이 잡을 보스나 레이드를 친구와 정하고, 이번 주에 갈 것에 체크해요. 체크는 매주 저절로 비워져요.</p>
             </div>
           )}
           {account && (
@@ -805,6 +821,8 @@ export default function App() {
             <TodayPanel />
           ) : checklist ? (
             <ChecklistPanel />
+          ) : party ? (
+            <PartyPanel game={shown} />
           ) : privacy ? (
             <PrivacyPanel game={shown} />
           ) : account ? (
@@ -1098,7 +1116,13 @@ export default function App() {
             {/* 사이드바가 머리글로 접히는 폭에서는 사이드바 아래 링크가 없어서 맨 아래에 둔다 */}
             <p className="footer-updates">
               {!checklist && <a href={pageHash(shown, 'checklist')}>일퀘 체크</a>}
-              {!checklist && !updates && ' · '}
+              {!checklist && (!party || !updates) && ' · '}
+              {!party && (
+                <a href={pageHash(shown, 'party')} {...onIntent(PartyPanel)}>
+                  보스 파티
+                </a>
+              )}
+              {!party && !updates && ' · '}
               {!updates && (
                 <a href={pageHash(shown, 'updates')} {...onIntent(ChangelogPanel)}>
                   업데이트 기록

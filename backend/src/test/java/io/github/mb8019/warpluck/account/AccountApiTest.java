@@ -99,7 +99,7 @@ class AccountApiTest {
 
     /** 끝까지 로그인해서 로그인 쿠키를 받는다 */
     private Cookie login(String discordId, String name) throws Exception {
-        doReturn(Optional.of(new DiscordUser(discordId, name))).when(discord).user(eq("code-" + discordId), eq(CALLBACK));
+        doReturn(Optional.of(new DiscordUser(discordId, name, null, null))).when(discord).user(eq("code-" + discordId), eq(CALLBACK));
         MvcResult started = startLogin("wuwa/codes");
         String state = queryValue(started.getResponse().getHeader("Location"), "state");
         MvcResult done = mockMvc.perform(get("/api/auth/discord/callback").param("code", "code-" + discordId).param("state", state)
@@ -282,8 +282,8 @@ class AccountApiTest {
 
     @Test
     void comesBackToTheSiteWhenTheLoginCannotBeStored() throws Exception {
-        doReturn(Optional.of(new DiscordUser("900000000000000015", "저장 실패"))).when(discord).user(eq("code-fail"), eq(CALLBACK));
-        doThrow(new IllegalStateException("db is away")).when(store).login(eq("900000000000000015"), anyString(), any());
+        doReturn(Optional.of(new DiscordUser("900000000000000015", "저장 실패", null, null))).when(discord).user(eq("code-fail"), eq(CALLBACK));
+        doThrow(new IllegalStateException("db is away")).when(store).login(eq(new DiscordUser("900000000000000015", "저장 실패", null, null)), any());
         MvcResult started = startLogin("wuwa/codes");
         MvcResult done = mockMvc.perform(get("/api/auth/discord/callback").param("code", "code-fail")
                         .param("state", queryValue(started.getResponse().getHeader("Location"), "state"))

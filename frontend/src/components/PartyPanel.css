@@ -1,0 +1,289 @@
+/* PartyPanel 화면에서만 쓰는 모양. 이 화면 조각과 함께 받는다 (모든 화면이 쓰는 것은 styles.css) */
+
+.party {
+  display: grid;
+  /* 긴 이름이 칸을 밀어내지 않게 */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.party p,
+.party-invited p,
+.party-error p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.party-invited {
+  display: grid;
+  gap: 12px;
+}
+
+.party-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.party-points {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+/* 디스코드로 넘어가는 링크: button.primary와 같은 모양 */
+.party-login {
+  justify-self: start;
+  border-radius: var(--radius);
+  padding: 10px 22px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .party-login:hover {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+.party-head {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.party-head h2 {
+  overflow-wrap: anywhere;
+}
+
+.party-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 0.9rem;
+  list-style: none;
+}
+
+.party-members li,
+.party-who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.party-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.party-who > span:last-child {
+  min-width: 0;
+}
+
+.party-who small {
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+.party-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--border);
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.party-face::before {
+  content: attr(data-initial);
+}
+
+.party-person {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.party-sum {
+  font-variant-numeric: tabular-nums;
+}
+
+.party-bosses,
+.party-choices,
+.party-people {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.party-bosses > li,
+.party-choices > li,
+.party-people > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.party-bosses > li:last-child,
+.party-choices > li:last-child,
+.party-people > li:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.party-boss {
+  display: flex;
+  flex: 1 1 220px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.party-boss b {
+  overflow-wrap: anywhere;
+}
+
+.party-bosses > li[data-cleared] .party-boss b {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.party-done {
+  color: var(--good);
+}
+
+.party-going {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.party-checks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.party-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.party-checks input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent-strong);
+}
+
+.party-actions,
+.party-link,
+.party-form,
+.party-tiers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.party-form label {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.party-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  max-width: 360px;
+  padding: 8px 12px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.party-link .party-input {
+  max-width: 520px;
+}
+
+.party-input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.party-form button.primary {
+  align-self: auto;
+  padding: 8px 18px;
+}
+
+.party-box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.party-box h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.party-people span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 게임은 제 줄에 */
+select.party-input {
+  flex: 0 1 auto;
+}
+
+.party-form .hint {
+  flex: 1 1 180px;
+}
+
+.party-head .tag {
+  font-weight: 400;
+}
+
+/* 긴 디스코드 이름이 묻는 글에서도 줄을 바꾸게 */
+.party-box .confirm span,
+.party-choices span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

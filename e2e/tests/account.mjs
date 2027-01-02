@@ -167,7 +167,7 @@ await run('logged out: a login button next to the logo and a link under the code
   const card = page.locator('.account')
   await card.getByRole('heading', { name: '디스코드로 로그인' }).waitFor()
   const text = await card.innerText()
-  expect(text.includes('사용완료 체크가 계정에 저장돼요') && text.includes('계정 번호와 이름뿐이에요'), text)
+  expect(text.includes('사용완료 체크가 계정에 저장돼요') && text.includes('계정 번호, 이름, 아이디, 프로필 사진뿐이에요'), text)
   expect((await card.getByRole('link', { name: '디스코드로 로그인' }).getAttribute('href')) === '/api/auth/discord/login?page=starrail%2Faccount', 'login button')
   // 내 계정 화면에서 누르면 로그인한 뒤 이 화면으로 돌아온다
   expect((await side.getAttribute('href')) === '/api/auth/discord/login?page=starrail%2Faccount' && (await side.getAttribute('aria-current')) === null, `login button on the account page: ${await side.getAttribute('href')}`)
@@ -179,7 +179,7 @@ await run('logged out: a login button next to the logo and a link under the code
   // 개인정보·안내에 로그인하면 저장하는 것이 적혀 있다
   await page.goto(`${BASE}/#starrail/privacy`)
   await page.locator('#privacy-stored').waitFor()
-  expect((await page.locator('.privacy').innerText()).includes('디스코드로 로그인하면 디스코드 계정 번호와 그때의 이름'), 'privacy page does not mention login')
+  expect((await page.locator('.privacy').innerText()).includes('디스코드로 로그인하면 디스코드 계정 번호와 그때의 이름·아이디·프로필 사진 이름'), 'privacy page does not mention login')
 })
 
 for (const [label, answer] of [

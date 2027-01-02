@@ -89,7 +89,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
     response = await fetch(path, init)
@@ -102,7 +102,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return readJson<T>(response)
 }
 
-const json = (body: unknown, method = 'POST'): RequestInit => ({
+export const json = (body: unknown, method = 'POST'): RequestInit => ({
   method,
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
@@ -130,7 +130,7 @@ const isCount = (value: unknown): value is number => typeof value === 'number' &
 const isOptional = <T>(value: unknown, check: (value: unknown) => value is T) => value === null || value === undefined || check(value)
 
 /** 화면이 그리는 칸이 약속한 모양인지 본다. 아니면 그리다 깨지는 대신 그 화면의 오류 안내가 나온다 */
-const shaped =
+export const shaped =
   <T>(ok: (data: T) => boolean) =>
   (data: T): T => {
     let fine = false

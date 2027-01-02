@@ -54,6 +54,7 @@ const ROUTES = [
   '#maplestory',
   '#maplestory/starluck',
   '#maplestory/meso',
+  '#maplestory/party',
   '#maplestory/news',
   '#maplestory/broadcasts',
   '#starrail/today',

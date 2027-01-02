@@ -132,6 +132,7 @@ export const IncomePanel = panel(['starrail', 'wuwa', 'genshin', 'zzz', 'silverp
 export const LimbusPanel = panel(['limbus'], () => import('./components/LimbusPanel').then((m) => m.LimbusPanel), ['limbus'])
 export const MapleNewsPanel = panel(['maplestory'], () => import('./components/MapleNewsPanel').then((m) => m.MapleNewsPanel))
 export const MesoPlanPanel = panel(['maplestory'], () => import('./components/MesoPlanPanel').then((m) => m.MesoPlanPanel), [], 'idle', ['warpluck.maplestory.meso.'])
+export const PartyPanel = panel(ALL, () => import('./components/PartyPanel').then((m) => m.PartyPanel), [], 'intent')
 export const PlanPanel = panel([...GAME_ORDER, 'silverpalace'], () => import('./components/PlanPanel').then((m) => m.PlanPanel), [], 'idle', ['warpluck.income.', 'warpluck.silverpalace.'])
 export const PrivacyPanel = panel(ALL, () => import('./components/PrivacyPanel').then((m) => m.PrivacyPanel), [], 'intent')
 export const PyroxenePlan = panel(['bluearchive'], () => import('./components/PyroxenePlan').then((m) => m.PyroxenePlan), [], 'idle', ['warpluck.bluearchive.'])

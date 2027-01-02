@@ -315,7 +315,7 @@ warpluck:
   # 디스코드로 로그인: 로그인하면 리딤코드 사용완료 표시와 저장한 UID를 계정에 둔다 (다른 기기에서도 같다).
   # 디스코드 개발자 포털에서 앱을 만들고 클라이언트 ID와 비밀값을 넣어야 켜진다: 없으면 로그인 단추가 보이지 않고 사이트는 그대로 돈다.
   # 그 앱의 OAuth2 Redirects에 "<사이트 주소>/api/auth/discord/callback"을 등록해야 한다.
-  # 청하는 권한은 identify 하나다 (계정 번호와 이름. 이메일은 받지 않는다)
+  # 청하는 권한은 identify 하나다 (계정 번호·이름·아이디·프로필 사진. 이메일은 받지 않는다)
   account:
     discord-client-id: ${WARPLUCK_DISCORD_CLIENT_ID:}
     discord-client-secret: ${WARPLUCK_DISCORD_CLIENT_SECRET:}

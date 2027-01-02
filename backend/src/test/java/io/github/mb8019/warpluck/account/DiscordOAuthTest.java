@@ -76,7 +76,7 @@ class DiscordOAuthTest {
     void asksDiscordWhoItIs(CapturedOutput output) {
         tokenAnswer("{\"token_type\":\"Bearer\",\"access_token\":\"" + TOKEN + "\",\"expires_in\":604800,\"refresh_token\":\"r\",\"scope\":\"identify\"}");
         userAnswer("{\"id\":\"80351110224678912\",\"username\":\"nelly\",\"global_name\":\"넬리 ✨\",\"avatar\":\"8342729096ea3675442027381ff50dfe\",\"email\":\"x@example.com\"}");
-        assertThat(discord.user("the-code", REDIRECT)).contains(new DiscordUser("80351110224678912", "넬리 ✨"));
+        assertThat(discord.user("the-code", REDIRECT)).contains(new DiscordUser("80351110224678912", "넬리 ✨", "nelly", "8342729096ea3675442027381ff50dfe"));
         server.verify();
         assertThat(output.getAll()).doesNotContain(SECRET).doesNotContain(TOKEN).doesNotContain("the-code");
     }
@@ -85,7 +85,7 @@ class DiscordOAuthTest {
     void usesTheUsernameWhenThereIsNoDisplayName() {
         tokenAnswer("{\"access_token\":\"" + TOKEN + "\"}");
         userAnswer("{\"id\":\"80351110224678912\",\"username\":\"nelly\",\"global_name\":null}");
-        assertThat(discord.user("the-code", REDIRECT)).contains(new DiscordUser("80351110224678912", "nelly"));
+        assertThat(discord.user("the-code", REDIRECT)).contains(new DiscordUser("80351110224678912", "nelly", "nelly", null));
     }
 
     @Test
@@ -124,7 +124,20 @@ class DiscordOAuthTest {
         tokenAnswer("{\"access_token\":\"" + TOKEN + "\"}");
         userAnswer("{\"id\":80351110224678912,\"username\":\"nelly\"}");
         Optional<DiscordUser> user = discord.user("the-code", REDIRECT);
-        assertThat(user).contains(new DiscordUser("80351110224678912", "nelly"));
+        assertThat(user).contains(new DiscordUser("80351110224678912", "nelly", "nelly", null));
+    }
+
+    @Test
+    void takesOnlyAvatarNamesOfTheRightShape() {
+        for (String avatar : new String[] {"null", "\"../../x\"", "\"8342729096ea3675442027381ff50dfe/..\"", "5", "{}"}) {
+            tokenAnswer("{\"access_token\":\"" + TOKEN + "\"}");
+            userAnswer("{\"id\":\"80351110224678912\",\"username\":\"nelly\",\"avatar\":" + avatar + "}");
+            assertThat(discord.user("the-code", REDIRECT)).as(avatar).contains(new DiscordUser("80351110224678912", "nelly", "nelly", null));
+            server.reset();
+        }
+        tokenAnswer("{\"access_token\":\"" + TOKEN + "\"}");
+        userAnswer("{\"id\":\"80351110224678912\",\"avatar\":\"a_8342729096ea3675442027381ff50dfe\"}");
+        assertThat(discord.user("the-code", REDIRECT)).contains(new DiscordUser("80351110224678912", "디스코드 사용자", null, "a_8342729096ea3675442027381ff50dfe"));
     }
 
     @Test

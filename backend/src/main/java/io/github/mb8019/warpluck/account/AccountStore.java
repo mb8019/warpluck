@@ -1,5 +1,6 @@
 package io.github.mb8019.warpluck.account;
 
+import java.sql.Types;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -42,15 +43,16 @@ public class AccountStore {
         this.jdbc = jdbc;
     }
 
-    /** 디스코드 계정으로 들어온 사람의 계정을 찾거나 만든다. 이름은 들어올 때마다 디스코드의 지금 이름으로 바꾼다 */
-    public Account login(String discordId, String name, Instant now) {
+    /** 디스코드 계정으로 들어온 사람의 계정을 찾거나 만든다. 이름·아이디·사진은 들어올 때마다 디스코드의 지금 것으로 바꾼다 */
+    public Account login(DiscordOAuth.DiscordUser user, Instant now) {
         jdbc.sql("insert into account (id, discord_id, name, created_at, last_login_at) values (:id, :discord, :name, :now, :now) on conflict do nothing")
-                .param("id", UUID.randomUUID().toString()).param("discord", discordId).param("name", name).param("now", time(now))
+                .param("id", UUID.randomUUID().toString()).param("discord", user.id()).param("name", user.name()).param("now", time(now))
                 .update();
-        jdbc.sql("update account set name = :name, last_login_at = :now where discord_id = :discord")
-                .param("name", name).param("now", time(now)).param("discord", discordId)
+        jdbc.sql("update account set name = :name, username = :username, avatar = :avatar, last_login_at = :now where discord_id = :discord")
+                .param("name", user.name()).param("username", user.username(), Types.VARCHAR).param("avatar", user.avatar(), Types.VARCHAR)
+                .param("now", time(now)).param("discord", user.id())
                 .update();
-        return jdbc.sql("select id, name from account where discord_id = :discord").param("discord", discordId)
+        return jdbc.sql("select id, name from account where discord_id = :discord").param("discord", user.id())
                 .query((rs, row) -> new Account(rs.getString("id"), rs.getString("name")))
                 .single();
     }
@@ -84,6 +86,8 @@ public class AccountStore {
     /** 계정을 지운다. 로그인한 브라우저, 사용완료 표시, 넣어 둔 UID 목록, 화면 자료가 같이 지워진다 (UID로 저장한 기록 자체는 남는다) */
     public void delete(String accountId) {
         jdbc.sql("delete from account where id = :id").param("id", accountId).update();
+        // 보스 파티에서도 빠진다. 혼자 있던 파티는 아무도 볼 수 없으니 지운다
+        jdbc.sql("delete from party where not exists (select 1 from party_member m where m.party_id = party.id)").update();
     }
 
     /** 게임 → 쓴 코드 (체크한 순서) */

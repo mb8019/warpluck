@@ -53,7 +53,7 @@ class AccountOffTest {
     void doesNotAcceptAnOldLoginWhileOff() throws Exception {
         // 켜져 있을 때 로그인한 쿠키가 남아 있어도(설정을 뺀 뒤) 쓸 수 없다
         Instant now = Instant.now();
-        Account account = store.login("900000000000000099", "예전 로그인", now);
+        Account account = store.login(new DiscordOAuth.DiscordUser("900000000000000099", "예전 로그인", null, null), now);
         String token = Sessions.randomToken();
         store.addSession(account.id(), Sessions.hash(token), now, now.plus(1, ChronoUnit.DAYS));
         Cookie cookie = new Cookie(Sessions.COOKIE, token);

@@ -1,7 +1,7 @@
 # 디스코드 로그인(OAuth2) 흉내 서버 (로컬 테스트 스택용): 진짜 디스코드 앱 없이 로그인 흐름을 끝까지 돌려 본다.
 # 디스코드 설명서(OAuth2 인가 코드 방식)에 적힌 모양대로 답한다. 진짜 응답을 옮긴 것이 아니다.
 # - GET  /oauth2/authorize : 동의 화면 대신 바로 돌려보낸다 (prompt=none처럼). 누구로 로그인할지는 이 서버 주소의 쿠키로 정한다:
-#       mockuser=<계정 번호>:<사용자 이름>:<보이는 이름>   (URL 인코딩. 없으면 정해 둔 한 사람)
+#       mockuser=<계정 번호>:<사용자 이름>:<보이는 이름>[:<사진 이름>]   (URL 인코딩. 없으면 정해 둔 한 사람)
 #       mockuser=cancel → 취소한 것처럼(error=access_denied), mockuser=badcode → 토큰 단계에서 거절되는 코드
 #   client_id·redirect_uri·scope가 틀리면 진짜처럼 돌려보내지 않고 400
 # - POST /api/oauth2/token : 코드는 한 번만 쓸 수 있고, client_id·client_secret·redirect_uri가 맞아야 한다
@@ -57,8 +57,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             else:
                 user = dict(DEFAULT_USER)
                 if who and who != 'badcode':
-                    parts = (who.split(':') + ['', ''])[:3]
-                    user = {'id': parts[0], 'username': parts[1] or 'mockuser', 'global_name': parts[2] or None}
+                    parts = (who.split(':') + ['', '', ''])[:4]
+                    user = {'id': parts[0], 'username': parts[1] or 'mockuser', 'global_name': parts[2] or None, 'avatar': parts[3] or None}
                 code = secrets.token_urlsafe(22)
                 if who != 'badcode':
                     CODES[code] = (user, redirect)
@@ -70,7 +70,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             log(f'users/@me {"ok" if user else "401"}')
             if not user:
                 return self.send(401, {'message': '401: Unauthorized', 'code': 0})
-            return self.send(200, {'id': user['id'], 'username': user['username'], 'global_name': user['global_name'], 'avatar': None,
+            return self.send(200, {'id': user['id'], 'username': user['username'], 'global_name': user['global_name'], 'avatar': user.get('avatar'),
                                    'discriminator': '0', 'public_flags': 0, 'flags': 0, 'banner': None, 'accent_color': None,
                                    'locale': 'ko', 'mfa_enabled': False, 'premium_type': 0})
         self.send(404, {'message': '404: Not Found', 'code': 0})

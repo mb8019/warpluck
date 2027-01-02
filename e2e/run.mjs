@@ -37,6 +37,7 @@ const TESTS = [
   ['starforce', ['node', 'tests/starforce.mjs'], '메이플스토리 스타포스 계산'],
   ['starluck', ['node', 'tests/starluck.mjs'], '메이플스토리 스타포스 운 분석'],
   ['meso', ['node', 'tests/meso.mjs'], '메이플스토리 메소 계획'],
+  ['party', ['node', 'tests/party.mjs'], '보스 파티: 초대, 갈 보스 체크, 관리'],
   ['maplenews', ['node', 'tests/maplenews.mjs'], '메이플스토리 소식'],
   ['silverpalace', ['node', 'tests/silverpalace.mjs'], '실버 팰리스 운 분석·뽑기 계획·일퀘 체크·리딤코드·특별방송'],
   ['trickcal', ['node', 'tests/trickcal.mjs'], '트릭컬 리바이브 쿠폰'],

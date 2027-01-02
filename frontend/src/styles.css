@@ -648,6 +648,7 @@ pre {
 /* 사이드바 아래 "일퀘 체크"·"업데이트 기록"·"개인정보·안내": 메뉴와 같은 줄 모양으로, 게임 이름 줄 바로 위 */
 .sidebar-today,
 .sidebar-checklist,
+.sidebar-party,
 .sidebar-updates,
 .sidebar-privacy {
   align-self: stretch;
@@ -663,6 +664,7 @@ pre {
 
 .sidebar-today:hover,
 .sidebar-checklist:hover,
+.sidebar-party:hover,
 .sidebar-updates:hover,
 .sidebar-privacy:hover {
   color: var(--text);
@@ -670,6 +672,7 @@ pre {
 
 .sidebar-today[aria-current='page'],
 .sidebar-checklist[aria-current='page'],
+.sidebar-party[aria-current='page'],
 .sidebar-updates[aria-current='page'],
 .sidebar-privacy[aria-current='page'] {
   color: var(--text);
@@ -679,6 +682,7 @@ pre {
 
 /* 오늘 한눈에 아래로 이어 붙인다 (사이드바 칸 사이 간격 22px을 없앤다) */
 .sidebar-checklist,
+.sidebar-party,
 .sidebar-updates,
 .sidebar-privacy {
   margin-top: -22px;
@@ -1876,6 +1880,7 @@ button.more {
 
   /* 사이드바가 머리글로 접히면 일퀘 체크·업데이트 기록·개인정보 안내는 맨 아래 링크로 */
   .sidebar-checklist,
+  .sidebar-party,
   .sidebar-updates,
   .sidebar-privacy {
     display: none;
