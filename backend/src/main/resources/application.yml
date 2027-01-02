@@ -259,6 +259,13 @@ warpluck:
     redeem-url: https://coupon.a.prod.service.trickcal.io
     refresh: 30m
     check-every: 5m
+  # 로스트아크 소식: 공식 홈페이지의 진행 중 이벤트·점검·공지 목록을 30분마다 읽는다 (로그인·키 필요 없음)
+  lostark:
+    enabled: ${WARPLUCK_LOSTARK_ENABLED:true}
+    site-url: ${WARPLUCK_LOSTARK_SITE_URL:https://lostark.game.onstove.com}
+    refresh: 30m
+    check-every: 5m
+    timeout: 10s
   # 림버스 컴퍼니 우편 보상: 스팀 공지 한국어판의 "보상 내역"과 "…까지 게임 내 우편"을 30분마다 읽는다.
   # 새 보상, (미리 올라온 보상은) 받을 수 있게 된 날, 마감 하루 전을 디스코드(notify의 웹후크, limbus 역할)로 알린다
   limbus-rewards:
@@ -305,6 +312,7 @@ warpluck:
       eternalreturn: UCEOaB76vS9RfiAwEzxB8QGw     # @EternalReturnKR
       maplestory: UCU_hKD03cUTCvnOJpEmKvCg        # @MapleStoryKR (Maple Now, 쇼케이스)
       silverpalace: UC53zdVfeiX0CSqm-pwol-3A      # @SilverPalace-Official (영어 채널. 한국어 채널에는 영상이 없다)
+      lostark: UCL3gnarNIeI_M0cFxjNYdAA           # @LOSTARK_KR (On Air, 로아온, 쇼케이스)
     youtube-url: https://www.youtube.com
     hoyolab-pages: 2
     refresh: 30m

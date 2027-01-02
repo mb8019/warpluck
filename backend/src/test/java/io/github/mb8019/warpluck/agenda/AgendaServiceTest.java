@@ -29,6 +29,8 @@ import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.endgame.EndgameSchedule;
 import io.github.mb8019.warpluck.endgame.EndgameService;
 import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
+import io.github.mb8019.warpluck.lostark.LostArkNews;
+import io.github.mb8019.warpluck.lostark.LostArkNewsService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 import io.github.mb8019.warpluck.trickcal.TrickcalCouponService;
 import io.github.mb8019.warpluck.game.Game;
@@ -55,6 +57,7 @@ class AgendaServiceTest {
     private final MollulogFutureService futures = mock(MollulogFutureService.class);
     private final EndgameService endgame = mock(EndgameService.class);
     private final SilverPalaceRewardService silverPalaceRewards = mock(SilverPalaceRewardService.class);
+    private final LostArkNewsService lostArk = mock(LostArkNewsService.class);
     private final LimbusRewardService limbusRewards = mock(LimbusRewardService.class);
     private final LimbusNewsService limbusNews = mock(LimbusNewsService.class);
 
@@ -93,7 +96,7 @@ class AgendaServiceTest {
 
     private Agenda agenda() {
         return new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, trickcal, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
-                silverPalaceRewards, Clock.fixed(NOW, ZoneOffset.UTC)).agenda();
+                silverPalaceRewards, lostArk, Clock.fixed(NOW, ZoneOffset.UTC)).agenda();
     }
 
     @Test
@@ -159,11 +162,29 @@ class AgendaServiceTest {
     }
 
     @Test
+    void lostArkEventDeadlinesAndMaintenance() {
+        Instant soon = NOW.plus(java.time.Duration.ofDays(2));
+        Instant later = NOW.plus(java.time.Duration.ofDays(9));
+        LostArkNews.Event ending = new LostArkNews.Event("/News/Notice/Views/1", "핫타임", "https://lostark.game.onstove.com/News/Notice/Views/1", NOW, soon,
+                List.of(new LostArkNews.Extra("보상 수령 기간", later)));
+        LostArkNews.Event openEnded = new LostArkNews.Event("/News/Notice/Views/2", "끝을 모름", "https://lostark.game.onstove.com/News/Notice/Views/2", NOW, null, List.of());
+        LostArkNews.Maintenance past = new LostArkNews.Maintenance("/News/Notice/Views/3", "지난 점검", "https://x", NOW, NOW.minusSeconds(60), soon);
+        LostArkNews.Maintenance next = new LostArkNews.Maintenance("/News/Notice/Views/4", "정기 점검", "https://x", NOW, soon.minusSeconds(60), soon);
+        when(lostArk.news()).thenReturn(new LostArkNews(List.of(ending, openEnded), List.of(ending), List.of(past, next), List.of(), NOW, false));
+
+        assertThat(agenda().items()).extracting(Agenda.Item::game, Agenda.Item::kind, Agenda.Item::title, Agenda.Item::detail, Agenda.Item::at, Agenda.Item::page)
+                .containsExactly(
+                        tuple("lostark", "maintenance", "정기 점검", null, soon.minusSeconds(60), "news"),
+                        tuple("lostark", "event-end", "핫타임", null, soon, "news"),
+                        tuple("lostark", "event-end", "핫타임", "보상 수령 기간", later, "news"));
+    }
+
+    @Test
     void givesOnlyTheGamesTheScreenKnows() {
         when(silverPalace.codesForPage()).thenReturn(codes("silverpalace", code("SILVERPALACE1214", "2026-12-21T16:00:00Z")));
         when(eternalReturn.codesForPage()).thenReturn(codes("eternalreturn", code("KGA26ESPORTS", "2026-11-27T15:00:00Z")));
         AgendaService service = new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, trickcal, broadcasts, broadcastProperties, futures, endgame,
-                limbusRewards, limbusNews, silverPalaceRewards, Clock.fixed(NOW, ZoneOffset.UTC));
+                limbusRewards, limbusNews, silverPalaceRewards, lostArk, Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(service.agenda().items()).extracting(Agenda.Item::game).containsExactly("eternalreturn", "silverpalace");
         // 실버 팰리스가 생기기 전에 받아 둔 화면(아는 게임을 알려 주지 않는다)에는 그 일정을 주지 않는다

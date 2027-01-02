@@ -38,6 +38,9 @@ import io.github.mb8019.warpluck.limbus.LimbusProperties;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardProperties;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
+import io.github.mb8019.warpluck.lostark.LostArkNews;
+import io.github.mb8019.warpluck.lostark.LostArkNewsService;
+import io.github.mb8019.warpluck.lostark.LostArkProperties;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardProperties;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
@@ -65,6 +68,8 @@ class FeedHealthTest {
     private final SilverPalaceRewardProperties silverPalaceRewardProperties = new SilverPalaceRewardProperties(true, true, null, null);
     private final TrickcalCouponService trickcalCoupons = mock(TrickcalCouponService.class);
     private final TrickcalProperties trickcalProperties = new TrickcalProperties(true, null, null, null, null);
+    private final LostArkNewsService lostArkNews = mock(LostArkNewsService.class);
+    private final LostArkProperties lostArkProperties = new LostArkProperties(true, null, null, null, null);
     private final LimbusRewardService limbusRewards = mock(LimbusRewardService.class);
     private final LimbusRewardProperties limbusRewardProperties = mock(LimbusRewardProperties.class);
     private final GgstNewsService ggstNews = mock(GgstNewsService.class);
@@ -73,7 +78,7 @@ class FeedHealthTest {
     private FeedHealth health() {
         return new FeedHealth(redeemCodes, redeemCodeProperties, blueArchiveCoupons, futures, blueArchiveProperties, eternalReturnCoupons,
                 eternalReturnProperties, broadcasts, broadcastProperties, endgame, endgameProperties, limbusNews, limbusProperties, limbusRewards,
-                limbusRewardProperties, ggstNews, ggstNewsProperties, silverPalaceRewards, silverPalaceRewardProperties, trickcalCoupons, trickcalProperties);
+                limbusRewardProperties, ggstNews, ggstNewsProperties, silverPalaceRewards, silverPalaceRewardProperties, trickcalCoupons, trickcalProperties, lostArkNews, lostArkProperties);
     }
 
     private static RedeemCodes codes(String game, Instant checkedAt, boolean stale) {
@@ -104,6 +109,7 @@ class FeedHealthTest {
         when(limbusRewardProperties.enabled()).thenReturn(true);
         when(silverPalaceRewards.rewards()).thenReturn(new SilverPalaceRewardList(List.of(), CHECKED, false));
         when(trickcalCoupons.codes()).thenReturn(codes("trickcal", CHECKED, false));
+        when(lostArkNews.news()).thenReturn(new LostArkNews(List.of(), List.of(), List.of(), List.of(), CHECKED, false));
         when(ggstNews.news()).thenReturn(new GgstNews(List.of(), null, false));
         when(ggstNewsProperties.enabled()).thenReturn(false);
 
@@ -111,8 +117,8 @@ class FeedHealthTest {
 
         assertThat(feeds).extracting(FeedStatus.Feed::id).containsExactly("codes-genshin", "codes-starrail", "codes-zzz", "codes-wuwa",
                 "codes-bluearchive", "codes-eternalreturn", "codes-trickcal", "broadcasts-genshin", "broadcasts-starrail", "broadcasts-zzz", "broadcasts-wuwa",
-                "broadcasts-bluearchive", "broadcasts-eternalreturn", "broadcasts-maplestory", "broadcasts-silverpalace", "bluearchive-futures", "starrail-endgame", "limbus-news", "limbus-rewards",
-                "silverpalace-rewards", "ggst-news");
+                "broadcasts-bluearchive", "broadcasts-eternalreturn", "broadcasts-maplestory", "broadcasts-silverpalace", "broadcasts-lostark", "bluearchive-futures", "starrail-endgame", "limbus-news", "limbus-rewards",
+                "silverpalace-rewards", "ggst-news", "lostark-news");
         // 적어 두는 칸이 40자다
         assertThat(feeds).allSatisfy(feed -> assertThat(feed.id().length()).isLessThanOrEqualTo(40));
         assertThat(feeds).extracting(FeedStatus.Feed::id).doesNotHaveDuplicates();
@@ -143,9 +149,10 @@ class FeedHealthTest {
         when(limbusRewards.rewards()).thenReturn(new LimbusRewardList(List.of(), CHECKED, false));
         when(silverPalaceRewards.rewards()).thenReturn(new SilverPalaceRewardList(List.of(), CHECKED, false));
         when(trickcalCoupons.codes()).thenReturn(codes("trickcal", CHECKED, false));
+        when(lostArkNews.news()).thenReturn(new LostArkNews(List.of(), List.of(), List.of(), List.of(), CHECKED, false));
         when(ggstNews.news()).thenReturn(new GgstNews(List.of(), CHECKED, false));
 
         assertThat(health().feeds()).extracting(FeedStatus.Feed::id).noneMatch(id -> id.startsWith("codes-g") || id.equals("codes-zzz"))
-                .contains("codes-bluearchive", "ggst-news").hasSize(17);
+                .contains("codes-bluearchive", "ggst-news").hasSize(19);
     }
 }

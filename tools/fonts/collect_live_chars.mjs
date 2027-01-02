@@ -29,6 +29,8 @@ const PAGES = [
   '#silverpalace/broadcasts',
   '#trickcal/codes',
   '#trickcal/plan',
+  '#lostark/news',
+  '#lostark/broadcasts',
   '#starrail/today',
   '#starrail/checklist',
   '#starrail/updates',

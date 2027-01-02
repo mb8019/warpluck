@@ -4,12 +4,12 @@ import type { EndgameSeason, FutureSchedule, LimbusReward } from './types'
 /**
  * 일퀘 체크리스트 (#게임/checklist). 게임마다 일일·주간·고난이도 콘텐츠 할 일을 체크하고, 초기화 시각이 되면 저절로 비워진다.
  * 체크는 이 브라우저에만 저장한다 (서버에 보내지 않는다). 초기화는 모두 한국 시간 기준:
- * 호요버스 게임·명조·실버 팰리스는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)와 트릭컬 리바이브는 04:00, 림버스 컴퍼니는 06:00, 메이플스토리는 자정
+ * 호요버스 게임·명조·실버 팰리스는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)와 트릭컬 리바이브는 04:00, 림버스 컴퍼니와 로스트아크는 06:00, 메이플스토리는 자정
  */
 
-export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive' | 'limbus' | 'silverpalace' | 'maplestory' | 'trickcal'
+export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive' | 'limbus' | 'silverpalace' | 'maplestory' | 'trickcal' | 'lostark'
 
-export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory', 'trickcal']
+export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory', 'trickcal', 'lostark']
 
 /** 보는 게임을 고르는 칸이 생기기 전부터 있던 게임. 저장값에 없는 새 게임은 처음 열 때 보이게 더한다 */
 const FIRST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive']
@@ -24,6 +24,7 @@ export const CHECKLIST_NAMES: Record<ChecklistGame, string> = {
   silverpalace: '실버 팰리스',
   maplestory: '메이플스토리',
   trickcal: '트릭컬 리바이브',
+  lostark: '로스트아크',
 }
 
 /**
@@ -247,6 +248,29 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
         items: [item('trickcal.daily', '보람찬 하루 퀘스트 6개'), item('trickcal.card', '무료 카드 뽑기'), item('trickcal.shop', '데일리 상점 무료 상자')],
       },
       { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('trickcal.weekly', '보람찬 한주 퀘스트 6개')] },
+    ],
+  },
+  /**
+   * 로스트아크: 하루는 오전 6시, 주간은 수요일 오전 6시(한국 시간)에 바뀐다. 횟수와 시각은 2026-12-23 업데이트 공지(13623):
+   * 모험가 의뢰는 캐릭터마다 하루 5회, 모험 섬 보상은 계정에 하루 1회, 월드 보스는 계정에 주 1회, 황금 나침반은 매주 수요일 06시 초기화.
+   * 캐릭터마다 하는 일이 달라서 흔한 것만 넣었다: 화면의 편집에서 더하거나 지울 수 있다
+   */
+  lostark: {
+    game: 'lostark',
+    resetHour: 6,
+    sections: [
+      { id: 'daily', title: '일일', period: { kind: 'daily' }, items: [item('lostark.request', '모험가 의뢰 5회'), item('lostark.island', '모험 섬')] },
+      {
+        id: 'weekly',
+        title: '주간',
+        period: { kind: 'weekly', weekday: 2 },
+        items: [
+          item('lostark.raid', '주간 레이드'),
+          item('lostark.world-boss', '월드 보스'),
+          item('lostark.guardian', '가디언 프론티어'),
+          item('lostark.compass', '황금 나침반'),
+        ],
+      },
     ],
   },
 }

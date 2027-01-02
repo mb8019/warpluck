@@ -32,6 +32,9 @@ import io.github.mb8019.warpluck.limbus.LimbusProperties;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardProperties;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
+import io.github.mb8019.warpluck.lostark.LostArkNews;
+import io.github.mb8019.warpluck.lostark.LostArkNewsService;
+import io.github.mb8019.warpluck.lostark.LostArkProperties;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardProperties;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
@@ -54,7 +57,8 @@ public class FeedHealth {
             "bluearchive", "블루 아카이브",
             "eternalreturn", "이터널 리턴",
             "maplestory", "메이플스토리",
-            "silverpalace", "실버 팰리스");
+            "silverpalace", "실버 팰리스",
+            "lostark", "로스트아크");
 
     private final RedeemCodeService redeemCodes;
     private final RedeemCodeProperties redeemCodeProperties;
@@ -77,6 +81,8 @@ public class FeedHealth {
     private final SilverPalaceRewardProperties silverPalaceRewardProperties;
     private final TrickcalCouponService trickcalCoupons;
     private final TrickcalProperties trickcalProperties;
+    private final LostArkNewsService lostArkNews;
+    private final LostArkProperties lostArkProperties;
 
     public FeedHealth(RedeemCodeService redeemCodes, RedeemCodeProperties redeemCodeProperties, BlueArchiveCouponService blueArchiveCoupons,
             MollulogFutureService futures, BlueArchiveProperties blueArchiveProperties, EternalReturnCouponService eternalReturnCoupons,
@@ -84,7 +90,8 @@ public class FeedHealth {
             EndgameService endgame, EndgameProperties endgameProperties, LimbusNewsService limbusNews, LimbusProperties limbusProperties,
             LimbusRewardService limbusRewards, LimbusRewardProperties limbusRewardProperties, GgstNewsService ggstNews,
             GgstNewsProperties ggstNewsProperties, SilverPalaceRewardService silverPalaceRewards,
-            SilverPalaceRewardProperties silverPalaceRewardProperties, TrickcalCouponService trickcalCoupons, TrickcalProperties trickcalProperties) {
+            SilverPalaceRewardProperties silverPalaceRewardProperties, TrickcalCouponService trickcalCoupons, TrickcalProperties trickcalProperties,
+            LostArkNewsService lostArkNews, LostArkProperties lostArkProperties) {
         this.redeemCodes = redeemCodes;
         this.redeemCodeProperties = redeemCodeProperties;
         this.blueArchiveCoupons = blueArchiveCoupons;
@@ -106,6 +113,8 @@ public class FeedHealth {
         this.silverPalaceRewardProperties = silverPalaceRewardProperties;
         this.trickcalCoupons = trickcalCoupons;
         this.trickcalProperties = trickcalProperties;
+        this.lostArkNews = lostArkNews;
+        this.lostArkProperties = lostArkProperties;
     }
 
     /** 모든 목록의 지금 상태 (downSince는 비어 있다) */
@@ -139,6 +148,8 @@ public class FeedHealth {
         out.add(feed("silverpalace-rewards", "실버 팰리스 보상 소식", silverPalaceRewardProperties.enabled(), posts.checkedAt(), posts.stale()));
         GgstNews ggst = ggstNews.news();
         out.add(feed("ggst-news", "길티기어 새소식", ggstNewsProperties.enabled(), ggst.checkedAt(), ggst.stale()));
+        LostArkNews lostArk = lostArkNews.news();
+        out.add(feed("lostark-news", "로스트아크 소식", lostArkProperties.enabled(), lostArk.checkedAt(), lostArk.stale()));
         return List.copyOf(out);
     }
 

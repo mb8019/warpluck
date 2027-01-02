@@ -3,7 +3,7 @@
 export type GameSlug = 'genshin' | 'starrail' | 'zzz' | 'wuwa'
 
 /** 사이트의 게임 탭. 블루 아카이브는 기록 API가 없어서 기록을 불러오는 게임(GameSlug)과 따로 다룬다 */
-export type SiteGame = GameSlug | 'bluearchive' | 'ggst' | 'limbus' | 'eternalreturn' | 'maplestory' | 'silverpalace' | 'trickcal'
+export type SiteGame = GameSlug | 'bluearchive' | 'ggst' | 'limbus' | 'eternalreturn' | 'maplestory' | 'silverpalace' | 'trickcal' | 'lostark'
 
 export type Outcome = 'WON' | 'LOST' | 'GUARANTEED' | 'UNKNOWN' | 'NONE'
 
@@ -605,6 +605,42 @@ export interface MapleNews {
   updates: MapleNotice[]
   checkedAt: string | null
   stale: boolean
+}
+
+/** 로스트아크 소식 (/api/lostark/news): 공식 홈페이지의 목록에서 */
+export interface LostArkNews {
+  /** 끝나는 때가 가까운 것 먼저, 모르는 것은 뒤 */
+  events: LostArkEvent[]
+  /** 상점 판매 */
+  shop: LostArkEvent[]
+  maintenance: LostArkMaintenance[]
+  notices: LostArkNotice[]
+  checkedAt: string | null
+  stale: boolean
+}
+
+export interface LostArkEvent {
+  id: string
+  title: string
+  url: string
+  startsAt: string | null
+  /** "별도 안내 시까지"이거나 적혀 있지 않으면 null */
+  endsAt: string | null
+  /** 기간과 따로 적힌 것 (보상 수령 기간, 쿠폰 확인 기간 등) */
+  extra: { label: string; endsAt: string }[]
+}
+
+export interface LostArkNotice {
+  id: string
+  title: string
+  url: string
+  postedAt: string
+}
+
+/** 점검 시간은 공지 본문에서 읽은 것 (못 읽었으면 null) */
+export interface LostArkMaintenance extends LostArkNotice {
+  startsAt: string | null
+  endsAt: string | null
 }
 
 /** 메이플스토리 스타포스 강화 기록 (/api/maplestory/starforce/history). 방문자의 넥슨 키로 그때 받은 것 */

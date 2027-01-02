@@ -24,7 +24,8 @@ final class Links {
             "bluearchive-jp", "https://www.youtube.com/@bluearchive_jp",
             "eternalreturn", "https://www.youtube.com/@EternalReturnKR",
             "maplestory", "https://www.youtube.com/@MapleStoryKR",
-            "silverpalace", "https://www.youtube.com/@SilverPalace-Official");
+            "silverpalace", "https://www.youtube.com/@SilverPalace-Official",
+            "lostark", "https://www.youtube.com/@LOSTARK_KR");
 
     private static final Pattern URL = Pattern.compile("https?://[^\\s\"'<>\\\\)\\]]+");
     private static final Pattern STREAM = Pattern.compile(

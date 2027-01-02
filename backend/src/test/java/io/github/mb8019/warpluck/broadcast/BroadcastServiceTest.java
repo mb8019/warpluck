@@ -509,6 +509,32 @@ class BroadcastServiceTest {
     }
 
     @Test
+    void lostArkComesFromTheKoreanLiveTabToo() {
+        // On Air 방송이 RSS에서 밀려나면 채널의 라이브 탭(한국어)에서 찾는다. 시각은 제목이 아니라 영상 페이지에서 읽는다
+        String channel = "UCL3gnarNIeI_M0cFxjNYdAA";
+        Map<String, String> channels = new java.util.HashMap<>(CHANNELS);
+        channels.put("lostark", channel);
+        String streams = "youtube.test/channel/" + channel + "/streams?hl=ko&gl=KR";
+        String page = streamsPage("loaOnAir001", "[LIVE] 로스트아크 On Air l 2026.11.20 19:00");
+        responder = key -> key.equals(streams) ? page
+                : key.equals("youtube.test/watch?v=loaOnAir001")
+                        ? "{\"liveBroadcastDetails\":{\"isLiveNow\":false,\"startTimestamp\":\"2026-11-20T10:00:00+00:00\"}}" : realResponses(key);
+        when(youtube.videos(channel)).thenReturn(Optional.of(List.of(
+                new YoutubeFeed.Video("loaTrailer1", "[로스트아크] 2026 윈터 쇼케이스 사전 안내", Instant.parse("2026-10-27T02:00:00Z"), false, null))));
+        BroadcastProperties properties = new BroadcastProperties(true, true, "https://hoyolab.test/", "https://forum.test", List.of("1039"), "https://yostar.test",
+                null, channels, "https://youtube.test", 2, Duration.ofMinutes(30), Duration.ofMinutes(1), Duration.ofMinutes(5), Duration.ofMinutes(30),
+                Duration.ofSeconds(1));
+        BroadcastService service = new BroadcastService(client, properties, notifier, youtube, clock);
+        for (int i = 0; i < 4; i++) {
+            now = NOW.plus(Duration.ofMinutes(31L * i));
+            service.tick();
+        }
+        assertThat(service.list("lostark").broadcasts()).extracting(Broadcast::id, Broadcast::title, Broadcast::startsAt)
+                .containsExactly(tuple("lostark-yt-loaOnAir001", "로스트아크 On Air | 2026.11.20 19:00", Instant.parse("2026-11-20T10:00:00Z")));
+        assertThat(count(streams)).isEqualTo(1);
+    }
+
+    @Test
     void silverPalaceWithoutAChannelIsAnEmptyListNotAnError() {
         // 채널을 정하지 않으면(예전 설정) 받으러 가지 않는다
         BroadcastService service = wuwaService();

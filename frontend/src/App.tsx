@@ -33,6 +33,7 @@ import {
   GgstPanel,
   HistoryPanel,
   LimbusPanel,
+  LostArkNewsPanel,
   MapleNewsPanel,
   IncomePanel,
   MesoPlanPanel,
@@ -608,7 +609,7 @@ export default function App() {
         <a className="sidebar-privacy" href={pageHash(shown, 'privacy')} aria-current={privacy ? 'page' : undefined} {...onIntent(PrivacyPanel)}>
           개인정보·안내
         </a>
-        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴·메이플스토리·실버 팰리스·트릭컬</p>
+        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴·메이플스토리·실버 팰리스·트릭컬·로스트아크</p>
       </aside>
 
       <div className="main-col">
@@ -750,6 +751,12 @@ export default function App() {
               <p className="lead">엘다인 픽업 모집을 몇 번 하면 픽업 사도를 얻을 수 있는지, 지금까지 뽑은 운은 좋은 편인지 확률로 봐요.</p>
             </div>
           )}
+          {extra === 'lostark' && page === 'news' && (
+            <div className="intro">
+              <h1>소식</h1>
+              <p className="lead">로스트아크에서 지금 진행 중인 이벤트와 점검 시간, 새 공지예요. 공식 홈페이지에서 가져와요.</p>
+            </div>
+          )}
           {extra === 'silverpalace' && page === 'luck' && (
             <div className="intro">
               <h1>개막 운 분석</h1>
@@ -837,6 +844,8 @@ export default function App() {
             <CodesPanel game={ETERNAL_RETURN.slug} label={ETERNAL_RETURN.label} />
           ) : extra === 'trickcal' ? (
             page === 'plan' ? <TrickcalPlan /> : <CodesPanel game={TRICKCAL.slug} label={TRICKCAL.label} />
+          ) : extra === 'lostark' ? (
+            <LostArkNewsPanel />
           ) : extra === 'silverpalace' ? (
             page === 'luck' ? (
               <SilverPalaceLuck />
@@ -1044,6 +1053,10 @@ export default function App() {
               <p>
                 비공식 팬 사이트이며 EPID Games와 관련이 없어요. 쿠폰은 에피드게임즈 공식 유튜브 채널의 게시물에서 가져와요. 뽑기 계획의 확률과 교환에 드는
                 신앙심은 공식 라운지 공지의 숫자이고, 이 브라우저 안에서만 계산해요.
+              </p>
+            ) : extra === 'lostark' ? (
+              <p>
+                비공식 팬 사이트이며 Smilegate RPG와 관련이 없어요. 이벤트·점검·공지는 로스트아크 공식 홈페이지에서, 방송 일정은 공식 유튜브에서 가져와요.
               </p>
             ) : extra === 'silverpalace' ? (
               <p>

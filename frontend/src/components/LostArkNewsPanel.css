@@ -1,0 +1,9 @@
+/* LostArkNewsPanel 화면에서만 쓰는 모양. 틀은 림버스 소식의 .limbus를 같이 쓴다 */
+.lostark-left {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.lostark-source {
+  margin: 0;
+}

@@ -119,7 +119,7 @@ function panel<P extends object>(games: Games, load: () => Promise<ComponentType
 }
 
 export const AccountPanel = panel(ALL, () => import('./components/AccountPanel').then((m) => m.AccountPanel), [], 'intent')
-export const BroadcastsPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn', 'maplestory', 'silverpalace'], () => import('./components/BroadcastsPanel').then((m) => m.BroadcastsPanel))
+export const BroadcastsPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn', 'maplestory', 'silverpalace', 'lostark'], () => import('./components/BroadcastsPanel').then((m) => m.BroadcastsPanel))
 export const ChangelogPanel = panel(ALL, () => import('./components/ChangelogPanel').then((m) => m.ChangelogPanel), [], 'intent')
 export const ChecklistPanel = panel(ALL, () => import('./components/ChecklistPanel').then((m) => m.ChecklistPanel), [], 'idle', ['warpluck.checklist.'])
 export const CodesPanel = panel([...GAME_ORDER, 'bluearchive', 'eternalreturn', 'silverpalace', 'trickcal'], () => import('./components/CodesPanel').then((m) => m.CodesPanel), ['eternalreturn', 'trickcal'])
@@ -130,6 +130,7 @@ export const GgstPanel = panel(['ggst'], () => import('./components/GgstPanel').
 export const HistoryPanel = panel(GACHA, () => import('./components/HistoryPanel').then((m) => m.HistoryPanel), [], 'result')
 export const IncomePanel = panel(['starrail', 'wuwa', 'genshin', 'zzz', 'silverpalace'], () => import('./components/IncomePanel').then((m) => m.IncomePanel), [], 'idle', ['warpluck.income.'])
 export const LimbusPanel = panel(['limbus'], () => import('./components/LimbusPanel').then((m) => m.LimbusPanel), ['limbus'])
+export const LostArkNewsPanel = panel(['lostark'], () => import('./components/LostArkNewsPanel').then((m) => m.LostArkNewsPanel), ['lostark'])
 export const MapleNewsPanel = panel(['maplestory'], () => import('./components/MapleNewsPanel').then((m) => m.MapleNewsPanel))
 export const MesoPlanPanel = panel(['maplestory'], () => import('./components/MesoPlanPanel').then((m) => m.MesoPlanPanel), [], 'idle', ['warpluck.maplestory.meso.'])
 export const PartyPanel = panel(ALL, () => import('./components/PartyPanel').then((m) => m.PartyPanel), [], 'intent')

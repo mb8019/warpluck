@@ -34,6 +34,8 @@ import io.github.mb8019.warpluck.limbus.LimbusNews;
 import io.github.mb8019.warpluck.limbus.LimbusNewsService;
 import io.github.mb8019.warpluck.limbus.LimbusRewardList;
 import io.github.mb8019.warpluck.limbus.LimbusRewardService;
+import io.github.mb8019.warpluck.lostark.LostArkNews;
+import io.github.mb8019.warpluck.lostark.LostArkNewsService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
@@ -68,19 +70,22 @@ public class AgendaService {
     private final LimbusRewardService limbusRewards;
     private final LimbusNewsService limbusNews;
     private final SilverPalaceRewardService silverPalaceRewards;
+    private final LostArkNewsService lostArkNews;
     private final Clock clock;
 
     @Autowired
     public AgendaService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchiveCoupons, EternalReturnCouponService eternalReturnCoupons,
             SilverPalaceCodeService silverPalaceCodes, TrickcalCouponService trickcalCoupons, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
-            LimbusRewardService limbusRewards, LimbusNewsService limbusNews, SilverPalaceRewardService silverPalaceRewards) {
+            LimbusRewardService limbusRewards, LimbusNewsService limbusNews, SilverPalaceRewardService silverPalaceRewards,
+            LostArkNewsService lostArkNews) {
         this(redeemCodes, blueArchiveCoupons, eternalReturnCoupons, silverPalaceCodes, trickcalCoupons, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
-                silverPalaceRewards, Clock.systemUTC());
+                silverPalaceRewards, lostArkNews, Clock.systemUTC());
     }
 
     AgendaService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchiveCoupons, EternalReturnCouponService eternalReturnCoupons,
             SilverPalaceCodeService silverPalaceCodes, TrickcalCouponService trickcalCoupons, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
-            LimbusRewardService limbusRewards, LimbusNewsService limbusNews, SilverPalaceRewardService silverPalaceRewards, Clock clock) {
+            LimbusRewardService limbusRewards, LimbusNewsService limbusNews, SilverPalaceRewardService silverPalaceRewards,
+            LostArkNewsService lostArkNews, Clock clock) {
         this.redeemCodes = redeemCodes;
         this.blueArchiveCoupons = blueArchiveCoupons;
         this.eternalReturnCoupons = eternalReturnCoupons;
@@ -93,6 +98,7 @@ public class AgendaService {
         this.limbusRewards = limbusRewards;
         this.limbusNews = limbusNews;
         this.silverPalaceRewards = silverPalaceRewards;
+        this.lostArkNews = lostArkNews;
         this.clock = clock;
     }
 
@@ -124,6 +130,7 @@ public class AgendaService {
         rewards(limbusRewards.rewards(), now, end, items);
         silverPalaceRewards(silverPalaceRewards.rewards(), now, end, items);
         schedule(limbusNews.news(), now, end, items);
+        lostArk(lostArkNews.news(), now, end, items);
         List<Agenda.Item> sorted = items.values().stream()
                 .sorted(Comparator.comparing(Agenda.Item::at).thenComparing(Agenda.Item::game).thenComparing(Agenda.Item::id))
                 .toList();
@@ -280,6 +287,31 @@ public class AgendaService {
             add(items, new Agenda.Item("schedule:limbus:" + date + ":" + entry.kind() + ":" + entry.title(), "limbus", "schedule", entry.title(),
                     entry.names() == null || entry.names().isEmpty() ? null : few(entry.names()), date.atStartOfDay(KST).toInstant(), true, false,
                     "futures", entry.url()));
+        }
+    }
+
+    /** 로스트아크: 이벤트 마감(따로 적힌 보상 수령 마감도)과 점검 시작. 상점 판매는 뺀다 */
+    private static void lostArk(LostArkNews news, Instant now, Instant end, Map<String, Agenda.Item> items) {
+        if (news == null || news.checkedAt() == null) {
+            return;
+        }
+        for (LostArkNews.Event event : news.events()) {
+            if (within(event.endsAt(), now, end)) {
+                add(items, new Agenda.Item("event:lostark:" + event.id(), "lostark", "event-end", event.title(), null, event.endsAt(), false, false, "news",
+                        event.url()));
+            }
+            for (LostArkNews.Extra extra : event.extra()) {
+                if (within(extra.endsAt(), now, end) && !extra.endsAt().equals(event.endsAt())) {
+                    add(items, new Agenda.Item("event:lostark:" + event.id() + ":" + extra.label(), "lostark", "event-end", event.title(), extra.label(),
+                            extra.endsAt(), false, false, "news", event.url()));
+                }
+            }
+        }
+        for (LostArkNews.Maintenance one : news.maintenance()) {
+            if (within(one.startsAt(), now, end)) {
+                add(items, new Agenda.Item("maintenance:lostark:" + one.id(), "lostark", "maintenance", one.title(), null, one.startsAt(), false, false, "news",
+                        one.url()));
+            }
         }
     }
 

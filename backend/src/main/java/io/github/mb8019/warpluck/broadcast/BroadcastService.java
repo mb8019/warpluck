@@ -52,7 +52,7 @@ public class BroadcastService implements SchedulingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(BroadcastService.class);
     /** 특별방송 화면이 있는 게임 */
-    public static final List<String> GAMES = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn", "maplestory", "silverpalace");
+    public static final List<String> GAMES = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn", "maplestory", "silverpalace", "lostark");
     /** HoYoLAB 게임 번호 */
     private static final Map<String, Integer> GIDS = Map.of("genshin", 2, "starrail", 6, "zzz", 8);
     /** 이터널 리턴 스팀 앱 번호 (공지 주소에 쓴다) */
@@ -71,8 +71,10 @@ public class BroadcastService implements SchedulingConfigurer {
     private static final String MAPLE = "maplestory";
     /** 실버 팰리스: 공식 사이트 공지에는 방송 시각이 그림으로만 있어서 공식 유튜브(영어 채널, Special Preview)만 본다. 한국어 채널은 영상이 없다 */
     private static final String SILVER_PALACE = "silverpalace";
+    /** 로스트아크: 공지에는 방송 예고가 거의 없고 공식 유튜브(On Air, 로아온, 쇼케이스)에 라이브로 올라온다 */
+    private static final String LOST_ARK = "lostark";
     /** 공식 유튜브가 유일한 출처인 게임 */
-    private static final Set<String> YOUTUBE_ONLY = Set.of(WUWA, MAPLE, SILVER_PALACE);
+    private static final Set<String> YOUTUBE_ONLY = Set.of(WUWA, MAPLE, SILVER_PALACE, LOST_ARK);
     private static final String ETERNAL_RETURN = EternalReturnBroadcasts.GAME;
 
     /**
@@ -226,6 +228,9 @@ public class BroadcastService implements SchedulingConfigurer {
         if (channel(SILVER_PALACE) != null) {
             out.add(SILVER_PALACE);
         }
+        if (channel(LOST_ARK) != null) {
+            out.add(LOST_ARK);
+        }
         return out;
     }
 
@@ -268,7 +273,7 @@ public class BroadcastService implements SchedulingConfigurer {
                 case BA_KR -> forum(now);
                 case BA_JP -> yostar();
                 // 명조는 공식 공지에 일정이 없어서 유튜브만 본다
-                case WUWA, MAPLE, SILVER_PALACE -> Optional.of(List.<Broadcast>of());
+                case WUWA, MAPLE, SILVER_PALACE, LOST_ARK -> Optional.of(List.<Broadcast>of());
                 case ETERNAL_RETURN -> eternalReturn();
                 default -> GIDS.containsKey(source) ? hoyolab(source) : Optional.empty();
             };
@@ -486,7 +491,7 @@ public class BroadcastService implements SchedulingConfigurer {
         } else if (lastVideos.containsKey(source)) {
             videos = lastVideos.get(source);
         } else if (YOUTUBE_ONLY.contains(source)) {
-            // 명조·메이플스토리·실버 팰리스는 유튜브가 유일한 출처라 한 번도 받지 못했으면 받지 못한 것으로 둔다
+            // 명조·메이플스토리·실버 팰리스·로스트아크는 유튜브가 유일한 출처라 한 번도 받지 못했으면 받지 못한 것으로 둔다
             return Optional.empty();
         } else {
             videos = List.of();
@@ -542,12 +547,12 @@ public class BroadcastService implements SchedulingConfigurer {
     }
 
     /**
-     * 명조·실버 팰리스: 기억해 둔 것까지 합쳐 아는 방송이 PAST_WANTED개보다 적으면 채널의 라이브 탭에서 지난 방송을 찾아 목록 뒤에 붙인다.
+     * 명조·실버 팰리스·로스트아크: 기억해 둔 것까지 합쳐 아는 방송이 PAST_WANTED개보다 적으면 채널의 라이브 탭에서 지난 방송을 찾아 목록 뒤에 붙인다.
      * 처음 켰을 때나 방송 영상이 RSS에서 밀려난 뒤 서버를 처음 켠 때에 지난 방송이 비지 않게 한다. 라이브 탭은 PAST_EVERY에 한 번만 열고,
      * 유튜브가 확인 페이지로 돌려보낸 동안에는 열지 않는다. 시작 시각은 다른 방송처럼 영상 페이지에서 읽는다
      */
     private List<YoutubeFeed.Video> withPastStreams(String source, String channel, List<YoutubeFeed.Video> fresh, Instant now) {
-        if (!WUWA.equals(source) && !SILVER_PALACE.equals(source)) {
+        if (!WUWA.equals(source) && !SILVER_PALACE.equals(source) && !LOST_ARK.equals(source)) {
             return fresh;
         }
         Set<String> ids = new HashSet<>();

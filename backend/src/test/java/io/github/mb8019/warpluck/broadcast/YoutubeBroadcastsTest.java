@@ -140,6 +140,28 @@ class YoutubeBroadcastsTest {
     }
 
     @Test
+    void lostArkBroadcasts() {
+        // 공식 유튜브(@LOSTARK_KR)의 실제 제목들: 대괄호에 Live가 적힌 On Air·로아온·쇼케이스만. 영어 자막·문자중계는 같은 방송이다
+        assertThat(YoutubeBroadcasts.candidates("lostark", List.of(
+                video("aaaaaaaaaa0", "[공식Live] 2026 로스트아크 윈터 쇼케이스 / LOST ARK WINTER SHOWCASE"),
+                video("aaaaaaaaaa1", "[Official Live] [Eng Sub] 2026 LOST ARK WINTER SHOWCASE"),
+                video("aaaaaaaaaa2", "[로스트아크] 2026 윈터 쇼케이스 사전 안내"),
+                video("aaaaaaaaaa3", "[로스트아크] 4K | 그림자 레이드 '샤르니에' 1월 20일 UPDATE | 2026 WINTER SHOWCASE Official Trailer"),
+                video("aaaaaaaaaa4", "[LIVE] 로스트아크 On Air l 2026.11.20 19:00"),
+                video("aaaaaaaaaa5", "[Live] 로스트아크 On Air l 2026.10.16 19:00"),
+                video("aaaaaaaaaa6", "[공식Live] 2026 로아온 썸머 / 2026 LOA ON SUMMER"),
+                video("aaaaaaaaaa7", "[공식Live] [문자중계] 2025 로아온 썸머 / 2025 LOA ON SUMMER - 여름 업데이트 프리뷰"),
+                video("aaaaaaaaaa8", "[로스트아크｜OST] 라사모아 (Rasamoa) / LOST ARK Official Soundtrack"))))
+                .extracting(YoutubeBroadcasts.Candidate::videoId, YoutubeBroadcasts.Candidate::title)
+                .containsExactly(
+                        tuple("aaaaaaaaaa0", "2026 로스트아크 윈터 쇼케이스"),
+                        tuple("aaaaaaaaaa4", "로스트아크 On Air | 2026.11.20 19:00"),
+                        tuple("aaaaaaaaaa5", "로스트아크 On Air | 2026.10.16 19:00"),
+                        tuple("aaaaaaaaaa6", "2026 로아온 썸머"));
+        assertThat(YoutubeBroadcasts.versioned("lostark")).isFalse();
+    }
+
+    @Test
     void skipsShortsOddIdsAndUnknownSources() {
         assertThat(YoutubeBroadcasts.candidates("wuwa", List.of(
                 new YoutubeFeed.Video("Ic8dDOPKdlE", "『명조:워더링 웨이브』 3.8 버전 프리뷰 특별 방송", Instant.EPOCH, true, null),

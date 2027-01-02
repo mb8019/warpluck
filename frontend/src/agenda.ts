@@ -17,6 +17,8 @@ export type AgendaKind =
   | 'raid-end'
   | 'endgame-end'
   | 'schedule'
+  | 'event-end'
+  | 'maintenance'
 
 export interface AgendaItem {
   id: string
@@ -31,7 +33,7 @@ export interface AgendaItem {
   /** 확정되지 않은 예상 일정 */
   tentative: boolean
   /** 사이트에서 이 일정을 보는 화면 */
-  page: 'codes' | 'broadcasts' | 'futures' | 'luck' | 'checklist'
+  page: 'codes' | 'broadcasts' | 'futures' | 'luck' | 'checklist' | 'news'
   url: string | null
 }
 
@@ -41,7 +43,7 @@ export interface Agenda {
 }
 
 /** 이 화면에 나오는 게임 (길티기어는 날짜가 있는 일정이 없다) */
-export const AGENDA_GAMES: SiteGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'eternalreturn', 'silverpalace', 'trickcal']
+export const AGENDA_GAMES: SiteGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'eternalreturn', 'silverpalace', 'trickcal', 'lostark']
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -71,6 +73,10 @@ export function kindLabel(item: AgendaItem): string {
       return '고난이도 초기화'
     case 'schedule':
       return '일정'
+    case 'event-end':
+      return '이벤트 마감'
+    case 'maintenance':
+      return '점검 시작'
   }
 }
 
@@ -78,7 +84,7 @@ export function kindLabel(item: AgendaItem): string {
 export const kstDate = (time: number) => new Date(time + KST).toISOString().slice(0, 10)
 
 /** "그때까지"인 일정 (마감). 자정에 끝나면 전날 일정으로 본다: 11월 28일 0시 마감 = 11월 27일 자정까지 */
-const DEADLINES: ReadonlySet<AgendaKind> = new Set(['code-end', 'reward-end', 'pickup-end', 'raid-end'])
+const DEADLINES: ReadonlySet<AgendaKind> = new Set(['code-end', 'reward-end', 'pickup-end', 'raid-end', 'event-end'])
 
 export const isDeadline = (item: AgendaItem) => DEADLINES.has(item.kind) && !item.dateOnly
 

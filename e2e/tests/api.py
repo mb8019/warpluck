@@ -53,6 +53,8 @@ s,raw,dt,h=get('/api/bluearchive/futures'); d=json.loads(raw)
 check('bluearchive futures', s==200, json.dumps(d,ensure_ascii=False)[:200])
 s,raw,dt,h=get('/api/limbus/rewards'); d=json.loads(raw)
 check('limbus rewards', s==200 and isinstance(d.get('rewards'), list), f"{[r['name'] for r in d.get('rewards', [])]}")
+s,raw,dt,h=get('/api/lostark/news'); d=json.loads(raw)
+check('lostark news', s==200 and all(isinstance(d.get(k), list) for k in ('events','shop','maintenance','notices')) and all(r['url'].startswith('https://lostark.game.onstove.com/') for k in ('events','shop','maintenance','notices') for r in d[k]), f"{len(d.get('events', []))} events {d.get('checkedAt')}")
 s,raw,dt,h=get('/api/silverpalace/rewards'); d=json.loads(raw)
 check('silverpalace rewards', s==200 and isinstance(d.get('rewards'), list) and all(r['kind'] in ('mail','event','code','giveaway') and (r['items'] or r['codes']) and r['url'].startswith('https://www.youtube.com/post/Ug') for r in d['rewards']), f"{d.get('checkedAt')} {[r['title'] for r in d.get('rewards', [])]}")
 for path in ['/api/limbus/news','/api/ggst/news']:

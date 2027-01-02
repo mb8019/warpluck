@@ -88,7 +88,7 @@ class NewsServiceTest {
     @Test
     void summarisesWhatEachGameShowsNow() {
         NewsSummary summary = service().summary();
-        assertThat(summary.games()).containsOnlyKeys("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn", "silverpalace", "maplestory", "trickcal", "limbus");
+        assertThat(summary.games()).containsOnlyKeys("genshin", "starrail", "zzz", "wuwa", "bluearchive", "eternalreturn", "silverpalace", "maplestory", "trickcal", "lostark", "limbus");
         assertThat(summary.games().get("trickcal").codes()).containsExactly("NEWYEARGIFT");
         assertThat(summary.games().get("trickcal").broadcasts()).isNull();
         // 메이플스토리는 리딤코드가 없고 특별방송만 있다

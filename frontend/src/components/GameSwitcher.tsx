@@ -16,15 +16,24 @@ interface Props {
 
 export function GameSwitcher({ games, order, selected, disabled, onSelect, news = {} }: Props) {
   const nav = useRef<HTMLElement>(null)
-  // 휴대폰처럼 탭이 다 안 들어가면 가로로 밀리는데, 고른 게임 탭이 잘려 보이지 않게 그 탭까지 민다 (세로 스크롤은 건드리지 않는다)
+  // 탭이 다 안 들어가면 가로로 밀리는데, 고른 게임 탭이 잘려 보이지 않게 그 탭까지 민다 (세로 스크롤은 건드리지 않는다).
+  // 글꼴이나 게임 이름을 나중에 받으면 탭이 넓어져서 다시 잘리므로 그때도 민다
   useEffect(() => {
-    const view = nav.current
-    const tab = view?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (!view || !tab) return
-    const left = tab.getBoundingClientRect().left - view.getBoundingClientRect().left + view.scrollLeft
-    if (left < view.scrollLeft) view.scrollLeft = left
-    else if (left + tab.offsetWidth > view.scrollLeft + view.clientWidth) view.scrollLeft = left + tab.offsetWidth - view.clientWidth
-  }, [selected, order])
+    let left = false
+    const reveal = () => {
+      const view = nav.current
+      const tab = view?.querySelector<HTMLElement>('[aria-pressed="true"]')
+      if (left || !view || !tab) return
+      const start = tab.getBoundingClientRect().left - view.getBoundingClientRect().left + view.scrollLeft
+      if (start < view.scrollLeft) view.scrollLeft = start
+      else if (start + tab.offsetWidth > view.scrollLeft + view.clientWidth) view.scrollLeft = start + tab.offsetWidth - view.clientWidth
+    }
+    reveal()
+    void document.fonts?.ready.then(reveal)
+    return () => {
+      left = true
+    }
+  }, [selected, order, games])
   return (
     // 탭에 손을 대면 각 게임의 첫 화면 조각을 미리 받는다 (바꾸자마자 "불러오는 중"이 깜빡이지 않게)
     <nav className="game-switcher" aria-label="게임 선택" ref={nav} onPointerEnter={preloadFirstScreens} onFocus={preloadFirstScreens}>

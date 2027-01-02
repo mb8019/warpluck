@@ -51,6 +51,8 @@ const ROUTES = [
   '#silverpalace/broadcasts',
   '#trickcal/codes',
   '#trickcal/plan',
+  '#lostark/news',
+  '#lostark/broadcasts',
   '#maplestory',
   '#maplestory/starluck',
   '#maplestory/meso',

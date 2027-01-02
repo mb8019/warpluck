@@ -111,7 +111,7 @@ public class CodeNotifier implements SchedulingConfigurer {
     private static final Target SILVER_PALACE = new Target("silverpalace", "실버 팰리스", "리딤코드", 0xc9d2e8);
     private static final Target TRICKCAL = new Target("trickcal", "트릭컬", "쿠폰", 0x86d98a);
     /** 역할 설정에 쓰는 게임 이름 (limbus는 유튜브 영상 알림이 쓴다) */
-    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "limbus", "eternalreturn", "silverpalace", "maplestory", "trickcal");
+    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "limbus", "eternalreturn", "silverpalace", "maplestory", "trickcal", "lostark");
 
     private final RedeemCodeService redeemCodes;
     private final BlueArchiveCouponService coupons;

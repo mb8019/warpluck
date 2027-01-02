@@ -17,6 +17,7 @@ import type {
   GeneratedComment,
   JobView,
   LimbusNews,
+  LostArkNews,
   MapleNews,
   LimbusRewardList,
   ListedPlayer,
@@ -270,6 +271,19 @@ export const fetchGgstNews = (signal?: AbortSignal) => request<GgstNews>('/api/g
 /** 림버스 컴퍼니 소식 (서버가 30분마다 받아 둔 것) */
 export const fetchLimbusNews = (signal?: AbortSignal) =>
   request<LimbusNews>('/api/limbus/news', { signal }).then(withLists('announcements', 'videos', 'schedule'))
+
+/** 로스트아크 소식 (서버가 공식 홈페이지에서 30분마다 받아 둔 것) */
+export const fetchLostArkNews = (signal?: AbortSignal) =>
+  request<LostArkNews>('/api/lostark/news', { signal })
+    .then(withLists('events', 'shop', 'maintenance', 'notices'))
+    .then(
+      shaped(
+        (news) =>
+          isOptional(news.checkedAt, isText) &&
+          [...news.events, ...news.shop, ...news.maintenance, ...news.notices].every((row) => !!row && isText(row.id) && isText(row.title) && isText(row.url)) &&
+          [...news.events, ...news.shop].every((event) => Array.isArray(event.extra) && event.extra.every((extra) => !!extra && isText(extra.label))),
+      ),
+    )
 
 /** 메이플스토리 소식 (서버가 넥슨 Open API에서 30분마다 받아 둔 것). 줄 하나하나의 모양까지 본다: 화면이 날짜와 제목을 바로 쓴다 */
 export const fetchMapleNews = (signal?: AbortSignal) =>

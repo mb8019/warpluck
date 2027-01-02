@@ -118,6 +118,14 @@
   --on-accent: #2e0a1c;
 }
 
+/* 로스트아크: 오래된 지도 같은 모래색. 원신(금색)·림버스(주황)보다 채도가 낮아 구분된다 */
+:root[data-game='lostark'],
+.today-item[data-game='lostark'] {
+  --accent: #dcc3a1;
+  --accent-strong: #c7a97f;
+  --on-accent: #20170b;
+}
+
 /* 밝은 화면: html[data-theme]은 index.html·theme.ts가 OS 설정이나 오른쪽 위 버튼으로 정한다 */
 :root[data-theme='light'] {
   --bg: #f3efe5;
@@ -213,6 +221,13 @@
 :root[data-theme='light'] .today-item[data-game='maplestory'] {
   --accent: #a3246a;
   --accent-strong: #8a1d59;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='light'][data-game='lostark'],
+:root[data-theme='light'] .today-item[data-game='lostark'] {
+  --accent: #6b4a2b;
+  --accent-strong: #553a20;
   --on-accent: #ffffff;
 }
 
@@ -536,8 +551,8 @@ pre {
   left: 0;
   z-index: 20;
   min-width: 100%;
-  /* 게임 열한 개가 스크롤 없이 다 보이는 높이 (게임을 더하면 같이 늘린다: 넘치면 목록이 스크롤 칸이 된다) */
-  max-height: min(80vh, 620px);
+  /* 게임 열두 개가 스크롤 없이 다 보이는 높이 (게임을 더하면 같이 늘린다: 넘치면 목록이 스크롤 칸이 된다) */
+  max-height: min(80vh, 680px);
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -1938,6 +1953,11 @@ button.more {
 
 /* 휴대폰: 로고·게임 고르기·밝기 버튼이 첫 줄, 메뉴가 둘째 줄 */
 @media (max-width: 560px) {
+  /* 게임 고르기가 맨 위에 있어서 화면 아래까지 쓸 수 있다 */
+  .game-select-list {
+    max-height: min(calc(100vh - 64px), 680px);
+  }
+
   .sidebar {
     padding-top: 8px;
     padding-bottom: 4px;

@@ -51,6 +51,10 @@ final class YoutubeBroadcasts {
             // 트레일러·캐릭터 데모·행사 하이라이트는 방송이 아니다
             "silverpalace", new Rule(Pattern.compile("Silver\\s*Palace.*?Special\\s+(?:Preview|Program|Broadcast)\\b", Pattern.CASE_INSENSITIVE),
                     Pattern.compile("\\b(?:Trailer|Demo|Highlights?|Recap|Teaser|Countdown)\\b|#shorts", Pattern.CASE_INSENSITIVE), null),
+            // 로스트아크: "[LIVE] 로스트아크 On Air l 2026.11.20 19:00", "[공식Live] 2026 로아온 썸머 / 2026 LOA ON SUMMER", "[공식Live] 2026 로스트아크 윈터 쇼케이스 / …".
+            // 같은 방송의 영어 자막·문자중계 채널과, 대괄호가 없는 예고 영상("2026 윈터 쇼케이스 사전 안내")은 뺀다
+            "lostark", new Rule(Pattern.compile("^\\s*\\[(?:공식\\s*)?Live].*?(?:On\\s*Air|로아온|LOA\\s*ON|쇼케이스|SHOWCASE)", Pattern.CASE_INSENSITIVE),
+                    Pattern.compile("Eng\\s*Sub|문자\\s*중계|하이라이트|다시\\s*보기|요약|쇼츠|#shorts", Pattern.CASE_INSENSITIVE), null),
             "bluearchive-kr", new Rule(Pattern.compile("블루\\s*아카이브.*생방송"),
                     Pattern.compile("하이라이트|다시\\s*보기|요약|PV|예고|모음|쇼츠"), null),
             "bluearchive-jp", new Rule(Pattern.compile("夏のブルアカらいぶ"
@@ -59,6 +63,10 @@ final class YoutubeBroadcasts {
                     Pattern.compile("pv|ダイジェスト|切り抜き|告知|cm\\b|振り返り", Pattern.CASE_INSENSITIVE), null));
     /** 실버 팰리스 제목 앞의 "Silver Palace | " */
     private static final Pattern SP_PREFIX = Pattern.compile("^\\s*Silver\\s*Palace\\s*[|｜:-]\\s*", Pattern.CASE_INSENSITIVE);
+    /** 로스트아크 제목 앞의 "[LIVE]"·"[공식Live]"와 뒤에 한 번 더 적는 영어 이름 (" / 2026 LOA ON SUMMER") */
+    private static final Pattern LA_EXTRA = Pattern.compile("^\\s*\\[[^\\]]{1,12}]\\s*|\\s+/\\s+[^가-힣]*$");
+    /** "On Air l 2026.11.20": 세로줄 대신 쓴 소문자 l */
+    private static final Pattern LA_BAR = Pattern.compile("\\s+l\\s+(?=\\d)");
     /** 한섭 제목 앞의 "[블루 아카이브]" */
     private static final Pattern BA_PREFIX = Pattern.compile("^\\s*\\[블루\\s*아카이브]\\s*");
     /** 영상 페이지의 "liveBroadcastDetails":{"isLiveNow":false,"startTimestamp":"2026-11-06T11:00:00+00:00"} */
@@ -82,7 +90,7 @@ final class YoutubeBroadcasts {
     /** 라이브 탭 페이지를 받을 때의 언어 (영상 제목을 채널이 올린 그대로 받게) */
     static final Map<String, String> LANGUAGES = Map.of("genshin", "ko-KR,ko;q=0.9", "starrail", "ko-KR,ko;q=0.9", "zzz", "ko-KR,ko;q=0.9",
             "wuwa", "ko-KR,ko;q=0.9", "maplestory", "ko-KR,ko;q=0.9", "bluearchive-kr", "ko-KR,ko;q=0.9", "bluearchive-jp", "ja-JP,ja;q=0.9",
-            "silverpalace", "en-US,en;q=0.9");
+            "silverpalace", "en-US,en;q=0.9", "lostark", "ko-KR,ko;q=0.9");
 
     private YoutubeBroadcasts() {
     }
@@ -149,7 +157,7 @@ final class YoutubeBroadcasts {
 
     private static String plainTitle(String source, String title) {
         String plain = "bluearchive-kr".equals(source) ? BA_PREFIX.matcher(title).replaceFirst("")
-                : "silverpalace".equals(source) ? SP_PREFIX.matcher(title).replaceFirst("") : title;
+                : "silverpalace".equals(source) ? SP_PREFIX.matcher(title).replaceFirst("") : "lostark".equals(source) ? LA_BAR.matcher(LA_EXTRA.matcher(title).replaceAll("")).replaceAll(" | ") : title;
         return plain.length() > MAX_TITLE ? plain.substring(0, MAX_TITLE) + "…" : plain;
     }
 

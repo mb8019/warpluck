@@ -11,6 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STARTS = {'f2T-9DIyuWI': '2026-11-06T11:00:00+00:00', 'fY7pOAzNwq4': '2026-09-25T11:00:00+00:00', 'AyLdwN2PNU4': '2026-08-14T11:00:00+00:00',
           '3Dv6YPfzog8': '2026-11-12T08:00:00+00:00',
           # 실버 팰리스 출시 프리뷰 방송 (시각은 흉내: 진짜 시작 시각은 이 샌드박스에서 읽을 수 없다)
+          # 로스트아크 윈터 쇼케이스 (시각은 흉내)
+          'z0c7GHG80pI': '2026-12-12T10:00:00+00:00',
           'HzGn6Ywz0Sk': '2026-12-05T12:00:00+00:00'}
 WUWA = 'UCKuq0c-RXYaulECSuu5hFug'
 SILVER_PALACE = 'UC53zdVfeiX0CSqm-pwol-3A'

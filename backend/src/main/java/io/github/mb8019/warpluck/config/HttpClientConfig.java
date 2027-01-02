@@ -19,6 +19,7 @@ import io.github.mb8019.warpluck.ggst.GgstProperties;
 import io.github.mb8019.warpluck.income.HoyoIncomeProperties;
 import io.github.mb8019.warpluck.income.WuwaIncomeProperties;
 import io.github.mb8019.warpluck.limbus.LimbusProperties;
+import io.github.mb8019.warpluck.lostark.LostArkProperties;
 import io.github.mb8019.warpluck.maplestory.MapleProperties;
 import io.github.mb8019.warpluck.notify.CharacterRevealProperties;
 import io.github.mb8019.warpluck.notify.CodeNotifyProperties;
@@ -161,6 +162,15 @@ public class HttpClientConfig {
         return RestClient.builder()
                 .requestFactory(requestFactory(properties.timeout()))
                 .defaultHeader("User-Agent", "warpluck/0.2 (maplestory notices; github.com/mb8019/devops)")
+                .build();
+    }
+
+    /** 로스트아크 소식 (공식 홈페이지의 이벤트·공지 목록) */
+    @Bean
+    RestClient lostArkRestClient(LostArkProperties properties) {
+        return RestClient.builder()
+                .requestFactory(requestFactory(properties.timeout()))
+                .defaultHeader("User-Agent", "warpluck/0.2 (lost ark news; github.com/mb8019/devops)")
                 .build();
     }
 

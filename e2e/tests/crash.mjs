@@ -77,7 +77,7 @@ for (const [label, ctx] of [
 /** 떼어 둔 화면 조각의 파일 이름 앞부분 (frontend/src/panels.tsx) */
 const PIECES = [
   'AccountPanel', 'BroadcastsPanel', 'ChangelogPanel', 'ChecklistPanel', 'CodesPanel', 'ComparePanel', 'FuturesPanel', 'GgstNewsPanel', 'GgstPanel', 'HistoryPanel', 'IncomePanel',
-  'LimbusPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PartyPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'SilverPalaceLuck', 'SilverPalaceRewards', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel', 'TrickcalPlan',
+  'LimbusPanel', 'LostArkNewsPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PartyPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'SilverPalaceLuck', 'SilverPalaceRewards', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel', 'TrickcalPlan',
 ]
 const PIECE_URL = new RegExp(`/assets/(${PIECES.join('|')})-[^/]+\\.js$`)
 /**
@@ -94,7 +94,7 @@ const BY_GAME = {
   maplestory: [...EVERY_GAME, 'BroadcastsPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'StarforceLuckPanel', 'StarforcePanel'],
 }
 /** 게임마다의 첫 화면 조각 (게임을 고르려 할 때 미리 받는다) */
-const FIRST_SCREENS = ['CodesPanel', 'GgstPanel', 'LimbusPanel', 'RecruitmentCalculator', 'SilverPalaceLuck', 'StarforcePanel']
+const FIRST_SCREENS = ['CodesPanel', 'GgstPanel', 'LimbusPanel', 'LostArkNewsPanel', 'RecruitmentCalculator', 'SilverPalaceLuck', 'StarforcePanel']
 /** 스크립트 이름들에서 받은 조각 이름 */
 const piecesIn = (files) => [...new Set(files.map((file) => file.split('-')[0]).filter((name) => PIECES.includes(name)))].sort()
 

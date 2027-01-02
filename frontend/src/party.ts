@@ -76,15 +76,14 @@ export const removeBoss = (party: string, boss: string) => ask(at(party, 'bosses
 export const setGoing = (party: string, boss: string, on: boolean) => ask(at(party, 'bosses', boss, 'going'), json({ on }, 'PUT'))
 export const setCleared = (party: string, boss: string, on: boolean) => ask(at(party, 'bosses', boss, 'cleared'), json({ on }, 'PUT'))
 
-/** 파티를 만들 수 있는 게임: 사이트의 게임과, 아직 사이트에 다른 화면이 없는 로스트아크 */
-const LOST_ARK = 'lostark'
-export const PARTY_GAMES: readonly string[] = [...SITE_GAME_ORDER, LOST_ARK]
-export const partyGameName = (game: string) => (game === LOST_ARK ? '로스트아크' : gameName(game as SiteGame))
+/** 파티를 만들 수 있는 게임: 사이트의 게임 모두 */
+export const PARTY_GAMES: readonly string[] = SITE_GAME_ORDER
+export const partyGameName = (game: string) => gameName(game as SiteGame)
 
 /** 주마다 비워지는 때 (서버의 PartyCycle과 같다. 안내 글에만 쓴다: 진짜 시각은 서버가 준다) */
-export const resetText = (game: string) => (game === 'maplestory' ? '목요일 0시' : game === LOST_ARK ? '수요일 오전 5시' : '금요일 0시')
+export const resetText = (game: string) => (game === 'maplestory' ? '목요일 0시' : game === 'lostark' ? '수요일 오전 5시' : '금요일 0시')
 
-/** 파티 화면은 어느 게임에서 열어도 같다: 사이트에 화면이 없는 게임의 파티는 메이플스토리 화면으로 연다 */
+/** 파티 화면은 어느 게임에서 열어도 같다: 이 화면이 모르는 게임의 파티는 메이플스토리 화면으로 연다 */
 export const inviteLink = ({ game, invite }: Party) => `${window.location.origin}/#${SITE_GAME_ORDER.includes(game as SiteGame) ? game : 'maplestory'}/party/${invite}`
 
 /** 메이플스토리에서 고를 수 있는 보스 (다른 게임은 이름을 직접 적는다): 주간·월간 보스와 난이도 (일일 보스는 초기화가 매일이라 뺀다) */

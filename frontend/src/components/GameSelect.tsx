@@ -186,7 +186,8 @@ export function GameSelect({ games, order, selected, disabled, onSelect, news = 
           id={listId}
           className="game-select-list"
           role="listbox"
-          tabIndex={-1}
+          // 낮은 화면에서는 목록이 스크롤 칸이 된다: 키보드로도 닿아야 한다
+          tabIndex={0}
           aria-labelledby={labelId}
           aria-activedescendant={optionId(active)}
           onKeyDown={onListKey}

@@ -309,10 +309,10 @@ await run('several parties of several games: the game is chosen when making one,
   expect(JSON.stringify(posted(state).at(-1)[2]) === JSON.stringify({ name: '하드 검은 마법사', period: 'week' }), JSON.stringify(posted(state).at(-1)))
   await card.getByRole('button', { name: '초대·관리' }).click()
   expect((await card.getByLabel('초대 링크').inputValue()) === `${BASE}/#starrail/party/${'c'.repeat(20)}`, await card.getByLabel('초대 링크').inputValue())
-  // 로스트아크는 사이트에 화면이 없는 게임이라 초대 링크가 메이플 화면으로 열린다
-  const ark = page.locator('section.party', { has: page.getByRole('heading', { name: '토요일 레이드 로스트아크' }) })
+  // 초대 링크는 그 파티의 게임 화면으로 열린다
+  const ark = page.locator('section.party', { has: page.getByRole('heading', { name: '토요일 레이드 로아' }) })
   await ark.getByRole('button', { name: '초대·관리' }).click()
-  expect((await ark.getByLabel('초대 링크').inputValue()) === `${URL_PARTY}/${'c'.repeat(20)}`, await ark.getByLabel('초대 링크').inputValue())
+  expect((await ark.getByLabel('초대 링크').inputValue()) === `${BASE}/#lostark/party/${'c'.repeat(20)}`, await ark.getByLabel('초대 링크').inputValue())
   await ark.getByRole('button', { name: '보스 넣기·빼기' }).click()
   await ark.getByLabel('보스나 레이드 이름').fill('토요일 레이드')
   await page.keyboard.press('Enter')
