@@ -28,6 +28,7 @@ const PAGES = [
   '#silverpalace/codes',
   '#silverpalace/broadcasts',
   '#trickcal/codes',
+  '#trickcal/plan',
   '#starrail/today',
   '#starrail/checklist',
   '#starrail/updates',

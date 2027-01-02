@@ -62,13 +62,7 @@ for (const [label, options] of [
       await page.reload({ waitUntil: 'networkidle' })
       // 일퀘 체크도 하나 해 둔다
       await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
-      await page
-        .locator('.checklist input[type="checkbox"]')
-        .nth(8)
-        .check()
-        .catch(async () => {
-          await page.locator('input[type="checkbox"]').nth(8).check()
-        })
+      await page.locator('.checklist-item input[type="checkbox"]').first().check()
       const checklistBefore = await page.evaluate(() => localStorage.getItem('warpluck.checklist.v1'))
       expect(checklistBefore && checklistBefore.includes('checks'), 'checklist not saved')
       await page.goto(`${BASE}/#bluearchive/privacy`, { waitUntil: 'networkidle' })

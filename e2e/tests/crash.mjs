@@ -77,7 +77,7 @@ for (const [label, ctx] of [
 /** 떼어 둔 화면 조각의 파일 이름 앞부분 (frontend/src/panels.tsx) */
 const PIECES = [
   'AccountPanel', 'BroadcastsPanel', 'ChangelogPanel', 'ChecklistPanel', 'CodesPanel', 'ComparePanel', 'FuturesPanel', 'GgstNewsPanel', 'GgstPanel', 'HistoryPanel', 'IncomePanel',
-  'LimbusPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'SilverPalaceLuck', 'SilverPalaceRewards', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel',
+  'LimbusPanel', 'MapleNewsPanel', 'MesoPlanPanel', 'PlanPanel', 'PrivacyPanel', 'PyroxenePlan', 'RecruitmentCalculator', 'ShareCard', 'SilverPalaceLuck', 'SilverPalaceRewards', 'StarforceLuckPanel', 'StarforcePanel', 'StatsPanel', 'TodayPanel', 'TrickcalPlan',
 ]
 const PIECE_URL = new RegExp(`/assets/(${PIECES.join('|')})-[^/]+\\.js$`)
 /**

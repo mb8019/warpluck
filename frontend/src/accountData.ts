@@ -27,6 +27,7 @@ export const ACCOUNT_KEYS: readonly string[] = [
   'warpluck.silverpalace.v1',
   'warpluck.maplestory.starforce.v1',
   'warpluck.maplestory.meso.v1',
+  'warpluck.trickcal.plan.v1',
   'warpluck.today.v1',
 ]
 /** 이 브라우저가 값마다 적어 두는 것 (계정과 마지막으로 맞춘 번호 등). 파일로 내보내지 않는다 */

@@ -256,7 +256,7 @@ warpluck:
     enabled: ${WARPLUCK_TRICKCAL_ENABLED:true}
     channel-id: UCI37oS0O5OlmQNeiyIywEAQ        # 에피드게임즈 (@epidgames6350)
     # 공식 쿠폰 입력 페이지 (쿠폰 게시물에 적힌 주소 그대로)
-    redeem-url: http://coupon.a.prod.service.trickcal.io
+    redeem-url: https://coupon.a.prod.service.trickcal.io
     refresh: 30m
     check-every: 5m
   # 림버스 컴퍼니 우편 보상: 스팀 공지 한국어판의 "보상 내역"과 "…까지 게임 내 우편"을 30분마다 읽는다.

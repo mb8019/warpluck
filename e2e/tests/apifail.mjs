@@ -27,6 +27,7 @@ const ROUTES = [
   '#silverpalace/codes',
   '#silverpalace/broadcasts',
   '#trickcal/codes',
+  '#trickcal/plan',
   '#maplestory',
   '#maplestory/starluck',
   '#maplestory/meso',

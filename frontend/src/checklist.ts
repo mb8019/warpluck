@@ -4,12 +4,12 @@ import type { EndgameSeason, FutureSchedule, LimbusReward } from './types'
 /**
  * 일퀘 체크리스트 (#게임/checklist). 게임마다 일일·주간·고난이도 콘텐츠 할 일을 체크하고, 초기화 시각이 되면 저절로 비워진다.
  * 체크는 이 브라우저에만 저장한다 (서버에 보내지 않는다). 초기화는 모두 한국 시간 기준:
- * 호요버스 게임·명조·실버 팰리스는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)는 04:00, 림버스 컴퍼니는 06:00, 메이플스토리는 자정
+ * 호요버스 게임·명조·실버 팰리스는 아시아 서버 04:00(UTC+8) = 05:00, 블루 아카이브(한국 서버)와 트릭컬 리바이브는 04:00, 림버스 컴퍼니는 06:00, 메이플스토리는 자정
  */
 
-export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive' | 'limbus' | 'silverpalace' | 'maplestory'
+export type ChecklistGame = 'genshin' | 'starrail' | 'zzz' | 'wuwa' | 'bluearchive' | 'limbus' | 'silverpalace' | 'maplestory' | 'trickcal'
 
-export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory']
+export const CHECKLIST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory', 'trickcal']
 
 /** 보는 게임을 고르는 칸이 생기기 전부터 있던 게임. 저장값에 없는 새 게임은 처음 열 때 보이게 더한다 */
 const FIRST_GAMES: ChecklistGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive']
@@ -23,6 +23,7 @@ export const CHECKLIST_NAMES: Record<ChecklistGame, string> = {
   limbus: '림버스 컴퍼니',
   silverpalace: '실버 팰리스',
   maplestory: '메이플스토리',
+  trickcal: '트릭컬 리바이브',
 }
 
 /**
@@ -228,6 +229,24 @@ export const GAME_DEFS: Record<ChecklistGame, GameDef> = {
         period: { kind: 'weekly' },
         items: [item('maple.weekly-quest', '아케인 리버 주간 퀘스트'), item('maple.dojo', '무릉도장')],
       },
+    ],
+  },
+  /**
+   * 트릭컬 리바이브: 일일 퀘스트는 매일 04:00, 주간(보람찬 한주)과 주간 상품은 월요일 04:00(한국 시간)에 바뀐다 (공식 라운지 공지 2848925·6053793·4814915).
+   * 보람찬 하루·한주는 아홉 개 가운데 여섯 개를 하면 보상을 받는다. 무료 카드 뽑기와 데일리 상점의 무료 상자는 2026-09-24 업데이트 공지(8228598).
+   * 빵주의 데이트 횟수는 목요일 오전 11시에 바뀌어서(8346896) 04:00에 비우는 여기에는 넣지 않았다
+   */
+  trickcal: {
+    game: 'trickcal',
+    resetHour: 4,
+    sections: [
+      {
+        id: 'daily',
+        title: '일일',
+        period: { kind: 'daily' },
+        items: [item('trickcal.daily', '보람찬 하루 퀘스트 6개'), item('trickcal.card', '무료 카드 뽑기'), item('trickcal.shop', '데일리 상점 무료 상자')],
+      },
+      { id: 'weekly', title: '주간', period: { kind: 'weekly' }, items: [item('trickcal.weekly', '보람찬 한주 퀘스트 6개')] },
     ],
   },
 }

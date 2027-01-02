@@ -862,7 +862,7 @@ await run('plan: 100회 is certain on 기간 한정 공연; the numbers match a 
   expect((await page.locator('.site-nav [aria-current="page"]').innerText()).trim() === '뽑기 계획', 'menu not active')
   // 게임 탭: 계획 화면이 있는 게임들 맨 뒤에 실버 팰리스, 지금 고른 것
   const tabs = await page.locator('.game-switcher .game-tab').allInnerTexts()
-  expect(tabs.length === 6 && tabs[5] === '실버 팰리스' && (await page.locator('.game-switcher .game-tab').nth(5).getAttribute('aria-pressed')) === 'true', `tabs ${tabs}`)
+  expect(tabs.length === 7 && tabs[5] === '실버 팰리스' && (await page.locator('.game-switcher .game-tab').nth(5).getAttribute('aria-pressed')) === 'true', `tabs ${tabs}`)
   const model = MODELS.LIMITED_CHARACTER
   expect((await page.locator('.plan-hero-label').innerText()) === '100회 안에 픽업을 얻을 확률' && (await page.locator('.plan-hero-value').innerText()) === '100%', `${await page.locator('.plan-hero-label').innerText()} ${await page.locator('.plan-hero-value').innerText()}`)
   const stats = (await page.locator('.plan-result .stats').innerText()).replace(/\s+/g, ' ')

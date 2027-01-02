@@ -43,6 +43,7 @@ import {
   ShareCard,
   SilverPalaceLuck,
   SilverPalaceRewards,
+  TrickcalPlan,
   StarforceLuckPanel,
   StarforcePanel,
   StatsPanel,
@@ -727,6 +728,12 @@ export default function App() {
               <p className="lead">트릭컬 리바이브 공식 유튜브 게시물에 올라온 쿠폰 중 아직 쓸 수 있는 것들이에요. 기한이 지나면 빠져요.</p>
             </div>
           )}
+          {extra === 'trickcal' && page === 'plan' && (
+            <div className="intro">
+              <h1>뽑기 계획</h1>
+              <p className="lead">엘다인 픽업 모집을 몇 번 하면 픽업 사도를 얻을 수 있는지, 지금까지 뽑은 운은 좋은 편인지 확률로 봐요.</p>
+            </div>
+          )}
           {extra === 'silverpalace' && page === 'luck' && (
             <div className="intro">
               <h1>개막 운 분석</h1>
@@ -811,7 +818,7 @@ export default function App() {
           ) : extra === 'eternalreturn' ? (
             <CodesPanel game={ETERNAL_RETURN.slug} label={ETERNAL_RETURN.label} />
           ) : extra === 'trickcal' ? (
-            <CodesPanel game={TRICKCAL.slug} label={TRICKCAL.label} />
+            page === 'plan' ? <TrickcalPlan /> : <CodesPanel game={TRICKCAL.slug} label={TRICKCAL.label} />
           ) : extra === 'silverpalace' ? (
             page === 'luck' ? (
               <SilverPalaceLuck />
@@ -1016,7 +1023,10 @@ export default function App() {
                 공식 유튜브에서 가져와요.
               </p>
             ) : extra === 'trickcal' ? (
-              <p>비공식 팬 사이트이며 EPID Games와 관련이 없어요. 쿠폰은 에피드게임즈 공식 유튜브 채널의 게시물에서 가져와요.</p>
+              <p>
+                비공식 팬 사이트이며 EPID Games와 관련이 없어요. 쿠폰은 에피드게임즈 공식 유튜브 채널의 게시물에서 가져와요. 뽑기 계획의 확률과 교환에 드는
+                신앙심은 공식 라운지 공지의 숫자이고, 이 브라우저 안에서만 계산해요.
+              </p>
             ) : extra === 'silverpalace' ? (
               <p>
                 비공식 팬 사이트이며 Elementa와 관련이 없어요. 운 분석은 직접 적은 횟수로 계산하고, 적은 기록은 이 브라우저에만 남아요(계산할 때는

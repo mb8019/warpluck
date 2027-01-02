@@ -143,6 +143,7 @@ export const StarforceLuckPanel = panel(['maplestory'], () => import('./componen
 export const StarforcePanel = panel(['maplestory'], () => import('./components/StarforcePanel').then((m) => m.StarforcePanel), ['maplestory'], 'idle', ['warpluck.maplestory.starforce.'])
 export const StatsPanel = panel(GACHA, () => import('./components/StatsPanel').then((m) => m.StatsPanel), [], 'result')
 export const TodayPanel = panel(ALL, () => import('./components/TodayPanel').then((m) => m.TodayPanel), [], 'idle', ['warpluck.checklist.', 'warpluck.today.'])
+export const TrickcalPlan = panel(['trickcal'], () => import('./components/TrickcalPlan').then((m) => m.TrickcalPlan), [], 'idle', ['warpluck.trickcal.'])
 
 /** 데이터 절약을 켠 기기나 연결이 끊긴 때에는 미리 받지 않는다 (그때는 화면을 열 때 받는다) */
 const sparing = () => {

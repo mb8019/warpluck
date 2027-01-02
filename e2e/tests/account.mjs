@@ -647,7 +647,7 @@ await run('screen data: what this browser has goes up when the account has none,
   await page.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return
     sessionStorage.setItem('seeded', '1')
-    localStorage.setItem('warpluck.checklist.v1', JSON.stringify({ visible: ['starrail'], games: {}, known: ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory'] }))
+    localStorage.setItem('warpluck.checklist.v1', JSON.stringify({ visible: ['starrail'], games: {}, known: ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory', 'trickcal'] }))
     localStorage.setItem('warpluck.income.v1', JSON.stringify({ level: 0, always: {}, picked: {}, fromNow: false }))
   })
   await page.goto(`${BASE}/#starrail/checklist`, { waitUntil: 'networkidle' })
@@ -831,7 +831,7 @@ await run('screen data: deleting the account here forgets the sync numbers, so w
   return 'ok'
 })
 
-const BLANK_CHECKLIST = JSON.stringify({ visible: ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory'], games: {}, known: ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory'] })
+const BLANK_CHECKLIST = JSON.stringify({ visible: ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory', 'trickcal'], games: {}, known: ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'silverpalace', 'maplestory', 'trickcal'] })
 const BLANK_RECRUIT = JSON.stringify({ NORMAL: { pickups: [], current: 0 }, SPECIAL: { pickups: [], current: 0 }, mileage: 0 })
 
 await run('screen data: an untouched default is never sent, and one already in the account does not replace what this browser has', async (page, context) => {
