@@ -1,4 +1,4 @@
-// 보스 파티(#게임/party): 초대 링크, 갈 보스·잡은 보스 체크, 보스 넣기·빼기, 파티 관리.
+// 보스 파티(#게임/party): 참가·탈퇴, 갈 보스·잡은 보스 체크, 보스 넣기·빼기, 파티 관리.
 // 대부분은 파티 API를 흉내 낸다 (라이브에서도 돈다). 이름이 "real"로 시작하는 항목은 로컬 스택의 디스코드 흉내 서버가 있을 때만
 // 두 사람이 실제로 로그인해서 끝까지 돌린다 (끝나면 계정을 지워서 남는 것이 없다).
 // 쓰는 법: node tests/party.mjs <base>
@@ -25,23 +25,29 @@ const GONE = FACE.replace('8342', '0000')
 const member = (id, name, me = false, username = null, avatar = null) => ({ id, name, username, avatar, me })
 const boss = (id, name, going = [], cleared = false, period = 'week') => ({ id, name, period, going, cleared })
 /** 게임마다 비워지는 때가 다르다 */
-const ends = (game) => ({ weekEnds: { maplestory: '2027-01-06T15:00:00Z', lostark: '2027-01-05T20:00:00Z' }[game] ?? '2027-01-07T15:00:00Z', monthEnds: '2027-01-31T15:00:00Z' })
+const ends = (game) => ({ weekEnds: { maplestory: '2027-01-06T15:00:00Z', lostark: '2027-01-05T21:00:00Z' }[game] ?? '2027-01-07T15:00:00Z', monthEnds: '2027-01-31T15:00:00Z' })
 const PARTY = () => ({
   id: 'p1',
   game: 'maplestory',
   ...ends('maplestory'),
   name: '목요일 보스팟',
-  invite: INVITE,
   members: [member('m1', '민수', true, 'minsu_01', FACE), member('m2', '지영', false, 'jiyoung', GONE), member('m3', '현우')],
   // 일부러 표의 순서와 다르게: 화면은 표의 순서대로, 직접 적은 것은 맨 뒤에 보인다
   bosses: [boss('b4', '길드 레이드'), boss('b3', '하드 검은 마법사', ['m2'], false, 'month'), boss('b2', '하드 윌', ['m2', 'm3']), boss('b1', '하드 루시드', ['m1'], true)],
 })
 
+/** 참가할 수 있는 파티: 다른 게임 것이 먼저 오고, 하나는 꽉 찼다 */
+const OPEN = () => [
+  { id: 'o1', game: 'starrail', name: '레일 모임', members: [member('x1', '현우', false, 'hyunwoo')], bosses: [], full: false },
+  { id: 'o2', game: 'maplestory', name: '초보 환영', members: [member('x2', '지영', false, 'jiyoung', FACE)], bosses: ['하드 루시드', '하드 윌'], full: false },
+  { id: 'o3', game: 'maplestory', name: '꽉 찬 파티', members: Array.from({ length: 12 }, (_, i) => member(`f${i}`, `사람${i}`)), bosses: [], full: true },
+]
+
 /** 흉내 낸 서버. state를 바꾸면 다음 답이 바뀐다. fail: 바꾸는 요청에 줄 상태 코드, list: GET에 줄 상태 코드, slow: 체크 답을 늦추는 시간 */
 async function fake(context, start = {}) {
-  const state = { enabled: true, user: { name: '민수' }, parties: [PARTY()], invited: { game: 'maplestory', name: '초대한 파티', members: 2, joined: false }, fail: null, list: null, slow: 0, calls: [], ...start }
+  const state = { enabled: true, user: { name: '민수' }, parties: [PARTY()], open: OPEN(), fail: null, list: null, slow: 0, calls: [], ...start }
   const problem = (route, status, detail) => route.fulfill({ status, contentType: 'application/problem+json', body: JSON.stringify({ status, detail }) })
-  const view = (route) => route.fulfill({ json: { parties: state.parties } })
+  const view = (route) => route.fulfill({ json: { parties: state.parties, open: state.open } })
   // 한 사람은 사진이 있고, 한 사람은 예전 주소라 못 받는다
   await context.route('https://cdn.discordapp.com/**', (route) => (route.request().url() === FACE ? route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#5865f2"/></svg>' }) : route.fulfill({ status: 404 })))
   await context.route('**/api/auth/me', (route) => route.fulfill({ json: { enabled: state.enabled, user: state.enabled ? state.user : null } }))
@@ -54,14 +60,16 @@ async function fake(context, start = {}) {
     state.calls.push([method, path.join('/'), body])
     if (!state.user) return problem(route, 401, '로그인이 풀렸어요. 다시 로그인해 주세요.')
     if (method === 'GET') return state.list ? problem(route, state.list, '안 돼요.') : view(route)
-    if (path[0] === 'invited') return state.invited ? route.fulfill({ json: state.invited }) : problem(route, 404, '쓸 수 없는 초대 링크예요.')
     if (state.fail) return problem(route, state.fail, '파티나 보스를 찾지 못했어요.')
-    if (path[0] === 'join') {
-      state.parties.push({ id: 'p2', game: state.invited.game, ...ends(state.invited.game), name: state.invited.name, invite: 'b'.repeat(20), members: [member('x1', '초대한 사람', false, 'host'), member('x2', '민수', true)], bosses: [] })
+    if (path[1] === 'join') {
+      const found = state.open.find((p) => p.id === path[0])
+      if (!found) return problem(route, 404, '파티나 보스를 찾지 못했어요.')
+      state.open = state.open.filter((p) => p !== found)
+      state.parties.push({ ...found, ...ends(found.game), members: [...found.members, member('me', '민수', true, 'minsu_01')], bosses: found.bosses.map((name, i) => boss(`j${i}`, name)) })
       return view(route)
     }
     if (path.length === 0) {
-      state.parties.push({ id: `n${state.parties.length}`, game: body.game, ...ends(body.game), name: body.name.trim(), invite: 'c'.repeat(20), members: [member('n', '민수', true)], bosses: [] })
+      state.parties.push({ id: `n${state.parties.length}`, game: body.game, ...ends(body.game), name: body.name.trim(), members: [member('n', '민수', true)], bosses: [] })
       return view(route)
     }
     const party = state.parties.find((p) => p.id === path[0])
@@ -72,14 +80,17 @@ async function fake(context, start = {}) {
     if (path[3] === 'going') target.going = body.on ? [...target.going.filter((id) => id !== me), me] : target.going.filter((id) => id !== me)
     if (path[3] === 'cleared') target.cleared = body.on
     if (path[1] === 'members') {
-      if (path[2] === me) state.parties = state.parties.filter((p) => p !== party)
+      if (path[2] === me) {
+        state.parties = state.parties.filter((p) => p !== party)
+        party.members = party.members.filter((m) => m.id !== me)
+        if (party.members.length) state.open.unshift({ id: party.id, game: party.game, name: party.name, members: party.members, bosses: party.bosses.map((b) => b.name), full: false })
+      }
       else party.members = party.members.filter((m) => m.id !== path[2])
     }
-    if (path[1] === 'invite') party.invite = 'd'.repeat(20)
     if (path.length === 1 && method === 'PUT') party.name = body.name
     if (path.length === 1 && method === 'DELETE') state.parties = state.parties.filter((p) => p !== party)
     // 답은 이 순간의 것으로 정해 두고 늦게 준다
-    const answer = JSON.stringify({ parties: state.parties })
+    const answer = JSON.stringify({ parties: state.parties, open: state.open })
     if (state.slow) await new Promise((resolve) => setTimeout(resolve, state.slow))
     return route.fulfill({ contentType: 'application/json', body: answer }).catch(() => {})
   })
@@ -111,7 +122,7 @@ async function run(name, fn, options = {}) {
 const row = (page, name) => page.locator('.party-bosses > li', { has: page.locator('b', { hasText: name }) })
 const going = (page, name) => page.getByRole('checkbox', { name: `${name} 갈게요` })
 const cleared = (page, name) => page.getByRole('checkbox', { name: `${name} 잡음` })
-const posted = (state) => state.calls.filter(([method, path]) => method !== 'GET' && path !== 'invited')
+const posted = (state) => state.calls.filter(([method, path]) => method !== 'GET')
 
 await run('login off: says it is getting ready and asks the server for nothing', async (page, context) => {
   const state = await fake(context, { enabled: false })
@@ -120,40 +131,65 @@ await run('login off: says it is getting ready and asks the server for nothing',
   expect(state.calls.length === 0 && (await page.locator('.party a[href^="/api/auth"]').count()) === 0, 'a login link or a party request while login is off')
 })
 
-await run('logged out: an invite link survives the login, and the value never goes into an address sent to the party API', async (page, context) => {
+const open = (page, name) => page.locator('.party-open > li', { has: page.getByRole('heading', { name }) })
+
+await run('logged out: login comes first, and an old invite link just opens the party screen', async (page, context) => {
   const state = await fake(context, { user: null })
   await page.goto(`${URL_PARTY}/${INVITE}`, { waitUntil: 'networkidle' })
-  await page.getByRole('heading', { name: '보스 파티에 초대받았어요' }).waitFor()
+  await page.getByRole('heading', { name: '보스 파티', exact: true, level: 2 }).waitFor()
   expect(page.url() === URL_PARTY, `the invite stayed in the address: ${page.url()}`)
-  const login = page.locator('.party-login')
-  expect((await login.getAttribute('href')) === '/api/auth/discord/login?page=maplestory%2Fparty', await login.getAttribute('href'))
-  // 로그인 주소에는 초대값이 없고, 이 탭이 기억한다
-  state.user = { name: '민수' }
-  await page.goto(`${BASE}/?login=ok#maplestory/party`, { waitUntil: 'networkidle' })
-  await page.locator('.party-invited', { hasText: '초대한 파티 (메이플) 파티예요. 지금 2명이 있어요.' }).waitFor()
-  await page.getByRole('button', { name: '들어가기', exact: true }).click()
-  await page.getByRole('heading', { name: '초대한 파티' }).waitFor()
-  expect((await page.locator('.party-invited').count()) === 0, 'the invite card stayed after joining')
-  expect(state.calls.every(([, path]) => !path.includes(INVITE)), 'the invite value is in a request path')
-  expect(state.calls.some(([, path, body]) => path === 'join' && body.invite === INVITE), 'join was not sent')
-  await page.reload({ waitUntil: 'networkidle' })
-  expect((await page.locator('.party-invited').count()) === 0, 'the invite came back after a reload')
+  expect((await page.locator('.party-login').getAttribute('href')) === '/api/auth/discord/login?page=maplestory%2Fparty', 'login link')
+  expect((await page.locator('.party-open').count()) === 0 && state.calls.length === 0, 'parties asked for before the login')
 })
 
-await run('invites: declining, a dead link, an already joined party, and a second link on the open screen', async (page, context) => {
-  const state = await fake(context)
-  await page.goto(`${URL_PARTY}/${INVITE}`, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: '안 들어가기' }).click()
-  expect((await page.locator('.party-invited').count()) === 0 && posted(state).length === 0, 'declining did something')
-  state.invited = null
-  await page.evaluate((hash) => (window.location.hash = hash), `maplestory/party/${INVITE}`)
-  await page.locator('.party-invited [role=alert]', { hasText: '쓸 수 없는 초대 링크예요.' }).waitFor()
-  expect(page.url() === URL_PARTY, page.url())
-  await page.getByRole('button', { name: '닫기', exact: true }).click()
-  state.invited = { game: 'maplestory', name: '목요일 보스팟', members: 3, joined: true }
-  await page.evaluate((hash) => (window.location.hash = hash), `maplestory/party/${INVITE}`)
-  await page.locator('.party-invited', { hasText: '이미 들어와 있어요' }).waitFor()
-  expect((await page.getByRole('button', { name: '들어가기', exact: true }).count()) === 0, 'join offered for a joined party')
+await run('joining and leaving: every party is listed after the login, one button goes in and one goes out', async (page, context) => {
+  const state = await fake(context, { parties: [] })
+  await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
+  // 지금 보고 있는 게임의 파티가 먼저
+  const names = (await page.locator('.party-open h3').allInnerTexts()).map((text) => text.replace(/\s+/g, ' '))
+  expect(JSON.stringify(names) === JSON.stringify(['초보 환영 메이플', '꽉 찬 파티 메이플', '레일 모임 스타레일']), names.join('|'))
+  const text = (await open(page, '초보 환영').innerText()).replace(/\s+/g, ' ')
+  expect(text.includes('지영 @jiyoung') && text.includes('하드 루시드 · 하드 윌'), text)
+  expect(await open(page, '꽉 찬 파티').getByRole('button', { name: '자리 없음' }).isDisabled(), 'a full party can be joined')
+  let problems = await axe(page)
+  expect(problems.length === 0, problems.join(' | '))
+  await page.screenshot({ path: shot('open'), fullPage: true })
+
+  await page.getByRole('button', { name: '초보 환영 참가' }).click()
+  await row(page, '하드 루시드').waitFor()
+  await open(page, '초보 환영').waitFor({ state: 'detached' })
+  // 탈퇴: 한 번 묻고, 취소하면 그대로다. 파티장이 아니면 관리 단추가 없다
+  expect((await page.getByRole('button', { name: '파티 관리' }).count()) === 0, 'a member can manage')
+  await page.getByRole('button', { name: '초보 환영 탈퇴' }).click()
+  await page.getByText('초보 환영을 탈퇴할까요? 내 체크가 지워져요.').waitFor()
+  problems = await axe(page)
+  expect(problems.length === 0, problems.join(' | '))
+  await page.getByRole('button', { name: '취소' }).click()
+  expect(posted(state).length === 1, 'cancel sent something')
+  await page.getByRole('button', { name: '초보 환영 탈퇴' }).click()
+  await page.getByRole('button', { name: '탈퇴하기' }).click()
+  await open(page, '초보 환영').waitFor()
+  expect(JSON.stringify(posted(state).map(([method, path]) => `${method} ${path}`)) === JSON.stringify(['POST o2/join', 'DELETE o2/members/me']), JSON.stringify(posted(state)))
+
+  // 그 사이 없어진 파티: 까닭을 말하고 목록에서 뺀다
+  state.open = state.open.filter((p) => p.id !== 'o1')
+  await page.getByRole('button', { name: '레일 모임 참가' }).click()
+  await page.locator('.party-error', { hasText: '찾지 못했어요' }).waitFor()
+  await open(page, '레일 모임').waitFor({ state: 'detached' })
+})
+
+await run('no other party, and a server that does not know the open list yet', async (page, context) => {
+  const state = await fake(context, { open: [] })
+  for (const answer of [[], undefined]) {
+    state.open = answer
+    await page.goto('about:blank')
+    await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
+    await page.getByText('지금은 다른 파티가 없어요.').waitFor()
+    await page.getByRole('heading', { name: '목요일 보스팟' }).waitFor()
+  }
+  state.open = [{ ...OPEN()[0], members: null }]
+  await page.reload({ waitUntil: 'networkidle' })
+  await page.locator('.party-error', { hasText: '서버 응답을 읽지 못했어요' }).waitFor()
 })
 
 await run('the list: order of the boss table, who goes, totals, and when it empties', async (page, context) => {
@@ -167,10 +203,10 @@ await run('the list: order of the boss table, who goes, totals, and when it empt
   const goers = (await row(page, '하드 윌').locator('.party-going').innerText()).replace(/\s+/g, ' ')
   expect(goers === '2명 지영 현우', goers)
   // 프로필: 사진(못 받으면 이름의 첫 글자), 이름, 하나뿐인 디스코드 아이디
-  const people = (await page.locator('.party-members li').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim())
+  const people = (await page.locator('.party-head .party-members li').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim())
   expect(JSON.stringify(people) === JSON.stringify(['민수 (나) @minsu_01', '지영 @jiyoung', '현우']), people.join('|'))
-  await page.waitForFunction(() => document.querySelectorAll('.party-members img').length === 1)
-  expect((await page.locator('.party-members img').getAttribute('src')) === FACE && (await page.locator('.party-members [data-initial]').evaluateAll((all) => all.map((e) => e.dataset.initial).join(''))) === '지현', 'faces')
+  await page.waitForFunction(() => document.querySelectorAll('.party-head .party-members img').length === 1)
+  expect((await page.locator('.party-head .party-members img').getAttribute('src')) === FACE && (await page.locator('.party-head .party-members [data-initial]').evaluateAll((all) => all.map((e) => e.dataset.initial).join(''))) === '지현', 'faces')
   expect((await row(page, '길드 레이드').innerText()).includes('아직 간다는 사람이 없어요'), 'nobody')
   const hint = await page.locator('.party-bosses + .hint').innerText()
   // 2027-01-07은 목요일, 2027-02-01은 월요일
@@ -210,13 +246,15 @@ await run('checks show at once, quick clicks end in the last state, and a refuse
   await page.locator('.party-error').waitFor({ state: 'detached' })
 })
 
-await run('a friend\'s change comes in while the screen is open', async (page, context) => {
+await run('a friend\'s change and a new party come in while the screen is open', async (page, context) => {
   const state = await fake(context)
   await page.clock.install()
   await page.goto(URL_PARTY)
   await row(page, '하드 윌').waitFor()
   state.parties[0].bosses.find((b) => b.id === 'b2').going = ['m3']
+  state.open.push({ id: 'o9', game: 'zzz', name: '방금 만든 파티', members: [member('z', '수아')], bosses: [], full: false })
   await page.clock.runFor(31_000)
+  await open(page, '방금 만든 파티').waitFor()
   await row(page, '하드 윌').locator('.party-going', { hasText: /^1명현우$/ }).waitFor()
 })
 
@@ -250,29 +288,21 @@ await run('bosses: picking a tier adds it, pressing again or 빼기 removes it, 
   expect(problems.length === 0, problems.join(' | '))
 })
 
-await run('managing: the leader copies the link, renames, removes a friend, renews the link, and deletes after a question', async (page, context) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+await run('managing: the leader renames, removes a friend, and deletes after a question', async (page, context) => {
   const state = await fake(context)
   await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: '초대·관리' }).click()
-  expect((await page.getByLabel('초대 링크').inputValue()) === `${URL_PARTY}/${INVITE}`, await page.getByLabel('초대 링크').inputValue())
-  await page.getByRole('button', { name: '복사', exact: true }).click()
-  await page.getByText('복사했어요.').waitFor()
-  expect((await page.evaluate(() => navigator.clipboard.readText())) === `${URL_PARTY}/${INVITE}`, 'clipboard')
+  await page.getByRole('button', { name: '파티 관리' }).click()
   await page.locator('.party-box').getByLabel('파티 이름').fill('새 이름')
   await page.getByRole('button', { name: '이름 바꾸기' }).click()
   await page.getByRole('heading', { name: '새 이름' }).waitFor()
   const before = posted(state).length
   await page.getByRole('button', { name: '현우 내보내기' }).click()
+  await page.getByText('현우 님을 내보낼까요? 이 파티에는 다시 들어올 수 없어요.').waitFor()
   await page.getByRole('button', { name: '취소' }).click()
   expect(posted(state).length === before, 'cancel sent something')
   await page.getByRole('button', { name: '현우 내보내기' }).click()
   await page.getByRole('button', { name: '내보내기', exact: true }).click()
   await page.getByRole('heading', { name: '파티원 2명' }).waitFor()
-  await page.getByRole('button', { name: '초대 링크 새로 만들기' }).click()
-  await page.getByRole('button', { name: '새로 만들기', exact: true }).click()
-  await page.waitForFunction(() => document.querySelector('.party-link input').value.endsWith('dddddddddddddddddddd'))
-  expect((await page.getByText('복사했어요.').count()) === 0, 'still says copied after the link changed')
   const problems = await axe(page)
   expect(problems.length === 0, problems.join(' | '))
   await page.getByRole('button', { name: '파티 없애기' }).click()
@@ -292,7 +322,7 @@ await run('several parties of several games: the game is chosen when making one,
   const game = page.getByLabel('게임', { exact: true }).last()
   expect((await game.inputValue()) === 'starrail', await game.inputValue())
   expect((await game.locator('option').count()) >= 11, 'games to choose')
-  for (const [slug, name, when] of [['starrail', '주간 보스', '금요일 0시'], ['lostark', '토요일 레이드', '수요일 오전 5시']]) {
+  for (const [slug, name, when] of [['starrail', '주간 보스', '금요일 0시'], ['lostark', '토요일 레이드', '수요일 오전 6시']]) {
     await game.selectOption(slug)
     await page.getByText(`체크는 매주 ${when}에 비워져요.`).waitFor()
     await page.getByLabel('파티 이름').fill(name)
@@ -307,34 +337,15 @@ await run('several parties of several games: the game is chosen when making one,
   await page.keyboard.press('Enter')
   await card.locator('.party-boss b').waitFor()
   expect(JSON.stringify(posted(state).at(-1)[2]) === JSON.stringify({ name: '하드 검은 마법사', period: 'week' }), JSON.stringify(posted(state).at(-1)))
-  await card.getByRole('button', { name: '초대·관리' }).click()
-  expect((await card.getByLabel('초대 링크').inputValue()) === `${BASE}/#starrail/party/${'c'.repeat(20)}`, await card.getByLabel('초대 링크').inputValue())
-  // 초대 링크는 그 파티의 게임 화면으로 열린다
   const ark = page.locator('section.party', { has: page.getByRole('heading', { name: '토요일 레이드 로아' }) })
-  await ark.getByRole('button', { name: '초대·관리' }).click()
-  expect((await ark.getByLabel('초대 링크').inputValue()) === `${BASE}/#lostark/party/${'c'.repeat(20)}`, await ark.getByLabel('초대 링크').inputValue())
   await ark.getByRole('button', { name: '보스 넣기·빼기' }).click()
   await ark.getByLabel('보스나 레이드 이름').fill('토요일 레이드')
   await page.keyboard.press('Enter')
-  await ark.getByText('체크는 1월 6일 (수) 오전 5시에 비워져요.').waitFor()
+  await ark.getByText('체크는 1월 6일 (수) 오전 6시에 비워져요.').waitFor()
   await card.getByText('체크는 1월 8일 (금) 0시에 비워져요.').waitFor()
   const problems = await axe(page)
   expect(problems.length === 0, problems.join(' | '))
   await page.screenshot({ path: shot('many'), fullPage: true })
-})
-
-await run('a member who is not the leader can only leave', async (page, context) => {
-  const party = PARTY()
-  party.members = [member('m2', '지영'), member('m1', '민수', true)]
-  const state = await fake(context, { parties: [party] })
-  await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: '초대·관리' }).click()
-  const buttons = await page.locator('.party-box button').allInnerTexts()
-  expect(JSON.stringify(buttons) === JSON.stringify(['복사', '파티 나가기']), `buttons ${buttons}`)
-  await page.getByRole('button', { name: '파티 나가기' }).click()
-  await page.getByRole('button', { name: '나가기', exact: true }).click()
-  await page.getByRole('heading', { name: '파티 만들기' }).waitFor()
-  expect(posted(state).at(-1)[1] === 'p1/members/m1', JSON.stringify(posted(state)))
 })
 
 await run('strange answers: an old server, a failing server, a wrong shape, and a login that ended', async (page, context) => {
@@ -364,7 +375,7 @@ await run('a 320px phone in the light theme: long names do not push the page wid
   await fake(context, { parties: [party] })
   await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: '보스 넣기·빼기' }).click()
-  await page.getByRole('button', { name: '초대·관리' }).click()
+  await page.getByRole('button', { name: '파티 관리' }).click()
   await page.getByRole('button', { name: /11 내보내기$/ }).click()
   expect((await overflow(page)) <= 0, `overflow ${await overflow(page)}px`)
   const problems = await axe(page)
@@ -377,14 +388,14 @@ await run('phone picture', async (page, context) => {
   expect((await overflow(page)) <= 0, 'overflow')
   await page.screenshot({ path: shot('phone'), fullPage: true })
   await page.getByRole('button', { name: '보스 넣기·빼기' }).click()
-  await page.getByRole('button', { name: '초대·관리' }).click()
+  await page.getByRole('button', { name: '파티 관리' }).click()
   await page.screenshot({ path: shot('phone-open'), fullPage: true })
 }, { ...devices['iPhone 13'], viewport: { width: 375, height: 812 }, defaultBrowserType: undefined })
 
 const MOCK_DISCORD = 'http://172.17.0.1:9012'
 const started = await fetch(`${BASE}/api/auth/discord/login`, { redirect: 'manual' })
 if ((started.headers.get('location') ?? '').startsWith(`${MOCK_DISCORD}/oauth2/authorize?`)) {
-  await run('real login (mock discord): two people share a party from the invite link to the end', async (page, context) => {
+  await run('real login (mock discord): two people share a party without any link, to the end', async (page, context) => {
     const as = (ctx, id, name) => ctx.addCookies([{ name: 'mockuser', value: encodeURIComponent(`${id}:e2e${id.slice(-3)}:${name}:8342729096ea3675442027381ff50dfe`), url: MOCK_DISCORD }])
     await as(context, '900000000000000301', '파티 민수')
     await page.goto(URL_PARTY, { waitUntil: 'networkidle' })
@@ -395,20 +406,23 @@ if ((started.headers.get('location') ?? '').startsWith(`${MOCK_DISCORD}/oauth2/a
     await page.getByRole('button', { name: '보스 넣기·빼기' }).click()
     await page.locator('.party-tiers').getByRole('button', { name: '하드 루시드', exact: true }).click()
     await going(page, '하드 루시드').check()
-    await page.getByRole('button', { name: '초대·관리' }).click()
-    const link = await page.getByLabel('초대 링크').inputValue()
 
     const other = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'ko-KR' })
     for (const c of [context, other]) await c.route('https://cdn.discordapp.com/**', (route) => route.fulfill({ status: 404 }))
     await as(other, '900000000000000302', '파티 지영')
     const friend = await other.newPage()
-    await friend.goto(link, { waitUntil: 'networkidle' })
+    await friend.goto(URL_PARTY, { waitUntil: 'networkidle' })
     await friend.locator('.party-login').click()
-    await friend.locator('.party-invited', { hasText: '진짜 파티 (메이플) 파티예요. 지금 1명이 있어요.' }).waitFor()
-    await friend.getByRole('button', { name: '들어가기', exact: true }).click()
+    await open(friend, '진짜 파티').locator('.party-members', { hasText: '파티 민수 @e2e301' }).waitFor()
+    await friend.getByRole('button', { name: '진짜 파티 참가' }).click()
+    await row(friend, '하드 루시드').waitFor()
+    // 탈퇴했다가 다시 참가할 수 있다
+    await friend.getByRole('button', { name: '진짜 파티 탈퇴' }).click()
+    await friend.getByRole('button', { name: '탈퇴하기' }).click()
+    await friend.getByRole('button', { name: '진짜 파티 참가' }).click()
     await row(friend, '하드 루시드').locator('.party-going', { hasText: /^1명파티 민수$/ }).waitFor()
     // 서로의 디스코드 프로필이 보인다 (사진 주소는 진짜 디스코드의 모양)
-    await friend.locator('.party-members li', { hasText: '파티 민수 @e2e301' }).waitFor()
+    await friend.locator('.party-head .party-members li', { hasText: '파티 민수 @e2e301' }).waitFor()
     const members = await friend.evaluate(() => fetch('/api/party').then((r) => r.json()).then((d) => d.parties[0].members))
     expect(members[0].avatar === 'https://cdn.discordapp.com/avatars/900000000000000301/8342729096ea3675442027381ff50dfe.png?size=64', JSON.stringify(members))
     await going(friend, '하드 루시드').check()
@@ -423,7 +437,7 @@ if ((started.headers.get('location') ?? '').startsWith(`${MOCK_DISCORD}/oauth2/a
     expect((await drop(page)) === 200, 'account delete')
     await friend.reload({ waitUntil: 'networkidle' })
     await row(friend, '하드 루시드').locator('.party-going', { hasText: /^1명파티 지영$/ }).waitFor()
-    await friend.getByRole('button', { name: '초대·관리' }).click()
+    await friend.getByRole('button', { name: '파티 관리' }).click()
     await friend.getByRole('button', { name: '이름 바꾸기' }).waitFor()
     expect((await drop(friend)) === 200, 'account delete')
     await other.close()

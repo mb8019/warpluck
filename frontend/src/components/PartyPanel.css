@@ -8,16 +8,10 @@
 }
 
 .party p,
-.party-invited p,
 .party-error p {
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.party-invited {
-  display: grid;
-  gap: 12px;
 }
 
 .party-error {
@@ -125,6 +119,7 @@
 
 .party-bosses,
 .party-choices,
+.party-open,
 .party-people {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -135,6 +130,7 @@
 
 .party-bosses > li,
 .party-choices > li,
+.party-open > li,
 .party-people > li {
   display: flex;
   flex-wrap: wrap;
@@ -147,6 +143,7 @@
 
 .party-bosses > li:last-child,
 .party-choices > li:last-child,
+.party-open > li:last-child,
 .party-people > li:last-child {
   border-bottom: 1px solid var(--border);
 }
@@ -208,7 +205,6 @@
 }
 
 .party-actions,
-.party-link,
 .party-form,
 .party-tiers {
   display: flex;
@@ -232,10 +228,6 @@
   background: var(--surface);
   color: var(--text);
   font: inherit;
-}
-
-.party-link .party-input {
-  max-width: 520px;
 }
 
 .party-input:focus-visible {
@@ -282,8 +274,35 @@ select.party-input {
 }
 
 /* 긴 디스코드 이름이 묻는 글에서도 줄을 바꾸게 */
-.party-box .confirm span,
+.party .confirm span,
 .party-choices span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* 참가할 수 있는 파티: 글은 늘어나고 단추는 오른쪽 */
+.party-open > li > div {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.party-open h3 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.party-open .tag {
+  font-weight: 400;
+}
+
+.party-open .party-members {
+  margin: 0;
+}
+
+.party-open button.primary {
+  align-self: center;
+  padding: 8px 22px;
 }

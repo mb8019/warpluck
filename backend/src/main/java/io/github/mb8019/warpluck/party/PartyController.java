@@ -28,7 +28,7 @@ import io.github.mb8019.warpluck.party.PartyStore.Result;
 
 /**
  * 보스 파티: 같이 잡을 보스를 정하고, 이번 주에 갈 보스와 잡은 보스를 파티원이 같이 본다. 모두 로그인 쿠키가 있어야 한다.
- * 바꾸는 요청도 모두 지금 내 파티 전부를 돌려준다 (화면이 그대로 바꿔 그린다). 초대 값은 주소에 싣지 않는다 (서버 기록에 남지 않게)
+ * 로그인하면 파티가 모두 보이고 참가·탈퇴할 수 있다. 바꾸는 요청도 모두 지금 내 파티와 참가할 수 있는 파티 전부를 돌려준다 (화면이 그대로 바꿔 그린다)
  */
 @RestController
 @RequestMapping("/api/party")
@@ -36,19 +36,13 @@ public class PartyController {
 
     private static final int CHANGES_PER_MINUTE = 120;
     private static final int READS_PER_MINUTE = 60;
-    /** 초대 값을 맞혀 보지 못하게 적게 센다 */
-    private static final int INVITES_PER_MINUTE = 20;
-
-    public record PartiesView(List<PartyView> parties) {
+    public record PartiesView(List<PartyView> parties, List<PartyStore.Open> open) {
     }
 
     public record CreateRequest(String game, String name) {
     }
 
     public record NameRequest(String name) {
-    }
-
-    public record InviteRequest(String invite) {
     }
 
     public record BossRequest(String name, String period) {
@@ -62,7 +56,6 @@ public class PartyController {
     private final Clock clock;
     private final FixedWindowRateLimiter changes = new FixedWindowRateLimiter(CHANGES_PER_MINUTE);
     private final FixedWindowRateLimiter reads = new FixedWindowRateLimiter(READS_PER_MINUTE);
-    private final FixedWindowRateLimiter invites = new FixedWindowRateLimiter(INVITES_PER_MINUTE);
 
     @Autowired
     public PartyController(Sessions sessions, PartyStore store) {
@@ -92,27 +85,10 @@ public class PartyController {
         });
     }
 
-    /** 초대 링크를 열었을 때, 들어가기 전에 어느 파티인지 보여 준다 */
-    @PostMapping("/invited")
-    public ResponseEntity<PartyStore.Invited> invited(@RequestBody InviteRequest body, HttpServletRequest request) {
-        Account account = sessions.require(request);
-        limit(invites, account);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(store.invited(account.id(), body.invite()).orElseThrow(PartyController::badInvite));
-    }
-
-    @PostMapping("/join")
-    public ResponseEntity<PartiesView> join(@RequestBody InviteRequest body, HttpServletRequest request) {
-        Account account = sessions.require(request);
-        limit(invites, account);
-        Result result = store.join(account.id(), body.invite(), clock.instant());
-        if (result == Result.NOT_FOUND) {
-            throw badInvite();
-        }
-        if (result == Result.FULL) {
-            throw new UserFacingException(HttpStatus.CONFLICT,
-                    "자리가 없어요. 한 파티에는 " + PartyStore.MAX_MEMBERS + "명까지, 한 사람은 파티 " + PartyStore.MAX_PARTIES + "개까지 들어갈 수 있어요.");
-        }
-        return view(account);
+    @PostMapping("/{party}/join")
+    public ResponseEntity<PartiesView> join(@PathVariable String party, HttpServletRequest request) {
+        return change(request, "자리가 없어요. 한 파티에는 " + PartyStore.MAX_MEMBERS + "명까지, 한 사람은 파티 " + PartyStore.MAX_PARTIES + "개까지 들어갈 수 있어요.",
+                (account, now) -> store.join(account, party, now));
     }
 
     @PutMapping("/{party}")
@@ -123,11 +99,6 @@ public class PartyController {
     @DeleteMapping("/{party}")
     public ResponseEntity<PartiesView> delete(@PathVariable String party, HttpServletRequest request) {
         return change(request, null, (account, now) -> store.delete(account, party));
-    }
-
-    @PostMapping("/{party}/invite")
-    public ResponseEntity<PartiesView> renewInvite(@PathVariable String party, HttpServletRequest request) {
-        return change(request, null, (account, now) -> store.renewInvite(account, party));
     }
 
     @DeleteMapping("/{party}/members/{member}")
@@ -176,7 +147,7 @@ public class PartyController {
     }
 
     private ResponseEntity<PartiesView> view(Account account) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new PartiesView(store.parties(account.id(), clock.instant())));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new PartiesView(store.parties(account.id(), clock.instant()), store.open(account.id())));
     }
 
     private static String partyName(String name) {
@@ -192,10 +163,6 @@ public class PartyController {
 
     private static UserFacingException bad(String message) {
         return new UserFacingException(HttpStatus.BAD_REQUEST, message);
-    }
-
-    private static UserFacingException badInvite() {
-        return new UserFacingException(HttpStatus.NOT_FOUND, "쓸 수 없는 초대 링크예요. 파티장이 링크를 새로 만들었거나 파티가 없어졌을 수 있어요.");
     }
 
     private static void limit(FixedWindowRateLimiter limiter, Account account) {

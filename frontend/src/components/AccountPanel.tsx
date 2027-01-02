@@ -214,7 +214,7 @@ export function AccountPanel({ game }: Props) {
       <section className="card account" aria-labelledby="account-delete">
         <h2 id="account-delete">계정 지우기</h2>
         <p>
-          내 계정을 지우면 서버에 있는 사용완료 체크와 내 UID 목록, 같이 저장한 것(일퀘 체크 등)이 지워지고, 메이플스토리 보스 파티에서도 빠지고, 모든 기기에서 로그아웃돼요. UID로 저장한 기록은 지워지지 않아요.
+          내 계정을 지우면 서버에 있는 사용완료 체크와 내 UID 목록, 같이 저장한 것(일퀘 체크 등)이 지워지고, 보스 파티에서도 빠지고, 모든 기기에서 로그아웃돼요. UID로 저장한 기록은 지워지지 않아요.
         </p>
         {deleting ? (
           <div className="confirm">

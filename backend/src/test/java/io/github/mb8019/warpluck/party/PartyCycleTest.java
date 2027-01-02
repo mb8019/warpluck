@@ -25,7 +25,7 @@ class PartyCycleTest {
     @Test
     void theWeekTurnsAtTheTimeOfEachGameInKorea() {
         // 2027-01-06은 수요일. 한국 시간은 9시간 빠르다
-        turns("lostark", "2027-01-05T20:00:00Z", LocalDate.of(2027, 1, 6));
+        turns("lostark", "2027-01-05T21:00:00Z", LocalDate.of(2027, 1, 6));
         turns("maplestory", "2027-01-06T15:00:00Z", LocalDate.of(2027, 1, 7));
         turns("starrail", "2027-01-07T15:00:00Z", LocalDate.of(2027, 1, 8));
         turns("new", "2027-01-07T15:00:00Z", LocalDate.of(2027, 1, 8));

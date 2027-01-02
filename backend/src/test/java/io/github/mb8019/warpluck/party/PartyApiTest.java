@@ -38,7 +38,7 @@ import io.github.mb8019.warpluck.account.DiscordOAuth.DiscordUser;
 import io.github.mb8019.warpluck.account.Sessions;
 import io.github.mb8019.warpluck.party.PartyStore.Result;
 
-/** 보스 파티의 흐름 전체: 만들기, 초대, 체크, 초기화, 나가기·내보내기, 남의 파티에 손대지 못하기 */
+/** 보스 파티의 흐름 전체: 만들기, 참가·탈퇴, 체크, 초기화, 나가기·내보내기, 남의 파티에 손대지 못하기 */
 @SpringBootTest(properties = {"warpluck.ai.api-key=", "warpluck.limbus.enabled=false", "warpluck.enka.enabled=false", "warpluck.codes.enabled=false",
         "warpluck.account.discord-client-id=123456789012345678", "warpluck.account.discord-client-secret=test_secret_0123456789abcdef"})
 @AutoConfigureMockMvc
@@ -93,8 +93,8 @@ class PartyApiTest {
     }
 
     private void join(User leader, User friend) throws Exception {
-        List<String> invites = read(leader, "$.parties[*].invite");
-        post(friend, "/join", Map.of("invite", invites.getLast())).andExpect(status().isOk());
+        List<String> ids = read(leader, "$.parties[*].id");
+        post(friend, "/" + ids.getLast() + "/join", null).andExpect(status().isOk());
     }
 
     @Test
@@ -127,7 +127,6 @@ class PartyApiTest {
             post(a, "", Map.of("game", game, "name", "파티")).andExpect(status().isOk());
         }
         assertThat(this.<List<String>>read(a, "$.parties[*].game")).containsExactly("starrail", "maplestory", "starrail");
-        post(b, "/invited", Map.of("invite", this.<String>read(a, "$.parties[0].invite"))).andExpect(jsonPath("$.game").value("starrail"));
         for (String game : List.of("", "Star Rail", "게임", "a".repeat(21), "\u0000")) {
             post(a, "", Map.of("game", game, "name", "파티")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("게임을 골라 주세요."));
         }
@@ -135,22 +134,23 @@ class PartyApiTest {
     }
 
     @Test
-    void friendsJoinByTheInviteAndSeeEachOthersChecks() throws Exception {
+    void anyoneLoggedInJoinsWithoutALinkAndSeesTheChecks() throws Exception {
         User a = user("민수");
         User b = user("지영");
         String party = create(a, "  목요일\n 파티 ");
-        String invite = read(a, "$.parties[0].invite");
-        assertThat(invite).matches("[a-z2-9]{20}");
+        // 참가하기 전에 누가 있는지 보인다. 내가 들어가 있는 파티는 참가할 파티 목록에 없다
+        assertThat(this.<List<String>>read(a, "$.open[?(@.id=='" + party + "')].id")).isEmpty();
+        assertThat(this.<List<String>>read(b, "$.open[?(@.id=='" + party + "')].name")).containsExactly("목요일 파티");
+        assertThat(this.<List<String>>read(b, "$.open[?(@.id=='" + party + "')].members[*].name")).containsExactly("민수");
+        assertThat(this.<List<Boolean>>read(b, "$.open[?(@.id=='" + party + "')].full")).containsExactly(false);
 
-        post(b, "/invited", Map.of("invite", invite)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("목요일 파티")).andExpect(jsonPath("$.members").value(1)).andExpect(jsonPath("$.joined").value(false));
-        post(b, "/join", Map.of("invite", invite)).andExpect(status().isOk())
+        post(b, "/" + party + "/join", null).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.parties[0].members[*].name", contains("민수", "지영")))
                 .andExpect(jsonPath("$.parties[0].members[*].me", contains(false, true)));
-        // 두 번 들어가도 한 번이다
-        post(b, "/join", Map.of("invite", invite)).andExpect(status().isOk()).andExpect(jsonPath("$.parties[0].members", hasSize(2)));
-        post(b, "/invited", Map.of("invite", invite)).andExpect(jsonPath("$.joined").value(true));
+        assertThat(this.<List<String>>read(b, "$.open[?(@.id=='" + party + "')].id")).isEmpty();
+        // 두 번 눌러도 한 번이다
+        post(b, "/" + party + "/join", null).andExpect(status().isOk()).andExpect(jsonPath("$.parties[0].members", hasSize(2)));
 
         post(b, "/" + party + "/bosses", Map.of("name", "하드 루시드", "period", "week")).andExpect(status().isOk());
         post(a, "/" + party + "/bosses", Map.of("name", "하드 루시드", "period", "week")).andExpect(jsonPath("$.parties[0].bosses", hasSize(1)));
@@ -166,6 +166,9 @@ class PartyApiTest {
         put(a, "/" + party + "/bosses/" + boss + "/going", Map.of("on", false)).andExpect(jsonPath("$.parties[0].bosses[0].going", hasSize(0)));
         put(a, "/" + party + "/bosses/" + boss + "/cleared", Map.of("on", false)).andExpect(jsonPath("$.parties[0].bosses[0].cleared").value(false));
         send(b, HttpMethod.DELETE, "/" + party + "/bosses/" + boss, null).andExpect(status().isOk()).andExpect(jsonPath("$.parties[0].bosses", hasSize(1)));
+
+        // 초대 링크가 있던 때에 열어 둔 화면은 이 칸이 있어야 답을 읽는다
+        assertThat(this.<String>read(b, "$.parties[0].invite")).isEmpty();
 
         // 계정 번호는 어디에도 나오지 않는다
         String body = send(b, HttpMethod.GET, "", null).andReturn().getResponse().getContentAsString();
@@ -200,7 +203,7 @@ class PartyApiTest {
     void partiesOfDifferentGamesEmptyAtTheirOwnTimes() throws Exception {
         User a = user("민수");
         String me = a.account().id();
-        Instant tuesday = Instant.parse("2027-01-05T19:59:00Z");
+        Instant tuesday = Instant.parse("2027-01-05T20:59:00Z");
         for (String game : List.of("lostark", "maplestory", "starrail")) {
             store.create(me, game, game, tuesday);
         }
@@ -210,9 +213,9 @@ class PartyApiTest {
             store.setGoing(me, party.id(), boss, true, tuesday);
             store.setCleared(me, party.id(), boss, true, tuesday);
         }
-        // 수요일 오전 5시, 목요일 0시, 금요일 0시 (한국 시간)에 하나씩 비워진다
-        assertThat(left(me, "2027-01-05T19:59:59Z")).containsExactlyInAnyOrder("lostark", "maplestory", "starrail");
-        assertThat(left(me, "2027-01-05T20:00:00Z")).containsExactlyInAnyOrder("maplestory", "starrail");
+        // 수요일 오전 6시, 목요일 0시, 금요일 0시 (한국 시간)에 하나씩 비워진다
+        assertThat(left(me, "2027-01-05T20:59:59Z")).containsExactlyInAnyOrder("lostark", "maplestory", "starrail");
+        assertThat(left(me, "2027-01-05T21:00:00Z")).containsExactlyInAnyOrder("maplestory", "starrail");
         assertThat(left(me, "2027-01-06T15:00:00Z")).containsExactly("starrail");
         assertThat(left(me, "2027-01-07T15:00:00Z")).isEmpty();
     }
@@ -224,7 +227,7 @@ class PartyApiTest {
     }
 
     @Test
-    void outsidersCannotSeeOrChangeAParty() throws Exception {
+    void outsidersCannotChangeAPartyBeforeJoining() throws Exception {
         User a = user("민수");
         User stranger = user("남");
         String party = create(a, "우리");
@@ -234,7 +237,6 @@ class PartyApiTest {
         send(stranger, HttpMethod.GET, "", null).andExpect(jsonPath("$.parties", hasSize(0)));
         put(stranger, "/" + party, Map.of("name", "뺏기")).andExpect(status().isNotFound());
         send(stranger, HttpMethod.DELETE, "/" + party, null).andExpect(status().isNotFound());
-        post(stranger, "/" + party + "/invite", null).andExpect(status().isNotFound());
         post(stranger, "/" + party + "/bosses", Map.of("name", "스우", "period", "week")).andExpect(status().isNotFound());
         send(stranger, HttpMethod.DELETE, "/" + party + "/bosses/" + boss, null).andExpect(status().isNotFound());
         send(stranger, HttpMethod.DELETE, "/" + party + "/members/" + member, null).andExpect(status().isNotFound());
@@ -251,6 +253,10 @@ class PartyApiTest {
         // 로그인하지 않으면 아무것도
         mvc.perform(get("/api/party")).andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/party/" + party)).andExpect(status().isUnauthorized());
+        mvc.perform(request(HttpMethod.POST, "/api/party/" + party + "/join")).andExpect(status().isUnauthorized());
+        // 보스 이름은 보이지만 누가 가는지와 보스의 번호는 참가한 뒤에 보인다
+        assertThat(this.<List<List<String>>>read(stranger, "$.open[?(@.id=='" + party + "')].bosses")).containsExactly(List.of("윌"));
+        assertThat(send(stranger, HttpMethod.GET, "", null).andReturn().getResponse().getContentAsString()).doesNotContain(boss).doesNotContain(a.account().id());
     }
 
     @Test
@@ -261,21 +267,17 @@ class PartyApiTest {
         String party = create(a, "우리");
         join(a, b);
         join(a, c);
-        String old = read(a, "$.parties[0].invite");
         String memberB = read(a, "$.parties[0].members[1].id");
         String memberC = read(a, "$.parties[0].members[2].id");
         put(b, "/" + party, Map.of("name", "바꿈")).andExpect(status().isForbidden());
-        post(b, "/" + party + "/invite", null).andExpect(status().isForbidden());
         send(b, HttpMethod.DELETE, "/" + party, null).andExpect(status().isForbidden());
         send(b, HttpMethod.DELETE, "/" + party + "/members/" + memberC, null).andExpect(status().isForbidden());
 
-        // 내보내면 예전 링크로 다시 들어오지 못한다
+        // 내보내면 그 파티가 보이지 않고 다시 들어오지 못한다
         send(a, HttpMethod.DELETE, "/" + party + "/members/" + memberC, null).andExpect(status().isOk()).andExpect(jsonPath("$.parties[0].members", hasSize(2)));
-        post(c, "/join", Map.of("invite", old)).andExpect(status().isNotFound());
+        post(c, "/" + party + "/join", null).andExpect(status().isNotFound());
+        assertThat(this.<List<String>>read(c, "$.open[?(@.id=='" + party + "')].id")).isEmpty();
         put(a, "/" + party, Map.of("name", "새 이름")).andExpect(jsonPath("$.parties[0].name").value("새 이름"));
-        String invite = read(a, "$.parties[0].invite");
-        post(a, "/" + party + "/invite", null).andExpect(status().isOk());
-        assertThat(this.<String>read(a, "$.parties[0].invite")).isNotEqualTo(invite);
 
         // 파티장이 계정을 지우면 다음 사람이 파티장이 된다
         mvc.perform(delete("/api/account").cookie(a.cookie())).andExpect(status().isOk());
@@ -283,6 +285,39 @@ class PartyApiTest {
         // 마지막 사람이 나가면 파티가 없어진다
         send(b, HttpMethod.DELETE, "/" + party + "/members/" + memberB, null).andExpect(status().isOk()).andExpect(jsonPath("$.parties", hasSize(0)));
         assertThat(jdbc.sql("select count(*) from party where id = :id").param("id", party).query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void aRemovedPersonStaysOutEvenWithANewAccount() throws Exception {
+        User a = user("민수");
+        String party = create(a, "다시 못 옴");
+        DiscordUser bad = new DiscordUser("900000000000000778", "분탕", null, null);
+        for (int i = 0; i < 2; i++) {
+            Account account = accounts.login(bad, Instant.now());
+            User b = new User(account, new Cookie(Sessions.COOKIE, sessions.start(account, false).getValue()));
+            if (i == 0) {
+                post(b, "/" + party + "/join", null).andExpect(status().isOk());
+                send(a, HttpMethod.DELETE, "/" + party + "/members/" + this.<String>read(a, "$.parties[0].members[1].id"), null).andExpect(status().isOk());
+            }
+            post(b, "/" + party + "/join", null).andExpect(status().isNotFound());
+            assertThat(this.<List<String>>read(b, "$.open[?(@.id=='" + party + "')].id")).isEmpty();
+            mvc.perform(delete("/api/account").cookie(b.cookie())).andExpect(status().isOk());
+        }
+        // 없는 사람을 내보내도 아무 일이 없다
+        send(a, HttpMethod.DELETE, "/" + party + "/members/" + UUID.randomUUID(), null).andExpect(status().isOk());
+    }
+
+    @Test
+    void whoLeavesCanJoinAgain() throws Exception {
+        User a = user("민수");
+        User b = user("지영");
+        String party = create(a, "드나들기");
+        for (int i = 0; i < 2; i++) {
+            post(b, "/" + party + "/join", null).andExpect(status().isOk()).andExpect(jsonPath("$.parties", hasSize(1)));
+            send(b, HttpMethod.DELETE, "/" + party + "/members/" + this.<String>read(b, "$.parties[0].members[1].id"), null)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.parties", hasSize(0)));
+            assertThat(this.<List<String>>read(b, "$.open[?(@.id=='" + party + "')].id")).hasSize(1);
+        }
     }
 
     @Test
@@ -312,9 +347,11 @@ class PartyApiTest {
         post(a, "", Map.of("game", "maplestory", "name", "하나 더")).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").isNotEmpty());
         PartyView party = store.parties(a.account().id(), Instant.now()).getFirst();
         for (int i = 1; i < PartyStore.MAX_MEMBERS; i++) {
-            assertThat(store.join(user("친구" + i).account().id(), party.invite(), Instant.now())).isEqualTo(Result.OK);
+            assertThat(store.join(user("친구" + i).account().id(), party.id(), Instant.now())).isEqualTo(Result.OK);
         }
-        post(user("늦은 친구"), "/join", Map.of("invite", party.invite())).andExpect(status().isConflict());
+        User late = user("늦은 친구");
+        post(late, "/" + party.id() + "/join", null).andExpect(status().isConflict()).andExpect(jsonPath("$.detail").isNotEmpty());
+        assertThat(this.<List<Boolean>>read(late, "$.open[?(@.id=='" + party.id() + "')].full")).containsExactly(true);
         for (int i = 0; i < PartyStore.MAX_BOSSES; i++) {
             store.addBoss(a.account().id(), party.id(), "보스" + i, "week", Instant.now());
         }
@@ -338,10 +375,11 @@ class PartyApiTest {
         post(a, "/" + party + "/bosses", Map.of("name", "윌", "period", "week"));
         String boss = read(a, "$.parties[0].bosses[0].id");
         put(a, "/" + party + "/bosses/" + boss + "/going", "{}").andExpect(status().isBadRequest());
-        for (String invite : List.of("", "nope", "\u0000", "a".repeat(20), "a".repeat(5000))) {
-            post(a, "/join", Map.of("invite", invite)).andExpect(status().isNotFound());
-            post(a, "/invited", Map.of("invite", invite)).andExpect(status().isNotFound());
+        for (String id : List.of("nope", "a".repeat(36), UUID.randomUUID().toString(), "a".repeat(2000))) {
+            post(a, "/" + id + "/join", null).andExpect(status().isNotFound());
         }
-        post(a, "/join", "{}").andExpect(status().isNotFound());
+        // 예전 화면이 부르던 초대 주소: 없는 주소로 거절한다
+        post(a, "/join", Map.of("invite", "a".repeat(20))).andExpect(status().is4xxClientError());
+        post(a, "/invited", Map.of("invite", "a".repeat(20))).andExpect(status().is4xxClientError());
     }
 }

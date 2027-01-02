@@ -9,7 +9,7 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.Map;
 
 /**
- * 어느 게임의 지금이 어느 주, 어느 달인지 (한국 시간). 메이플스토리는 목요일 0시, 로스트아크는 수요일 오전 5시,
+ * 어느 게임의 지금이 어느 주, 어느 달인지 (한국 시간). 메이플스토리는 목요일 0시, 로스트아크는 수요일 오전 6시,
  * 정해 두지 않은 게임은 금요일 0시에 주가 바뀐다. 달은 모두 1일 0시에 바뀐다 (메이플스토리의 월간 보스).
  *
  * @param week     이번 주의 첫날 (주가 바뀌는 요일의 날짜)
@@ -27,7 +27,7 @@ public record PartyCycle(LocalDate week, LocalDate month, Instant weekEnds) {
     private static final Reset OTHERS = new Reset(DayOfWeek.FRIDAY, 0);
     private static final Map<String, Reset> RESETS = Map.of(
             "maplestory", new Reset(DayOfWeek.THURSDAY, 0),
-            "lostark", new Reset(DayOfWeek.WEDNESDAY, 5));
+            "lostark", new Reset(DayOfWeek.WEDNESDAY, 6));
 
     public static PartyCycle at(Instant now, String game) {
         Reset reset = RESETS.getOrDefault(game, OTHERS);

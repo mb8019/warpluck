@@ -7,10 +7,8 @@ import {
   BOSS_CHOICES,
   createParty,
   deleteParty,
-  fetchInvited,
   fetchParties,
   inOrder,
-  inviteLink,
   joinParty,
   PARTY_GAMES,
   partyGameName,
@@ -18,18 +16,16 @@ import {
   removeBoss,
   removeMember,
   renameParty,
-  renewInvite,
   resetText,
   setCleared,
   setGoing,
 } from '../party'
-import type { Invited, Parties, Party, PartyBoss, PartyMember } from '../party'
-import { forgetInvite, useInvite } from '../partyInvite'
+import type { OpenParty, Parties, Party, PartyBoss, PartyMember } from '../party'
 import { dayLabel, httpsUrl } from '../time'
 import type { SiteGame } from '../types'
 import './PartyPanel.css'
 
-/** 친구가 체크한 것을 이만큼마다 다시 받는다 (화면을 보고 있는 동안만) */
+/** 다른 사람이 만든 파티와 체크를 이만큼마다 다시 받는다 (화면을 보고 있는 동안만) */
 const REFRESH_MS = 30_000
 
 /** 서버에 시키는 일: 답으로 온 파티 전부로 화면을 바꾼다. 됐으면 true */
@@ -41,7 +37,6 @@ type Act = (action: () => Promise<Parties>, now?: (data: Parties) => Parties) =>
  */
 export function PartyPanel({ game }: { game: SiteGame }) {
   const auth = useAuth()
-  const invite = useInvite()
   if (!auth.ready) {
     return (
       <section className="card party" aria-labelledby="party-title">
@@ -64,30 +59,29 @@ export function PartyPanel({ game }: { game: SiteGame }) {
   if (!auth.user) {
     return (
       <section className="card party" aria-labelledby="party-title">
-        <h2 id="party-title">{invite ? '보스 파티에 초대받았어요' : '보스 파티'}</h2>
-        {invite ? <p>디스코드로 로그인하면 어느 파티인지 보고 들어갈 수 있어요.</p> : <Points />}
-        {/* 초대값은 로그인 주소에 싣지 않는다 (서버 기록과 디스코드에 남는다). 이 탭이 기억하고 있다가 돌아오면 쓴다 */}
+        <h2 id="party-title">보스 파티</h2>
+        <Points />
         <a className="party-login" href={loginHref(`#${game}/party`)}>
           디스코드로 로그인
         </a>
-        <p className="hint">디스코드에서 받는 것은 계정 번호, 이름, 아이디, 프로필 사진뿐이에요. 파티에 들어가면 이름·아이디·사진이 그 파티 사람들에게 보여요.</p>
+        <p className="hint">디스코드에서 받는 것은 계정 번호, 이름, 아이디, 프로필 사진뿐이에요. 파티를 만들거나 참가하면 이름·아이디·사진이 로그인한 사람들에게 보여요.</p>
       </section>
     )
   }
-  return <Joined invite={invite} game={game} />
+  return <Joined game={game} />
 }
 
 function Points() {
   return (
     <ul className="party-points">
-      <li>파티를 만들고 초대 링크를 보내면 친구가 들어와요.</li>
+      <li>로그인하면 만들어 둔 파티가 보이고, 참가 버튼으로 바로 들어가요. 탈퇴도 언제든 할 수 있어요.</li>
       <li>같이 잡을 보스를 넣고, 이번 주에 갈 보스에 각자 체크해요. 누가 가는지 파티원 모두에게 보여요.</li>
-      <li>체크는 매주 저절로 비워져요. 메이플스토리는 목요일 0시, 로스트아크는 수요일 오전 5시, 다른 게임은 금요일 0시예요.</li>
+      <li>체크는 매주 저절로 비워져요. 메이플스토리는 목요일 0시, 로스트아크는 수요일 오전 6시, 다른 게임은 금요일 0시예요.</li>
     </ul>
   )
 }
 
-function Joined({ invite, game }: { invite: string | null; game: SiteGame }) {
+function Joined({ game }: { game: SiteGame }) {
   const [data, setData] = useState<Parties | null>(null)
   const [error, setError] = useState<string | null>(null)
   /** 파티 기능을 모르는 예전 서버 */
@@ -143,9 +137,7 @@ function Joined({ invite, game }: { invite: string | null; game: SiteGame }) {
     void refresh()
   }, [refresh])
 
-  const shared = (data?.parties.length ?? 0) > 0
   useEffect(() => {
-    if (!shared) return
     // 기다리는 일이 있으면 그 답에 새 자료가 온다
     const look = () => {
       if (document.visibilityState === 'visible' && waiting.current === 0) void refresh()
@@ -156,7 +148,7 @@ function Joined({ invite, game }: { invite: string | null; game: SiteGame }) {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', look)
     }
-  }, [shared, refresh])
+  }, [refresh])
 
   if (missing) {
     return (
@@ -168,7 +160,6 @@ function Joined({ invite, game }: { invite: string | null; game: SiteGame }) {
   }
   return (
     <>
-      {invite && <InviteCard key={invite} invite={invite} act={act} />}
       {error && (
         <div className="card party-error error" role="alert">
           <p>{error}</p>
@@ -183,58 +174,57 @@ function Joined({ invite, game }: { invite: string | null; game: SiteGame }) {
         </p>
       )}
       {data?.parties.map((party) => <PartyCard key={party.id} party={party} act={act} />)}
+      {data && <OpenCard parties={data.open ?? []} current={game} act={act} />}
       {data && <CreateCard key={game} first={data.parties.length === 0} current={game} act={act} />}
     </>
   )
 }
 
-/** 초대 링크로 왔을 때: 어느 파티인지 보고 들어갈지 고른다 */
-function InviteCard({ invite, act }: { invite: string; act: Act }) {
-  const [invited, setInvited] = useState<Invited | null>(null)
-  const [error, setError] = useState<string | null>(null)
+/** 참가할 수 있는 파티: 지금 보고 있는 게임의 파티를 먼저 */
+function OpenCard({ parties, current, act }: { parties: OpenParty[]; current: SiteGame; act: Act }) {
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    let gone = false
-    fetchInvited(invite)
-      .then((found) => !gone && setInvited(found))
-      .catch((e) => !gone && setError((e as Error).message))
-    return () => {
-      gone = true
-    }
-  }, [invite])
-  const join = async () => {
+  const join = async (party: OpenParty) => {
     setBusy(true)
-    if (await act(() => joinParty(invite))) forgetInvite()
-    else setBusy(false)
+    // 둘째 값은 바꾸는 것이 없다: 참가하지 못하면(그 사이 없어졌거나 꽉 찼으면) 목록을 다시 받게 한다
+    await act(
+      () => joinParty(party.id),
+      (data) => data,
+    )
+    setBusy(false)
   }
+  const sorted = [...parties.filter((party) => party.game === current), ...parties.filter((party) => party.game !== current)]
   return (
-    <section className="card party-invited" aria-labelledby="party-invited">
-      <h2 id="party-invited">초대받은 파티</h2>
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : !invited ? (
-        <p className="muted" role="status">
-          어느 파티인지 확인하는 중이에요…
-        </p>
-      ) : invited.joined ? (
-        <p>
-          <b>{invited.name}</b> ({partyGameName(invited.game)}) 파티에는 이미 들어와 있어요.
-        </p>
+    <section className="card party" aria-labelledby="party-open">
+      <h2 id="party-open">참가할 수 있는 파티</h2>
+      {sorted.length === 0 ? (
+        <p className="muted">지금은 다른 파티가 없어요. 아래에서 파티를 만들면 로그인한 사람들에게 보여요.</p>
       ) : (
-        <p>
-          <b>{invited.name}</b> ({partyGameName(invited.game)}) 파티예요. 지금 {invited.members}명이 있어요. 들어가면 내 디스코드 이름·아이디·사진이 파티원에게 보여요.
-        </p>
+        <>
+          <p className="hint">참가하면 내 디스코드 이름·아이디·사진이 로그인한 사람들에게 보여요.</p>
+          <ul className="party-open">
+            {sorted.map((party) => (
+              <li key={party.id}>
+                <div>
+                  <h3>
+                    {party.name} <span className="tag">{partyGameName(party.game)}</span>
+                  </h3>
+                  <ul className="party-members" aria-label={`${party.name} 파티원`}>
+                    {party.members.map((member) => (
+                      <li key={member.id}>
+                        <Who member={member} />
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="hint">{party.bosses.length > 0 ? party.bosses.join(' · ') : '아직 넣은 보스가 없어요'}</p>
+                </div>
+                <button type="button" className="primary" disabled={busy || party.full} aria-label={party.full ? undefined : `${party.name} 참가`} onClick={() => void join(party)}>
+                  {party.full ? '자리 없음' : '참가'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-      <div className="party-actions">
-        {invited && !invited.joined && (
-          <button type="button" className="primary" disabled={busy} onClick={() => void join()}>
-            들어가기
-          </button>
-        )}
-        <button type="button" className="ghost" disabled={busy} onClick={forgetInvite}>
-          {invited && !invited.joined ? '안 들어가기' : '닫기'}
-        </button>
-      </div>
     </section>
   )
 }
@@ -270,12 +260,12 @@ function CreateCard({ first, current, act }: { first: boolean; current: SiteGame
           만들기
         </button>
       </form>
-      <p className="hint">이름과 보스는 들어온 파티원에게만 보여요. 한 파티에 12명까지, 파티는 10개까지 들어갈 수 있어요.</p>
+      <p className="hint">파티 이름·보스·파티원은 로그인한 사람 모두에게 보이고, 누구나 참가할 수 있어요. 체크는 파티원에게만 보여요. 한 파티에 12명까지, 파티는 10개까지 들어갈 수 있어요.</p>
     </section>
   )
 }
 
-/** "1월 6일 (수) 오전 5시", 자정이면 "1월 7일 (목) 0시" (한국 시간) */
+/** "1월 6일 (수) 오전 6시", 자정이면 "1월 7일 (목) 0시" (한국 시간) */
 const resetAt = (iso: string) => {
   const hour = (Date.parse(iso) / 3_600_000 + 9) % 24
   return `${dayLabel(iso)} ${hour === 0 ? '0시' : `${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}시`}`
@@ -308,6 +298,7 @@ function Who({ member }: { member: PartyMember }) {
 function PartyCard({ party, act }: { party: Party; act: Act }) {
   const [adding, setAdding] = useState(false)
   const [managing, setManaging] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const id = `party-${party.id}`
   const bosses = inOrder(party.bosses)
   const cleared = bosses.filter((boss) => boss.cleared).length
@@ -315,6 +306,7 @@ function PartyCard({ party, act }: { party: Party; act: Act }) {
   const unit = party.game === 'maplestory' ? '마리' : '개'
   const monthly = bosses.some((boss) => boss.period === 'month')
   const me = party.members.find((member) => member.me)
+  const leader = party.members[0]?.me === true
   const mine = me ? bosses.filter((boss) => boss.going.includes(me.id)).length : 0
   return (
     <section className="card party" aria-labelledby={id}>
@@ -357,13 +349,35 @@ function PartyCard({ party, act }: { party: Party; act: Act }) {
         <button type="button" className="ghost" aria-expanded={adding} onClick={() => setAdding(!adding)}>
           {adding ? '보스 넣기 닫기' : '보스 넣기·빼기'}
         </button>
-        <button type="button" className="ghost" aria-expanded={managing} onClick={() => setManaging(!managing)}>
-          {managing ? '초대·관리 닫기' : '초대·관리'}
-        </button>
+        {leader && (
+          <button type="button" className="ghost" aria-expanded={managing} onClick={() => setManaging(!managing)}>
+            {managing ? '파티 관리 닫기' : '파티 관리'}
+          </button>
+        )}
+        {me && !leaving && (
+          <button type="button" className="ghost" aria-label={`${party.name} 탈퇴`} onClick={() => setLeaving(true)}>
+            탈퇴
+          </button>
+        )}
       </div>
+      {me && leaving && (
+        <Confirm
+          text={
+            party.members.length === 1
+              ? '탈퇴하면 아무도 없어서 파티가 없어져요. 탈퇴할까요?'
+              : `${josa(party.name, '을', '를')} 탈퇴할까요? 내 체크가 지워져요.${leader ? ' 다음으로 들어온 사람이 파티장이 돼요.' : ''}`
+          }
+          button="탈퇴하기"
+          onYes={() => {
+            setLeaving(false)
+            void act(() => removeMember(party.id, me.id))
+          }}
+          onNo={() => setLeaving(false)}
+        />
+      )}
       {adding && <BossPicker party={party} act={act} />}
-      {managing && <Manage party={party} act={act} />}
-      {party.members.length === 1 && !managing && <p className="hint">지금은 혼자예요. "초대·관리"에서 초대 링크를 복사해 친구에게 보내 주세요.</p>}
+      {managing && leader && <Manage party={party} act={act} />}
+      {party.members.length === 1 && !managing && <p className="hint">지금은 혼자예요. 디스코드로 로그인한 사람은 누구나 이 화면에서 참가할 수 있어요.</p>}
     </section>
   )
 }
@@ -506,39 +520,31 @@ interface Ask {
   action: () => Promise<Parties>
 }
 
+/** 되돌릴 수 없는 일을 하기 전에 한 번 더 묻는다 */
+function Confirm({ text, button, onYes, onNo }: { text: string; button: string; onYes: () => void; onNo: () => void }) {
+  return (
+    <div className="confirm" role="group" aria-label="확인">
+      <span>{text}</span>
+      <button type="button" className="danger" onClick={onYes}>
+        {button}
+      </button>
+      <button type="button" className="ghost" onClick={onNo}>
+        취소
+      </button>
+    </div>
+  )
+}
+
+/** 파티장만 보는 것: 내보내기, 이름 바꾸기, 없애기 */
 function Manage({ party, act }: { party: Party; act: Act }) {
-  /** 복사한 링크와 그 결과: 링크가 바뀌면 더 보이지 않는다 */
-  const [copied, setCopied] = useState<{ link: string; text: string } | null>(null)
   const [name, setName] = useState(party.name)
   const [ask, setAsk] = useState<Ask | null>(null)
-  const me = party.members.find((member) => member.me)
-  const leader = party.members[0]?.me === true
-  const link = inviteLink(party)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link)
-      setCopied({ link, text: '복사했어요. 친구에게 붙여 보내 주세요.' })
-    } catch {
-      setCopied({ link, text: '복사하지 못했어요. 링크를 길게 눌러 직접 복사해 주세요.' })
-    }
-  }
   const submit = (event: FormEvent) => {
     event.preventDefault()
     void act(() => renameParty(party.id, name))
   }
   return (
     <div className="party-box">
-      <h3>초대 링크</h3>
-      <div className="party-link">
-        <input className="party-input" readOnly value={link} aria-label="초대 링크" onFocus={(event) => event.target.select()} />
-        <button type="button" className="ghost" onClick={() => void copy()}>
-          복사
-        </button>
-      </div>
-      <p className="hint" role="status">
-        {copied?.link === link ? copied.text : '이 링크를 받은 사람은 누구나 디스코드로 로그인하고 들어올 수 있어요. 아는 사람에게만 보내 주세요.'}
-      </p>
-
       <h3>파티원 {party.members.length}명</h3>
       <ul className="party-people">
         {party.members.map((member, index) => (
@@ -547,12 +553,12 @@ function Manage({ party, act }: { party: Party; act: Act }) {
               <Who member={member} />
               {index === 0 && <span className="tag">파티장</span>}
             </span>
-            {leader && !member.me && (
+            {!member.me && (
               <button
                 type="button"
                 className="ghost small"
                 aria-label={`${member.name} 내보내기`}
-                onClick={() => setAsk({ text: `${member.name}${member.username ? `(@${member.username})` : ''} 님을 내보낼까요? 초대 링크도 새로 바뀌어요.`, button: '내보내기', action: () => removeMember(party.id, member.id) })}
+                onClick={() => setAsk({ text: `${member.name}${member.username ? `(@${member.username})` : ''} 님을 내보낼까요? 이 파티에는 다시 들어올 수 없어요.`, button: '내보내기', action: () => removeMember(party.id, member.id) })}
               >
                 내보내기
               </button>
@@ -561,63 +567,27 @@ function Manage({ party, act }: { party: Party; act: Act }) {
         ))}
       </ul>
 
-      {leader && (
-        <form className="party-form" onSubmit={submit}>
-          <label htmlFor={`party-rename-${party.id}`}>파티 이름</label>
-          <input id={`party-rename-${party.id}`} className="party-input" value={name} maxLength={20} autoComplete="off" onChange={(event) => setName(event.target.value)} />
-          <button type="submit" className="ghost" disabled={!name.trim() || name.trim() === party.name}>
-            이름 바꾸기
-          </button>
-        </form>
-      )}
+      <form className="party-form" onSubmit={submit}>
+        <label htmlFor={`party-rename-${party.id}`}>파티 이름</label>
+        <input id={`party-rename-${party.id}`} className="party-input" value={name} maxLength={20} autoComplete="off" onChange={(event) => setName(event.target.value)} />
+        <button type="submit" className="ghost" disabled={!name.trim() || name.trim() === party.name}>
+          이름 바꾸기
+        </button>
+      </form>
 
       {ask ? (
-        <div className="confirm" role="group" aria-label="확인">
-          <span>{ask.text}</span>
-          <button
-            type="button"
-            className="danger"
-            onClick={() => {
-              setAsk(null)
-              void act(ask.action)
-            }}
-          >
-            {ask.button}
-          </button>
-          <button type="button" className="ghost" onClick={() => setAsk(null)}>
-            취소
-          </button>
-        </div>
+        <Confirm
+          text={ask.text}
+          button={ask.button}
+          onYes={() => {
+            setAsk(null)
+            void act(ask.action)
+          }}
+          onNo={() => setAsk(null)}
+        />
       ) : (
-        <div className="party-actions">
-          {leader && (
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => setAsk({ text: '초대 링크를 새로 만들까요? 예전 링크로는 들어올 수 없게 돼요.', button: '새로 만들기', action: () => renewInvite(party.id) })}
-            >
-              초대 링크 새로 만들기
-            </button>
-          )}
-          {me && (
-            <button
-              type="button"
-              className="ghost"
-              onClick={() =>
-                setAsk({
-                  text:
-                    party.members.length === 1
-                      ? '나가면 아무도 없어서 파티가 없어져요. 나갈까요?'
-                      : `${josa(party.name, '을', '를')} 나갈까요?${leader ? ' 다음으로 들어온 사람이 파티장이 돼요.' : ''}`,
-                  button: '나가기',
-                  action: () => removeMember(party.id, me.id),
-                })
-              }
-            >
-              파티 나가기
-            </button>
-          )}
-          {leader && party.members.length > 1 && (
+        party.members.length > 1 && (
+          <div className="party-actions">
             <button
               type="button"
               className="danger"
@@ -625,8 +595,8 @@ function Manage({ party, act }: { party: Party; act: Act }) {
             >
               파티 없애기
             </button>
-          )}
-        </div>
+          </div>
+        )
       )}
     </div>
   )

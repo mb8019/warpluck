@@ -1,5 +1,8 @@
 package io.github.mb8019.warpluck.party;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -7,6 +10,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,7 +22,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 보스 파티의 저장. 누가 무엇을 해도 되는지도 여기서 본다: 파티에 들어와 있지 않으면 아무것도 바꾸지 못한다 */
+/** 보스 파티의 저장. 누가 무엇을 해도 되는지도 여기서 본다: 로그인하면 누구나 참가할 수 있고, 참가하지 않은 파티는 아무것도 바꾸지 못한다 */
 @Repository
 public class PartyStore {
 
@@ -28,14 +32,15 @@ public class PartyStore {
     static final int MAX_PARTIES = 10;
     static final int MAX_MEMBERS = 12;
     static final int MAX_BOSSES = 40;
+    /** 참가할 수 있는 파티는 새로 만든 것부터 이만큼만 보여 준다 */
+    static final int MAX_OPEN = 100;
     static final int MAX_PARTY_NAME = 20;
     static final int MAX_BOSS_NAME = 30;
 
     private static final Pattern ID = Pattern.compile("[0-9a-f-]{36}");
     /** 게임 이름의 모양 (화면이 쓰는 이름: maplestory, starrail …). 어떤 게임이 있는지는 화면만 안다 */
     private static final Pattern GAME = Pattern.compile("[a-z]{2,20}");
-    private static final Pattern INVITE = Pattern.compile("[a-z2-9]{20}");
-    /** 헷갈리는 글자(l·o·0·1)를 뺀 32글자: 20글자면 100비트라 맞혀서 들어올 수 없다 */
+
     private static final String INVITE_LETTERS = "abcdefghijkmnpqrstuvwxyz23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -51,11 +56,12 @@ public class PartyStore {
     }
 
     /**
-     * 초대 링크를 연 사람에게 들어가기 전에 보여 주는 것 (누가 있는지는 들어간 뒤에 보인다).
+     * 내가 들어가 있지 않은 파티: 참가하기 전에 누가 있는지 본다.
      *
-     * @param joined 이미 들어와 있는지
+     * @param bosses 넣은 보스의 이름
+     * @param full   자리가 없는지
      */
-    public record Invited(String game, String name, int members, boolean joined) {
+    public record Open(String id, String game, String name, List<PartyView.Member> members, List<String> bosses, boolean full) {
     }
 
     private record Seat(String memberId, boolean leader) {
@@ -78,14 +84,6 @@ public class PartyStore {
 
     static boolean isGame(String game) {
         return game != null && GAME.matcher(game).matches();
-    }
-
-    static String newInvite() {
-        StringBuilder invite = new StringBuilder(20);
-        for (int i = 0; i < 20; i++) {
-            invite.append(INVITE_LETTERS.charAt(RANDOM.nextInt(INVITE_LETTERS.length())));
-        }
-        return invite.toString();
     }
 
     /** 내가 들어가 있는 파티 (들어간 순서) */
@@ -129,12 +127,12 @@ public class PartyStore {
                 })
                 .list();
         return jdbc.sql("""
-                        select p.id, p.game, p.name, p.invite from party p join party_member m on m.party_id = p.id
+                        select p.id, p.game, p.name from party p join party_member m on m.party_id = p.id
                         where m.account_id = :account order by m.joined_at, p.id""")
                 .param("account", accountId)
                 .query((rs, row) -> {
                     PartyCycle cycle = PartyCycle.at(now, rs.getString("game"));
-                    return new PartyView(rs.getString("id"), rs.getString("game"), rs.getString("name"), rs.getString("invite"), cycle.weekEnds(), cycle.monthEnds(),
+                    return new PartyView(rs.getString("id"), rs.getString("game"), rs.getString("name"), "", cycle.weekEnds(), cycle.monthEnds(),
                             members.getOrDefault(rs.getString("id"), List.of()), bosses.getOrDefault(rs.getString("id"), List.of()));
                 })
                 .list();
@@ -153,26 +151,52 @@ public class PartyStore {
         return Result.OK;
     }
 
-    public Optional<Invited> invited(String accountId, String invite) {
-        return partyOf(invite).flatMap(id -> jdbc.sql("select game, name from party where id = :id").param("id", id)
-                .query((rs, row) -> new Invited(rs.getString("game"), rs.getString("name"), memberCount(id), seat(id, accountId).isPresent()))
-                .optional());
+    /** 내가 참가할 수 있는 파티 (새로 만든 것부터. 너무 많으면 꽉 찬 것부터 뺀다). 나를 내보낸 파티는 빼고, 자리가 없는 파티는 그렇다고 적는다 */
+    @Transactional(readOnly = true)
+    public List<Open> open(String accountId) {
+        String person = person(accountId);
+        String listed = """
+                select p.id from party p where not exists (select 1 from party_member m where m.party_id = p.id and m.account_id = :account)
+                and not exists (select 1 from party_ban b where b.party_id = p.id and b.person = :person)
+                order by case when (select count(*) from party_member f where f.party_id = p.id) >= %d then 1 else 0 end, p.created_at desc, p.id limit %d""".formatted(MAX_MEMBERS, MAX_OPEN);
+        Map<String, List<PartyView.Member>> members = new LinkedHashMap<>();
+        jdbc.sql("""
+                        select m.party_id, m.id, a.name, a.username, a.avatar, a.discord_id from party_member m join account a on a.id = m.account_id
+                        where m.party_id in (%s) order by m.joined_at, m.id""".formatted(listed))
+                .param("account", accountId).param("person", person)
+                .query(rs -> {
+                    members.computeIfAbsent(rs.getString("party_id"), id -> new ArrayList<>()).add(new PartyView.Member(rs.getString("id"), rs.getString("name"),
+                            rs.getString("username"), PartyView.Member.avatarUrl(rs.getString("discord_id"), rs.getString("avatar")), false));
+                });
+        Map<String, List<String>> bosses = new LinkedHashMap<>();
+        jdbc.sql("select b.party_id, b.name from party_boss b where b.party_id in (%s) order by b.added_at, b.id".formatted(listed))
+                .param("account", accountId).param("person", person)
+                .query(rs -> {
+                    bosses.computeIfAbsent(rs.getString("party_id"), id -> new ArrayList<>()).add(rs.getString("name"));
+                });
+        return jdbc.sql("select q.id, q.game, q.name from party q where q.id in (%s) order by q.created_at desc, q.id".formatted(listed))
+                .param("account", accountId).param("person", person)
+                .query((rs, row) -> {
+                    List<PartyView.Member> in = members.getOrDefault(rs.getString("id"), List.of());
+                    return new Open(rs.getString("id"), rs.getString("game"), rs.getString("name"), in, bosses.getOrDefault(rs.getString("id"), List.of()),
+                            in.size() >= MAX_MEMBERS);
+                })
+                .list().stream().filter(party -> !party.members().isEmpty()).toList();
     }
 
-    /** 초대 링크로 들어간다. 이미 들어와 있으면 그대로 둔다 */
-    public Result join(String accountId, String invite, Instant now) {
-        Optional<String> party = partyOf(invite);
-        if (party.isEmpty()) {
+    /** 참가한다. 이미 들어와 있으면 그대로 둔다. 나를 내보낸 파티는 없는 파티와 같다 */
+    public Result join(String accountId, String partyId, Instant now) {
+        if (!ID.matcher(partyId).matches() || memberCount(partyId) == 0 || banned(partyId, accountId)) {
             return Result.NOT_FOUND;
         }
-        if (seat(party.get(), accountId).isPresent()) {
+        if (seat(partyId, accountId).isPresent()) {
             return Result.OK;
         }
-        if (partyCount(accountId) >= MAX_PARTIES || memberCount(party.get()) >= MAX_MEMBERS) {
+        if (partyCount(accountId) >= MAX_PARTIES || memberCount(partyId) >= MAX_MEMBERS) {
             return Result.FULL;
         }
         try {
-            addMember(party.get(), accountId, now);
+            addMember(partyId, accountId, now);
             return Result.OK;
         } catch (DataIntegrityViolationException gone) {
             // 그 사이 파티가 없어졌다
@@ -184,16 +208,12 @@ public class PartyStore {
         return asLeader(accountId, partyId, () -> jdbc.sql("update party set name = :name where id = :id").param("name", name).param("id", partyId).update());
     }
 
-    /** 초대 링크를 새로 만든다 (예전 링크로는 더 들어올 수 없다) */
-    public Result renewInvite(String accountId, String partyId) {
-        return asLeader(accountId, partyId, () -> changeInvite(partyId));
-    }
-
     public Result delete(String accountId, String partyId) {
         return asLeader(accountId, partyId, () -> jdbc.sql("delete from party where id = :id").param("id", partyId).update());
     }
 
-    /** 나가거나(자기 자신), 파티장이 내보낸다. 내보내면 초대 링크도 새로 만든다 (그 링크로 바로 다시 들어오지 못하게). 아무도 안 남으면 파티가 없어진다 */
+    /** 탈퇴하거나(자기 자신), 파티장이 내보낸다. 내보낸 사람은 그 파티에 다시 들어오지 못한다. 아무도 안 남으면 파티가 없어진다 */
+    @Transactional
     public Result removeMember(String accountId, String partyId, String memberId) {
         Optional<Seat> mine = seat(partyId, accountId);
         if (mine.isEmpty() || !ID.matcher(memberId).matches()) {
@@ -203,11 +223,17 @@ public class PartyStore {
         if (!self && !mine.get().leader()) {
             return Result.NOT_LEADER;
         }
-        int removed = jdbc.sql("delete from party_member where id = :member and party_id = :party").param("member", memberId).param("party", partyId).update();
+        Optional<String> out = self ? Optional.empty() : jdbc.sql("select account_id from party_member where id = :member and party_id = :party")
+                .param("member", memberId).param("party", partyId).query(String.class).optional();
+        if (out.isPresent()) {
+            jdbc.sql("""
+                            insert into party_ban (party_id, person) select id, cast(:person as varchar(64)) from party where id = :party on conflict do nothing""")
+                    .param("person", person(out.get())).param("party", partyId).update();
+            jdbc.sql("update party set invite = :invite where id = :id").param("invite", newInvite()).param("id", partyId).update();
+        }
+        jdbc.sql("delete from party_member where id = :member and party_id = :party").param("member", memberId).param("party", partyId).update();
         if (self) {
             jdbc.sql("delete from party where id = :id and not exists (select 1 from party_member where party_id = :id)").param("id", partyId).update();
-        } else if (removed > 0) {
-            changeInvite(partyId);
         }
         return Result.OK;
     }
@@ -318,15 +344,31 @@ public class PartyStore {
                 .optional();
     }
 
-    private Optional<String> partyOf(String invite) {
-        if (invite == null || !INVITE.matcher(invite).matches()) {
-            return Optional.empty();
-        }
-        return jdbc.sql("select id from party where invite = :invite").param("invite", invite).query(String.class).optional();
+    private boolean banned(String partyId, String accountId) {
+        return jdbc.sql("select count(*) from party_ban where party_id = :party and person = :person").param("party", partyId).param("person", person(accountId))
+                .query(Integer.class).single() > 0;
     }
 
-    private void changeInvite(String partyId) {
-        jdbc.sql("update party set invite = :invite where id = :id").param("invite", newInvite()).param("id", partyId).update();
+    /** 계정을 지웠다가 다시 만들어도 같은 사람을 알아보는 값: 디스코드 계정 번호의 SHA-256 */
+    private String person(String accountId) {
+        return jdbc.sql("select discord_id from account where id = :id").param("id", accountId).query(String.class).optional().map(PartyStore::sha256).orElse("");
+    }
+
+    private static String sha256(String text) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 쓰지 않는 초대값. 예전 서버로 되돌렸을 때 그 서버의 초대 링크가 되므로 짐작할 수 없게 만든다 */
+    private static String newInvite() {
+        StringBuilder invite = new StringBuilder(20);
+        for (int i = 0; i < 20; i++) {
+            invite.append(INVITE_LETTERS.charAt(RANDOM.nextInt(INVITE_LETTERS.length())));
+        }
+        return invite.toString();
     }
 
     private void addMember(String partyId, String accountId, Instant now) {

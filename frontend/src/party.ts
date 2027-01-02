@@ -1,4 +1,4 @@
-/** 보스 파티의 자료와 서버에 묻는 것. 바꾸는 요청도 모두 지금 내 파티 전부를 돌려준다 */
+/** 보스 파티의 자료와 서버에 묻는 것. 바꾸는 요청도 모두 지금 내 파티와 참가할 수 있는 파티 전부를 돌려준다 */
 import { json, request, shaped } from './api'
 import { CLEARS } from './mapleBosses'
 import { gameName, SITE_GAME_ORDER } from './games'
@@ -30,7 +30,6 @@ export interface Party {
   /** 무슨 게임의 파티인지 (이 화면이 모르는 게임일 수도 있다) */
   game: string
   name: string
-  invite: string
   /** 주간·월간 체크가 비워지는 때 (주간은 게임마다 다르다) */
   weekEnds: string
   monthEnds: string
@@ -39,15 +38,22 @@ export interface Party {
   bosses: PartyBoss[]
 }
 
-export interface Parties {
-  parties: Party[]
-}
-
-export interface Invited {
+/** 내가 들어가 있지 않은 파티: 누가 있고 무엇을 잡는지 보고 참가한다 */
+export interface OpenParty {
+  id: string
   game: string
   name: string
-  members: number
-  joined: boolean
+  members: PartyMember[]
+  /** 넣은 보스의 이름 */
+  bosses: string[]
+  /** 자리가 없다 */
+  full: boolean
+}
+
+export interface Parties {
+  parties: Party[]
+  /** 새로 만든 것부터. 예전 서버는 주지 않는다 */
+  open?: OpenParty[]
 }
 
 const text = (value: unknown) => typeof value === 'string'
@@ -56,20 +62,19 @@ const maybe = (value: unknown) => value === undefined || value === null || text(
 const isMember = (member: PartyMember) => text(member.id) && text(member.name) && maybe(member.username) && maybe(member.avatar) && typeof member.me === 'boolean'
 const isBoss = (boss: PartyBoss) =>
   text(boss.id) && text(boss.name) && (boss.period === 'week' || boss.period === 'month') && Array.isArray(boss.going) && boss.going.every(text) && typeof boss.cleared === 'boolean'
-const isParty = (party: Party) => text(party.id) && text(party.game) && text(party.name) && text(party.invite) && time(party.weekEnds) && time(party.monthEnds) && Array.isArray(party.members) && party.members.every(isMember) && Array.isArray(party.bosses) && party.bosses.every(isBoss)
-const partiesShape = shaped<Parties>((data) => Array.isArray(data.parties) && data.parties.every(isParty))
+const isParty = (party: Party) => text(party.id) && text(party.game) && text(party.name) && time(party.weekEnds) && time(party.monthEnds) && Array.isArray(party.members) && party.members.every(isMember) && Array.isArray(party.bosses) && party.bosses.every(isBoss)
+const isOpen = (party: OpenParty) =>
+  text(party.id) && text(party.game) && text(party.name) && Array.isArray(party.members) && party.members.every(isMember) && Array.isArray(party.bosses) && party.bosses.every(text) && typeof party.full === 'boolean'
+const partiesShape = shaped<Parties>((data) => Array.isArray(data.parties) && data.parties.every(isParty) && (data.open === undefined || (Array.isArray(data.open) && data.open.every(isOpen))))
 
 const ask = (path: string, init?: RequestInit) => request<Parties>(`/api/party${path}`, { cache: 'no-store', ...init }).then(partiesShape)
 const at = (...parts: string[]) => parts.map((part) => `/${encodeURIComponent(part)}`).join('')
 
 export const fetchParties = () => ask('')
 export const createParty = (game: string, name: string) => ask('', json({ game, name }))
-export const joinParty = (invite: string) => ask('/join', json({ invite }))
-export const fetchInvited = (invite: string) =>
-  request<Invited>('/api/party/invited', json({ invite })).then(shaped<Invited>((data) => text(data.game) && text(data.name) && typeof data.members === 'number' && typeof data.joined === 'boolean'))
+export const joinParty = (party: string) => ask(at(party, 'join'), { method: 'POST' })
 export const renameParty = (party: string, name: string) => ask(at(party), json({ name }, 'PUT'))
 export const deleteParty = (party: string) => ask(at(party), { method: 'DELETE' })
-export const renewInvite = (party: string) => ask(at(party, 'invite'), { method: 'POST' })
 export const removeMember = (party: string, member: string) => ask(at(party, 'members', member), { method: 'DELETE' })
 export const addBoss = (party: string, name: string, period: BossPeriod) => ask(at(party, 'bosses'), json({ name, period }))
 export const removeBoss = (party: string, boss: string) => ask(at(party, 'bosses', boss), { method: 'DELETE' })
@@ -81,10 +86,7 @@ export const PARTY_GAMES: readonly string[] = SITE_GAME_ORDER
 export const partyGameName = (game: string) => gameName(game as SiteGame)
 
 /** 주마다 비워지는 때 (서버의 PartyCycle과 같다. 안내 글에만 쓴다: 진짜 시각은 서버가 준다) */
-export const resetText = (game: string) => (game === 'maplestory' ? '목요일 0시' : game === 'lostark' ? '수요일 오전 5시' : '금요일 0시')
-
-/** 파티 화면은 어느 게임에서 열어도 같다: 이 화면이 모르는 게임의 파티는 메이플스토리 화면으로 연다 */
-export const inviteLink = ({ game, invite }: Party) => `${window.location.origin}/#${SITE_GAME_ORDER.includes(game as SiteGame) ? game : 'maplestory'}/party/${invite}`
+export const resetText = (game: string) => (game === 'maplestory' ? '목요일 0시' : game === 'lostark' ? '수요일 오전 6시' : '금요일 0시')
 
 /** 메이플스토리에서 고를 수 있는 보스 (다른 게임은 이름을 직접 적는다): 주간·월간 보스와 난이도 (일일 보스는 초기화가 매일이라 뺀다) */
 export const BOSS_CHOICES = CLEARS.filter((clear) => clear.period !== 'day').map((clear) => ({

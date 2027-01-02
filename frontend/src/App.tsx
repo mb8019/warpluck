@@ -69,7 +69,6 @@ import { ThemeToggle } from './components/ThemeToggle'
 import { grade, josa, percent } from './format'
 import { useIconIndex } from './icons'
 import { openTarget } from './install'
-import { rememberInvite } from './partyInvite'
 import { loginResult, refreshAccount, startAuth, useAuth } from './account'
 import { useTheme } from './theme'
 import { newsByPage, totalNews } from './news'
@@ -94,8 +93,8 @@ const RECORD_GAME_KEY = 'warpluck.recordGame'
 /** 주소의 #게임, #게임/records, #게임/codes, #게임/broadcasts, #게임/checklist, #게임/updates, #게임/privacy, #bluearchive/futures 를 읽는다. 모르는 값이면 null */
 function parseHash(): { game: SiteGame; page: Page } | null {
   const [game, page, ...rest] = window.location.hash.slice(1).split('/')
-  // 보스 파티의 초대 링크: 초대값은 따로 기억하고 보스 파티 화면을 연다
-  if (isSiteGame(game) && page === 'party' && rest.length === 1 && rememberInvite(rest[0])) return { game, page }
+  // 예전에 보낸 보스 파티 초대 링크(#게임/party/초대값): 이제는 보스 파티 화면에서 바로 참가한다
+  if (isSiteGame(game) && page === 'party' && rest.length === 1) return { game, page }
   if (!isSiteGame(game) || rest.length > 0) return null
   if (page === undefined) return { game, page: homePage(game) }
   return (page === 'records' || page === 'compare' || page === 'plan' || page === 'income' || page === 'starforce' || page === 'starluck' || page === 'meso' || page === 'party' || page === 'codes' || page === 'futures' || page === 'broadcasts' || page === 'today' || page === 'checklist' || page === 'updates' || page === 'privacy' || page === 'account' || page === 'news') &&
