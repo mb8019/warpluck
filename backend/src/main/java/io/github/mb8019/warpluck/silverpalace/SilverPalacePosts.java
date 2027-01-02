@@ -17,10 +17,8 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.mb8019.warpluck.broadcast.YoutubePosts;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList.Reward;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 공식 유튜브 채널의 "게시물" 탭 페이지에서 보상 글을 읽는다 (영어로 받는다: hl=en).
@@ -33,10 +31,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 final class SilverPalacePosts {
 
-    private static final String DATA = "var ytInitialData = ";
-    private static final String DATA_END = ";</script>";
-    private static final Pattern POST_ID = Pattern.compile("Ug[A-Za-z0-9_-]{6,38}");
-    private static final Pattern AGO = Pattern.compile("(\\d{1,3})\\s+(second|minute|hour|day|week|month|year)s?\\s+ago");
 
     /** 보상을 준다는 글인지 (개수가 적혀 있어도 이런 말이 없으면 뺀다) */
     private static final Pattern GIVES = Pattern.compile("(?i)\\b(gifts?|rewards?|compensation|claim|in-game mail|redeem)\\b");
@@ -100,60 +94,22 @@ final class SilverPalacePosts {
      * @return 게시물을 하나도 찾지 못했으면(확인 페이지, 모양이 바뀜) null
      */
     static Page parse(String html, String channel, Instant now) {
-        int start = html == null ? -1 : html.indexOf(DATA);
-        int end = start < 0 ? -1 : html.indexOf(DATA_END, start);
-        if (end < 0) {
-            return null;
-        }
-        List<JsonNode> posts;
-        try {
-            posts = JsonMapper.shared().readTree(html.substring(start + DATA.length(), end)).findValues("backstagePostRenderer");
-        } catch (JacksonException e) {
-            return null;
-        }
-        if (posts.isEmpty()) {
-            return null;
-        }
-        Map<String, Reward> out = new LinkedHashMap<>();
+        List<YoutubePosts.Post> posts = YoutubePosts.read(html, channel, now);
+        return posts == null ? null : page(posts);
+    }
+
+    /** 글 가운데 보상 글을 고른다 */
+    static Page page(List<YoutubePosts.Post> posts) {
+        List<Reward> rewards = new ArrayList<>();
         Set<String> shown = new LinkedHashSet<>();
-        for (JsonNode post : posts) {
-            String id = post.path("postId").asString("");
-            String author = post.path("authorEndpoint").path("browseEndpoint").path("browseId").asString("");
-            if (!POST_ID.matcher(id).matches() || !author.isEmpty() && !author.equals(channel)) {
-                continue;
-            }
-            Instant postedAt = ago(text(post.path("publishedTimeText")), now);
-            shown.add(id);
-            Reward reward = read(id, text(post.path("contentText")), postedAt);
+        for (YoutubePosts.Post post : posts) {
+            shown.add(post.id());
+            Reward reward = read(post.id(), post.text(), post.postedAt());
             if (reward != null) {
-                out.putIfAbsent(id, reward);
+                rewards.add(reward);
             }
         }
-        return new Page(List.copyOf(out.values()), shown);
-    }
-
-    private static String text(JsonNode node) {
-        StringBuilder out = new StringBuilder(node.path("simpleText").asString(""));
-        node.path("runs").forEach(run -> out.append(run.path("text").asString("")));
-        return out.toString();
-    }
-
-    /** "1 day ago (edited)" → 어림한 때. 읽지 못하면 null */
-    static Instant ago(String text, Instant now) {
-        Matcher matcher = AGO.matcher(text);
-        if (!matcher.find()) {
-            return null;
-        }
-        long count = Long.parseLong(matcher.group(1));
-        return now.minus(switch (matcher.group(2)) {
-            case "second" -> Duration.ofSeconds(count);
-            case "minute" -> Duration.ofMinutes(count);
-            case "hour" -> Duration.ofHours(count);
-            case "day" -> Duration.ofDays(count);
-            case "week" -> Duration.ofDays(count * 7);
-            case "month" -> Duration.ofDays(count * 30);
-            default -> Duration.ofDays(count * 365);
-        });
+        return new Page(List.copyOf(rewards), shown);
     }
 
     /** 글 하나에서 보상을 읽는다. 보상 글이 아니면 null */

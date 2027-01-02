@@ -15,7 +15,7 @@ import {
   unlinkJob,
   waitForJob,
 } from './api'
-import { BLUE_ARCHIVE, ETERNAL_RETURN, SILVER_PALACE, SILVER_PALACE_PLAN, GAME_ORDER, gameName, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, WALLET, type ExtraGame } from './games'
+import { BLUE_ARCHIVE, ETERNAL_RETURN, SILVER_PALACE, SILVER_PALACE_PLAN, TRICKCAL, GAME_ORDER, gameName, isExtraGame, isGameSlug, isSiteGame, SITE_GAME_ORDER, WALLET, type ExtraGame } from './games'
 import { emptyEntry, HOYO_GAMES, hoyoLinksIn, type BatchEntry } from './batch'
 import { AiComment } from './components/AiComment'
 import { BannerCard } from './components/BannerCard'
@@ -597,7 +597,7 @@ export default function App() {
         <a className="sidebar-privacy" href={pageHash(shown, 'privacy')} aria-current={privacy ? 'page' : undefined} {...onIntent(PrivacyPanel)}>
           개인정보·안내
         </a>
-        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴·메이플스토리·실버 팰리스</p>
+        <p className="sidebar-foot">원신·스타레일·젠레스·명조·블루 아카이브·길티기어·림버스·이터널 리턴·메이플스토리·실버 팰리스·트릭컬</p>
       </aside>
 
       <div className="main-col">
@@ -721,6 +721,12 @@ export default function App() {
               <p className="lead">님블뉴런 공식 공지에 올라온 쿠폰 중 아직 쓸 수 있는 것들이에요. 기한이 지나면 빠져요.</p>
             </div>
           )}
+          {extra === 'trickcal' && page === 'codes' && (
+            <div className="intro">
+              <h1>쿠폰</h1>
+              <p className="lead">트릭컬 리바이브 공식 유튜브 게시물에 올라온 쿠폰 중 아직 쓸 수 있는 것들이에요. 기한이 지나면 빠져요.</p>
+            </div>
+          )}
           {extra === 'silverpalace' && page === 'luck' && (
             <div className="intro">
               <h1>개막 운 분석</h1>
@@ -804,6 +810,8 @@ export default function App() {
             <LimbusPanel page={page} />
           ) : extra === 'eternalreturn' ? (
             <CodesPanel game={ETERNAL_RETURN.slug} label={ETERNAL_RETURN.label} />
+          ) : extra === 'trickcal' ? (
+            <CodesPanel game={TRICKCAL.slug} label={TRICKCAL.label} />
           ) : extra === 'silverpalace' ? (
             page === 'luck' ? (
               <SilverPalaceLuck />
@@ -1007,6 +1015,8 @@ export default function App() {
                 비공식 팬 사이트이며 Nimble Neuron과 관련이 없어요. 쿠폰과 방송 일정은 님블뉴런이 스팀에 올린 공식 공지(한국어)와
                 공식 유튜브에서 가져와요.
               </p>
+            ) : extra === 'trickcal' ? (
+              <p>비공식 팬 사이트이며 EPID Games와 관련이 없어요. 쿠폰은 에피드게임즈 공식 유튜브 채널의 게시물에서 가져와요.</p>
             ) : extra === 'silverpalace' ? (
               <p>
                 비공식 팬 사이트이며 Elementa와 관련이 없어요. 운 분석은 직접 적은 횟수로 계산하고, 적은 기록은 이 브라우저에만 남아요(계산할 때는

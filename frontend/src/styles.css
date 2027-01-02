@@ -102,6 +102,14 @@
   --on-accent: #12161f;
 }
 
+/* 트릭컬 리바이브: 새싹 같은 초록. 젠레스(연두)보다 푸르고 명조(청록)보다 노란 쪽이라 구분된다 */
+:root[data-game='trickcal'],
+.today-item[data-game='trickcal'] {
+  --accent: #86d98a;
+  --accent-strong: #62c768;
+  --on-accent: #08210a;
+}
+
 /* 메이플스토리: 핑크빈 같은 분홍. 길티기어(빨강)보다 옅고 푸른 기가 돌아 구분된다 */
 :root[data-game='maplestory'],
 .today-item[data-game='maplestory'] {
@@ -191,6 +199,13 @@
 :root[data-theme='light'] .today-item[data-game='silverpalace'] {
   --accent: #46536e;
   --accent-strong: #38435a;
+  --on-accent: #ffffff;
+}
+
+:root[data-theme='light'][data-game='trickcal'],
+:root[data-theme='light'] .today-item[data-game='trickcal'] {
+  --accent: #2a6a33;
+  --accent-strong: #1f5427;
   --on-accent: #ffffff;
 }
 
@@ -521,8 +536,8 @@ pre {
   left: 0;
   z-index: 20;
   min-width: 100%;
-  /* 게임 열 개가 스크롤 없이 다 보이는 높이 (게임을 더하면 같이 늘린다: 넘치면 목록이 스크롤 칸이 된다) */
-  max-height: min(70vh, 560px);
+  /* 게임 열한 개가 스크롤 없이 다 보이는 높이 (게임을 더하면 같이 늘린다: 넘치면 목록이 스크롤 칸이 된다) */
+  max-height: min(80vh, 620px);
   margin: 0;
   padding: 0;
   overflow-y: auto;

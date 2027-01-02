@@ -3,6 +3,7 @@
 # - /channel/<명조 채널>/streams : 미리 받아 둔 진짜 라이브 탭 페이지 (STREAMS=off 이면 500)
 # - /channel/<실버 팰리스 채널>/streams : 출시 프리뷰 방송 하나가 든 최소 페이지 (RSS에서 밀려난 뒤에도 지난 방송이 보이는지 보려고)
 # - /channel/<실버 팰리스 채널>/posts : 서버 테스트와 같은 게시물 탭 (STACK_TMP에 posts.html이 있으면 그 파일)
+# - /channel/<트릭컬 채널>/posts : 서버 테스트와 같은 쿠폰 게시물 (STACK_TMP에 posts-trickcal.html이 있으면 그 파일)
 # - /watch?v=… : 정해 둔 시작 시각을 담은 최소 페이지 (모르는 영상은 404)
 import http.server, os, sys, urllib.request, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -13,6 +14,7 @@ STARTS = {'f2T-9DIyuWI': '2026-11-06T11:00:00+00:00', 'fY7pOAzNwq4': '2026-09-25
           'HzGn6Ywz0Sk': '2026-12-05T12:00:00+00:00'}
 WUWA = 'UCKuq0c-RXYaulECSuu5hFug'
 SILVER_PALACE = 'UC53zdVfeiX0CSqm-pwol-3A'
+TRICKCAL = 'UCI37oS0O5OlmQNeiyIywEAQ'
 SILVER_PALACE_STREAMS = ('<html><script>var ytInitialData = {"items":[{"richItemRenderer":{"content":{"lockupViewModel":{"contentImage":{"thumbnailViewModel":'
                          '{"overlays":[{"thumbnailBottomOverlayViewModel":{"badges":[{"thumbnailBadgeViewModel":{"text":"48:10"}}]}}]}},'
                          '"metadata":{"lockupMetadataViewModel":{"title":{"content":"Silver Palace | Official Launch Special Preview"}}},'
@@ -46,6 +48,10 @@ class H(http.server.BaseHTTPRequestHandler):
             # 서버 테스트와 같은 게시물 (STACK_TMP에 posts.html이 있으면 그 파일)
             canned = os.path.join(os.environ.get('STACK_TMP', HERE), 'posts.html')
             page = canned if os.path.isfile(canned) else os.path.join(HERE, '../../backend/src/test/resources/silverpalace/posts.html')
+            return self.send(200, open(page, 'rb').read())
+        if u.path == f'/channel/{TRICKCAL}/posts':
+            canned = os.path.join(os.environ.get('STACK_TMP', HERE), 'posts-trickcal.html')
+            page = canned if os.path.isfile(canned) else os.path.join(HERE, '../../backend/src/test/resources/trickcal/posts.html')
             return self.send(200, open(page, 'rb').read())
         if u.path == '/watch':
             start = STARTS.get(q.get('v', [''])[0])

@@ -199,7 +199,7 @@ export const fetchComment = (summary: LuckSummary) => request<GeneratedComment>(
 
 export const fetchCodes = (game: SiteGame) =>
   request<RedeemCodes>(
-    game === 'bluearchive' || game === 'eternalreturn' || game === 'silverpalace' ? `/api/${game}/codes` : `/api/games/${game}/codes`,
+    game === 'bluearchive' || game === 'eternalreturn' || game === 'silverpalace' || game === 'trickcal' ? `/api/${game}/codes` : `/api/games/${game}/codes`,
   ).then(withLists('codes'))
 
 export const fetchFutures = () => request<FutureSchedule>('/api/bluearchive/futures').then(withLists('contents'))

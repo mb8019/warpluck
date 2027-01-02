@@ -18,6 +18,15 @@ export const CHANGE_LABEL: Record<ChangeKind, string> = {
 
 export const CHANGELOG: ChangeDay[] = [
   {
+    date: '2027-01-02',
+    items: [
+      {
+        kind: 'new',
+        text: '트릭컬 리바이브가 생겼어요. 공식 유튜브 게시물에 올라온 쿠폰을 자동으로 찾아 보상과 기한을 보여 줘요. 마감은 오늘 한눈에에도 나와요.',
+      },
+    ],
+  },
+  {
     date: '2027-01-01',
     items: [
       {

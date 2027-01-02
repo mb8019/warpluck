@@ -42,6 +42,7 @@ import org.springframework.web.client.RestClient;
 import io.github.mb8019.warpluck.bluearchive.BlueArchiveCouponService;
 import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
+import io.github.mb8019.warpluck.trickcal.TrickcalCouponService;
 import io.github.mb8019.warpluck.codes.RedeemCodeService;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.game.Game;
@@ -59,6 +60,7 @@ class CodeNotifierTest {
     private final BlueArchiveCouponService coupons = mock(BlueArchiveCouponService.class);
     private final EternalReturnCouponService eternalReturn = mock(EternalReturnCouponService.class);
     private final SilverPalaceCodeService silverPalace = mock(SilverPalaceCodeService.class);
+    private final TrickcalCouponService trickcal = mock(TrickcalCouponService.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-10-28T00:00:00Z"), ZoneOffset.UTC);
     private final List<String> bodies = new ArrayList<>();
     private NotifiedCodes notified;
@@ -84,6 +86,7 @@ class CodeNotifierTest {
         when(coupons.codes(any())).thenReturn(list("bluearchive", List.of()));
         when(eternalReturn.codes(any())).thenReturn(list("eternalreturn", List.of()));
         when(silverPalace.codes(any())).thenReturn(list("silverpalace", List.of()));
+        when(trickcal.codes()).thenReturn(list("trickcal", List.of()));
     }
 
     private CodeNotifier notifier(String webhook) {
@@ -95,13 +98,13 @@ class CodeNotifierTest {
     }
 
     private CodeNotifier notifier(String webhook, String roles, String cron, String zone, Duration pause) {
-        return new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, notified, restClient,
+        return new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, trickcal, notified, restClient,
                 new CodeNotifyProperties(webhook, roles, "https://warpluck.example.com/", cron, zone, Duration.ofSeconds(1), null), clock, pause);
     }
 
     /** 그 시각(UTC)에 도는 알림 */
     private CodeNotifier notifierAt(String now, String roles) {
-        return new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, notified, restClient,
+        return new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, trickcal, notified, restClient,
                 new CodeNotifyProperties(WEBHOOK, roles, "https://warpluck.example.com/", "0 0 9 * * *", "Asia/Seoul", Duration.ofSeconds(1), null),
                 Clock.fixed(Instant.parse(now), ZoneOffset.UTC), Duration.ZERO);
     }
@@ -431,7 +434,7 @@ class CodeNotifierTest {
 
     /** 이터널 리턴만 따로 확인하는 시각을 넣은 알림 */
     private CodeNotifier eternalReturnNotifier(String eternalReturnCron, Clock at) {
-        return new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, notified, restClient,
+        return new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, trickcal, notified, restClient,
                 new CodeNotifyProperties(WEBHOOK, null, "https://warpluck.example.com/", "0 0/30 9-23 * * *", "Asia/Seoul", Duration.ofSeconds(1),
                         eternalReturnCron),
                 at, Duration.ZERO);
@@ -467,7 +470,7 @@ class CodeNotifierTest {
 
         // 웹후크가 없으면 아무것도 걸지 않는다
         ScheduledTaskRegistrar noWebhook = new ScheduledTaskRegistrar();
-        new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, notified, restClient,
+        new CodeNotifier(redeemCodes, coupons, eternalReturn, silverPalace, trickcal, notified, restClient,
                 new CodeNotifyProperties("", null, null, null, "Asia/Seoul", Duration.ofSeconds(1), "0 0/10 9-23 * * *"), clock, Duration.ZERO)
                 .configureTasks(noWebhook);
         assertThat(noWebhook.getTriggerTaskList()).isEmpty();
@@ -795,5 +798,32 @@ class CodeNotifierTest {
         // 블아 쿠폰처럼 분까지 아는 기한은 UTC 0시여도 시각까지
         assertThat(CodeNotifier.expiry(Instant.parse("2026-10-14T00:00:00Z"), true)).isEqualTo("10월 14일 오전 8:59까지");
         assertThat(CodeNotifier.lastDay(Instant.parse("2026-10-14T00:00:00Z"), true)).isEqualTo(java.time.LocalDate.of(2026, 10, 14));
+    }
+
+    @Test
+    void sendsTrickcalCouponsOnceWithTheEntryPageAndThePost() {
+        RedeemCodes.Code coupon = new RedeemCodes.Code("NEWYEARGIFT", List.of("엘리프 2,027개"), "http://coupon.a.prod.service.trickcal.io",
+                Instant.parse("2027-01-14T02:00:00Z"), "https://www.youtube.com/post/Ugkx6Sg1L_4qYoJLwbVEM0vwySyQKPLtJ07J");
+        when(trickcal.codes()).thenReturn(list("trickcal", List.of(coupon)));
+
+        expectPosts(1);
+        assertThat(notifierAt("2027-01-02T03:05:00Z", "trickcal=123456789012345678").notifyCodes()).isEqualTo(1);
+        server.verify();
+        tools.jackson.databind.JsonNode sent = json(bodies.getFirst());
+        assertThat(sent.path("content").asString()).isEqualTo("<@&123456789012345678> 트릭컬 새 쿠폰이 나왔어요 (1월 2일)");
+        assertThat(sent.path("embeds").path(0).path("url").asString()).isEqualTo("https://warpluck.example.com/#trickcal/codes");
+        assertThat(sent.path("embeds").path(0).path("description").asString()).contains("**`NEWYEARGIFT`**", "엘리프 2,027개", "1월 14일 오전 10:59",
+                "[쿠폰 입력](http://coupon.a.prod.service.trickcal.io)", "[공지](https://www.youtube.com/post/Ugkx6Sg1L_4qYoJLwbVEM0vwySyQKPLtJ07J)");
+        server.reset();
+        assertThat(notifierAt("2027-01-02T03:35:00Z", null).notifyCodes()).isZero();
+
+        // 마감 하루 전에 한 번
+        server.reset();
+        expectPosts(1);
+        assertThat(notifierAt("2027-01-13T00:05:00Z", null).notifyCodes()).isEqualTo(1);
+        server.verify();
+        assertThat(json(bodies.getLast()).path("content").asString()).isEqualTo("트릭컬 쿠폰이 곧 끝나요 (1월 13일)");
+        server.reset();
+        assertThat(notifierAt("2027-01-13T00:35:00Z", null).notifyCodes()).isZero();
     }
 }

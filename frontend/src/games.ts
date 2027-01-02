@@ -173,8 +173,11 @@ export const MAPLESTORY = { slug: 'maplestory', label: '메이플스토리', sho
 /** 실버 팰리스: 뽑기 기록을 불러올 길이 없어서 운 분석은 직접 적는다. 뽑기 계획, 리딤코드(공식 공지로 확인한 것), 특별방송이 있다 */
 export const SILVER_PALACE = { slug: 'silverpalace', label: '실버 팰리스', short: '실팰' } as const
 
+/** 트릭컬 리바이브: 쿠폰(공식 유튜브 게시물)만 있다 */
+export const TRICKCAL = { slug: 'trickcal', label: '트릭컬 리바이브', short: '트릭컬' } as const
+
 /** 기록을 불러오는 게임이 아닌 게임 (서버의 게임 목록에 없고, 화면을 따로 그린다) */
-export const EXTRA_GAMES = [BLUE_ARCHIVE, GUILTY_GEAR, LIMBUS, ETERNAL_RETURN, MAPLESTORY, SILVER_PALACE] as const
+export const EXTRA_GAMES = [BLUE_ARCHIVE, GUILTY_GEAR, LIMBUS, ETERNAL_RETURN, MAPLESTORY, SILVER_PALACE, TRICKCAL] as const
 export type ExtraGame = (typeof EXTRA_GAMES)[number]['slug']
 
 export const extraGame = (slug: SiteGame) => EXTRA_GAMES.find((game) => game.slug === slug) ?? null
@@ -186,7 +189,7 @@ export function isExtraGame(value: string): value is ExtraGame {
   return EXTRA_GAMES.some((game) => game.slug === value)
 }
 
-/** 게임 탭 순서: 기록을 불러오는 게임 다음에 블루 아카이브, 길티기어, 림버스, 이터널 리턴, 메이플스토리, 실버 팰리스 */
+/** 게임 탭 순서: 기록을 불러오는 게임 다음에 블루 아카이브, 길티기어, 림버스, 이터널 리턴, 메이플스토리, 실버 팰리스, 트릭컬 */
 export const SITE_GAME_ORDER: SiteGame[] = [...GAME_ORDER, ...EXTRA_GAMES.map((game) => game.slug)]
 
 export function isSiteGame(value: string): value is SiteGame {

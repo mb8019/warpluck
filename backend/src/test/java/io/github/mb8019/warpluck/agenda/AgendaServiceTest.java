@@ -30,6 +30,7 @@ import io.github.mb8019.warpluck.endgame.EndgameSchedule;
 import io.github.mb8019.warpluck.endgame.EndgameService;
 import io.github.mb8019.warpluck.eternalreturn.EternalReturnCouponService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
+import io.github.mb8019.warpluck.trickcal.TrickcalCouponService;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.limbus.LimbusNews;
 import io.github.mb8019.warpluck.limbus.LimbusNewsService;
@@ -48,6 +49,7 @@ class AgendaServiceTest {
     private final BlueArchiveCouponService blueArchive = mock(BlueArchiveCouponService.class);
     private final EternalReturnCouponService eternalReturn = mock(EternalReturnCouponService.class);
     private final SilverPalaceCodeService silverPalace = mock(SilverPalaceCodeService.class);
+    private final TrickcalCouponService trickcal = mock(TrickcalCouponService.class);
     private final BroadcastService broadcasts = mock(BroadcastService.class);
     private final BroadcastProperties broadcastProperties = mock(BroadcastProperties.class);
     private final MollulogFutureService futures = mock(MollulogFutureService.class);
@@ -80,6 +82,7 @@ class AgendaServiceTest {
         when(blueArchive.codesForPage()).thenReturn(codes("bluearchive"));
         when(eternalReturn.codesForPage()).thenReturn(codes("eternalreturn"));
         when(silverPalace.codesForPage()).thenReturn(codes("silverpalace"));
+        when(trickcal.codes()).thenReturn(codes("trickcal"));
         when(broadcastProperties.enabled()).thenReturn(true);
         when(broadcasts.list(any())).thenAnswer(invocation -> new BroadcastList(invocation.getArgument(0), List.of(), CHECKED, false));
         when(futures.scheduleForPage()).thenReturn(new FutureSchedule(List.of(), CHECKED, false));
@@ -89,7 +92,7 @@ class AgendaServiceTest {
     }
 
     private Agenda agenda() {
-        return new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
+        return new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, trickcal, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
                 silverPalaceRewards, Clock.fixed(NOW, ZoneOffset.UTC)).agenda();
     }
 
@@ -147,10 +150,19 @@ class AgendaServiceTest {
     }
 
     @Test
+    void trickcalCouponsKeepTheMinuteAndTheDateOnlyOnes() {
+        when(trickcal.codes()).thenReturn(codes("trickcal", code("NEWYEARGIFT", "2026-12-10T02:00:00Z", "엘리프 2,027개"), code("DATEONLY", "2026-12-12T00:00:00Z")));
+        assertThat(agenda().items()).extracting(Agenda.Item::game, Agenda.Item::title, Agenda.Item::at, Agenda.Item::dateOnly, Agenda.Item::page)
+                .containsExactly(tuple("trickcal", "NEWYEARGIFT", at("2026-12-10T02:00:00Z"), false, "codes"),
+                        // 12월 11일까지: 한국 시간 12월 11일 0시
+                        tuple("trickcal", "DATEONLY", at("2026-12-10T15:00:00Z"), true, "codes"));
+    }
+
+    @Test
     void givesOnlyTheGamesTheScreenKnows() {
         when(silverPalace.codesForPage()).thenReturn(codes("silverpalace", code("SILVERPALACE1214", "2026-12-21T16:00:00Z")));
         when(eternalReturn.codesForPage()).thenReturn(codes("eternalreturn", code("KGA26ESPORTS", "2026-11-27T15:00:00Z")));
-        AgendaService service = new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, broadcasts, broadcastProperties, futures, endgame,
+        AgendaService service = new AgendaService(redeemCodes, blueArchive, eternalReturn, silverPalace, trickcal, broadcasts, broadcastProperties, futures, endgame,
                 limbusRewards, limbusNews, silverPalaceRewards, Clock.fixed(NOW, ZoneOffset.UTC));
 
         assertThat(service.agenda().items()).extracting(Agenda.Item::game).containsExactly("eternalreturn", "silverpalace");

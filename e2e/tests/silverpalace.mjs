@@ -214,7 +214,7 @@ await run('the game opens on 운 분석; the menu has 운 분석, 뽑기 계획,
   const options = page.locator('.game-select-list')
   await options.waitFor()
   const names = await page.locator('.game-select-name').allInnerTexts()
-  expect(names.at(-1).trim() === '실버 팰리스', `game list ${JSON.stringify(names)}`)
+  expect(names.some((name) => name.trim() === '실버 팰리스'), `game list ${JSON.stringify(names)}`)
   for (let i = 0; i < 12; i++) {
     if ((await options.getAttribute('aria-activedescendant'))?.endsWith('silverpalace')) break
     await page.keyboard.press('ArrowDown')

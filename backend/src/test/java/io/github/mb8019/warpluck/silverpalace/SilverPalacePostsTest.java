@@ -11,6 +11,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.mb8019.warpluck.broadcast.YoutubePosts;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList.Reward;
 
 /** 2027-01-01에 받은 진짜 게시물 글(posts.html: 필요한 칸만 남김)로 본다 */
@@ -123,10 +124,10 @@ class SilverPalacePostsTest {
 
     @Test
     void relativeTimes() {
-        assertThat(SilverPalacePosts.ago("9 hours ago", NOW)).isEqualTo("2027-01-01T03:00:00Z");
-        assertThat(SilverPalacePosts.ago("1 day ago (edited)", NOW)).isEqualTo("2026-12-31T12:00:00Z");
-        assertThat(SilverPalacePosts.ago("1 month ago", NOW)).isEqualTo("2026-12-02T12:00:00Z");
-        assertThat(SilverPalacePosts.ago("방금 전", NOW)).isNull();
+        assertThat(YoutubePosts.ago("9 hours ago", NOW)).isEqualTo("2027-01-01T03:00:00Z");
+        assertThat(YoutubePosts.ago("1 day ago (edited)", NOW)).isEqualTo("2026-12-31T12:00:00Z");
+        assertThat(YoutubePosts.ago("1 month ago", NOW)).isEqualTo("2026-12-02T12:00:00Z");
+        assertThat(YoutubePosts.ago("방금 전", NOW)).isNull();
     }
 
     /** 아주 긴 글에서도 오래 걸리지 않는다 (정규식이 되돌아가며 헤매지 않게) */

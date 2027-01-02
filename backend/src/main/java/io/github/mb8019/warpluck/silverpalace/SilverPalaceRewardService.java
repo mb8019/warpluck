@@ -1,7 +1,5 @@
 package io.github.mb8019.warpluck.silverpalace;
 
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,9 +15,9 @@ import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 import io.github.mb8019.warpluck.broadcast.BroadcastProperties;
+import io.github.mb8019.warpluck.broadcast.YoutubePosts;
 import io.github.mb8019.warpluck.notify.SilverPalaceRewardNotifier;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList.Reward;
 
@@ -32,23 +30,18 @@ import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList.Reward;
 public class SilverPalaceRewardService implements SchedulingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(SilverPalaceRewardService.class);
-    private static final int PAGE_MAX = 4 * 1024 * 1024;
-    /** 유튜브가 확인 페이지로 돌려보내거나 너무 자주 묻는다고 하면 이만큼 쉰다 */
-    static final Duration PAUSE = Duration.ofHours(6);
     /** 기한이 적히지 않은 보상은 올라온 지 이만큼까지만 보여 준다 */
     static final Duration UNDATED = Duration.ofDays(14);
 
     private record State(List<Reward> rewards, Instant checkedAt, boolean stale) {
     }
 
-    private final RestClient restClient;
+    private final YoutubePosts posts;
     private final SilverPalaceRewardProperties properties;
-    private final BroadcastProperties youtube;
     private final SilverPalaceRewardNotifier notifier;
     private final SilverPalaceRewardStore store;
     private final Clock clock;
     private volatile State state = new State(List.of(), null, false);
-    private volatile Instant pausedUntil;
     private boolean loaded;
 
     @Autowired
@@ -59,9 +52,8 @@ public class SilverPalaceRewardService implements SchedulingConfigurer {
 
     SilverPalaceRewardService(RestClient restClient, SilverPalaceRewardProperties properties, BroadcastProperties youtube,
             SilverPalaceRewardNotifier notifier, SilverPalaceRewardStore store, Clock clock) {
-        this.restClient = restClient;
+        this.posts = new YoutubePosts(restClient, youtube, youtube.youtubeChannels().get("silverpalace"), "silver palace rewards");
         this.properties = properties;
-        this.youtube = youtube;
         this.notifier = notifier;
         this.store = store;
         this.clock = clock;
@@ -95,7 +87,7 @@ public class SilverPalaceRewardService implements SchedulingConfigurer {
         }
         State current = state;
         boolean due = current.checkedAt() == null || current.stale() || !now.isBefore(current.checkedAt().plus(properties.refresh()));
-        if (due && (pausedUntil == null || !now.isBefore(pausedUntil))) {
+        if (due && !posts.paused(now)) {
             refresh(now);
         }
         if (properties.alerts()) {
@@ -168,32 +160,7 @@ public class SilverPalaceRewardService implements SchedulingConfigurer {
 
     /** 게시물 탭의 보상 글. 받지 못하면 null */
     private SilverPalacePosts.Page fetch(Instant now) {
-        String base = youtube.youtubeUrl() == null ? "" : youtube.youtubeUrl().strip().replaceAll("/+$", "");
-        String channel = youtube.youtubeChannels().getOrDefault("silverpalace", "").strip();
-        if (!base.matches("https?://[^\\s?#]+") || !channel.matches("UC[A-Za-z0-9_-]{22}")) {
-            return null;
-        }
-        try {
-            String html = restClient.get().uri(URI.create(base + "/channel/" + channel + "/posts?hl=en&gl=US"))
-                    .header("Accept-Language", "en")
-                    .exchange((request, response) -> {
-                        int status = response.getStatusCode().value();
-                        if (response.getStatusCode().is3xxRedirection() || status == 429) {
-                            pausedUntil = now.plus(PAUSE);
-                            log.info("silver palace rewards: youtube asked to verify ({}), waiting {}h", status, PAUSE.toHours());
-                            return null;
-                        }
-                        if (!response.getStatusCode().is2xxSuccessful()) {
-                            return null;
-                        }
-                        try (var in = response.getBody()) {
-                            return new String(in.readNBytes(PAGE_MAX), StandardCharsets.UTF_8);
-                        }
-                    });
-            return SilverPalacePosts.parse(html, channel, now);
-        } catch (RestClientException | IllegalArgumentException e) {
-            log.debug("silver palace rewards unavailable: {}", e.getClass().getSimpleName());
-            return null;
-        }
+        List<YoutubePosts.Post> found = posts.fetch(now);
+        return found == null ? null : SilverPalacePosts.page(found);
     }
 }

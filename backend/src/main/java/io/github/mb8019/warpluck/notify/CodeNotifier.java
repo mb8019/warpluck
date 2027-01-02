@@ -40,6 +40,7 @@ import io.github.mb8019.warpluck.codes.RedeemCodeService;
 import io.github.mb8019.warpluck.codes.RedeemCodes;
 import io.github.mb8019.warpluck.game.Game;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
+import io.github.mb8019.warpluck.trickcal.TrickcalCouponService;
 
 /**
  * 정한 때마다(기본 오전 9시부터 밤 11시까지 30분마다, 정각과 30분) 게임들(원신·스타레일·젠레스·명조·블루 아카이브·이터널 리턴·실버 팰리스)의 지금 쓸 수 있는 리딤코드·쿠폰을 확인해서 디스코드 웹후크로 알린다.
@@ -108,13 +109,15 @@ public class CodeNotifier implements SchedulingConfigurer {
     private static final Target BLUE_ARCHIVE = new Target("bluearchive", "블루 아카이브", "쿠폰", 0x49c5ff);
     private static final Target ETERNAL_RETURN = new Target("eternalreturn", "이터널 리턴", "쿠폰", 0x9b8cff);
     private static final Target SILVER_PALACE = new Target("silverpalace", "실버 팰리스", "리딤코드", 0xc9d2e8);
+    private static final Target TRICKCAL = new Target("trickcal", "트릭컬", "쿠폰", 0x86d98a);
     /** 역할 설정에 쓰는 게임 이름 (limbus는 유튜브 영상 알림이 쓴다) */
-    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "limbus", "eternalreturn", "silverpalace", "maplestory");
+    static final List<String> SLUGS = List.of("genshin", "starrail", "zzz", "wuwa", "bluearchive", "limbus", "eternalreturn", "silverpalace", "maplestory", "trickcal");
 
     private final RedeemCodeService redeemCodes;
     private final BlueArchiveCouponService coupons;
     private final EternalReturnCouponService eternalReturn;
     private final SilverPalaceCodeService silverPalace;
+    private final TrickcalCouponService trickcal;
     private final NotifiedCodes notified;
     private final DiscordWebhook webhook;
     private final CodeNotifyProperties properties;
@@ -126,16 +129,17 @@ public class CodeNotifier implements SchedulingConfigurer {
 
     @Autowired
     public CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, EternalReturnCouponService eternalReturn,
-            SilverPalaceCodeService silverPalace, NotifiedCodes notified, RestClient notifyRestClient, CodeNotifyProperties properties) {
-        this(redeemCodes, coupons, eternalReturn, silverPalace, notified, notifyRestClient, properties, Clock.systemUTC(), PAUSE);
+            SilverPalaceCodeService silverPalace, TrickcalCouponService trickcal, NotifiedCodes notified, RestClient notifyRestClient, CodeNotifyProperties properties) {
+        this(redeemCodes, coupons, eternalReturn, silverPalace, trickcal, notified, notifyRestClient, properties, Clock.systemUTC(), PAUSE);
     }
 
     CodeNotifier(RedeemCodeService redeemCodes, BlueArchiveCouponService coupons, EternalReturnCouponService eternalReturn,
-            SilverPalaceCodeService silverPalace, NotifiedCodes notified, RestClient restClient, CodeNotifyProperties properties, Clock clock, Duration pause) {
+            SilverPalaceCodeService silverPalace, TrickcalCouponService trickcal, NotifiedCodes notified, RestClient restClient, CodeNotifyProperties properties, Clock clock, Duration pause) {
         this.redeemCodes = redeemCodes;
         this.coupons = coupons;
         this.eternalReturn = eternalReturn;
         this.silverPalace = silverPalace;
+        this.trickcal = trickcal;
         this.notified = notified;
         this.webhook = new DiscordWebhook(restClient, properties.discordWebhookUrl());
         this.properties = properties;
@@ -312,6 +316,8 @@ public class CodeNotifier implements SchedulingConfigurer {
             }
             sort(BLUE_ARCHIVE, coupons.codes(FRESH), sent, tomorrow, now, fresh, ending);
             sort(SILVER_PALACE, silverPalace.codes(FRESH), sent, tomorrow, now, fresh, ending);
+            // 트릭컬은 게시물을 30분마다 따로 받아 둔다 (여기서는 받아 둔 것만 본다)
+            sort(TRICKCAL, trickcal.codes(), sent, tomorrow, now, fresh, ending);
         }
         sort(ETERNAL_RETURN, eternalReturn.codes(FRESH), sent, tomorrow, now, fresh, ending);
         List<Message> messages = new ArrayList<>(messages(fresh, false));
@@ -506,6 +512,14 @@ public class CodeNotifier implements SchedulingConfigurer {
                 tail.add("[교환 코드 페이지](" + code.redeemUrl() + ")");
             }
             if (code.noticeUrl() != null && code.noticeUrl().matches("https://[^\\s()]+")) {
+                tail.add("[공지](" + code.noticeUrl() + ")");
+            }
+        } else if (TRICKCAL.equals(target)) {
+            // 공식 쿠폰 입력 페이지와 코드를 알린 유튜브 게시물
+            if (code.redeemUrl() != null) {
+                tail.add("[쿠폰 입력](" + code.redeemUrl() + ")");
+            }
+            if (code.noticeUrl() != null) {
                 tail.add("[공지](" + code.noticeUrl() + ")");
             }
         } else if (code.redeemUrl() != null) {

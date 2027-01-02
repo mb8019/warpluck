@@ -240,7 +240,7 @@ await run(
   async (page) => {
     await page.goto(`${BASE}/#limbus/today`, { waitUntil: 'networkidle' })
     await page.locator('.today .card').waitFor()
-    const api = await (await page.request.get(`${BASE}/api/agenda?games=genshin,starrail,zzz,wuwa,bluearchive,ggst,limbus,eternalreturn,maplestory,silverpalace`)).json()
+    const api = await (await page.request.get(`${BASE}/api/agenda?games=genshin,starrail,zzz,wuwa,bluearchive,ggst,limbus,eternalreturn,maplestory,silverpalace,trickcal`)).json()
     expect(Array.isArray(api.items) && typeof api.generatedAt === 'string', 'api shape')
     const text = await page.locator('.today').innerText()
     const soon = api.items.filter((i) => Date.parse(i.at) - Date.now() <= 14 * 86400000 && Date.parse(i.at) > Date.now() && !i.dateOnly)

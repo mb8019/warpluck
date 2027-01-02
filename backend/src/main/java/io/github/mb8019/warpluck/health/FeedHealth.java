@@ -35,6 +35,8 @@ import io.github.mb8019.warpluck.limbus.LimbusRewardService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardProperties;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
+import io.github.mb8019.warpluck.trickcal.TrickcalCouponService;
+import io.github.mb8019.warpluck.trickcal.TrickcalProperties;
 
 /**
  * 서버가 받아 두는 목록들을 한 번에 훑어 지금 상태를 모은다. 화면이 쓰는 것과 같은 "받아 둔 것"을 읽는다
@@ -73,6 +75,8 @@ public class FeedHealth {
     private final GgstNewsProperties ggstNewsProperties;
     private final SilverPalaceRewardService silverPalaceRewards;
     private final SilverPalaceRewardProperties silverPalaceRewardProperties;
+    private final TrickcalCouponService trickcalCoupons;
+    private final TrickcalProperties trickcalProperties;
 
     public FeedHealth(RedeemCodeService redeemCodes, RedeemCodeProperties redeemCodeProperties, BlueArchiveCouponService blueArchiveCoupons,
             MollulogFutureService futures, BlueArchiveProperties blueArchiveProperties, EternalReturnCouponService eternalReturnCoupons,
@@ -80,7 +84,7 @@ public class FeedHealth {
             EndgameService endgame, EndgameProperties endgameProperties, LimbusNewsService limbusNews, LimbusProperties limbusProperties,
             LimbusRewardService limbusRewards, LimbusRewardProperties limbusRewardProperties, GgstNewsService ggstNews,
             GgstNewsProperties ggstNewsProperties, SilverPalaceRewardService silverPalaceRewards,
-            SilverPalaceRewardProperties silverPalaceRewardProperties) {
+            SilverPalaceRewardProperties silverPalaceRewardProperties, TrickcalCouponService trickcalCoupons, TrickcalProperties trickcalProperties) {
         this.redeemCodes = redeemCodes;
         this.redeemCodeProperties = redeemCodeProperties;
         this.blueArchiveCoupons = blueArchiveCoupons;
@@ -100,6 +104,8 @@ public class FeedHealth {
         this.ggstNewsProperties = ggstNewsProperties;
         this.silverPalaceRewards = silverPalaceRewards;
         this.silverPalaceRewardProperties = silverPalaceRewardProperties;
+        this.trickcalCoupons = trickcalCoupons;
+        this.trickcalProperties = trickcalProperties;
     }
 
     /** 모든 목록의 지금 상태 (downSince는 비어 있다) */
@@ -115,6 +121,8 @@ public class FeedHealth {
         out.add(feed("codes-bluearchive", "블루 아카이브 쿠폰", blueArchiveProperties.enabled(), blueArchive.checkedAt(), blueArchive.stale()));
         RedeemCodes eternalReturn = eternalReturnCoupons.codesForPage();
         out.add(feed("codes-eternalreturn", "이터널 리턴 쿠폰", eternalReturnProperties.enabled(), eternalReturn.checkedAt(), eternalReturn.stale()));
+        RedeemCodes trickcal = trickcalCoupons.codes();
+        out.add(feed("codes-trickcal", "트릭컬 쿠폰", trickcalProperties.enabled(), trickcal.checkedAt(), trickcal.stale()));
         for (String game : BroadcastService.GAMES) {
             BroadcastList list = broadcasts.list(game);
             out.add(feed("broadcasts-" + game, name(game) + " 특별방송", broadcastProperties.enabled(), list.checkedAt(), list.stale()));

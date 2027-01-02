@@ -37,6 +37,7 @@ import io.github.mb8019.warpluck.limbus.LimbusRewardService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceCodeService;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardList;
 import io.github.mb8019.warpluck.silverpalace.SilverPalaceRewardService;
+import io.github.mb8019.warpluck.trickcal.TrickcalCouponService;
 
 /**
  * "오늘 한눈에" 화면의 일정 모음. 화면마다 따로 받아 두는 목록(리딤코드·쿠폰, 특별방송, 블루 아카이브 미래시, 스타레일 고난이도 기수,
@@ -59,6 +60,7 @@ public class AgendaService {
     private final BlueArchiveCouponService blueArchiveCoupons;
     private final EternalReturnCouponService eternalReturnCoupons;
     private final SilverPalaceCodeService silverPalaceCodes;
+    private final TrickcalCouponService trickcalCoupons;
     private final BroadcastService broadcasts;
     private final BroadcastProperties broadcastProperties;
     private final MollulogFutureService futures;
@@ -70,19 +72,20 @@ public class AgendaService {
 
     @Autowired
     public AgendaService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchiveCoupons, EternalReturnCouponService eternalReturnCoupons,
-            SilverPalaceCodeService silverPalaceCodes, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
+            SilverPalaceCodeService silverPalaceCodes, TrickcalCouponService trickcalCoupons, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
             LimbusRewardService limbusRewards, LimbusNewsService limbusNews, SilverPalaceRewardService silverPalaceRewards) {
-        this(redeemCodes, blueArchiveCoupons, eternalReturnCoupons, silverPalaceCodes, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
+        this(redeemCodes, blueArchiveCoupons, eternalReturnCoupons, silverPalaceCodes, trickcalCoupons, broadcasts, broadcastProperties, futures, endgame, limbusRewards, limbusNews,
                 silverPalaceRewards, Clock.systemUTC());
     }
 
     AgendaService(RedeemCodeService redeemCodes, BlueArchiveCouponService blueArchiveCoupons, EternalReturnCouponService eternalReturnCoupons,
-            SilverPalaceCodeService silverPalaceCodes, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
+            SilverPalaceCodeService silverPalaceCodes, TrickcalCouponService trickcalCoupons, BroadcastService broadcasts, BroadcastProperties broadcastProperties, MollulogFutureService futures, EndgameService endgame,
             LimbusRewardService limbusRewards, LimbusNewsService limbusNews, SilverPalaceRewardService silverPalaceRewards, Clock clock) {
         this.redeemCodes = redeemCodes;
         this.blueArchiveCoupons = blueArchiveCoupons;
         this.eternalReturnCoupons = eternalReturnCoupons;
         this.silverPalaceCodes = silverPalaceCodes;
+        this.trickcalCoupons = trickcalCoupons;
         this.broadcasts = broadcasts;
         this.broadcastProperties = broadcastProperties;
         this.futures = futures;
@@ -110,6 +113,7 @@ public class AgendaService {
         codes("bluearchive", blueArchiveCoupons.codesForPage(), now, end, items);
         codes("eternalreturn", eternalReturnCoupons.codesForPage(), now, end, items);
         codes("silverpalace", silverPalaceCodes.codesForPage(), now, end, items);
+        codes("trickcal", trickcalCoupons.codes(), now, end, items);
         if (broadcastProperties.enabled()) {
             for (String game : BroadcastService.GAMES) {
                 broadcasts(broadcasts.list(game), now, end, items);

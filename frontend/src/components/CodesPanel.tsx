@@ -92,7 +92,9 @@ export function CodesPanel({ game, label }: Props) {
   const blueArchive = game === 'bluearchive'
   // 이터널 리턴도 "쿠폰"이라 부르고 공식 공지(스팀 한국어판)에서 읽는다. 게임 안에서만 입력한다
   const eternalReturn = game === 'eternalreturn'
-  const coupon = blueArchive || eternalReturn
+  // 트릭컬도 "쿠폰"이라 부르고 공식 유튜브 게시물에서 읽는다. 게시물에 적힌 쿠폰 페이지에서 입력한다. 날짜만 적힌 쿠폰이 있을 수 있어서 기한은 목록의 규칙대로 보여 준다
+  const trickcal = game === 'trickcal'
+  const coupon = blueArchive || eternalReturn || trickcal
   // 실버 팰리스는 공식 사이트의 교환 코드 페이지에서 로그인한 뒤 코드를 직접 넣는다 (코드가 채워진 채로 열리지 않는다)
   const silverPalace = game === 'silverpalace'
   const term = coupon ? '쿠폰' : '코드'
@@ -157,8 +159,8 @@ export function CodesPanel({ game, label }: Props) {
             <CodeRow
               key={item.code}
               {...item}
-              precise={coupon || silverPalace}
-              redeemLabel={blueArchive ? '쿠폰 등록' : silverPalace ? '교환 페이지' : '교환하기'}
+              precise={(coupon && !trickcal) || silverPalace}
+              redeemLabel={blueArchive ? '쿠폰 등록' : silverPalace ? '교환 페이지' : trickcal ? '쿠폰 입력' : '교환하기'}
               used={isUsed(used, game, item.code)}
               onUsed={(on) => mark(item.code, on)}
             />
@@ -206,6 +208,15 @@ export function CodesPanel({ game, label }: Props) {
             공식 사이트
           </a>
           에 올린 공지에서 쿠폰 번호와 유효 기간을 찾아 모아요.
+        </p>
+      ) : trickcal ? (
+        <p className="hint">
+          <b>복사</b>한 뒤 <b>쿠폰 입력</b>을 눌러 트릭컬 공식 쿠폰 페이지에 붙여넣어요. 적힌 그대로 넣어야 하니 복사해서 붙여넣는 게 안전해요.
+          목록은{' '}
+          <a href="https://www.youtube.com/@epidgames6350/posts" target="_blank" rel="noreferrer">
+            에피드게임즈 공식 유튜브
+          </a>{' '}
+          게시물에서 쿠폰 코드와 보상, 기한을 자동으로 찾아 모아요. 게시물에 올라오지 않은 쿠폰은 없을 수 있어요.
         </p>
       ) : silverPalace ? (
         <p className="hint">

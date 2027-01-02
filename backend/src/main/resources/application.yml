@@ -250,6 +250,15 @@ warpluck:
     alerts: ${WARPLUCK_SILVERPALACE_REWARD_ALERTS_ENABLED:true}
     refresh: 30m
     check-every: 5m
+  # 트릭컬 리바이브 쿠폰: 공식 유튜브 채널의 게시물 탭을 30분마다 읽어 "쿠폰코드"가 적힌 글에서 코드·보상·기한을 찾는다 (키 필요 없음).
+  # 새 쿠폰과 마감 하루 전은 리딤코드와 같은 디스코드 알림(notify, trickcal 역할)으로 알린다
+  trickcal:
+    enabled: ${WARPLUCK_TRICKCAL_ENABLED:true}
+    channel-id: UCI37oS0O5OlmQNeiyIywEAQ        # 에피드게임즈 (@epidgames6350)
+    # 공식 쿠폰 입력 페이지 (쿠폰 게시물에 적힌 주소 그대로)
+    redeem-url: http://coupon.a.prod.service.trickcal.io
+    refresh: 30m
+    check-every: 5m
   # 림버스 컴퍼니 우편 보상: 스팀 공지 한국어판의 "보상 내역"과 "…까지 게임 내 우편"을 30분마다 읽는다.
   # 새 보상, (미리 올라온 보상은) 받을 수 있게 된 날, 마감 하루 전을 디스코드(notify의 웹후크, limbus 역할)로 알린다
   limbus-rewards:

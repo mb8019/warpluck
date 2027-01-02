@@ -41,7 +41,7 @@ export interface Agenda {
 }
 
 /** 이 화면에 나오는 게임 (길티기어는 날짜가 있는 일정이 없다) */
-export const AGENDA_GAMES: SiteGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'eternalreturn', 'silverpalace']
+export const AGENDA_GAMES: SiteGame[] = ['genshin', 'starrail', 'zzz', 'wuwa', 'bluearchive', 'limbus', 'eternalreturn', 'silverpalace', 'trickcal']
 
 const HOUR = 60 * 60 * 1000
 const DAY = 24 * HOUR
@@ -49,11 +49,11 @@ const KST = 9 * HOUR
 /** 시작하고 이 시간 동안은 방송 중으로 본다 (특별방송 화면과 같다) */
 export const LIVE_MS = 2 * HOUR
 
-/** 종류 이름. 호요버스·명조는 "리딤코드", 블루 아카이브·이터널 리턴은 "쿠폰"이라 부른다 */
+/** 종류 이름. 호요버스·명조는 "리딤코드", 블루 아카이브·이터널 리턴·트릭컬은 "쿠폰"이라 부른다 */
 export function kindLabel(item: AgendaItem): string {
   switch (item.kind) {
     case 'code-end':
-      return item.game === 'bluearchive' || item.game === 'eternalreturn' ? '쿠폰 마감' : '리딤코드 마감'
+      return item.game === 'bluearchive' || item.game === 'eternalreturn' || item.game === 'trickcal' ? '쿠폰 마감' : '리딤코드 마감'
     case 'reward-end':
       // 실버 팰리스는 우편 보상과 이벤트 보상이 섞여 있다
       return item.game === 'silverpalace' ? '보상 마감' : '우편 보상 마감'
